@@ -1,0 +1,44 @@
+import { Capacitor } from '@capacitor/core'
+import { Workbox } from 'workbox-window'
+
+let workbox: Workbox | null = null
+
+/** Registers /sw.js; calls onUpdateWaiting when a new worker is installed and waiting. */
+export function registerServiceWorker(onUpdateWaiting?: (worker: ServiceWorker) => void) {
+  // Native builds ship their assets locally and dev has no /sw.js, so there is nothing to register.
+  if (Capacitor.isNativePlatform() || !import.meta.env.PROD || !('serviceWorker' in navigator)) return
+  workbox = new Workbox('/sw.js')
+  workbox.addEventListener('waiting', () => {
+    console.log('New service worker waiting')
+    if (onUpdateWaiting && workbox) {
+      workbox.getSW().then((worker) => {
+        if (worker) onUpdateWaiting(worker)
+      })
+    }
+  })
+  workbox.addEventListener('activated', (event) => {
+    console.log(event.isUpdate ? 'Service worker updated successfully' : 'Service worker activated for first time')
+  })
+  workbox.register().catch((error) => {
+    console.error('Service worker registration failed:', error)
+  })
+}
+
+export function activateWaitingServiceWorker() {
+  workbox?.messageSkipWaiting()
+}
+
+declare global {
+  interface Window {
+    deferredPrompt?: Event
+  }
+}
+
+/** Captures the PWA install prompt so a page can show it later via window.deferredPrompt. */
+export function captureInstallPrompt() {
+  window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault()
+    window.deferredPrompt = event
+    console.log('Install prompt captured')
+  })
+}

@@ -1,0 +1,154 @@
+import type { Meeting, MeetingCache, MeetingSearchFilters } from '@/store/types'
+import type { Coordinates } from '@/lib/location'
+
+export interface MeetingLocation {
+  name: string
+  address: string
+  city: string
+  state?: string
+  zip?: string
+  country: string
+  lat?: number
+  lng?: number
+}
+
+export interface OnlineDetails {
+  platform: string
+  link?: string
+  phone?: string
+  accessCode?: string
+}
+
+/** A meeting as the meetings screens use it: BMLT results, favourites and logged attendance. */
+export interface MeetingRecord extends Meeting {
+  name: string
+  dayOfWeek: number
+  time: string
+  format: string
+  /** Meeting type (open, closed, speaker...). Old logged meetings may lack it. */
+  type?: string
+  program: string
+  source?: string
+  sourceId?: string
+  isFavorite: boolean
+  reminderEnabled: boolean
+  reminderMinutesBefore: number
+  createdAtISO?: string
+  updatedAtISO?: string
+  /** Old logged meetings stored the location as a plain string. */
+  location?: MeetingLocation | string
+  distanceKm?: number
+  onlineDetails?: OnlineDetails
+  notes?: string
+}
+
+export interface MeetingSearchCache extends MeetingCache {
+  cachedAtISO?: string
+  location?: Coordinates
+  radiusKm?: number
+}
+
+export type SearchFilters = {
+  program?: string
+  startsSoon?: boolean
+  dayOfWeek?: number[]
+  timeRange?: { start: string; end: string }
+  type?: string[]
+  maxDistanceKm?: number
+  format?: string[]
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+function readString(value: unknown): string | undefined {
+  return typeof value === 'string' ? value : undefined
+}
+
+function readNumber(value: unknown): number | undefined {
+  return typeof value === 'number' && !isNaN(value) ? value : undefined
+}
+
+function readStringArray(value: unknown): string[] | undefined {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : undefined
+}
+
+function readLocation(value: unknown): MeetingLocation | string | undefined {
+  if (typeof value === 'string') return value
+  if (!isRecord(value)) return undefined
+  return {
+    name: readString(value.name) ?? '',
+    address: readString(value.address) ?? '',
+    city: readString(value.city) ?? '',
+    state: readString(value.state),
+    zip: readString(value.zip),
+    country: readString(value.country) ?? '',
+    lat: readNumber(value.lat),
+    lng: readNumber(value.lng),
+  }
+}
+
+function readOnlineDetails(value: unknown): OnlineDetails | undefined {
+  if (!isRecord(value)) return undefined
+  return {
+    platform: readString(value.platform) ?? 'other',
+    link: readString(value.link),
+    phone: readString(value.phone),
+    accessCode: readString(value.accessCode),
+  }
+}
+
+/** Reads a loosely typed store meeting into the shape the screens render. */
+export function toMeetingRecord(meeting: Meeting): MeetingRecord {
+  return {
+    ...meeting,
+    name: meeting.name ?? '',
+    dayOfWeek: readNumber(meeting.dayOfWeek) ?? 0,
+    time: readString(meeting.time) ?? '00:00',
+    format: readString(meeting.format) ?? 'in-person',
+    type: readString(meeting.type),
+    program: readString(meeting.program) ?? 'NA',
+    source: readString(meeting.source),
+    sourceId: readString(meeting.sourceId),
+    isFavorite: meeting.isFavorite ?? false,
+    reminderEnabled: meeting.reminderEnabled ?? false,
+    reminderMinutesBefore: meeting.reminderMinutesBefore ?? 30,
+    createdAtISO: readString(meeting.createdAtISO),
+    updatedAtISO: readString(meeting.updatedAtISO),
+    location: readLocation(meeting.location),
+    distanceKm: readNumber(meeting.distanceKm),
+    onlineDetails: readOnlineDetails(meeting.onlineDetails),
+    notes: readString(meeting.notes),
+  }
+}
+
+export function toSearchCache(cache: MeetingCache | undefined): MeetingSearchCache | undefined {
+  if (!cache) return undefined
+  const location = isRecord(cache.location) ? cache.location : undefined
+  const lat = readNumber(location?.lat)
+  const lng = readNumber(location?.lng)
+  return {
+    ...cache,
+    cachedAtISO: readString(cache.cachedAtISO),
+    location: lat !== undefined && lng !== undefined ? { lat, lng } : undefined,
+    radiusKm: readNumber(cache.radiusKm),
+  }
+}
+
+export function toSearchFilters(filters: MeetingSearchFilters): SearchFilters {
+  const timeRange = isRecord(filters.timeRange) ? filters.timeRange : undefined
+  const start = readString(timeRange?.start)
+  const end = readString(timeRange?.end)
+  return {
+    program: readString(filters.program),
+    startsSoon: typeof filters.startsSoon === 'boolean' ? filters.startsSoon : undefined,
+    dayOfWeek: Array.isArray(filters.dayOfWeek)
+      ? filters.dayOfWeek.filter((day): day is number => typeof day === 'number')
+      : undefined,
+    timeRange: start !== undefined && end !== undefined ? { start, end } : undefined,
+    type: readStringArray(filters.type),
+    maxDistanceKm: readNumber(filters.maxDistanceKm),
+    format: readStringArray(filters.format),
+  }
+}

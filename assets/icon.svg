@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#34d399"/>
+      <stop offset="1" stop-color="#059669"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="#0A0E1B"/>
+  <!-- rising path of steps toward a sun -->
+  <circle cx="640" cy="380" r="120" fill="none" stroke="url(#g)" stroke-width="44"/>
+  <path d="M232 760 h140 v-100 h140 v-100 h140 v-100" fill="none" stroke="url(#g)" stroke-width="56" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

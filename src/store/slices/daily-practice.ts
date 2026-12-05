@@ -1,0 +1,212 @@
+import { recordStreakActivity } from '@/lib/streaks'
+import { longIdSuffix } from '../state'
+import type { Slice } from '../slice-types'
+import type { DailyCard, Profile } from '../types'
+
+function allPartsComplete(card: DailyCard | undefined): boolean {
+  return Boolean(card?.morningCompleted && card?.middayCompleted && card?.eveningCompleted)
+}
+
+function emptyDailyCard(date: string): Omit<DailyCard, 'updatedAtISO'> {
+  return { id: date, date, morningCompleted: false, eveningCompleted: false, middayCompleted: false }
+}
+
+export const createDailyPracticeSlice: Slice<
+  | 'setProfile'
+  | 'updateProfile'
+  | 'completeOnboarding'
+  | 'saveStepAnswer'
+  | 'getStepAnswers'
+  | 'getDailyCard'
+  | 'updateDailyCard'
+  | 'setMorningIntention'
+  | 'setMiddayPulseCheck'
+  | 'setEveningInventory'
+  | 'addJournalEntry'
+  | 'updateJournalEntry'
+  | 'deleteJournalEntry'
+  | 'getJournalEntries'
+  | 'saveWorksheetResponse'
+  | 'updateWorksheetResponse'
+  | 'getWorksheetResponses'
+> = (set, get) => ({
+  setProfile: (profile) => set({ profile }),
+
+  updateProfile: (updates) =>
+    set((state) => {
+      if (state.profile) return { profile: { ...state.profile, ...updates } }
+      const profile: Profile = {
+        id: `user_${Date.now()}`,
+        name: 'User',
+        cleanDate: new Date().toISOString(),
+        timezone: 'Australia/Melbourne',
+        hasPasscode: false,
+        ...updates,
+      }
+      return { profile }
+    }),
+
+  completeOnboarding: () => set({ onboardingComplete: true }),
+
+  saveStepAnswer: (answer) => {
+    const nowISO = new Date().toISOString()
+    set((state) => ({
+      stepAnswers: { ...state.stepAnswers, [answer.questionId]: answer },
+      streaks: { ...state.streaks, stepWork: recordStreakActivity(state.streaks.stepWork, nowISO) },
+    }))
+  },
+
+  getStepAnswers: (stepNumber) => Object.values(get().stepAnswers).filter((answer) => answer.stepNumber === stepNumber),
+
+  getDailyCard: (date) => get().dailyCards[date],
+
+  updateDailyCard: (date, updates) => {
+    const nowISO = new Date().toISOString()
+    set((state) => {
+      const existing = state.dailyCards[date]
+      const card: DailyCard = existing
+        ? { ...existing, ...updates, updatedAtISO: nowISO }
+        : { ...emptyDailyCard(date), ...updates, updatedAtISO: nowISO }
+      const newlyCompleted =
+        (updates.morningCompleted && !existing?.morningCompleted) ||
+        (updates.eveningCompleted && !existing?.eveningCompleted)
+      return {
+        dailyCards: { ...state.dailyCards, [date]: card },
+        streaks: newlyCompleted
+          ? { ...state.streaks, dailyCards: recordStreakActivity(state.streaks.dailyCards, nowISO) }
+          : state.streaks,
+      }
+    })
+  },
+
+  setMorningIntention: (date, intention, custom, reminder) => {
+    const nowISO = new Date().toISOString()
+    set((state) => {
+      const existing = state.dailyCards[date]
+      const morning = {
+        morningIntention: intention,
+        morningIntentionCustom: custom,
+        morningReminder: reminder,
+        morningCompleted: true,
+        updatedAtISO: nowISO,
+      }
+      const card: DailyCard = existing ? { ...existing, ...morning } : { ...emptyDailyCard(date), ...morning }
+      const rhythmCompleted = allPartsComplete(card) && !allPartsComplete(existing)
+      return {
+        dailyCards: { ...state.dailyCards, [date]: card },
+        streaks: rhythmCompleted
+          ? { ...state.streaks, recoveryRhythm: recordStreakActivity(state.streaks.recoveryRhythm, nowISO) }
+          : state.streaks,
+      }
+    })
+    get().trackAnalyticsEvent('morning_intention_set', { intention, hasCustom: !!custom, hasReminder: !!reminder })
+  },
+
+  setMiddayPulseCheck: (date, mood, craving, context) => {
+    const nowISO = new Date().toISOString()
+    set((state) => {
+      const existing = state.dailyCards[date]
+      const midday = {
+        middayPulseCheck: { mood, craving, context, timestampISO: nowISO },
+        middayCompleted: true,
+        updatedAtISO: nowISO,
+      }
+      const card: DailyCard = existing ? { ...existing, ...midday } : { ...emptyDailyCard(date), ...midday }
+      const rhythmCompleted = allPartsComplete(card) && !allPartsComplete(existing)
+      return {
+        dailyCards: { ...state.dailyCards, [date]: card },
+        streaks: rhythmCompleted
+          ? { ...state.streaks, recoveryRhythm: recordStreakActivity(state.streaks.recoveryRhythm, nowISO) }
+          : state.streaks,
+      }
+    })
+    get().trackAnalyticsEvent('midday_pulse_check_completed', { mood, craving, contextCount: context.length })
+  },
+
+  setEveningInventory: (date, stayedClean, stayedConnected, gratitude, improvement) => {
+    const nowISO = new Date().toISOString()
+    set((state) => {
+      const existing = state.dailyCards[date]
+      const evening = {
+        eveningStayedClean: stayedClean,
+        eveningStayedConnected: stayedConnected,
+        eveningGratitude: gratitude,
+        eveningImprovement: improvement,
+        eveningCompleted: true,
+        updatedAtISO: nowISO,
+      }
+      const card: DailyCard = existing ? { ...existing, ...evening } : { ...emptyDailyCard(date), ...evening }
+      const rhythmCompleted = allPartsComplete(card) && !allPartsComplete(existing)
+      return {
+        dailyCards: { ...state.dailyCards, [date]: card },
+        streaks: rhythmCompleted
+          ? { ...state.streaks, recoveryRhythm: recordStreakActivity(state.streaks.recoveryRhythm, nowISO) }
+          : state.streaks,
+      }
+    })
+    get().trackAnalyticsEvent('evening_inventory_completed', {
+      stayedClean,
+      hasGratitude: !!gratitude,
+      hasImprovement: !!improvement,
+    })
+  },
+
+  addJournalEntry: (entry) => {
+    const id = `journal_${Date.now()}_${longIdSuffix()}`
+    const nowISO = new Date().toISOString()
+    set((state) => ({
+      journalEntries: { ...state.journalEntries, [id]: { ...entry, id, updatedAtISO: nowISO } },
+      streaks: { ...state.streaks, journaling: recordStreakActivity(state.streaks.journaling, nowISO) },
+    }))
+  },
+
+  updateJournalEntry: (id, updates) =>
+    set((state) => {
+      const existing = state.journalEntries[id]
+      if (!existing) return state
+      return {
+        journalEntries: {
+          ...state.journalEntries,
+          [id]: { ...existing, ...updates, updatedAtISO: new Date().toISOString() },
+        },
+      }
+    }),
+
+  deleteJournalEntry: (id) =>
+    set((state) => {
+      const { [id]: _removed, ...remaining } = state.journalEntries
+      return { journalEntries: remaining }
+    }),
+
+  getJournalEntries: () =>
+    Object.values(get().journalEntries).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()),
+
+  saveWorksheetResponse: (response) =>
+    set((state) => {
+      const id = `worksheet_${Date.now()}_${longIdSuffix()}`
+      const nowISO = new Date().toISOString()
+      return {
+        worksheetResponses: {
+          ...state.worksheetResponses,
+          [id]: { ...response, id, createdAtISO: nowISO, updatedAtISO: nowISO },
+        },
+      }
+    }),
+
+  updateWorksheetResponse: (id, responses) =>
+    set((state) => {
+      const existing = state.worksheetResponses[id]
+      if (!existing) return state
+      return {
+        worksheetResponses: {
+          ...state.worksheetResponses,
+          [id]: { ...existing, responses, updatedAtISO: new Date().toISOString() },
+        },
+      }
+    }),
+
+  getWorksheetResponses: (templateId) =>
+    Object.values(get().worksheetResponses)
+      .filter((response) => response.templateId === templateId)
+      .sort((a, b) => new Date(b.createdAtISO).getTime() - new Date(a.createdAtISO).getTime()),
+})
