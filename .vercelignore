@@ -1,0 +1,9 @@
+.env*
+*.local
+docs
+android
+ios
+assets
+icons
+node_modules
+dist
