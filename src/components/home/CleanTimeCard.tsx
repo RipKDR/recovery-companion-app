@@ -2,12 +2,12 @@ import { useEffect, useMemo, useState } from 'react'
 import { Clock, Flame, Heart, Target, Trophy } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
+import { getCleanDays } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { AnimatedNumber } from './AnimatedNumber'
 import { ProgressRing } from './ProgressRing'
 
 const MILESTONE_DAYS = [7, 30, 90, 180, 365]
-const DAY_MS = 1000 * 60 * 60 * 24
 
 interface CleanTimeCardProps {
   cleanDate: string
@@ -23,10 +23,12 @@ export function CleanTimeCard({ cleanDate, nextMilestone, className }: CleanTime
     return () => clearInterval(interval)
   }, [])
 
-  const totalDays = useMemo(() => Math.floor((now.getTime() - new Date(cleanDate).getTime()) / DAY_MS), [cleanDate, now])
-  const milestoneProgress = nextMilestone ? Math.min((totalDays / nextMilestone) * 100, 100) : 0
-  const isMilestone = MILESTONE_DAYS.includes(totalDays)
-  const isWeekBoundary = totalDays > 0 && totalDays % 7 === 0
+  const cleanDays = useMemo(() => getCleanDays(cleanDate, now.getTime()), [cleanDate, now])
+  const isValidCleanDate = cleanDays !== null
+  const totalDays = cleanDays ?? 0
+  const milestoneProgress = nextMilestone && totalDays > 0 ? Math.min((totalDays / nextMilestone) * 100, 100) : 0
+  const isMilestone = isValidCleanDate && MILESTONE_DAYS.includes(totalDays)
+  const isWeekBoundary = isValidCleanDate && totalDays > 0 && totalDays % 7 === 0
 
   const stats = [
     { value: Math.floor(totalDays / 7), label: 'Weeks', icon: Heart, color: 'from-rose-500 to-pink-600' },
@@ -109,11 +111,13 @@ export function CleanTimeCard({ cleanDate, nextMilestone, className }: CleanTime
           </div>
           <div className="text-center max-w-xs px-4">
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-              {isMilestone
-                ? '🎉 Milestone achieved! Your strength inspires others.'
-                : isWeekBoundary
-                  ? '✨ Another week stronger. Keep going!'
-                  : 'Every day clean is a victory worth celebrating.'}
+              {!isValidCleanDate
+                ? 'Check your clean date in Settings.'
+                : isMilestone
+                  ? '🎉 Milestone achieved! Your strength inspires others.'
+                  : isWeekBoundary
+                    ? '✨ Another week stronger. Keep going!'
+                    : 'Every day clean is a victory worth celebrating.'}
             </p>
           </div>
         </div>

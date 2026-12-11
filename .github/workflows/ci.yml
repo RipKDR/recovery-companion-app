@@ -25,4 +25,5 @@ jobs:
       - run: npx tsc -p api/tsconfig.json --noEmit
       - run: pnpm lint
       - run: pnpm check:sponsor
+      - run: pnpm check:clean-time
       - run: pnpm build

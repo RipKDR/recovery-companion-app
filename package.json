@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "check:sponsor": "node --experimental-strip-types scripts/sponsor-link-self-check.ts",
+    "check:clean-time": "node --experimental-strip-types scripts/clean-time-self-check.ts",
     "preview": "vite preview"
   },
   "dependencies": {

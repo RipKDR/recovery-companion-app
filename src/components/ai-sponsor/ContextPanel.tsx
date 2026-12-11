@@ -3,11 +3,10 @@ import { Calendar, ChevronDown, FileText, Heart, Info, List } from 'lucide-react
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { getCleanDays } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import type { CopilotSettings } from '@/store/types'
 import type { ContextWindow } from './context'
-
-const DAY_MS = 86_400_000
 
 interface ContextPanelProps {
   settings: CopilotSettings
@@ -27,7 +26,8 @@ function ContextRow({ icon: Icon, children }: { icon: typeof Info; children: Rea
 /** Header "Context" toggle showing which data Recovery Copilot is using. */
 export function ContextPanel({ settings, context, cleanDate }: ContextPanelProps) {
   const [isOpen, setIsOpen] = useState(false)
-  const daysClean = cleanDate ? Math.max(0, Math.floor((Date.now() - new Date(cleanDate).getTime()) / DAY_MS)) : null
+  const [nowMs] = useState(() => Date.now())
+  const daysClean = getCleanDays(cleanDate, nowMs)
 
   const sources: string[] = []
   if (settings.includeStepWork) sources.push('Step Work')

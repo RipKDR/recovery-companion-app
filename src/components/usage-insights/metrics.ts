@@ -1,3 +1,4 @@
+import { getCleanDays } from '@/lib/time'
 import type { AnalyticsEvent, AnalyticsSettings, DailyCard, JournalEntry, Meeting, Profile, Streaks } from '@/store/types'
 
 /** Event types the metrics count, with their display labels (order matters for ties in the breakdown). */
@@ -53,11 +54,7 @@ export function calculateMetrics(input: MetricsInput): UsageMetrics {
   const { journaling, dailyCards, meetings, stepWork } = input.streaks
   const activeStreaks = [journaling, dailyCards, meetings, stepWork].filter((streak) => streak.current > 0).length
 
-  let sobrietyDays = 0
-  if (input.profile?.cleanDate) {
-    const elapsedMs = Math.abs(Date.now() - new Date(input.profile.cleanDate).getTime())
-    sobrietyDays = Math.floor(elapsedMs / (1000 * 60 * 60 * 24))
-  }
+  const sobrietyDays = getCleanDays(input.profile?.cleanDate) ?? 0
 
   const activityDates = [
     ...Object.values(input.journalEntries).map((entry) => entry.date),

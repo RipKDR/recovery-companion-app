@@ -53,7 +53,7 @@ import type {
   WorksheetResponse,
 } from './types'
 
-export const STORE_VERSION = 11
+export const STORE_VERSION = 12
 export const STORE_NAME = 'recovery-companion-storage'
 
 /** Everything persisted. `version` is a real state field read by the migration runner. */

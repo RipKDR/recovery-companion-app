@@ -1,5 +1,6 @@
 import type { RecoveryData } from '@/store/state'
 import type { CelebratedMilestone, StreakType } from '@/store/types'
+import { getCleanDays } from './time.ts'
 
 const SOBRIETY_MILESTONE_DAYS = [1, 7, 30, 60, 90, 180, 365]
 const STREAK_MILESTONE_DAYS = [3, 7, 14, 30, 90]
@@ -26,9 +27,8 @@ export interface Achievement {
 
 type MilestoneStreakType = Exclude<StreakType, 'recoveryRhythm'>
 
-export function daysSince(dateISO: string): number {
-  const elapsed = Math.abs(new Date().getTime() - new Date(dateISO).getTime())
-  return Math.floor(elapsed / (1000 * 60 * 60 * 24))
+export function daysSince(dateISO: string, nowMs: number = Date.now()): number {
+  return getCleanDays(dateISO, nowMs) ?? 0
 }
 
 function sobrietyTitle(days: number): string {
@@ -128,8 +128,10 @@ function streakMessage(type: MilestoneStreakType, days: number): string {
 export function checkSobrietyMilestone(
   cleanDateISO: string,
   celebrated: Record<string, CelebratedMilestone>,
+  nowMs: number = Date.now(),
 ): Milestone | null {
-  const days = daysSince(cleanDateISO)
+  const days = getCleanDays(cleanDateISO, nowMs)
+  if (days === null) return null
   for (let index = SOBRIETY_MILESTONE_DAYS.length - 1; index >= 0; index--) {
     const milestoneDays = SOBRIETY_MILESTONE_DAYS[index]
     const id = `sobriety-${milestoneDays}d`

@@ -1,4 +1,5 @@
 import { recordStreakActivity } from '@/lib/streaks'
+import { sanitizeCleanDateISO } from '@/lib/time'
 import { longIdSuffix } from '../state'
 import { stepAnswerKey } from '../step-answer-key'
 import type { Slice } from '../slice-types'
@@ -31,11 +32,14 @@ export const createDailyPracticeSlice: Slice<
   | 'updateWorksheetResponse'
   | 'getWorksheetResponses'
 > = (set, get) => ({
-  setProfile: (profile) => set({ profile }),
+  setProfile: (profile) => set({ profile: { ...profile, cleanDate: sanitizeCleanDateISO(profile.cleanDate) } }),
 
   updateProfile: (updates) =>
     set((state) => {
-      if (state.profile) return { profile: { ...state.profile, ...updates } }
+      if (state.profile) {
+        const merged = { ...state.profile, ...updates }
+        return { profile: { ...merged, cleanDate: sanitizeCleanDateISO(merged.cleanDate) } }
+      }
       const profile: Profile = {
         id: `user_${Date.now()}`,
         name: 'User',
@@ -44,7 +48,7 @@ export const createDailyPracticeSlice: Slice<
         hasPasscode: false,
         ...updates,
       }
-      return { profile }
+      return { profile: { ...profile, cleanDate: sanitizeCleanDateISO(profile.cleanDate) } }
     }),
 
   completeOnboarding: () => set({ onboardingComplete: true }),

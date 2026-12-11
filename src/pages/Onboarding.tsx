@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Progress } from '@/components/ui/progress'
 import { Textarea } from '@/components/ui/textarea'
-import { detectTimezone, getTodayDateKey } from '@/lib/time'
+import { buildCleanDateISO, detectTimezone, getTodayDateKey } from '@/lib/time'
 import { useRecoveryStore } from '@/store'
 import type { Profile } from '@/store/types'
 
@@ -43,6 +43,7 @@ export default function Onboarding() {
   const [cleanDate, setCleanDate] = useState('')
   const [cleanTime, setCleanTime] = useState('00:00')
   const [timezone] = useState(detectTimezone)
+  const [todayKey] = useState(() => getTodayDateKey(timezone))
   const [gratitude, setGratitude] = useState('')
   const [isSafetyPlanOpen, setIsSafetyPlanOpen] = useState(false)
   const setProfile = useRecoveryStore((state) => state.setProfile)
@@ -50,12 +51,15 @@ export default function Onboarding() {
   const updateDailyCard = useRecoveryStore((state) => state.updateDailyCard)
 
   const progress = useMemo(() => ((step - 1) / (TOTAL_STEPS - 1)) * 100, [step])
+  const validCleanDateISO = buildCleanDateISO(cleanDate, cleanTime, timezone)
 
   const finish = () => {
+    const builtCleanDate = buildCleanDateISO(cleanDate, cleanTime, timezone)
+    if (!builtCleanDate) return
     const profile: Profile = {
       id: `user_${Date.now()}`,
-      name,
-      cleanDate: `${cleanDate}T${cleanTime}:00.000Z`,
+      name: name.trim(),
+      cleanDate: builtCleanDate,
       timezone,
       hasPasscode: false,
     }
@@ -103,7 +107,8 @@ export default function Onboarding() {
                   type="date"
                   value={cleanDate}
                   onChange={(event) => setCleanDate(event.target.value)}
-                  max={new Date().toISOString().split('T')[0]}
+                  min="1900-01-01"
+                  max={todayKey}
                   data-testid="input-clean-date"
                 />
                 <Input
@@ -114,12 +119,15 @@ export default function Onboarding() {
                   data-testid="input-clean-time"
                 />
               </div>
+              {cleanDate && !validCleanDateISO && (
+                <p className="text-xs text-destructive">Enter a valid date on or before today.</p>
+              )}
             </div>
           </div>
           <Button
             className="w-full h-11 mt-6"
             onClick={() => setStep(2)}
-            disabled={!name.trim() || !cleanDate}
+            disabled={!name.trim() || !validCleanDateISO}
             data-testid="button-continue-step-1"
           >
             Continue

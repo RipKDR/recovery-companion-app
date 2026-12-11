@@ -1,6 +1,7 @@
 import { deleteSponsorSnapshot } from '@/lib/sponsor-link/client'
 import { readSponsorLink } from '@/lib/sponsor-link/format'
 import { createStreak, isStreakBroken, recordStreakActivity, resetStreak } from '@/lib/streaks'
+import { sanitizeCleanDateISO } from '@/lib/time'
 import { initialRecoveryData, longIdSuffix } from '../state'
 import { rekeyStepAnswers } from '../step-answer-key'
 import type { Slice } from '../slice-types'
@@ -158,7 +159,9 @@ export const createAccountSlice: Slice<
   importData: (data) =>
     set((state) => ({
       ...state,
-      profile: data.profile || state.profile,
+      profile: data.profile
+        ? { ...data.profile, cleanDate: sanitizeCleanDateISO(data.profile.cleanDate) }
+        : state.profile,
       stepAnswers: data.stepAnswers
         ? mergeByUpdatedAt(rekeyStepAnswers(state.stepAnswers), rekeyStepAnswers(data.stepAnswers))
         : state.stepAnswers,

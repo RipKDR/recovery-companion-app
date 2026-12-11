@@ -12,6 +12,13 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import {
+  buildCleanDateISO,
+  cleanDateInputValue,
+  cleanTimeInputValue,
+  detectTimezone,
+  getTodayDateKey,
+} from '@/lib/time'
 
 interface EditProfileDialogProps {
   open: boolean
@@ -23,18 +30,31 @@ export function EditProfileDialog({ open, onOpenChange }: EditProfileDialogProps
   const profile = useRecoveryStore((s) => s.profile)
   const updateProfile = useRecoveryStore((s) => s.updateProfile)
   const { toast } = useToast()
+  const timezone = profile?.timezone || detectTimezone()
+  const [todayKey] = useState(() => getTodayDateKey(timezone))
   // The parent remounts this dialog (via key) each time it opens, so the fields start from the current profile.
   const [name, setName] = useState(profile?.name ?? '')
-  const [cleanDate, setCleanDate] = useState(profile?.cleanDate?.slice(0, 10) ?? '')
+  const [cleanDate, setCleanDate] = useState(() => cleanDateInputValue(profile?.cleanDate, timezone))
 
   const save = () => {
     if (!name.trim() || !cleanDate) {
       toast({ title: 'Missing fields', description: 'Please enter your name and clean date', variant: 'destructive' })
       return
     }
-    // Onboarding stores "YYYY-MM-DDTHH:mm:00.000Z"; keep the existing time part and change only the date.
-    const existingTime = profile?.cleanDate?.includes('T') ? profile.cleanDate.slice(profile.cleanDate.indexOf('T')) : 'T00:00:00.000Z'
-    updateProfile({ name: name.trim(), cleanDate: `${cleanDate}${existingTime}` })
+    const nextCleanDate = buildCleanDateISO(
+      cleanDate,
+      cleanTimeInputValue(profile?.cleanDate, timezone),
+      timezone,
+    )
+    if (!nextCleanDate) {
+      toast({
+        title: 'Invalid clean date',
+        description: 'Please enter a valid date on or before today.',
+        variant: 'destructive',
+      })
+      return
+    }
+    updateProfile({ name: name.trim(), cleanDate: nextCleanDate })
     toast({ title: 'Profile updated', description: 'Your profile has been saved.' })
     onOpenChange(false)
   }
@@ -63,7 +83,8 @@ export function EditProfileDialog({ open, onOpenChange }: EditProfileDialogProps
               id="profile-clean-date"
               type="date"
               value={cleanDate}
-              max={new Date().toISOString().split('T')[0]}
+              min="1900-01-01"
+              max={todayKey}
               onChange={(event) => setCleanDate(event.target.value)}
               data-testid="input-profile-clean-date"
             />

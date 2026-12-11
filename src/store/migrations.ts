@@ -1,5 +1,6 @@
 import { createDefaultRecoveryPoints } from '@/lib/points'
 import { createStreak } from '@/lib/streaks'
+import { parseCleanDate, sanitizeCleanDateISO } from '@/lib/time'
 import {
   STORE_VERSION,
   createDefaultAnalyticsSettings,
@@ -128,6 +129,17 @@ const migrations: Record<number, Migration> = {
       }
     } catch {
       // Storage blocked. Leftover keys are harmless.
+    }
+    return state
+  },
+  12: (state) => {
+    if (state.profile && !parseCleanDate(state.profile.cleanDate)) {
+      state.profile = { ...state.profile, cleanDate: sanitizeCleanDateISO(state.profile.cleanDate) }
+      if (state.celebratedMilestones) {
+        state.celebratedMilestones = Object.fromEntries(
+          Object.entries(state.celebratedMilestones).filter(([id]) => !id.startsWith('sobriety-')),
+        )
+      }
     }
     return state
   },
