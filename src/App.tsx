@@ -10,6 +10,7 @@ import { UpdatePrompt } from '@/components/layout/UpdatePrompt'
 import { Toaster } from '@/components/ui/toaster'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { activateWaitingServiceWorker, registerServiceWorker } from '@/lib/service-worker'
+import { startSponsorLinkPublisher } from '@/lib/sponsor-link/publisher'
 import { useRecoveryStore } from '@/store'
 
 const Home = lazy(() => import('@/pages/Home'))
@@ -29,6 +30,7 @@ const UsageInsights = lazy(() => import('@/pages/UsageInsights'))
 const Landing = lazy(() => import('@/pages/Landing'))
 const AISponsor = lazy(() => import('@/pages/AISponsor'))
 const SponsorConnection = lazy(() => import('@/pages/SponsorConnection'))
+const SponsorView = lazy(() => import('@/pages/SponsorView'))
 
 /**
  * While the persisted store loads from IndexedDB every route shows Landing (the original showed it during a
@@ -93,7 +95,15 @@ function AppRouter() {
   )
 }
 
-export default function App() {
+function SponsorGate() {
+  return (
+    <Suspense fallback={<PageLoading />}>
+      <SponsorView />
+    </Suspense>
+  )
+}
+
+function MemberShell() {
   const [isUpdateAvailable, setIsUpdateAvailable] = useState(false)
   const { open: isPaletteOpen, setOpen: setPaletteOpen } = useCommandPalette()
 
@@ -101,18 +111,31 @@ export default function App() {
     registerServiceWorker(() => setIsUpdateAvailable(true))
   }, [])
 
+  useEffect(() => startSponsorLinkPublisher(), [])
+
   const applyUpdate = () => {
     activateWaitingServiceWorker()
     window.location.reload()
   }
 
   return (
+    <>
+      <AppRouter />
+      <CommandPalette open={isPaletteOpen} onOpenChange={setPaletteOpen} />
+      {isUpdateAvailable && <UpdatePrompt onUpdate={applyUpdate} onDismiss={() => setIsUpdateAvailable(false)} />}
+    </>
+  )
+}
+
+export default function App() {
+  return (
     <TooltipProvider>
       <ErrorBoundary>
         <Toaster />
-        <AppRouter />
-        <CommandPalette open={isPaletteOpen} onOpenChange={setPaletteOpen} />
-        {isUpdateAvailable && <UpdatePrompt onUpdate={applyUpdate} onDismiss={() => setIsUpdateAvailable(false)} />}
+        <Switch>
+          <Route path="/sponsor" component={SponsorGate} />
+          <Route component={MemberShell} />
+        </Switch>
       </ErrorBoundary>
     </TooltipProvider>
   )

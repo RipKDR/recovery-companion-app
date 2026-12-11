@@ -17,8 +17,8 @@ const MORE_ITEMS: MoreItem[] = [
   { title: 'Resources', description: 'Helpful recovery resources', icon: Library, path: '/resources', testId: 'more-resources' },
   { title: 'Contacts', description: 'Sponsor and fellowship contacts', icon: Phone, path: '/contacts', testId: 'more-contacts' },
   {
-    title: 'Sponsor Connection',
-    description: 'Connect and share with your sponsor',
+    title: 'Sponsor link',
+    description: 'Share step answers with your sponsor',
     icon: UserCheck,
     path: '/sponsor-connection',
     testId: 'more-sponsor-connection',

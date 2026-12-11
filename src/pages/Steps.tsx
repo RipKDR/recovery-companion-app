@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
 import { Textarea } from '@/components/ui/textarea'
-import ShareBadge from '@/components/share-badge'
 import { StepSelector } from '@/components/steps/StepSelector'
 import { StepDetailSkeleton } from '@/components/steps/StepDetailSkeleton'
 import { isStepData, STEP_SHORT_TITLES, type StepData, type StepSummary } from '@/components/steps/types'
@@ -25,6 +24,7 @@ export default function Steps() {
   const saveStepAnswer = useRecoveryStore((s) => s.saveStepAnswer)
   const getStepAnswers = useRecoveryStore((s) => s.getStepAnswers)
   const stepAnswers = useRecoveryStore((s) => s.stepAnswers)
+  const hasSponsorLink = useRecoveryStore((s) => Boolean(s.sponsorLink))
 
   useEffect(() => {
     loadAllSteps().then((steps) => {
@@ -113,6 +113,7 @@ export default function Steps() {
               <p className="text-sm text-muted-foreground mt-1.5">
                 Work through the 12 steps at your own pace with your sponsor.
               </p>
+              {hasSponsorLink && <p className="text-xs text-muted-foreground mt-1">Shared with your sponsor</p>}
             </div>
           </div>
         </header>
@@ -228,7 +229,6 @@ export default function Steps() {
                       {question.prompt}
                     </CardTitle>
                   </div>
-                  {savedAnswer?.answer && <ShareBadge itemType="step-entry" itemId={question.id} size="sm" />}
                 </div>
                 {question.help && (
                   <p className="text-sm text-muted-foreground mt-2" id={`question-help-${question.id}`}>

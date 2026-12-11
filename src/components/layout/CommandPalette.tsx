@@ -33,9 +33,9 @@ const NAVIGATION_COMMANDS = [
   { path: '/contacts', label: 'Contacts', icon: Users, keywords: ['contacts', 'sponsor'] },
   {
     path: '/sponsor-connection',
-    label: 'Sponsor Connection',
+    label: 'Sponsor link',
     icon: Users,
-    keywords: ['sponsor', 'connection', 'share', 'sponsee'],
+    keywords: ['sponsor', 'link', 'share', 'qr'],
   },
   { path: '/achievements', label: 'Achievements', icon: Trophy, keywords: ['achievements', 'badges'] },
   { path: '/settings', label: 'Settings', icon: Settings, keywords: ['settings', 'preferences'] },
