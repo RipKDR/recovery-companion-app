@@ -8,6 +8,7 @@ import {
   createDefaultStreaks,
   type RecoveryData,
 } from './state'
+import { rekeyStepAnswers } from './step-answer-key'
 import type { AnalyticsSettings, DailyCard, NotificationSettings, PointsBalance, RecoveryPoints, Settings, Streaks } from './types'
 
 type LegacySettings = Partial<Omit<Settings, 'notifications' | 'analytics'>> & {
@@ -26,6 +27,11 @@ export type PersistedRecoveryState = Omit<
   streaks?: Partial<Streaks>
   dailyCards?: Record<string, LegacyDailyCard>
   recoveryPoints?: Partial<Omit<RecoveryPoints, 'balance'>> & { balance?: Partial<PointsBalance> }
+  /** Fake sponsor connection, removed in version 11. */
+  sponsorRelationships?: unknown
+  sharedItems?: unknown
+  sponsorMessages?: unknown
+  sponsorSummaries?: unknown
 }
 
 type Migration = (state: PersistedRecoveryState) => PersistedRecoveryState
@@ -107,6 +113,21 @@ const migrations: Record<number, Migration> = {
     }
     if (state.settings?.notifications && !state.settings.notifications.middayPulseCheck) {
       state.settings.notifications.middayPulseCheck = { enabled: false, time: '14:00' }
+    }
+    return state
+  },
+  11: (state) => {
+    state.stepAnswers = rekeyStepAnswers(state.stepAnswers)
+    delete state.sponsorRelationships
+    delete state.sharedItems
+    delete state.sponsorMessages
+    delete state.sponsorSummaries
+    try {
+      for (const key of Object.keys(localStorage)) {
+        if (key.startsWith('sponsor_secret_') || key.startsWith('sponsor_salt_')) localStorage.removeItem(key)
+      }
+    } catch {
+      // Storage blocked. Leftover keys are harmless.
     }
     return state
   },

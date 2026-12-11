@@ -1,5 +1,8 @@
+import { deleteSponsorSnapshot } from '@/lib/sponsor-link/client'
+import { readSponsorLink } from '@/lib/sponsor-link/format'
 import { createStreak, isStreakBroken, recordStreakActivity, resetStreak } from '@/lib/streaks'
 import { initialRecoveryData, longIdSuffix } from '../state'
+import { rekeyStepAnswers } from '../step-answer-key'
 import type { Slice } from '../slice-types'
 import type { RecoveryPoints, StreakType, Streaks } from '../types'
 
@@ -156,7 +159,10 @@ export const createAccountSlice: Slice<
     set((state) => ({
       ...state,
       profile: data.profile || state.profile,
-      stepAnswers: data.stepAnswers ? mergeByUpdatedAt(state.stepAnswers, data.stepAnswers) : state.stepAnswers,
+      stepAnswers: data.stepAnswers
+        ? mergeByUpdatedAt(rekeyStepAnswers(state.stepAnswers), rekeyStepAnswers(data.stepAnswers))
+        : state.stepAnswers,
+      sponsorLink: state.sponsorLink ?? readSponsorLink(data.sponsorLink),
       dailyCards: data.dailyCards ? mergeByUpdatedAt(state.dailyCards, data.dailyCards) : state.dailyCards,
       journalEntries: data.journalEntries
         ? mergeByUpdatedAt(state.journalEntries, data.journalEntries)
@@ -172,19 +178,14 @@ export const createAccountSlice: Slice<
       recoveryPoints: data.recoveryPoints
         ? mergeRecoveryPoints(state.recoveryPoints, data.recoveryPoints)
         : state.recoveryPoints,
-      sponsorRelationships: data.sponsorRelationships
-        ? mergeByUpdatedAt(state.sponsorRelationships || {}, data.sponsorRelationships)
-        : state.sponsorRelationships,
-      sharedItems: data.sharedItems ? mergeByUpdatedAt(state.sharedItems || {}, data.sharedItems) : state.sharedItems,
-      sponsorMessages: data.sponsorMessages
-        ? mergeByUpdatedAt(state.sponsorMessages || {}, data.sponsorMessages)
-        : state.sponsorMessages,
-      sponsorSummaries: data.sponsorSummaries
-        ? mergeByUpdatedAt(state.sponsorSummaries || {}, data.sponsorSummaries)
-        : state.sponsorSummaries,
     })),
 
-  clearAllData: () => set(initialRecoveryData),
+  clearAllData: () => {
+    const link = get().sponsorLink
+    set(initialRecoveryData)
+    // ponytail: best-effort. Local wipe still happens when the network delete fails.
+    if (link) void deleteSponsorSnapshot(link).catch(() => {})
+  },
 
   updateStreakForJournal: () => set(streakUpdater('journaling')),
   updateStreakForDailyCard: () => set(streakUpdater('dailyCards')),

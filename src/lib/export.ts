@@ -36,7 +36,7 @@ function base64ToBytes(base64: string): Uint8Array<ArrayBuffer> {
   return bytes
 }
 
-function downloadBlob(blob: Blob, filename: string) {
+export function downloadBlob(blob: Blob, filename: string) {
   if (Capacitor.isNativePlatform()) {
     // WebViews ignore <a download>; write to the cache dir and open the native share sheet instead.
     void shareFileNatively(blob, filename).catch((error) => console.error('Export failed:', error))

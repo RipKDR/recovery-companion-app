@@ -29,6 +29,22 @@ export interface StepAnswer {
   updatedAtISO: ISODateString
 }
 
+export type SponsorLinkError = 'offline' | 'server' | 'rejected' | 'too-large'
+
+/** Write token stays on this phone. The QR carries id and key only. */
+export interface SponsorLink {
+  id: string
+  key: string
+  writeToken: string
+  createdAtISO: ISODateString
+  publishedAtISO?: ISODateString
+  publishedFingerprint?: string
+  tooLargeFingerprint?: string
+  lastError?: SponsorLinkError
+  publishDay?: string
+  publishCount?: number
+}
+
 export interface MiddayPulseCheck {
   mood: number
   craving: number
@@ -300,60 +316,6 @@ export interface SceneUsage {
   actionsCompleted: string[]
   outcome?: string
   notes?: string
-}
-
-export type RelationshipRole = 'sponsor' | 'sponsee'
-export type RelationshipStatus = 'pending' | 'active' | 'revoked'
-
-export interface SponsorRelationship {
-  id: string
-  sponsorId: string
-  sponsorCode: string
-  sponseeId?: string
-  role: RelationshipRole
-  status: RelationshipStatus
-  createdAtISO: ISODateString
-  acceptedAtISO?: ISODateString
-  revokedAtISO?: ISODateString
-  sponsorName?: string
-  sponsorPhone?: string
-  sponseeName?: string
-  updatedAtISO?: ISODateString
-}
-
-export interface SharedItem {
-  id: string
-  itemType: string
-  itemId: string
-  relationshipId: string
-  sharedAtISO: ISODateString
-  version?: number
-  revokedAtISO?: ISODateString
-  lastViewedAtISO?: ISODateString
-  updatedAtISO?: ISODateString
-}
-
-export interface SponsorMessage {
-  id: string
-  threadId: string
-  relationshipId: string
-  senderId: string
-  recipientId: string
-  contentCiphertext: string
-  nonce: string
-  createdAtISO: ISODateString
-  readAtISO?: ISODateString
-  updatedAtISO?: ISODateString
-}
-
-export interface SponsorSummary {
-  id: string
-  relationshipId: string
-  periodStartISO: ISODateString
-  periodEndISO: ISODateString
-  summary: string
-  sharedAtISO: ISODateString
-  updatedAtISO?: ISODateString
 }
 
 export type RiskSignalType =

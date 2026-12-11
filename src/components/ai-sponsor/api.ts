@@ -1,8 +1,6 @@
-import { Capacitor } from '@capacitor/core'
 import { regionFromTimezone } from '@/components/safety-plan/crisis-resources'
-// Relative /api URLs do not resolve inside the native (Capacitor) shell, so native builds use the deployed API.
-const API_BASE =
-  import.meta.env.VITE_API_BASE ?? (Capacitor.isNativePlatform() ? 'https://recovery-companion-app-omega.vercel.app' : '')
+import { API_BASE } from '@/lib/api-base'
+
 const CHAT_URL = API_BASE + '/api/ai-sponsor/chat'
 
 export type PromptType = 'chat' | 'digest' | 'pattern-detection' | 'meeting-prep'

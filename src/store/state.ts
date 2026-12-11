@@ -39,10 +39,7 @@ import type {
   SafetyPlanUsage,
   SceneUsage,
   Settings,
-  SharedItem,
-  SponsorMessage,
-  SponsorRelationship,
-  SponsorSummary,
+  SponsorLink,
   StepAnswer,
   Streak,
   StreakType,
@@ -56,7 +53,7 @@ import type {
   WorksheetResponse,
 } from './types'
 
-export const STORE_VERSION = 10
+export const STORE_VERSION = 11
 export const STORE_NAME = 'recovery-companion-storage'
 
 /** Everything persisted. `version` is a real state field read by the migration runner. */
@@ -82,10 +79,8 @@ export interface RecoveryData {
   aiSponsorChat: AISponsorChat
   recoveryScenes: Record<string, RecoveryScene>
   sceneUsages: Record<string, SceneUsage>
-  sponsorRelationships: Record<string, SponsorRelationship>
-  sharedItems: Record<string, SharedItem>
-  sponsorMessages: Record<string, SponsorMessage>
-  sponsorSummaries: Record<string, SponsorSummary>
+  /** Absent until the member creates a sponsor link. Explicit undefined so clear-all drops it. */
+  sponsorLink?: SponsorLink
   riskSignals: Record<string, RiskSignal>
   jitaiRules: Record<string, JITAIRule>
   interventionFeedback: Record<string, InterventionFeedback>
@@ -108,6 +103,7 @@ export interface RecoveryActions {
   // Step work
   saveStepAnswer: (answer: StepAnswer) => void
   getStepAnswers: (stepNumber: number) => StepAnswer[]
+  setSponsorLink: (link: SponsorLink | undefined) => void
   // Daily cards
   getDailyCard: (date: string) => DailyCard | undefined
   updateDailyCard: (date: string, updates: Partial<DailyCard>) => void
@@ -194,24 +190,6 @@ export interface RecoveryActions {
   recordSceneOutcome: (usageId: string, outcome: string, notes?: string) => void
   getScenesForTime: (time: Date) => RecoveryScene[]
   getScenesForContext: (mood?: number, craving?: number, contextTags?: string[]) => RecoveryScene[]
-  // Sponsor connection
-  generateSponsorCode: () => string
-  connectToSponsor: (code: string, sponseeName?: string) => Promise<void>
-  acceptConnection: (relationshipId: string) => void
-  revokeConnection: (relationshipId: string) => void
-  getActiveRelationships: () => SponsorRelationship[]
-  getRelationshipByCode: (code: string) => SponsorRelationship | undefined
-  shareItem: (itemType: string, itemId: string, relationshipId: string, version?: number) => void
-  revokeSharing: (sharedItemId: string) => void
-  getSharedItems: (relationshipId: string) => SharedItem[]
-  isItemShared: (itemType: string, itemId: string, relationshipId: string) => boolean
-  getSharedItemsForItem: (itemType: string, itemId: string) => SharedItem[]
-  markSharedItemViewed: (sharedItemId: string) => void
-  sendSponsorMessage: (relationshipId: string, contentCiphertext: string, nonce?: string) => Promise<void>
-  getMessages: (relationshipId: string) => SponsorMessage[]
-  markMessageRead: (messageId: string) => void
-  generateWeeklySummary: (relationshipId: string) => Promise<SponsorSummary>
-  sendSummaryToSponsor: (summaryId: string, relationshipId?: string) => void
   // Risk signals and JITAI
   detectRiskSignals: () => RiskSignal[]
   dismissRiskSignal: (signalId: string) => void
@@ -343,10 +321,7 @@ export const initialRecoveryData: RecoveryData = {
   aiSponsorChat: { messages: {}, isTyping: false, settings: createDefaultCopilotSettings() },
   recoveryScenes: {},
   sceneUsages: {},
-  sponsorRelationships: {},
-  sharedItems: {},
-  sponsorMessages: {},
-  sponsorSummaries: {},
+  sponsorLink: undefined,
   riskSignals: {},
   jitaiRules: {},
   interventionFeedback: {},

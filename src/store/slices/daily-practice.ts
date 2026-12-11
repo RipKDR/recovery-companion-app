@@ -1,5 +1,6 @@
 import { recordStreakActivity } from '@/lib/streaks'
 import { longIdSuffix } from '../state'
+import { stepAnswerKey } from '../step-answer-key'
 import type { Slice } from '../slice-types'
 import type { DailyCard, Profile } from '../types'
 
@@ -51,7 +52,7 @@ export const createDailyPracticeSlice: Slice<
   saveStepAnswer: (answer) => {
     const nowISO = new Date().toISOString()
     set((state) => ({
-      stepAnswers: { ...state.stepAnswers, [answer.questionId]: answer },
+      stepAnswers: { ...state.stepAnswers, [stepAnswerKey(answer.stepNumber, answer.questionId)]: answer },
       streaks: { ...state.streaks, stepWork: recordStreakActivity(state.streaks.stepWork, nowISO) },
     }))
   },
