@@ -1,6 +1,19 @@
 node_modules
 dist
+
+# Local environment & OS files
+.env
+.env.*
+!.env.example
 *.local
 .DS_Store
+Thumbs.db
 
+# Tooling & local IDE artifacts
 .vercel
+.vscode/*
+!.vscode/extensions.json
+.codacy/
+.specs/
+.github/instructions/codacy.instructions.md
+.github/modernize/
