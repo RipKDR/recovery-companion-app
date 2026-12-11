@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Calendar, LoaderCircle, RotateCcw, Save, Share2, X } from 'lucide-react'
+import { Calendar, LoaderCircle, RotateCcw, Save, X } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -37,19 +37,6 @@ export function WeeklyDigestCard({ digest, onRegenerate, onDismiss }: WeeklyDige
   const [isRegenerating, setIsRegenerating] = useState(false)
   const { toast } = useToast()
   const clearWeeklyDigest = useRecoveryStore((s) => s.clearWeeklyDigest)
-  const getActiveRelationships = useRecoveryStore((s) => s.getActiveRelationships)
-
-  const handleShare = () => {
-    if (getActiveRelationships().length === 0) {
-      toast({
-        title: 'No sponsor connected',
-        description: 'Connect with a sponsor first to share your digest.',
-        variant: 'default',
-      })
-      return
-    }
-    toast({ title: 'Digest shared', description: 'Your weekly digest has been shared with your sponsor.' })
-  }
 
   const handleSave = () => {
     toast({ title: 'Digest saved', description: 'Your weekly digest has been saved.' })
@@ -118,10 +105,6 @@ export function WeeklyDigestCard({ digest, onRegenerate, onDismiss }: WeeklyDige
         )}
         <Separator />
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" onClick={handleShare} disabled={digest.readyToShare === false}>
-            <Share2 className="h-4 w-4 mr-2" />
-            Share with Sponsor
-          </Button>
           <Button variant="outline" size="sm" onClick={handleSave}>
             <Save className="h-4 w-4 mr-2" />
             Save for Later

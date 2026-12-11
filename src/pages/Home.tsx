@@ -18,7 +18,6 @@ import { TodayShortcuts } from '@/components/home/TodayShortcuts'
 import { getTodaysChallenge, type Challenge } from '@/components/home/challenges'
 import { getMeetingsStartingSoon, getNextReminder } from '@/components/home/meetings'
 import { SceneQuickAccess } from '@/components/scenes/SceneQuickAccess'
-import { ShareBadge } from '@/components/share-badge'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -351,7 +350,6 @@ export default function Home() {
             title="Recovery Rhythm"
             defaultOpen
             icon={<Sparkles className="h-4 w-4" />}
-            action={dailyCard && <ShareBadge itemType="daily-entry" itemId={today} size="sm" />}
           >
             <div className="space-y-4">
               <p className="text-sm text-muted-foreground">Three quick check-ins to build your daily recovery habit</p>

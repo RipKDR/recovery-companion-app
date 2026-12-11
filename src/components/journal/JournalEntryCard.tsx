@@ -2,7 +2,6 @@ import { Calendar, TriangleAlert } from 'lucide-react'
 import type { JournalEntry } from '@/store/types'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
-import { ShareBadge } from '@/components/share-badge'
 import { AudioPlayer } from './AudioPlayer'
 import { EntryContextMenu } from './EntryContextMenu'
 import { SwipeableCard } from './SwipeableCard'
@@ -44,7 +43,6 @@ export function JournalEntryCard({ entry, onClick, onDelete, onEdit, onShare }: 
             <time dateTime={entry.date}>{displayDate}</time>
           </div>
           <div className="flex items-center gap-2">
-            <ShareBadge itemType="journal-entry" itemId={entry.id} size="sm" />
             {entry.mood ? (
               <span aria-label={`Mood: ${moodLabel(entry.mood)}`}>
                 <MoodIcon mood={entry.mood} />
