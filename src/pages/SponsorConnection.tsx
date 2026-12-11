@@ -24,6 +24,7 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { SendSponsorLink } from '@/components/sponsor-link/SendSponsorLink'
 import { Card, CardContent } from '@/components/ui/card'
 import type { SponsorLink, SponsorLinkError } from '@/store/types'
 
@@ -85,6 +86,7 @@ export default function SponsorConnection() {
   }
 
   const upToDate = sponsorLink?.publishedFingerprint === answersFingerprint(Object.values(stepAnswers))
+  const linkUrl = sponsorLink ? buildLinkUrl(WEB_ORIGIN, sponsorLink.id, sponsorLink.key) : undefined
 
   return (
     <div className="max-w-xl mx-auto px-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-6">
@@ -94,8 +96,8 @@ export default function SponsorConnection() {
           <h1 className="text-3xl font-bold tracking-tight">Sponsor link</h1>
         </div>
         <p className="text-sm text-muted-foreground">
-          Let your sponsor read your step work. He scans a code with his phone camera. Your answers are locked on this
-          phone before they are sent. Only someone with the code can read them. He sees your answers to all step
+          Let your sponsor read your step work. Show him a code in person, or send him the link. Your answers are locked
+          on this phone before they are sent. Only someone with the link can read them. He sees your answers to all step
           questions, nothing else.
         </p>
       </header>
@@ -116,16 +118,11 @@ export default function SponsorConnection() {
             <p role="status" className={sponsorLink.lastError ? 'text-sm text-destructive' : 'text-sm'}>
               {statusText(sponsorLink, upToDate)}
             </p>
-            {showQr && (
+            {showQr && linkUrl && (
               <div className="space-y-2">
                 <div className="flex justify-center">
                   <div className="bg-white p-3" role="img" aria-label="Sponsor link QR code">
-                    <QRCodeSVG
-                      value={buildLinkUrl(WEB_ORIGIN, sponsorLink.id, sponsorLink.key)}
-                      level="M"
-                      size={260}
-                      marginSize={4}
-                    />
+                    <QRCodeSVG value={linkUrl} level="M" size={260} marginSize={4} />
                   </div>
                 </div>
                 <p className="text-sm">
@@ -137,6 +134,7 @@ export default function SponsorConnection() {
             <Button className="min-h-[44px] w-full" variant="outline" onClick={() => setShowQr((shown) => !shown)}>
               {showQr ? 'Hide QR code' : 'Show QR code'}
             </Button>
+            {linkUrl && <SendSponsorLink url={linkUrl} />}
             {sponsorLink.lastError !== 'too-large' && (
               <Button className="min-h-[44px] w-full" disabled={busy} onClick={() => void sendNow()}>
                 {busy ? 'Working…' : 'Send now'}

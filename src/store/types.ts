@@ -31,7 +31,7 @@ export interface StepAnswer {
 
 export type SponsorLinkError = 'offline' | 'server' | 'rejected' | 'too-large'
 
-/** Write token stays on this phone. The QR carries id and key only. */
+/** Write token stays on this phone. The link carries id and key only. */
 export interface SponsorLink {
   id: string
   key: string

@@ -335,23 +335,23 @@ export default function SponsorView() {
         )
       case 'no-link':
         return (
-          <Message title="No step work is linked on this phone. Ask your sponsee to show you his code, and scan it with your camera.">
+          <Message title="No step work is linked on this phone. Ask your sponsee to send you his link, or to show you his code so you can scan it with your camera.">
             {notesPanel}
           </Message>
         )
       case 'bad-link':
         return (
-          <Message title="That link is incomplete. Scan the code again with your camera. Don't type the address by hand." />
+          <Message title="That link is incomplete. Ask your sponsee to send it again, or scan his code with your camera. Don't type the address by hand." />
         )
       case 'revoked':
         return (
-          <Message title="This link is no longer active. Your sponsee has stopped sharing or made a new link. Ask him to show you the new code. Your notes are still here.">
+          <Message title="This link is no longer active. Your sponsee has stopped sharing or made a new link. Ask him to send the new link, or show you the new code. Your notes are still here.">
             {notesPanel}
           </Message>
         )
       case 'undecryptable':
         return (
-          <Message title="Couldn't unlock the step work. The saved link doesn't match what the server holds. Ask your sponsee to show you his code again.">
+          <Message title="Couldn't unlock the step work. The saved link doesn't match what the server holds. Ask your sponsee to send the link again, or show you his code.">
             {tryAgain}
             {notesPanel}
           </Message>

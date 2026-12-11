@@ -184,6 +184,6 @@ export function mergeNotes(current: SponsorNotes, incoming: SponsorNotes): Spons
 
 /** Built-in browsers of other apps often have separate or short-lived storage. The list will miss some apps. */
 export function isInAppBrowser(userAgent: string): boolean {
-  if (/FBAN|FBAV|Instagram|Line\/|MicroMessenger|; wv\)/.test(userAgent)) return true
+  if (/FBAN|FBAV|FB_IAB|Instagram|Messenger|Line\/|MicroMessenger|WhatsApp|Telegram|; wv\)/.test(userAgent)) return true
   return /iPhone|iPad|iPod/.test(userAgent) && /AppleWebKit/.test(userAgent) && !/Safari\//.test(userAgent)
 }

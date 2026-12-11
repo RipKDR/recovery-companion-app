@@ -93,4 +93,47 @@ assert.equal(isNotesBackupV1({ v: 1, kind: 'sponsor-notes', notes: { a: { text: 
 assert.equal(isInAppBrowser('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Instagram 300'), true)
 assert.equal(isInAppBrowser('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1'), false)
 assert.equal(isInAppBrowser('Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36'), false)
+assert.equal(
+  isInAppBrowser(
+    'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36 WhatsApp/2.24.20.0',
+  ),
+  true,
+)
+assert.equal(
+  isInAppBrowser(
+    'Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36 Telegram-Android/11.1.0',
+  ),
+  true,
+)
+assert.equal(
+  isInAppBrowser(
+    'Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36 [FB_IAB/MESSENGER;FBAV/470.0.0.0]',
+  ),
+  true,
+)
 console.log('sponsor-link publisher and notes checks ok')
+
+const { sponsorShareMessage, sponsorShareTargets } = await import('../src/lib/sponsor-link/share.ts')
+const shareUrl =
+  'https://example.test/sponsor#1.abcdefghijklmnopqrstuv.abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQ'
+const encodedShareUrl = encodeURIComponent(shareUrl)
+assert.ok(sponsorShareMessage(shareUrl).includes(shareUrl))
+for (const platform of ['ios', 'android', 'web'] as const) {
+  const targets = sponsorShareTargets(shareUrl, platform)
+  assert.deepEqual(
+    targets.map((target) => target.id),
+    ['whatsapp', 'telegram', 'messenger', 'instagram', 'gmail', 'sms'],
+  )
+  for (const target of targets) {
+    assert.equal(target.href.includes('#'), false, target.id)
+    if (target.mode === 'prefill') assert.ok(target.href.includes(encodedShareUrl), target.id)
+    else assert.equal(target.href.includes(encodedShareUrl), false, target.id)
+  }
+  const sms = targets.find((target) => target.id === 'sms')
+  assert.ok(sms?.href.startsWith(platform === 'ios' ? 'sms:&body=' : 'sms:?body='))
+}
+const webTargets = sponsorShareTargets(shareUrl, 'web')
+assert.equal(webTargets.find((target) => target.id === 'messenger')?.href, 'https://www.messenger.com/')
+assert.equal(webTargets.find((target) => target.id === 'instagram')?.href, 'https://www.instagram.com/direct/inbox/')
+assert.equal(webTargets.find((target) => target.id === 'gmail')?.href.startsWith('mailto:?subject='), true)
+console.log('sponsor-link share checks ok')
