@@ -1,21 +1,27 @@
-# Handoff: sponsor link (design A1, `docs/mvp/sponsor-link.a.md`)
+# Handoff: sponsor link & clean-time fix (`docs/mvp/sponsor-link.a.md`)
 
-## Done (checklist items 1 to 10, code only, nothing committed)
-- Member: `src/lib/sponsor-link/publisher.ts` auto-sends (20 s debounce, 5 min gap, 30 s/2 min/10 min retry, 40-a-day cap). `SponsorConnection.tsx` has status line, hidden QR, confirm on Stop sharing.
-- Sponsor: `/sponsor` (`SponsorView.tsx`, `components/sponsor-view/`) stores link and last snapshot in IndexedDB, strips the key from the address, shows all states in spec 11.2, step overview, notes, My notes tab, backup, restore, copy.
-- Fake sponsor connection removed: 6 files, 4 store fields, 17 actions, `ShareBadge`, fake "Share with Sponsor" digest button. Migration 11 deletes the old fields.
-- `public/privacy.html` has the sponsor link paragraph. Clear-all already revokes (store, best effort).
-- Checks: `pnpm exec tsc -b`, `npx tsc -p api/tsconfig.json --noEmit`, `pnpm lint` (warnings only), `pnpm check:sponsor`, `pnpm build`.
+## Done
+- **Sponsor link (`docs/mvp/sponsor-link.a.md` design A1):**
+  - Member side (`src/lib/sponsor-link/publisher.ts`, `SponsorConnection.tsx`): encrypted AES-GCM snapshot uploads with hydration guard, 20 s debounce, 5 min minimum gap, 30 s / 2 min / 10 min retry, 40/day auto-cap, persisted `tooLargeFingerprint` guard, hidden QR reveal, and confirm-before-revoke.
+  - Sponsor side (`SponsorView.tsx`, `src/components/sponsor-view/`): `/sponsor` route above member gate, fragment key stripped on load, IndexedDB link/snapshot/notes storage, step accordion, per-question & per-step private notes, **My notes** tab, backup/restore/copy, and spec 11.2 error/in-app-browser states.
+  - Legacy fake sponsor connection removed (6 files, 4 store collections, 17 actions, `ShareBadge`, digest share button); Store Migration 11 rekeys step answers (`<step>:<questionId>`) and cleans old fields; `public/privacy.html` updated.
+- **Clean-time bug fixed (`src/lib/time.ts`, `CleanTimeCard.tsx`, `Onboarding.tsx`, `EditProfileDialog.tsx`, `achievements.ts`, `metrics.ts`, Store Migration 12):**
+  - Root cause: `<input type="date">` accepted keyboard-typed far-future years (e.g. `2928-07-23` -> `-329307` days) and UTC `max` / literal `Z` concatenation shifted local `Australia/Melbourne` dates into the future, while `daysSince` / `metrics` used `Math.abs` (turning future dates into huge positive sobriety milestones).
+  - Added timezone-accurate validation (`buildCleanDateISO`), non-negative/null-safe `getCleanDays`, Migration 12 to sanitize stored future/invalid `profile.cleanDate` and clear false `sobriety-*` milestones, and `scripts/clean-time-self-check.ts` (`pnpm check:clean-time`).
+- **GitHub & Vercel deployment:**
+  - Private repo `RipKDR/recovery-companion-app` created and connected to Vercel project `recovery-companion-app` (`https://recovery-companion-app-omega.vercel.app`).
+  - Added `.github/workflows/ci.yml` (`tsc -b`, `api` tsc, `lint`, `check:sponsor`, `check:clean-time`, `build`).
+  - Private Vercel Blob store (`store_O8eKj2Z3JVGiJPTQ`) connected across Production, Preview, and Development (`BLOB_STORE_ID`) and verified end-to-end via OIDC (`PUT 204` -> `GET 200` -> `DELETE 204` -> immediate `GET 404` with `useCache: false`); `OPENCODE_API_KEY` configured in Vercel.
 
 ## Next
-1. Vercel dashboard setup, spec section 13 (private Blob store `sponsor-link`), then deploy.
-2. Two-phone test, spec sections 14.11 and 16. Nothing here has run against a real server or phone.
-3. Commit.
-4. Bug, not investigated: Home `CleanTimeCard` shows "-329307 DAYS CLEAN". Negative and huge, so suspect a bad or far-future clean date in the day maths. Seen 2026-12-12 in browser preview.
+1. **Run the manual two-phone test** (member Android build/PWA + sponsor phone camera/browser) per spec sections 14.11 and 16: pairing, edit + auto-publish, offline -> reconnect upload, backgrounding (`pause`), sponsor notes + JSON backup download, in-app browser warning, and Stop sharing -> immediate unpair.
+2. **Optional allowlist hardening (spec 13.7):** Once paired, copy the member's 22-char link ID from **Sponsor link -> Details**, set `SPONSOR_LINK_IDS` in Vercel Environment Variables, and redeploy (remember to update on re-pair).
+3. **Rebuild native Android APK/AAB** (`pnpm build && npx cap sync android`) so the device shell includes the sponsor link and clean-time fixes.
+4. **GitHub Actions quota check:** Unblock GitHub account Actions billing/spending limit if green hosted CI runs on private repos are wanted (current runs hit GitHub `BuildFailed` `startup_failure` with 0 jobs started).
 
-## Risks and cuts
-- Not built: export dialog wording (8.4); fifth-note backup reminder (9.4.5); `updateSponsorLink` action (uses `setSponsorLink`).
-- Publisher uses `visibilitychange`, not `@capacitor/app` pause/resume. If Android misses uploads on backgrounding, add those listeners.
-- A 404 on the sponsor page deletes the stored link (spec behaviour). A wrong deploy that 404s the API would unpair the sponsor.
-- Step screen is an accordion, not a separate screen. Notes are keyed `<step>:<questionId>` because question ids repeat across steps.
-- Empty folders `src/components/sponsor-connection`, `src/components/share-badge` may remain on disk (delete was refused); git ignores them.
+## Risks
+- **404 unpairs sponsor by design:** `/sponsor` deletes its stored link when `/api/sponsor-link` returns HTTP `404`; never deploy a rewrite or broken route that 404s `/api/sponsor-link`.
+- **iOS Safari / PWA storage quirks (spec 16.7–16.8):** Plain iOS Safari may evict IndexedDB after 7 days of inactivity if `navigator.storage.persist()` is denied, and "Add to Home Screen" uses isolated storage from Safari — sponsors should keep JSON backups of notes (`My notes -> Back up notes`).
+- **Android background uploads (spec 16.10):** Publisher uses `visibilitychange`; if Android WebView suspends in-flight uploads on backgrounding and delays until next resume, wire `@capacitor/app` `pause`/`resume` listeners.
+- **Deferred polish cuts:** Export dialog sponsor-link wording (spec 8.4) and fifth-note backup reminder (spec 9.4.5) remain intentionally deferred.
+- **GitHub Free private-repo limits:** Secret scanning / push protection returned HTTP `422` (requires GitHub Advanced Security / eligible plan on private repos).
