@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
+import { useMemo, useState } from 'react'
 import { Plus, Search, TriangleAlert, X } from 'lucide-react'
 import { useRecoveryStore } from '@/store'
 import type { JournalEntry } from '@/store/types'
 import { haptics } from '@/lib/haptics'
-import { useReduceMotion } from '@/lib/motion'
 import { Section } from '@/components/ui/section'
+import { UndoBar } from '@/components/ui/undo-bar'
+import { useDeferredRemoval } from '@/hooks/use-deferred-removal'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { JournalEmptyState } from '@/components/journal/JournalEmptyState'
 import { JournalEntryCard } from '@/components/journal/JournalEntryCard'
@@ -25,9 +25,6 @@ const SORT_OPTIONS: { value: SortOrder; label: string }[] = [
 
 const isSortOrder = (value: string): value is SortOrder => SORT_OPTIONS.some((option) => option.value === value)
 
-/** How long a deleted entry can be brought back. Paused while the undo button has focus or the pointer. */
-const UNDO_MS = 8000
-
 const time = (date: string) => new Date(date).getTime()
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
@@ -45,16 +42,14 @@ export default function Journal() {
   const [triggerFilter, setTriggerFilter] = useState<boolean | null>(null)
   const [sortOrder, setSortOrder] = useState<SortOrder>('newest')
   const [editingId, setEditingId] = useState<string | null>(null)
-  const [pendingDelete, setPendingDelete] = useState<string | null>(null)
-  const [undoHeld, setUndoHeld] = useState(false)
-  const pendingRef = useRef<string | null>(null)
   // "This week" counts back from when the page opened, read once so a render never reads the clock.
   const [openedAt] = useState(() => Date.now())
-  const reduceMotion = useReduceMotion()
 
   const journalEntries = useRecoveryStore((s) => s.journalEntries)
   const updateJournalEntry = useRecoveryStore((s) => s.updateJournalEntry)
   const deleteJournalEntry = useRecoveryStore((s) => s.deleteJournalEntry)
+  const removal = useDeferredRemoval(deleteJournalEntry)
+  const pendingDelete = removal.pending
 
   // Newest first, as the store's getJournalEntries, derived from the raw field so edits and deletes re-render. An entry
   // waiting on its undo is already gone from the page.
@@ -147,41 +142,10 @@ export default function Journal() {
     haptics.success()
   }
 
-  // A delete is held back until the undo window closes, the page is left, or another entry is deleted. If the app is
-  // killed in that window the entry survives: the safe way round for a journal.
-  const commitPending = useCallback(() => {
-    const id = pendingRef.current
-    if (!id) return
-    pendingRef.current = null
-    deleteJournalEntry(id)
-  }, [deleteJournalEntry])
-
   const requestDelete = (id: string) => {
-    commitPending()
-    pendingRef.current = id
-    setPendingDelete(id)
-    setUndoHeld(false)
     if (editingId === id) setEditingId(null)
-    haptics.medium()
+    removal.remove(id)
   }
-
-  const undoDelete = () => {
-    pendingRef.current = null
-    setPendingDelete(null)
-    setUndoHeld(false)
-    haptics.light()
-  }
-
-  useEffect(() => {
-    if (!pendingDelete || undoHeld) return
-    const timer = setTimeout(() => {
-      commitPending()
-      setPendingDelete(null)
-    }, UNDO_MS)
-    return () => clearTimeout(timer)
-  }, [pendingDelete, undoHeld, commitPending])
-
-  useEffect(() => () => commitPending(), [commitPending])
 
   return (
     <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8">
@@ -353,39 +317,7 @@ export default function Journal() {
         )}
       </div>
 
-      <div
-        className="pointer-events-none fixed inset-x-0 bottom-[calc(6.25rem+env(safe-area-inset-bottom))] z-50 flex justify-center px-4"
-        role="status"
-        aria-live="polite"
-      >
-        <AnimatePresence>
-          {pendingDelete && (
-            <motion.div
-              key={pendingDelete}
-              initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 16, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
-              transition={{ type: 'spring', stiffness: 520, damping: 38 }}
-              className="pointer-events-auto flex min-h-14 w-full max-w-md items-center justify-between gap-3 rounded-2xl bg-foreground pl-5 pr-2 text-background shadow-xl"
-              onPointerEnter={() => setUndoHeld(true)}
-              onPointerLeave={() => setUndoHeld(false)}
-              data-testid="journal-undo"
-            >
-              <span className="text-[0.9375rem] font-medium">Entry deleted</span>
-              <button
-                type="button"
-                onClick={undoDelete}
-                onFocus={() => setUndoHeld(true)}
-                onBlur={() => setUndoHeld(false)}
-                className="flex min-h-11 items-center rounded-xl px-4 text-[0.9375rem] font-semibold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-background"
-                data-testid="button-undo-delete"
-              >
-                Undo
-              </button>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
+      <UndoBar removal={removal} message="Entry deleted" testId="journal-undo" undoTestId="button-undo-delete" />
 
       <NewEntryDialog open={newEntryOpen} onOpenChange={setNewEntryOpen} />
     </div>
