@@ -1,30 +1,35 @@
-import type { LucideIcon } from 'lucide-react'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
 
 interface StatCardProps {
   title: string
-  icon: LucideIcon
   value: string | number
+  /** Small text after the value, e.g. "out of 10". */
+  unit?: string
   caption: string
+  /** The one figure the screen leads with. */
+  hero?: boolean
   testId: string
   valueTestId: string
-  valueClassName?: string
 }
 
-export function StatCard({ title, icon: Icon, value, caption, testId, valueTestId, valueClassName }: StatCardProps) {
+/** A number and what it is. Proportional figures, text ink: the number is the chart. */
+export function StatCard({ title, value, unit, caption, hero = false, testId, valueTestId }: StatCardProps) {
   return (
-    <Card data-testid={testId}>
-      <CardHeader className="flex flex-row items-center justify-between gap-1 space-y-0 pb-2">
-        <CardTitle className="text-sm font-medium">{title}</CardTitle>
-        <Icon className="h-4 w-4 text-muted-foreground" />
-      </CardHeader>
-      <CardContent>
-        <div className={cn('text-2xl font-bold', valueClassName)} data-testid={valueTestId}>
+    <div data-testid={testId}>
+      <p className="text-sm font-medium text-muted-foreground">{title}</p>
+      <p className="mt-1 flex items-baseline gap-2">
+        <span
+          className={cn(
+            'font-semibold tracking-[-0.02em] text-foreground',
+            hero ? 'text-[3.5rem] leading-none' : 'text-[1.75rem] leading-tight',
+          )}
+          data-testid={valueTestId}
+        >
           {value}
-        </div>
-        <p className="text-xs text-muted-foreground">{caption}</p>
-      </CardContent>
-    </Card>
+        </span>
+        {unit && <span className="text-sm text-muted-foreground">{unit}</span>}
+      </p>
+      <p className="mt-1 text-xs text-muted-foreground">{caption}</p>
+    </div>
   )
 }
