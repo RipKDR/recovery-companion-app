@@ -1,4 +1,4 @@
-import type { ComponentProps } from 'react'
+import { useRef, type ComponentProps } from 'react'
 import { Drawer as DrawerPrimitive } from 'vaul'
 import { cn } from '@/lib/utils'
 
@@ -14,12 +14,36 @@ export function DrawerOverlay({ className, ...props }: ComponentProps<typeof Dra
   return <DrawerPrimitive.Overlay className={cn('fixed inset-0 z-50 bg-black/80', className)} {...props} />
 }
 
-export function DrawerContent({ className, children, ...props }: ComponentProps<typeof DrawerPrimitive.Content>) {
+/**
+ * Radix's modal dialog sends focus back to its Trigger on close, and nowhere when there is none. Most sheets here are
+ * opened from state by a row, not by a Trigger, so remember what had focus when the sheet opened and go back to it.
+ */
+export function DrawerContent({
+  className,
+  children,
+  onOpenAutoFocus,
+  onCloseAutoFocus,
+  ...props
+}: ComponentProps<typeof DrawerPrimitive.Content>) {
+  const returnTo = useRef<HTMLElement | null>(null)
   return (
     <DrawerPortal>
       <DrawerOverlay />
       <DrawerPrimitive.Content
         className={cn('fixed inset-x-0 bottom-0 z-50 mt-24 flex h-auto flex-col rounded-t-[10px] border bg-background', className)}
+        onOpenAutoFocus={(event) => {
+          const active = document.activeElement
+          returnTo.current = active instanceof HTMLElement && active !== document.body ? active : null
+          onOpenAutoFocus?.(event)
+        }}
+        onCloseAutoFocus={(event) => {
+          onCloseAutoFocus?.(event)
+          const target = returnTo.current
+          returnTo.current = null
+          if (event.defaultPrevented || !target?.isConnected) return
+          event.preventDefault()
+          target.focus({ preventScroll: true })
+        }}
         {...props}
       >
         <div className="mx-auto mt-4 h-2 w-[100px] rounded-full bg-muted" />

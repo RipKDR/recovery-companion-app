@@ -4,9 +4,8 @@
       "id": "first-day",
       "category": "sobriety",
       "rarity": "common",
-      "title": "First 24 Hours",
-      "description": "Complete your first day clean",
-      "icon": "🌅",
+      "title": "Your first day",
+      "description": "Counted from your clean date.",
       "criteria": {
         "type": "sobriety_days",
         "target": 1
@@ -21,9 +20,8 @@
       "id": "one-week",
       "category": "sobriety",
       "rarity": "uncommon",
-      "title": "One Week Strong",
-      "description": "Achieve 7 days of continuous sobriety",
-      "icon": "🎯",
+      "title": "One week",
+      "description": "Counted from your clean date.",
       "criteria": {
         "type": "sobriety_days",
         "target": 7
@@ -38,9 +36,8 @@
       "id": "thirty-days",
       "category": "sobriety",
       "rarity": "rare",
-      "title": "Monthly Milestone",
-      "description": "Reach 30 days clean",
-      "icon": "🏅",
+      "title": "Thirty days",
+      "description": "Counted from your clean date.",
       "criteria": {
         "type": "sobriety_days",
         "target": 30
@@ -55,9 +52,8 @@
       "id": "ninety-days",
       "category": "sobriety",
       "rarity": "epic",
-      "title": "90 Days of Freedom",
-      "description": "Complete 90 days of sobriety",
-      "icon": "💎",
+      "title": "Ninety days",
+      "description": "Counted from your clean date.",
       "criteria": {
         "type": "sobriety_days",
         "target": 90
@@ -72,9 +68,8 @@
       "id": "six-months",
       "category": "sobriety",
       "rarity": "epic",
-      "title": "Half Year Hero",
-      "description": "Achieve 6 months of continuous recovery",
-      "icon": "👑",
+      "title": "Six months",
+      "description": "Counted from your clean date.",
       "criteria": {
         "type": "sobriety_days",
         "target": 180
@@ -89,9 +84,8 @@
       "id": "one-year",
       "category": "sobriety",
       "rarity": "epic",
-      "title": "Annual Achievement",
-      "description": "Celebrate one full year clean",
-      "icon": "🌟",
+      "title": "One year",
+      "description": "Counted from your clean date.",
       "criteria": {
         "type": "sobriety_days",
         "target": 365
@@ -106,9 +100,8 @@
       "id": "step-one",
       "category": "step-work",
       "rarity": "common",
-      "title": "First Step Forward",
-      "description": "Complete Step 1 work",
-      "icon": "📖",
+      "title": "Started Step One",
+      "description": "An answer written to a Step One question.",
       "criteria": {
         "type": "step_completed",
         "target": 1
@@ -123,9 +116,8 @@
       "id": "step-three",
       "category": "step-work",
       "rarity": "uncommon",
-      "title": "Decision Made",
-      "description": "Complete Step 3 - Decision to turn it over",
-      "icon": "🙏",
+      "title": "Started Step Three",
+      "description": "An answer written to a Step Three question.",
       "criteria": {
         "type": "step_completed",
         "target": 3
@@ -140,9 +132,8 @@
       "id": "step-four",
       "category": "step-work",
       "rarity": "rare",
-      "title": "Fearless Inventory",
-      "description": "Complete Step 4 - Moral inventory",
-      "icon": "📝",
+      "title": "Started Step Four",
+      "description": "An answer written to a Step Four question.",
       "criteria": {
         "type": "step_completed",
         "target": 4
@@ -157,9 +148,8 @@
       "id": "step-nine",
       "category": "step-work",
       "rarity": "epic",
-      "title": "Making Amends",
-      "description": "Complete Step 9 - Direct amends",
-      "icon": "🤝",
+      "title": "Started Step Nine",
+      "description": "An answer written to a Step Nine question.",
       "criteria": {
         "type": "step_completed",
         "target": 9
@@ -174,9 +164,8 @@
       "id": "step-twelve",
       "category": "step-work",
       "rarity": "epic",
-      "title": "Spiritual Awakening",
-      "description": "Complete all 12 Steps",
-      "icon": "✨",
+      "title": "Started Step Twelve",
+      "description": "An answer written to a Step Twelve question.",
       "criteria": {
         "type": "step_completed",
         "target": 12
@@ -188,131 +177,11 @@
       }
     },
     {
-      "id": "journal-starter",
-      "category": "self-care",
-      "rarity": "common",
-      "title": "Journal Journey Begins",
-      "description": "Create your first journal entry",
-      "icon": "✍️",
-      "criteria": {
-        "type": "journal_count",
-        "target": 1
-      },
-      "recoveryPoints": {
-        "amount": 20,
-        "behavior": "journaling",
-        "trigger": "unlock"
-      }
-    },
-    {
-      "id": "journal-week",
-      "category": "self-care",
-      "rarity": "uncommon",
-      "title": "Week of Writing",
-      "description": "Maintain a 7-day journaling streak",
-      "icon": "📔",
-      "criteria": {
-        "type": "journal_streak",
-        "target": 7
-      },
-      "recoveryPoints": {
-        "amount": 45,
-        "behavior": "journaling",
-        "trigger": "streak"
-      }
-    },
-    {
-      "id": "journal-month",
-      "category": "self-care",
-      "rarity": "rare",
-      "title": "Monthly Reflection Master",
-      "description": "Journal for 30 consecutive days",
-      "icon": "📚",
-      "criteria": {
-        "type": "journal_streak",
-        "target": 30
-      },
-      "recoveryPoints": {
-        "amount": 95,
-        "behavior": "journaling",
-        "trigger": "streak"
-      }
-    },
-    {
-      "id": "journal-hundred",
-      "category": "self-care",
-      "rarity": "epic",
-      "title": "Century of Thoughts",
-      "description": "Create 100 journal entries",
-      "icon": "🎨",
-      "criteria": {
-        "type": "journal_count",
-        "target": 100
-      },
-      "recoveryPoints": {
-        "amount": 150,
-        "behavior": "journaling",
-        "trigger": "unlock"
-      }
-    },
-    {
-      "id": "daily-practice-starter",
-      "category": "self-care",
-      "rarity": "common",
-      "title": "Daily Practice Pioneer",
-      "description": "Complete your first daily card",
-      "icon": "🌄",
-      "criteria": {
-        "type": "daily_card_count",
-        "target": 1
-      },
-      "recoveryPoints": {
-        "amount": 15,
-        "behavior": "daily_reflection",
-        "trigger": "unlock"
-      }
-    },
-    {
-      "id": "daily-practice-week",
-      "category": "self-care",
-      "rarity": "uncommon",
-      "title": "Week of Intention",
-      "description": "Complete daily cards for 7 days straight",
-      "icon": "🌠",
-      "criteria": {
-        "type": "daily_card_streak",
-        "target": 7
-      },
-      "recoveryPoints": {
-        "amount": 45,
-        "behavior": "daily_reflection",
-        "trigger": "streak"
-      }
-    },
-    {
-      "id": "gratitude-master",
-      "category": "self-care",
-      "rarity": "rare",
-      "title": "Gratitude Master",
-      "description": "Log 100 gratitude items",
-      "icon": "💝",
-      "criteria": {
-        "type": "gratitude_count",
-        "target": 100
-      },
-      "recoveryPoints": {
-        "amount": 70,
-        "behavior": "gratitude",
-        "trigger": "unlock"
-      }
-    },
-    {
       "id": "first-meeting",
       "category": "community",
       "rarity": "common",
-      "title": "Meeting Newcomer",
-      "description": "Log your first meeting attendance",
-      "icon": "👥",
+      "title": "First meeting logged",
+      "description": "Counted from the meetings you log.",
       "criteria": {
         "type": "meeting_count",
         "target": 1
@@ -327,9 +196,8 @@
       "id": "meeting-regular",
       "category": "community",
       "rarity": "uncommon",
-      "title": "Regular Attendee",
-      "description": "Attend 10 meetings",
-      "icon": "🎭",
+      "title": "Ten meetings",
+      "description": "Counted from the meetings you log.",
       "criteria": {
         "type": "meeting_count",
         "target": 10
@@ -344,9 +212,8 @@
       "id": "meeting-committed",
       "category": "community",
       "rarity": "rare",
-      "title": "Committed to Fellowship",
-      "description": "Attend 50 meetings",
-      "icon": "🌈",
+      "title": "Fifty meetings",
+      "description": "Counted from the meetings you log.",
       "criteria": {
         "type": "meeting_count",
         "target": 50
@@ -361,9 +228,8 @@
       "id": "meeting-veteran",
       "category": "community",
       "rarity": "epic",
-      "title": "Fellowship Veteran",
-      "description": "Attend 100 meetings",
-      "icon": "🏛️",
+      "title": "A hundred meetings",
+      "description": "Counted from the meetings you log.",
       "criteria": {
         "type": "meeting_count",
         "target": 100
@@ -378,9 +244,8 @@
       "id": "sponsor-connection",
       "category": "community",
       "rarity": "uncommon",
-      "title": "Sponsor Connection",
-      "description": "Add your sponsor to contacts",
-      "icon": "🤗",
+      "title": "Your sponsor, one tap away",
+      "description": "Your sponsor saved in Contacts.",
       "criteria": {
         "type": "has_sponsor",
         "target": 1
@@ -395,9 +260,8 @@
       "id": "fellowship-builder",
       "category": "community",
       "rarity": "rare",
-      "title": "Fellowship Builder",
-      "description": "Add 5 fellowship contacts",
-      "icon": "🌐",
+      "title": "Five people to call",
+      "description": "Five people from the fellowship saved in Contacts.",
       "criteria": {
         "type": "contact_count",
         "target": 5
@@ -409,63 +273,123 @@
       }
     },
     {
-      "id": "crisis-survivor",
-      "category": "crisis",
+      "id": "journal-starter",
+      "category": "self-care",
+      "rarity": "common",
+      "title": "First journal entry",
+      "description": "Counted from your journal.",
+      "criteria": {
+        "type": "journal_count",
+        "target": 1
+      },
+      "recoveryPoints": {
+        "amount": 20,
+        "behavior": "journaling",
+        "trigger": "unlock"
+      }
+    },
+    {
+      "id": "journal-week",
+      "category": "self-care",
       "rarity": "uncommon",
-      "title": "Crisis Survivor",
-      "description": "Use emergency tools during a difficult moment",
-      "icon": "💪",
+      "title": "Seven entries",
+      "description": "Counted from your journal, on any days.",
       "criteria": {
-        "type": "crisis_mode_used",
-        "target": 1
+        "type": "journal_count",
+        "target": 7
       },
       "recoveryPoints": {
-        "amount": 80,
-        "behavior": "crisis_response",
-        "trigger": "unlock"
+        "amount": 45,
+        "behavior": "journaling",
+        "trigger": "streak"
       }
     },
     {
-      "id": "help-seeker",
-      "category": "crisis",
+      "id": "journal-month",
+      "category": "self-care",
       "rarity": "rare",
-      "title": "Courage to Ask",
-      "description": "Reach out to emergency contact when needed",
-      "icon": "📞",
+      "title": "Thirty entries",
+      "description": "Counted from your journal, at your own pace.",
       "criteria": {
-        "type": "emergency_contact_used",
-        "target": 1
+        "type": "journal_count",
+        "target": 30
       },
       "recoveryPoints": {
-        "amount": 120,
-        "behavior": "crisis_response",
+        "amount": 95,
+        "behavior": "journaling",
+        "trigger": "streak"
+      }
+    },
+    {
+      "id": "journal-hundred",
+      "category": "self-care",
+      "rarity": "epic",
+      "title": "A hundred entries",
+      "description": "Counted from your journal.",
+      "criteria": {
+        "type": "journal_count",
+        "target": 100
+      },
+      "recoveryPoints": {
+        "amount": 150,
+        "behavior": "journaling",
         "trigger": "unlock"
       }
     },
     {
-      "id": "resilience-warrior",
-      "category": "crisis",
-      "rarity": "epic",
-      "title": "Resilience Warrior",
-      "description": "Navigate 5 crisis moments successfully",
-      "icon": "🛡️",
+      "id": "daily-practice-starter",
+      "category": "self-care",
+      "rarity": "common",
+      "title": "First check-in",
+      "description": "A morning or an evening check-in.",
       "criteria": {
-        "type": "crisis_mode_used",
-        "target": 5
+        "type": "daily_card_count",
+        "target": 1
       },
       "recoveryPoints": {
-        "amount": 180,
-        "behavior": "crisis_response",
+        "amount": 15,
+        "behavior": "daily_reflection",
         "trigger": "unlock"
+      }
+    },
+    {
+      "id": "daily-practice-week",
+      "category": "self-care",
+      "rarity": "uncommon",
+      "title": "Seven days of check-ins",
+      "description": "Check-ins on seven different days, in any order.",
+      "criteria": {
+        "type": "daily_card_count",
+        "target": 7
+      },
+      "recoveryPoints": {
+        "amount": 45,
+        "behavior": "daily_reflection",
+        "trigger": "streak"
+      }
+    },
+    {
+      "id": "consistency-king",
+      "category": "self-care",
+      "rarity": "epic",
+      "title": "Ninety days of check-ins",
+      "description": "Check-ins on ninety different days, in any order.",
+      "criteria": {
+        "type": "daily_card_count",
+        "target": 90
+      },
+      "recoveryPoints": {
+        "amount": 150,
+        "behavior": "habit_streak",
+        "trigger": "streak"
       }
     },
     {
       "id": "early-bird",
       "category": "self-care",
       "rarity": "uncommon",
-      "title": "Early Bird",
-      "description": "Complete 10 morning intentions",
-      "icon": "🌅",
+      "title": "Ten mornings",
+      "description": "Counted from your morning check-ins.",
       "criteria": {
         "type": "morning_card_count",
         "target": 10
@@ -480,9 +404,8 @@
       "id": "night-owl",
       "category": "self-care",
       "rarity": "uncommon",
-      "title": "Reflective Soul",
-      "description": "Complete 10 evening reflections",
-      "icon": "🌙",
+      "title": "Ten evenings",
+      "description": "Counted from your evening check-ins.",
       "criteria": {
         "type": "evening_card_count",
         "target": 10
@@ -494,12 +417,27 @@
       }
     },
     {
+      "id": "gratitude-master",
+      "category": "self-care",
+      "rarity": "rare",
+      "title": "A hundred things to be grateful for",
+      "description": "Counted from the gratitude in your evening check-ins.",
+      "criteria": {
+        "type": "gratitude_count",
+        "target": 100
+      },
+      "recoveryPoints": {
+        "amount": 70,
+        "behavior": "gratitude",
+        "trigger": "unlock"
+      }
+    },
+    {
       "id": "mindful-moments",
       "category": "self-care",
       "rarity": "rare",
-      "title": "Mindful Moments",
-      "description": "Complete 20 meditation sessions",
-      "icon": "🧘",
+      "title": "Twenty quiet minutes",
+      "description": "Twenty mindfulness sessions.",
       "criteria": {
         "type": "meditation_count",
         "target": 20
@@ -511,20 +449,51 @@
       }
     },
     {
-      "id": "consistency-king",
-      "category": "self-care",
-      "rarity": "epic",
-      "title": "Consistency Champion",
-      "description": "Maintain any 90-day streak",
-      "icon": "🔥",
+      "id": "crisis-survivor",
+      "category": "crisis",
+      "rarity": "uncommon",
+      "title": "Reached for the crisis tools",
+      "description": "The crisis tools, opened on a hard day.",
       "criteria": {
-        "type": "any_streak",
-        "target": 90
+        "type": "crisis_mode_used",
+        "target": 1
       },
       "recoveryPoints": {
-        "amount": 150,
-        "behavior": "habit_streak",
-        "trigger": "streak"
+        "amount": 80,
+        "behavior": "crisis_response",
+        "trigger": "unlock"
+      }
+    },
+    {
+      "id": "help-seeker",
+      "category": "crisis",
+      "rarity": "rare",
+      "title": "Called someone",
+      "description": "A call to someone on your safety plan when it was bad.",
+      "criteria": {
+        "type": "emergency_contact_used",
+        "target": 1
+      },
+      "recoveryPoints": {
+        "amount": 120,
+        "behavior": "crisis_response",
+        "trigger": "unlock"
+      }
+    },
+    {
+      "id": "resilience-warrior",
+      "category": "crisis",
+      "rarity": "epic",
+      "title": "Through five hard days",
+      "description": "The crisis tools, used on five hard days.",
+      "criteria": {
+        "type": "crisis_mode_used",
+        "target": 5
+      },
+      "recoveryPoints": {
+        "amount": 180,
+        "behavior": "crisis_response",
+        "trigger": "unlock"
       }
     }
   ]

@@ -12,7 +12,7 @@ import { PullToRefresh } from '@/components/home/PullToRefresh'
 import { RiskSuggestionsSheet } from '@/components/home/RiskSuggestionsSheet'
 import { StepTrack } from '@/components/home/StepTrack'
 import { TodayRhythm } from '@/components/home/TodayRhythm'
-import { checkNewAchievements, type Achievement } from '@/lib/achievements'
+import { useAchievementUnlocks } from '@/hooks/use-achievement-unlocks'
 import { loadAllSteps } from '@/lib/content-loader'
 import { formatDayLabel, getHourIn, getTodayDateKey } from '@/lib/time'
 import { useRecoveryStore } from '@/store'
@@ -20,23 +20,6 @@ import type { InterventionActionType } from '@/store/types'
 
 const TOTAL_STEPS = 12
 const DEFAULT_TIMEZONE = 'Australia/Melbourne'
-
-function achievementText(achievement: Achievement, key: 'title' | 'description'): string {
-  const value = achievement[key]
-  return typeof value === 'string' ? value : ''
-}
-
-function achievementPoints(achievement: Achievement) {
-  const points = achievement.recoveryPoints
-  if (typeof points !== 'object' || points === null || !('amount' in points) || typeof points.amount !== 'number') {
-    return null
-  }
-  return {
-    amount: points.amount,
-    behavior: 'behavior' in points ? points.behavior : undefined,
-    trigger: 'trigger' in points ? points.trigger : undefined,
-  }
-}
 
 export default function Home() {
   const profile = useRecoveryStore((state) => state.profile)
@@ -47,12 +30,9 @@ export default function Home() {
   const setEveningInventory = useRecoveryStore((state) => state.setEveningInventory)
   const getStepAnswers = useRecoveryStore((state) => state.getStepAnswers)
   const stepAnswers = useRecoveryStore((state) => state.stepAnswers)
-  const streaks = useRecoveryStore((state) => state.streaks)
   const checkAllStreaks = useRecoveryStore((state) => state.checkAllStreaks)
-  const unlockAchievement = useRecoveryStore((state) => state.unlockAchievement)
   const completeChallenge = useRecoveryStore((state) => state.completeChallenge)
   const trackAnalyticsEvent = useRecoveryStore((state) => state.trackAnalyticsEvent)
-  const awardPoints = useRecoveryStore((state) => state.awardPoints)
   const detectRiskSignals = useRecoveryStore((state) => state.detectRiskSignals)
   const dismissRiskSignal = useRecoveryStore((state) => state.dismissRiskSignal)
   const riskSignals = useRecoveryStore((state) => state.riskSignals)
@@ -112,34 +92,8 @@ export default function Home() {
     trackAnalyticsEvent('app_opened')
   }, [checkAllStreaks, trackAnalyticsEvent])
 
-  useEffect(() => {
-    checkNewAchievements(useRecoveryStore.getState()).then((achievements) => {
-      achievements.forEach((achievement) => {
-        const title = achievementText(achievement, 'title')
-        unlockAchievement({
-          id: `unlock_${achievement.id}_${Date.now()}`,
-          achievementId: achievement.id,
-          unlockedAtISO: new Date().toISOString(),
-        })
-        trackAnalyticsEvent('achievement_unlocked', {
-          achievementCategory: achievement.category,
-          rarity: achievement.rarity,
-        })
-        const points = achievementPoints(achievement)
-        if (points) {
-          awardPoints({
-            amount: points.amount,
-            reason: `Achievement unlocked: ${title}`,
-            source: 'achievement',
-            relatedId: achievement.id,
-            metadata: { behavior: points.behavior, trigger: points.trigger },
-          })
-        }
-      })
-    })
-    // Achievements and points still record for the Achievements page in More; Home no longer announces them.
-    // Re-checks when streaks, clean date or step answers change, as in the original.
-  }, [streaks, profile?.cleanDate, stepAnswers, unlockAchievement, trackAnalyticsEvent, awardPoints])
+  // Achievements and points still record for the Achievements page in More; Home doesn't announce them.
+  useAchievementUnlocks()
 
   const stepProgress = useMemo(() => {
     const counts = questionCounts ?? new Map<number, number>()
