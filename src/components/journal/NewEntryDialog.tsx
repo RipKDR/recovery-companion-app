@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Disc, Mic, MicOff, Square, TriangleAlert } from 'lucide-react'
+import { useId, useState } from 'react'
+import { Disc, Mic, MicOff, Square } from 'lucide-react'
 import { useRecoveryStore } from '@/store'
 import { haptics } from '@/lib/haptics'
 import { cn } from '@/lib/utils'
@@ -9,22 +9,10 @@ import {
   startAudioRecording,
   startSpeechRecognition,
 } from '@/lib/voice'
-import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
 import { Slider } from '@/components/ui/slider'
-import { Textarea } from '@/components/ui/textarea'
-import { moodColor, moodEmoji } from './mood'
-import { ToggleChip } from './ToggleChip'
+import { Choice, Question, Submit } from '@/components/home/check-in-kit'
+import { moodWord } from './mood'
 
 const PRESET_TAGS = ['gratitude', 'meeting', 'struggle', 'victory', 'reflection', 'prayer']
 
@@ -40,12 +28,18 @@ const TRIGGER_TYPES = [
 
 const splitTags = (text: string) => text.split(',').map((tag) => tag.trim())
 
+const PILL =
+  'inline-flex min-h-10 items-center gap-1.5 rounded-full px-3.5 text-[0.8125rem] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+
 interface NewEntryDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
 }
 
-/** "New Journal Entry" form. The draft survives closing the dialog and is cleared on save, as in the original. */
+/**
+ * The new-entry sheet. The draft survives closing the sheet (a swipe down is easy to do by accident) and is cleared
+ * only on save.
+ */
 export function NewEntryDialog({ open, onOpenChange }: NewEntryDialogProps) {
   const addJournalEntry = useRecoveryStore((s) => s.addJournalEntry)
   const voiceRecordingEnabled = useRecoveryStore((s) => s.settings.enableVoiceRecording)
@@ -64,6 +58,11 @@ export function NewEntryDialog({ open, onOpenChange }: NewEntryDialogProps) {
   const [audioDuration, setAudioDuration] = useState<number>()
   const [stopListening, setStopListening] = useState<(() => void) | null>(null)
   const [stopRecording, setStopRecording] = useState<(() => void) | null>(null)
+
+  const contentId = useId()
+  const copingId = useId()
+  const tagsId = useId()
+  const triggerTypeLabelId = useId()
 
   const toggleVoice = () => {
     if (listening) {
@@ -149,166 +148,186 @@ export function NewEntryDialog({ open, onOpenChange }: NewEntryDialogProps) {
   }
 
   const selectedTags = splitTags(tagsText)
+  const canDictate = isSpeechRecognitionSupported()
+  const canRecord = voiceRecordingEnabled && isAudioRecordingSupported()
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg max-h-[90vh] flex flex-col">
-        <DialogHeader>
-          <DialogTitle>New Journal Entry</DialogTitle>
-          <DialogDescription>Write about your day, your feelings, or anything on your mind.</DialogDescription>
-        </DialogHeader>
-        <div className="space-y-6 py-4 overflow-y-auto flex-1">
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              size="sm"
-              variant={isTrigger ? 'default' : 'outline'}
-              onClick={() => setIsTrigger(!isTrigger)}
-              className="gap-2"
-              data-testid="button-trigger-toggle"
-            >
-              <TriangleAlert className="h-4 w-4" />
-              {isTrigger ? 'Trigger Entry' : 'Regular Entry'}
-            </Button>
-          </div>
+    <Drawer open={open} onOpenChange={onOpenChange}>
+      <DrawerContent className="max-h-[94dvh] rounded-t-[1.75rem] border-border/80 bg-background">
+        <div className="overflow-y-auto px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5">
+          <p className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+            {isTrigger ? 'New entry · trigger' : 'New entry'}
+          </p>
+          <DrawerTitle className="mt-1 text-2xl font-bold tracking-[-0.02em] text-foreground">Write it down</DrawerTitle>
+          <DrawerDescription className="mt-1 text-base text-muted-foreground">
+            What happened, how it felt, what you did about it.
+          </DrawerDescription>
 
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="content">Entry</Label>
-              <div className="flex gap-2">
-                {isSpeechRecognitionSupported() && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={listening ? 'default' : 'outline'}
-                    onClick={toggleVoice}
-                    className="gap-2"
-                  >
-                    {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-                    {listening ? 'Stop' : 'Voice'}
-                  </Button>
-                )}
-                {voiceRecordingEnabled && isAudioRecordingSupported() && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={recording ? 'destructive' : 'outline'}
-                    onClick={toggleRecording}
-                    className="gap-2"
-                  >
-                    {recording ? <Square className="h-4 w-4" /> : <Disc className="h-4 w-4" />}
-                    {recording ? 'Stop Rec' : 'Record'}
-                  </Button>
-                )}
-              </div>
+          <div className="mt-6 space-y-7">
+            <div className="space-y-3">
+              <label htmlFor={contentId} className="sr-only">
+                Entry
+              </label>
+              <textarea
+                id={contentId}
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
+                placeholder={isTrigger ? 'What was the situation?' : 'What actually happened today?'}
+                rows={5}
+                className="block min-h-36 w-full resize-none rounded-2xl border-0 bg-foreground/[0.06] px-4 py-3 text-base leading-relaxed text-foreground [field-sizing:content] placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring"
+                data-testid="input-content"
+              />
+              {(canDictate || canRecord) && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {canDictate && (
+                    <button
+                      type="button"
+                      onClick={toggleVoice}
+                      aria-pressed={listening}
+                      className={cn(PILL, listening ? 'bg-foreground text-background' : 'bg-foreground/[0.06] text-foreground hover:bg-foreground/[0.1]')}
+                    >
+                      {listening ? <MicOff className="h-4 w-4" aria-hidden="true" /> : <Mic className="h-4 w-4" aria-hidden="true" />}
+                      {listening ? 'Stop dictating' : 'Dictate'}
+                    </button>
+                  )}
+                  {canRecord && (
+                    <button
+                      type="button"
+                      onClick={toggleRecording}
+                      aria-pressed={recording}
+                      className={cn(PILL, recording ? 'bg-foreground text-background' : 'bg-foreground/[0.06] text-foreground hover:bg-foreground/[0.1]')}
+                    >
+                      {recording ? <Square className="h-4 w-4" aria-hidden="true" /> : <Disc className="h-4 w-4" aria-hidden="true" />}
+                      {recording ? 'Stop recording' : 'Record'}
+                    </button>
+                  )}
+                  {audioData && (
+                    <span className="font-mono text-[0.6875rem] tracking-[0.06em] text-muted-foreground" role="status">
+                      Recording attached · {audioDuration?.toFixed(0)}s
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
-            <Textarea
-              id="content"
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
-              placeholder={isTrigger ? 'Describe the trigger situation...' : "What's on your mind today?"}
-              className="min-h-32"
-              data-testid="input-content"
-            />
-            {audioData && (
-              <div className="text-sm text-muted-foreground">Audio recording attached ({audioDuration?.toFixed(0)}s)</div>
-            )}
-          </div>
 
-          {isTrigger && (
-            <>
-              <div className="space-y-2">
-                <Label htmlFor="trigger-type">Trigger Type</Label>
-                <Select value={triggerType} onValueChange={setTriggerType}>
-                  <SelectTrigger id="trigger-type" data-testid="select-trigger-type">
-                    <SelectValue placeholder="Select trigger type" />
-                  </SelectTrigger>
-                  <SelectContent>
+            <div>
+              <Choice shape="chip" pressed={isTrigger} onPress={() => setIsTrigger(!isTrigger)} testId="button-trigger-toggle">
+                This was a trigger
+              </Choice>
+            </div>
+
+            {isTrigger && (
+              <>
+                <div className="space-y-3">
+                  <Question id={triggerTypeLabelId}>What set it off?</Question>
+                  <div className="flex flex-wrap gap-2" role="group" aria-labelledby={triggerTypeLabelId} data-testid="select-trigger-type">
                     {TRIGGER_TYPES.map((type) => (
-                      <SelectItem key={type.value} value={type.value}>
+                      <Choice
+                        key={type.value}
+                        shape="chip"
+                        pressed={triggerType === type.value}
+                        onPress={() => setTriggerType(triggerType === type.value ? '' : type.value)}
+                        testId={`trigger-type-${type.value}`}
+                      >
                         {type.label}
-                      </SelectItem>
+                      </Choice>
                     ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="trigger-intensity">Intensity ({triggerIntensity}/10)</Label>
-                <Slider
-                  id="trigger-intensity"
-                  value={[triggerIntensity]}
-                  onValueChange={(value) => setTriggerIntensity(value[0])}
-                  min={1}
-                  max={10}
-                  step={1}
-                  data-testid="slider-trigger-intensity"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="coping-actions">Coping Actions Taken</Label>
-                <Textarea
-                  id="coping-actions"
-                  value={copingActions}
-                  onChange={(e) => setCopingActions(e.target.value)}
-                  placeholder="What did you do to cope? (e.g., called sponsor, went to meeting, exercised)"
-                  className="min-h-20"
-                  data-testid="input-coping-actions"
-                />
-              </div>
-            </>
-          )}
+                  </div>
+                </div>
+                <div className="space-y-4">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <Question>How strong was it?</Question>
+                    <span className="font-mono text-[0.8125rem] tracking-[0.04em] text-foreground" aria-hidden="true">
+                      {triggerIntensity}/10
+                    </span>
+                  </div>
+                  <Slider
+                    value={[triggerIntensity]}
+                    onValueChange={(value) => setTriggerIntensity(value[0])}
+                    min={1}
+                    max={10}
+                    step={1}
+                    thumbLabel="How strong was it?"
+                    valueText={`${triggerIntensity} out of 10`}
+                    data-testid="slider-trigger-intensity"
+                  />
+                </div>
+                <div className="space-y-3">
+                  <Question htmlFor={copingId}>What did you do about it?</Question>
+                  <textarea
+                    id={copingId}
+                    value={copingActions}
+                    onChange={(e) => setCopingActions(e.target.value)}
+                    placeholder="Rang my sponsor, went to a meeting, went for a walk"
+                    rows={2}
+                    className="block min-h-20 w-full resize-none rounded-2xl border-0 bg-foreground/[0.06] px-4 py-3 text-base text-foreground [field-sizing:content] placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring"
+                    data-testid="input-coping-actions"
+                  />
+                </div>
+              </>
+            )}
 
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="mood">Mood</Label>
-              <span className={cn('text-2xl font-semibold', moodColor(mood))}>
-                {mood}/10 {moodEmoji(mood)}
-              </span>
+            <div className="space-y-4">
+              <div className="flex items-baseline justify-between gap-3">
+                <Question>Mood</Question>
+                <span className="font-mono text-[0.8125rem] tracking-[0.04em] text-foreground" aria-hidden="true">
+                  {moodWord(mood)} · {mood}/10
+                </span>
+              </div>
+              <Slider
+                value={[mood]}
+                onValueChange={(value) => setMood(value[0])}
+                min={0}
+                max={10}
+                step={1}
+                thumbLabel="Mood"
+                valueText={`${moodWord(mood)}, ${mood} out of 10`}
+                data-testid="slider-mood"
+              />
             </div>
-            <Slider
-              id="mood"
-              value={[mood]}
-              onValueChange={(value) => setMood(value[0])}
-              min={0}
-              max={10}
-              step={1}
-              data-testid="slider-mood"
-            />
-          </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="tags">Tags</Label>
-            <div className="flex flex-wrap gap-1.5 mb-2">
-              {PRESET_TAGS.map((tag) => (
-                <ToggleChip
-                  key={tag}
-                  selected={selectedTags.includes(tag)}
-                  className="cursor-pointer hover-elevate"
-                  onToggle={() => togglePresetTag(tag)}
-                  data-testid={`badge-tag-${tag}`}
-                >
-                  {tag}
-                </ToggleChip>
-              ))}
+            <div className="space-y-3">
+              <Question htmlFor={tagsId}>Tags</Question>
+              <div className="flex flex-wrap gap-2">
+                {PRESET_TAGS.map((tag) => (
+                  <Choice
+                    key={tag}
+                    shape="chip"
+                    pressed={selectedTags.includes(tag)}
+                    onPress={() => togglePresetTag(tag)}
+                    testId={`badge-tag-${tag}`}
+                  >
+                    {tag}
+                  </Choice>
+                ))}
+              </div>
+              <input
+                id={tagsId}
+                value={tagsText}
+                onChange={(e) => setTagsText(e.target.value)}
+                placeholder="Your own tags, separated by commas"
+                autoCapitalize="off"
+                className="h-11 w-full rounded-full bg-foreground/[0.06] px-4 text-[0.9375rem] text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                data-testid="input-tags"
+              />
             </div>
-            <Input
-              id="tags"
-              value={tagsText}
-              onChange={(e) => setTagsText(e.target.value)}
-              placeholder="Add custom tags (comma-separated)"
-              data-testid="input-tags"
-            />
+
+            <div className="space-y-2 pt-1">
+              <Submit onPress={save} disabled={!content.trim()} testId="button-save">
+                Save entry
+              </Submit>
+              <button
+                type="button"
+                onClick={() => onOpenChange(false)}
+                className="flex min-h-11 w-full items-center justify-center rounded-full text-[0.9375rem] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                data-testid="button-cancel"
+              >
+                Not now — keep the draft
+              </button>
+            </div>
           </div>
         </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} data-testid="button-cancel">
-            Cancel
-          </Button>
-          <Button onClick={save} disabled={!content.trim()} data-testid="button-save">
-            Save Entry
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      </DrawerContent>
+    </Drawer>
   )
 }

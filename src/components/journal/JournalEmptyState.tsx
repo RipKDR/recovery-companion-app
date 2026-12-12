@@ -1,33 +1,41 @@
-import { Button } from '@/components/ui/button'
+interface JournalEmptyStateProps {
+  /** "empty": nothing written yet. "no-match": entries exist but the search or filters hide them all. */
+  variant: 'empty' | 'no-match'
+  onClear?: () => void
+}
 
-/** The original's generic EmptyState ("default" variant) with the journal copy. */
-export function JournalEmptyState({ onCreate }: { onCreate: () => void }) {
-  return (
-    <div className="flex flex-col items-center justify-center text-center py-12 px-4" role="status" aria-live="polite">
-      <div className="mb-4 text-muted-foreground transition-opacity opacity-60" aria-hidden="true">
-        <svg className="h-16 w-16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={1.5}
-            d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-          />
-        </svg>
+export function JournalEmptyState({ variant, onClear }: JournalEmptyStateProps) {
+  if (variant === 'no-match') {
+    return (
+      <div className="border-t border-border/80 pt-6" role="status" data-testid="journal-no-match">
+        <p className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+          Nothing matches
+        </p>
+        <p className="mt-2 max-w-sm text-[0.9375rem] text-muted-foreground">
+          No entry has those words or tags. Your entries are all still here.
+        </p>
+        {onClear && (
+          <button
+            type="button"
+            onClick={onClear}
+            className="mt-5 flex min-h-11 items-center rounded-full bg-foreground/[0.07] px-5 text-[0.875rem] font-semibold text-foreground transition-colors hover:bg-foreground/[0.11] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            data-testid="button-clear-search"
+          >
+            Clear search and filters
+          </button>
+        )}
       </div>
-      <h3 className="font-semibold mb-2 text-lg" id="empty-state-title">
-        No journal entries yet
-      </h3>
-      <p className="text-muted-foreground max-w-sm text-sm mb-6" id="empty-state-description">
-        Start documenting your recovery journey. Your thoughts and reflections are valuable.
+    )
+  }
+
+  return (
+    <div className="border-t border-border/80 pt-6" role="status" data-testid="journal-empty">
+      <p className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+        Nothing written yet
       </p>
-      <Button
-        onClick={onCreate}
-        variant="default"
-        className="min-h-[44px] min-w-[44px]"
-        aria-describedby="empty-state-title empty-state-description"
-      >
-        Create your first entry
-      </Button>
+      <p className="mt-2 max-w-sm text-[0.9375rem] leading-relaxed text-muted-foreground">
+        A few lines is enough: what happened, how it felt, what you did about it. Entries line up here by month.
+      </p>
     </div>
   )
 }

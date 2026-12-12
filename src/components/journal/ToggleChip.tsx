@@ -1,26 +1,29 @@
-import { Badge, type BadgeProps } from '@/components/ui/badge'
+import type { ComponentProps } from 'react'
+import { cn } from '@/lib/utils'
 
-interface ToggleChipProps extends BadgeProps {
+interface ToggleChipProps extends Omit<ComponentProps<'button'>, 'onClick' | 'type'> {
   selected: boolean
   onToggle: () => void
 }
 
-/** Clickable badge (tag and filter chips) that is also reachable and operable from the keyboard. */
-export function ToggleChip({ selected, onToggle, ...props }: ToggleChipProps) {
+/** An on/off pill (tag and filter chips). A real button, so it is focusable and announces its pressed state. */
+export function ToggleChip({ selected, onToggle, className, children, ...props }: ToggleChipProps) {
   return (
-    <Badge
-      variant={selected ? 'default' : 'outline'}
-      role="button"
-      tabIndex={0}
+    <button
+      type="button"
       aria-pressed={selected}
       onClick={onToggle}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault()
-          onToggle()
-        }
-      }}
+      className={cn(
+        'inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[0.8125rem] font-medium transition-colors duration-150',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+        selected
+          ? 'bg-foreground text-background'
+          : 'bg-foreground/[0.06] text-foreground hover:bg-foreground/[0.1] active:bg-foreground/[0.14]',
+        className,
+      )}
       {...props}
-    />
+    >
+      {children}
+    </button>
   )
 }
