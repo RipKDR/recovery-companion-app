@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { formatDistanceToNow } from 'date-fns'
 import { QRCodeSVG } from 'qrcode.react'
-import { Users } from 'lucide-react'
+import { Lock, QrCode, Unlink } from 'lucide-react'
 import { useRecoveryStore } from '@/store'
 import { WEB_ORIGIN } from '@/lib/api-base'
+import { cn } from '@/lib/utils'
 import { answersFingerprint, buildLinkUrl } from '@/lib/sponsor-link/format'
 import {
   createSponsorLink,
@@ -23,13 +24,16 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button'
+import { RowButton, RowGlyph, Section } from '@/components/ui/section'
+import { Submit } from '@/components/home/check-in-kit'
 import { SendSponsorLink } from '@/components/sponsor-link/SendSponsorLink'
-import { Card, CardContent } from '@/components/ui/card'
 import type { SponsorLink, SponsorLinkError } from '@/store/types'
 
+const GLYPH = 'h-[1.125rem] w-[1.125rem]'
+
 const SEND_ERROR_TEXT: Record<SponsorLinkError, string> = {
-  offline: "Waiting to send. Your latest answers will go to your sponsor when you're back online.",
+  offline: "Waiting to send. Your latest answers go to your sponsor when you're back online.",
   server: "Couldn't send your latest answers. The app will keep trying.",
   rejected: 'This link has stopped working. Stop sharing, then create a new link and show your sponsor the new code.',
   'too-large': 'Your step work is too large to share. Your answers are safe on this phone.',
@@ -46,9 +50,15 @@ function statusText(link: SponsorLink, upToDate: boolean): string {
   if (upToDate && link.publishedAtISO) {
     return `Up to date. Last sent ${formatDistanceToNow(new Date(link.publishedAtISO), { addSuffix: true })}.`
   }
-  if (isCapReached(link)) return 'Automatic sending is paused until tomorrow. Tap Send now to send anyway.'
+  if (isCapReached(link)) return 'Automatic sending is paused until tomorrow. Send now to send anyway.'
   return 'New answers will be sent shortly.'
 }
+
+const PROMISES = [
+  'Your answers are locked on this phone before they leave it.',
+  'Only someone with the link can unlock them.',
+  'Your sponsor sees your step answers and nothing else.',
+]
 
 export default function SponsorConnection() {
   const stepAnswers = useRecoveryStore((s) => s.stepAnswers)
@@ -89,87 +99,142 @@ export default function SponsorConnection() {
   const linkUrl = sponsorLink ? buildLinkUrl(WEB_ORIGIN, sponsorLink.id, sponsorLink.key) : undefined
 
   return (
-    <div className="max-w-xl mx-auto px-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-6">
-      <header className="space-y-2 mb-6">
-        <div className="flex items-center gap-2">
-          <Users className="h-6 w-6 text-primary" />
-          <h1 className="text-3xl font-bold tracking-tight">Sponsor link</h1>
-        </div>
-        <p className="text-sm text-muted-foreground">
-          Let your sponsor read your step work. Show him a code in person, or send him the link. Your answers are locked
-          on this phone before they are sent. Only someone with the link can read them. He sees your answers to all step
-          questions, nothing else.
+    <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8" data-testid="sponsor-connection">
+      <header className="mb-6">
+        <h1 className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Sponsor link</h1>
+        <p className="mt-3 text-2xl font-bold tracking-[-0.02em] text-foreground">
+          {sponsorLink ? 'Your sponsor can read your step work' : 'Let your sponsor read your step work'}
         </p>
+        {!sponsorLink && (
+          <p className="mt-1 text-base text-muted-foreground">Show them a code in person, or send them the link.</p>
+        )}
       </header>
 
       {notice && (
-        <p role="alert" className="mb-4 text-sm text-destructive">
+        <p role="alert" className="mb-5 text-sm text-destructive">
           {notice}
         </p>
       )}
 
       {!sponsorLink ? (
-        <Button className="min-h-[44px] w-full" disabled={busy} onClick={() => void create()}>
-          {busy ? 'Creating…' : 'Create sponsor link'}
-        </Button>
+        <div className="space-y-7">
+          <ul className="space-y-3">
+            {PROMISES.map((promise) => (
+              <li key={promise} className="flex items-start gap-3 text-[0.9375rem] leading-snug text-foreground">
+                <Lock className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
+                {promise}
+              </li>
+            ))}
+          </ul>
+          <Submit onPress={() => void create()} disabled={busy} testId="button-create-sponsor-link">
+            {busy ? 'Creating…' : 'Create sponsor link'}
+          </Submit>
+        </div>
       ) : (
-        <Card>
-          <CardContent className="p-6 space-y-4">
-            <p role="status" className={sponsorLink.lastError ? 'text-sm text-destructive' : 'text-sm'}>
-              {statusText(sponsorLink, upToDate)}
-            </p>
+        <div className="space-y-7">
+          <Section id="sponsor-status" label="Status" testId="sponsor-status">
+            <div className="flex items-start gap-3 py-2">
+              <span
+                className={cn(
+                  'mt-[0.4375rem] h-2 w-2 shrink-0 rounded-full',
+                  sponsorLink.lastError ? 'bg-destructive' : upToDate ? 'bg-foreground' : 'bg-muted-foreground',
+                )}
+                aria-hidden="true"
+              />
+              <p
+                role="status"
+                className={cn('text-[0.9375rem] leading-snug', sponsorLink.lastError ? 'text-destructive' : 'text-foreground')}
+                data-testid="text-sponsor-status"
+              >
+                {statusText(sponsorLink, upToDate)}
+              </p>
+            </div>
+            {sponsorLink.lastError !== 'too-large' && !upToDate && (
+              <div className="pt-2">
+                <Submit onPress={() => void sendNow()} disabled={busy} testId="button-send-now">
+                  {busy ? 'Sending…' : 'Send now'}
+                </Submit>
+              </div>
+            )}
+          </Section>
+
+          <Section id="sponsor-code" label="In person" testId="sponsor-code">
+            <RowButton
+              onClick={() => setShowQr((shown) => !shown)}
+              aria-expanded={showQr}
+              leading={
+                <RowGlyph>
+                  <QrCode className={GLYPH} strokeWidth={1.75} aria-hidden="true" />
+                </RowGlyph>
+              }
+              title={showQr ? 'Hide the code' : 'Show the code'}
+              detail="Your sponsor scans it with their phone camera"
+              trailing={<span />}
+              testId="button-toggle-qr"
+            />
             {showQr && linkUrl && (
-              <div className="space-y-2">
+              <div className="mt-3 space-y-3">
                 <div className="flex justify-center">
-                  <div className="bg-white p-3" role="img" aria-label="Sponsor link QR code">
-                    <QRCodeSVG value={linkUrl} level="M" size={260} marginSize={4} />
+                  <div className="rounded-3xl bg-white p-4" role="img" aria-label="Sponsor link code">
+                    <QRCodeSVG value={linkUrl} level="M" size={240} marginSize={2} />
                   </div>
                 </div>
-                <p className="text-sm">
-                  Ask your sponsor to point his phone camera at this. Anyone who scans it can read your step work, so
-                  only show it to him.
+                <p className="text-center text-sm text-muted-foreground">
+                  Anyone who scans this can read your step work, so only show it to your sponsor.
                 </p>
               </div>
             )}
-            <Button className="min-h-[44px] w-full" variant="outline" onClick={() => setShowQr((shown) => !shown)}>
-              {showQr ? 'Hide QR code' : 'Show QR code'}
-            </Button>
-            {linkUrl && <SendSponsorLink url={linkUrl} />}
-            {sponsorLink.lastError !== 'too-large' && (
-              <Button className="min-h-[44px] w-full" disabled={busy} onClick={() => void sendNow()}>
-                {busy ? 'Working…' : 'Send now'}
-              </Button>
-            )}
+          </Section>
+
+          {linkUrl && (
+            <Section id="sponsor-send" label="Send the link" testId="sponsor-send">
+              <div className="pt-1">
+                <SendSponsorLink url={linkUrl} />
+              </div>
+            </Section>
+          )}
+
+          <Section id="sponsor-stop" label="Stop sharing" testId="sponsor-stop">
             <AlertDialog>
               <AlertDialogTrigger asChild>
-                <Button className="min-h-[44px] w-full" variant="outline" disabled={busy}>
-                  Stop sharing
-                </Button>
+                <RowButton
+                  disabled={busy}
+                  leading={
+                    <RowGlyph>
+                      <Unlink className={cn(GLYPH, 'text-destructive')} strokeWidth={1.75} aria-hidden="true" />
+                    </RowGlyph>
+                  }
+                  title={<span className="text-destructive">Stop sharing</span>}
+                  detail="The link stops working. Your answers stay on this phone."
+                  testId="button-stop-sharing"
+                />
               </AlertDialogTrigger>
               <AlertDialogContent>
                 <AlertDialogHeader>
                   <AlertDialogTitle>Stop sharing?</AlertDialogTitle>
                   <AlertDialogDescription>
-                    Your sponsor will no longer be able to read your step work. His notes stay on his phone.
+                    Your sponsor won't be able to read your step work any more. Their notes stay on their phone, and you
+                    can make a new link later.
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogCancel>Keep sharing</AlertDialogCancel>
                   <AlertDialogAction
                     className={buttonVariants({ variant: 'destructive' })}
                     onClick={() => void stopSharing()}
+                    data-testid="button-confirm-stop-sharing"
                   >
                     Stop sharing
                   </AlertDialogAction>
                 </AlertDialogFooter>
               </AlertDialogContent>
             </AlertDialog>
-            <details className="text-xs text-muted-foreground">
-              <summary>Details</summary>
-              <p className="break-all">Link id: {sponsorLink.id}</p>
+            <details className="mt-2 text-xs text-muted-foreground">
+              <summary className="cursor-pointer py-2">Details</summary>
+              <p className="break-all font-mono">Link id: {sponsorLink.id}</p>
             </details>
-          </CardContent>
-        </Card>
+          </Section>
+        </div>
       )}
     </div>
   )

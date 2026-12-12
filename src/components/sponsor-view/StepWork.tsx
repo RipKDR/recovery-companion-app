@@ -170,7 +170,7 @@ export function StepWork({
             {snapshot.lastActivityISO ? `Last wrote: ${ago(snapshot.lastActivityISO)}` : 'Nothing written yet'}
           </p>
           <p className="text-xs text-muted-foreground">
-            Last sent from his phone: {format(new Date(snapshot.publishedAtISO), 'd MMM, h:mm a')}
+            Last sent from their phone: {format(new Date(snapshot.publishedAtISO), 'd MMM, h:mm a')}
           </p>
           <Button variant="outline" className="min-h-[44px]" disabled={refreshing} onClick={onRefresh}>
             {refreshing ? 'Checking…' : 'Refresh'}
