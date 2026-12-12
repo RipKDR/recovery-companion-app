@@ -51,6 +51,12 @@
   .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
 }
 
+/* Toasts sit above the tab bar, but with a sheet or dialog open they move to the top so they never cover its fields or its button. */
+body:has([role='dialog'][data-state='open']) .toast-viewport {
+  top: calc(1rem + env(safe-area-inset-top));
+  bottom: auto;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
   html { scroll-behavior: auto; }

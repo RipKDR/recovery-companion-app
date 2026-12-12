@@ -11,13 +11,14 @@ export function ToastProvider(props: ComponentProps<typeof ToastPrimitive.Provid
 
 /**
  * Above the tab bar, where the undo bar sits: in reach of the thumb that caused it, and clear of each screen's
- * heading. Errors inside a sheet belong next to the field, not here.
+ * heading. With a sheet or dialog open, a rule in index.css moves them to the top. Errors inside a sheet belong next to
+ * the field, not here.
  */
 export function ToastViewport({ className, ...props }: ComponentProps<typeof ToastPrimitive.Viewport>) {
   return (
     <ToastPrimitive.Viewport
       className={cn(
-        'fixed inset-x-0 bottom-[calc(6.25rem+env(safe-area-inset-bottom))] z-[100] mx-auto flex max-h-screen w-full max-w-md flex-col gap-2 px-4 outline-none',
+        'toast-viewport fixed inset-x-0 bottom-[calc(6.25rem+env(safe-area-inset-bottom))] z-[100] mx-auto flex max-h-screen w-full max-w-md flex-col gap-2 px-4 outline-none',
         className,
       )}
       {...props}

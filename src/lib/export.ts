@@ -96,8 +96,8 @@ export async function decryptData(envelope: string, passphrase: string): Promise
     )
     return new TextDecoder().decode(plaintext)
   } catch (error) {
-    console.error('Decryption failed:', error)
-    throw new Error('Failed to decrypt data. Check your passphrase.')
+    // A wrong passphrase lands here too, which is expected, so the caller decides what to say rather than a log.
+    throw new Error('Failed to decrypt data. Check your passphrase.', { cause: error })
   }
 }
 

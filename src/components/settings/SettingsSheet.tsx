@@ -1,0 +1,72 @@
+import type { ReactNode } from 'react'
+import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
+import { Submit } from '@/components/home/check-in-kit'
+
+interface SettingsSheetProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  /** The small mono label above the title, naming the section the sheet came from. */
+  eyebrow: string
+  title: string
+  description: ReactNode
+  children: ReactNode
+  submitLabel: string
+  onSubmit: () => void
+  submitDisabled?: boolean
+  submitTestId: string
+  cancelTestId?: string
+}
+
+/** A settings task in a bottom sheet: what it does, its fields, one primary action and a way out. */
+export function SettingsSheet({
+  open,
+  onOpenChange,
+  eyebrow,
+  title,
+  description,
+  children,
+  submitLabel,
+  onSubmit,
+  submitDisabled,
+  submitTestId,
+  cancelTestId,
+}: SettingsSheetProps) {
+  return (
+    <Drawer open={open} onOpenChange={onOpenChange}>
+      <DrawerContent className="max-h-[94dvh] rounded-t-[1.75rem] border-border/80 bg-background">
+        <div className="overflow-y-auto px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5">
+          <p className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{eyebrow}</p>
+          <DrawerTitle className="mt-1 text-2xl font-bold tracking-[-0.02em] text-foreground">{title}</DrawerTitle>
+          <DrawerDescription className="mt-1 text-base text-muted-foreground">{description}</DrawerDescription>
+
+          <div className="mt-6 space-y-6">
+            {children}
+
+            <div className="space-y-2 pt-1">
+              <Submit onPress={onSubmit} disabled={submitDisabled} testId={submitTestId}>
+                {submitLabel}
+              </Submit>
+              <button
+                type="button"
+                onClick={() => onOpenChange(false)}
+                className="flex min-h-11 w-full items-center justify-center rounded-full text-[0.9375rem] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                data-testid={cancelTestId}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      </DrawerContent>
+    </Drawer>
+  )
+}
+
+/** A problem with what was entered, read out as soon as it appears. */
+export function FieldProblem({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <p id={id} className="text-sm text-destructive" role="alert">
+      {children}
+    </p>
+  )
+}
