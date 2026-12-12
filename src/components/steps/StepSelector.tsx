@@ -1,80 +1,77 @@
-import { Check, ChevronRight, Lock } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
-import { Card, CardContent } from '@/components/ui/card'
+import { Check } from 'lucide-react'
+import { RowButton, Section } from '@/components/ui/section'
 import { cn } from '@/lib/utils'
 import type { StepSummary } from './types'
 
 interface StepSelectorProps {
   steps: StepSummary[]
   onSelect: (stepNumber: number) => void
+  /** The first step with questions still open. */
   currentStep: number
+  /** True until question counts have loaded. */
+  loading: boolean
 }
 
-export function StepSelector({ steps, onSelect, currentStep }: StepSelectorProps) {
+function StepMark({ step, current }: { step: StepSummary; current: boolean }) {
   return (
-    <div className="space-y-4" data-testid="step-selector">
-      <h2 className="text-lg font-semibold text-foreground">All Steps</h2>
-      <div className="space-y-2">
-        {steps.map((step) => {
-          const isCurrent = currentStep === step.number
-          const isLocked = !step.completed && !isCurrent && step.number > (currentStep || 1)
-          return (
-            <Card
-              key={step.number}
-              className={cn(
-                'cursor-pointer hover-elevate transition-all duration-200 glow-card',
-                isCurrent && 'border-primary/50',
-                step.completed && 'border-[hsl(var(--status-completed))]/30',
-                isLocked && 'opacity-60',
-              )}
-              onClick={() => !isLocked && onSelect(step.number)}
-              data-testid={`step-card-${step.number}`}
-            >
-              <CardContent className="p-4">
-                <div className="flex items-center gap-4">
-                  <div
-                    className={cn(
-                      'flex items-center justify-center w-10 h-10 rounded-full shrink-0 transition-colors',
-                      step.completed && 'bg-[hsl(var(--status-completed))]/20',
-                      isCurrent && 'bg-primary/20 border-2 border-primary/50',
-                      isLocked && 'bg-[hsl(var(--status-locked))]/20',
-                    )}
-                  >
-                    {step.completed ? (
-                      <Check className={cn('h-5 w-5', 'text-[hsl(var(--status-completed))]')} />
-                    ) : isCurrent ? (
-                      <span className="text-sm font-bold text-primary">{step.number}</span>
-                    ) : (
-                      <Lock className="h-5 w-5 text-[hsl(var(--status-locked))]" />
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-1">
-                      <span
-                        className={cn(
-                          'text-base font-semibold',
-                          step.completed && 'text-[hsl(var(--status-completed))]',
-                          isCurrent && 'text-primary',
-                          isLocked && 'text-[hsl(var(--status-locked))]',
-                        )}
-                      >
-                        Step {step.number}
-                      </span>
-                      {isCurrent && (
-                        <Badge variant="current" className="text-xs px-2 py-0.5">
-                          Current
-                        </Badge>
-                      )}
-                    </div>
-                    <p className="text-sm text-muted-foreground line-clamp-1">{step.title}</p>
-                  </div>
-                  {!isLocked && <ChevronRight className="h-5 w-5 text-muted-foreground shrink-0" />}
-                </div>
-              </CardContent>
-            </Card>
-          )
-        })}
-      </div>
-    </div>
+    <span className="flex w-12 items-center">
+      <span
+        className={cn(
+          'flex h-10 w-10 items-center justify-center rounded-full font-mono text-sm font-semibold tabular-nums',
+          step.completed
+            ? 'bg-foreground text-background'
+            : current
+              ? 'border-2 border-foreground text-foreground'
+              : 'bg-foreground/[0.06] text-muted-foreground',
+        )}
+      >
+        {step.completed ? <Check className="h-4 w-4" strokeWidth={3} aria-hidden="true" /> : step.number}
+        <span className="sr-only">Step {step.number}</span>
+      </span>
+    </span>
+  )
+}
+
+function stepDetail(step: StepSummary, current: boolean, loading: boolean): string {
+  if (loading) return 'Loading'
+  if (step.completed) return `Written, all ${step.total} answered`
+  if (step.answered > 0) return `${current ? "You're here · " : ''}${step.answered} of ${step.total} answered`
+  if (current) return step.total > 0 ? `Start here · ${step.total} questions` : 'Start here'
+  return step.total > 0 ? `${step.total} questions` : 'Not started'
+}
+
+/**
+ * All twelve steps as rows. Every step opens, in any order: members work them in order with a sponsor, and the app
+ * marks where they are rather than locking what comes after.
+ */
+export function StepSelector({ steps, onSelect, currentStep, loading }: StepSelectorProps) {
+  const written = steps.filter((step) => step.completed).length
+  return (
+    <Section id="all-steps-heading" label="All twelve" meta={`${written} of ${steps.length} written`} testId="step-selector">
+      {steps.map((step) => {
+        const current = step.number === currentStep && !step.completed
+        const partial = !step.completed && step.answered > 0 && step.total > 0
+        return (
+          <RowButton
+            key={step.number}
+            onClick={() => onSelect(step.number)}
+            aria-current={current ? 'step' : undefined}
+            leading={<StepMark step={step} current={current} />}
+            title={step.title}
+            detail={
+              <>
+                {stepDetail(step, current, loading)}
+                {partial && (
+                  <span aria-hidden="true" className="mt-2 block h-0.5 w-full overflow-hidden rounded-full bg-foreground/[0.1]">
+                    <span className="block h-full rounded-full bg-foreground/60" style={{ width: `${step.progress}%` }} />
+                  </span>
+                )}
+              </>
+            }
+            testId={`step-card-${step.number}`}
+          />
+        )
+      })}
+    </Section>
   )
 }

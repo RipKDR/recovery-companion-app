@@ -1,7 +1,7 @@
 import { ChevronRight } from 'lucide-react'
 import { Link } from 'wouter'
-import { cn } from '@/lib/utils'
-import { HomeSection } from './HomeSection'
+import { StepTicks } from '@/components/steps/StepTicks'
+import { Section } from '@/components/ui/section'
 
 interface StepTrackProps {
   /** The first step with questions still open, 1 to 12. */
@@ -31,7 +31,7 @@ export function StepTrack({ currentStep, done, answered, questions, loading }: S
         : `${answered} of ${questions} answered`
 
   return (
-    <HomeSection id="steps-heading" label="Step work" meta={`${stepsDone} of ${done.length} done`} testId="home-step-track">
+    <Section id="steps-heading" label="Step work" meta={`${stepsDone} of ${done.length} done`} testId="home-step-track">
       <Link
         href="/steps"
         className="group -mx-3 block rounded-2xl px-3 py-3 transition-colors duration-150 hover:bg-foreground/[0.04] active:bg-foreground/[0.07] focus-visible:outline-2 focus-visible:outline-offset-[-2px]"
@@ -52,24 +52,11 @@ export function StepTrack({ currentStep, done, answered, questions, loading }: S
             />
           </span>
         </span>
-        <span aria-hidden="true" className="mt-4 flex gap-1">
-          {done.map((isDone, index) => {
-            const step = index + 1
-            return (
-              <span
-                key={step}
-                className={cn(
-                  'h-1.5 flex-1 rounded-full transition-colors duration-300',
-                  isDone ? 'bg-foreground' : step === currentStep && !allDone ? 'bg-foreground/45' : 'bg-foreground/[0.12]',
-                )}
-              />
-            )
-          })}
-        </span>
+        <StepTicks done={done} current={currentStep} className="mt-4" />
         <span className="sr-only">
           {stepsDone} of {done.length} steps done.
         </span>
       </Link>
-    </HomeSection>
+    </Section>
   )
 }

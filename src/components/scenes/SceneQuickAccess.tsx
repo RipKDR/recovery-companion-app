@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { Clock, Play, Sparkles } from 'lucide-react'
-import { RowButton, RowGlyph } from '@/components/home/HomeSection'
+import { RowButton, RowGlyph } from '@/components/ui/section'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'

@@ -3,7 +3,7 @@ import { ChevronRight } from 'lucide-react'
 import { Link } from 'wouter'
 import { cn } from '@/lib/utils'
 
-interface HomeSectionProps {
+interface SectionProps {
   /** Id for the heading, so the section is labelled by it. */
   id: string
   label: string
@@ -14,8 +14,8 @@ interface HomeSectionProps {
   testId?: string
 }
 
-/** A part of Home below the keyring: a hairline, a small mono label, then content. No card around it. */
-export function HomeSection({ id, label, meta, children, className, testId }: HomeSectionProps) {
+/** A part of a screen: a hairline, a small mono label, then content. No card around it. */
+export function Section({ id, label, meta, children, className, testId }: SectionProps) {
   return (
     <section aria-labelledby={id} className={cn('border-t border-border/80 pt-4', className)} data-testid={testId}>
       <div className="mb-1 flex min-h-6 items-baseline justify-between gap-4">

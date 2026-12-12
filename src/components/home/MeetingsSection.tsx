@@ -1,6 +1,6 @@
 import { Bell, MapPin } from 'lucide-react'
 import { formatDistance } from '@/lib/location'
-import { HomeSection, RowGlyph, RowLink } from './HomeSection'
+import { Section, RowGlyph, RowLink } from '@/components/ui/section'
 import { minutesUntilStart, type MeetingView } from './meetings'
 
 const SHOWN = 3
@@ -43,7 +43,7 @@ export function MeetingsSection({ soon, nextReminder }: MeetingsSectionProps) {
   const meta = soon.length > 0 ? `${soon.length} in the next hour` : undefined
 
   return (
-    <HomeSection id="meetings-heading" label="Meetings" meta={meta} testId="home-meetings">
+    <Section id="meetings-heading" label="Meetings" meta={meta} testId="home-meetings">
       {soon.slice(0, SHOWN).map((meeting) => {
         const minutes = minutesUntilStart(meeting)
         const when = minutes === 0 ? 'Starting now' : `In ${minutes} min`
@@ -91,6 +91,6 @@ export function MeetingsSection({ soon, nextReminder }: MeetingsSectionProps) {
           testId="home-find-meeting"
         />
       )}
-    </HomeSection>
+    </Section>
   )
 }

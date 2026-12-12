@@ -1,6 +1,6 @@
 import { LifeBuoy, NotebookPen, Phone, Users } from 'lucide-react'
 import { SceneQuickAccess } from '@/components/scenes/SceneQuickAccess'
-import { HomeSection, RowAnchor, RowGlyph, RowLink } from './HomeSection'
+import { Section, RowAnchor, RowGlyph, RowLink } from '@/components/ui/section'
 
 export interface SponsorLine {
   name?: string
@@ -26,7 +26,7 @@ export function PeopleSection({ sponsor, contactCount, discreet }: PeopleSection
   const sponsorTitle = sponsor?.name ? `Call ${sponsor.name}` : discreet ? 'Make a call' : 'Call your sponsor'
 
   return (
-    <HomeSection id="support-heading" label="Support" testId="home-people">
+    <Section id="support-heading" label="Support" testId="home-people">
       {sponsor && (
         <RowAnchor
           href={telHref(sponsor.phone)}
@@ -78,6 +78,6 @@ export function PeopleSection({ sponsor, contactCount, discreet }: PeopleSection
         detail="For when it gets hard"
         testId="home-safety-plan"
       />
-    </HomeSection>
+    </Section>
   )
 }

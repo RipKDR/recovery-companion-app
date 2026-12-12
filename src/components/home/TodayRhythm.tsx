@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils'
 import type { DailyCard } from '@/store/types'
 import { eveningSummary, middaySummary, morningSummary, type StayedCleanAnswer, type StayedConnected } from './check-in-data'
 import { EveningInventoryForm } from './EveningInventoryForm'
-import { HomeSection } from './HomeSection'
+import { Section } from '@/components/ui/section'
 import { MiddayPulseForm } from './MiddayPulseForm'
 import { MorningIntentionForm } from './MorningIntentionForm'
 
@@ -100,7 +100,7 @@ export function TodayRhythm({ dailyCard, dateLabel, hour, discreet, onMorning, o
   const active = PARTS.find((part) => part.key === open)
 
   return (
-    <HomeSection id="today-heading" label="Today" meta={`${dateLabel} · ${doneCount} of 3`} testId="today-rhythm">
+    <Section id="today-heading" label="Today" meta={`${dateLabel} · ${doneCount} of 3`} testId="today-rhythm">
       <ol className="relative">
         {/* the rail through the marks */}
         <span aria-hidden="true" className="absolute bottom-7 left-[13px] top-7 w-0.5 bg-border" />
@@ -181,6 +181,6 @@ export function TodayRhythm({ dailyCard, dateLabel, hour, discreet, onMorning, o
           )}
         </DrawerContent>
       </Drawer>
-    </HomeSection>
+    </Section>
   )
 }
