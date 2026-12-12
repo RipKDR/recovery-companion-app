@@ -1,24 +1,38 @@
 import { useCallback, useMemo, useState } from 'react'
-import { Clock, Play, Sparkles } from 'lucide-react'
+import { Plus, Sparkles } from 'lucide-react'
 import { RowButton, RowGlyph } from '@/components/ui/section'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
+import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { useRecoveryStore } from '@/store'
 import { SceneEditor } from './SceneEditor'
 import { ScenePlayer } from './ScenePlayer'
 import { toSceneView, type SceneView } from './scene-data'
 
-function TriggerChips({ scene }: { scene: SceneView }) {
+const LABEL = 'font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground'
+
+const sceneDetail = (scene: SceneView) => {
+  const parts = [scene.description, scene.triggers.slice(0, 3).join(', ')].filter(Boolean)
+  return parts.length > 0 ? parts.join(' · ') : `${scene.actions.length} ${scene.actions.length === 1 ? 'step' : 'steps'}`
+}
+
+/** One scene, one tap to start it. A row, so there is no button inside a clickable card. */
+function SceneRow({ scene, now, onOpen }: { scene: SceneView; now?: boolean; onOpen: (id: string) => void }) {
   return (
-    <div className="flex flex-wrap gap-1 mb-2">
-      {scene.triggers.slice(0, 3).map((trigger, index) => (
-        <Badge key={index} variant="outline" className="text-xs">
-          {trigger}
-        </Badge>
-      ))}
-    </div>
+    <RowButton
+      onClick={() => onOpen(scene.id)}
+      testId={`scene-row-${scene.id}`}
+      leading={
+        <RowGlyph strong={now}>
+          <Sparkles className="h-[1.125rem] w-[1.125rem]" strokeWidth={1.75} aria-hidden="true" />
+        </RowGlyph>
+      }
+      title={scene.label}
+      detail={sceneDetail(scene)}
+      trailing={
+        <span className="shrink-0 font-mono text-[0.6875rem] tracking-[0.06em] text-muted-foreground">
+          {now ? 'now' : scene.usageCount > 0 ? `used ${scene.usageCount}×` : 'start'}
+        </span>
+      }
+    />
   )
 }
 
@@ -44,6 +58,11 @@ export function SceneQuickAccess({ variant = 'inline' }: SceneQuickAccessProps) 
     [getScenesForTime, recoveryScenes, isSheetOpen],
   )
 
+  const otherScenes = useMemo(
+    () => activeScenes.filter((scene) => !suggestedScenes.some((suggested) => suggested.id === scene.id)),
+    [activeScenes, suggestedScenes],
+  )
+
   // The original also called activateScene here, so every use logged two usages. The player activates once.
   const openScene = useCallback((sceneId: string) => {
     setPlayingSceneId(sceneId)
@@ -66,102 +85,78 @@ export function SceneQuickAccess({ variant = 'inline' }: SceneQuickAccessProps) 
               testId="home-scene"
             />
           ) : (
-            <Button>
-              <Sparkles className="h-5 w-5 mr-2" />
+            <button
+              type="button"
+              className="inline-flex min-h-12 items-center gap-2 rounded-full bg-foreground px-5 text-[0.9375rem] font-semibold text-background transition-transform duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              data-testid="button-scene"
+            >
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
               I'm in a scene
-            </Button>
+            </button>
           )}
         </SheetTrigger>
-        <SheetContent side="bottom" className="h-[80vh]">
-          <SheetHeader>
-            <SheetTitle>Recovery Scenes</SheetTitle>
-            <SheetDescription>Select a scene that matches your current situation</SheetDescription>
-          </SheetHeader>
-          <div className="mt-6 space-y-6 overflow-y-auto">
+        <SheetContent
+          side="bottom"
+          className="flex max-h-[88dvh] flex-col rounded-t-[1.75rem] border-border/80 bg-background px-0 pb-0 pt-0"
+        >
+          <div className="overflow-y-auto px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-6">
+            <p className={LABEL}>Scenes</p>
+            <SheetTitle className="mt-1 text-2xl font-bold tracking-[-0.02em] text-foreground">Which one are you in?</SheetTitle>
+            <SheetDescription className="mt-1 text-base text-muted-foreground">
+              Pick the closest. It walks you through the steps you set up.
+            </SheetDescription>
+
             {suggestedScenes.length > 0 && (
-              <div>
-                <div className="flex items-center gap-2 mb-3">
-                  <Clock className="h-4 w-4 text-primary" />
-                  <h3 className="font-semibold">Suggested for Right Now</h3>
-                </div>
-                <div className="space-y-2">
+              <section className="mt-6" aria-labelledby="scenes-now">
+                <h3 id="scenes-now" className={LABEL}>
+                  Likely right now
+                </h3>
+                <ul className="mt-1">
                   {suggestedScenes.map((scene) => (
-                    <Card
-                      key={scene.id}
-                      className="cursor-pointer hover:shadow-md transition-shadow"
-                      onClick={() => openScene(scene.id)}
-                    >
-                      <CardHeader className="pb-3">
-                        <div className="flex items-start justify-between">
-                          <CardTitle className="text-base">{scene.label}</CardTitle>
-                          <Badge variant="default">Suggested</Badge>
-                        </div>
-                        {scene.description && <CardDescription className="text-sm">{scene.description}</CardDescription>}
-                      </CardHeader>
-                      <CardContent>
-                        <TriggerChips scene={scene} />
-                        <Button variant="default" size="sm" className="w-full">
-                          <Play className="h-4 w-4 mr-2" />
-                          Use This Scene
-                        </Button>
-                      </CardContent>
-                    </Card>
+                    <li key={scene.id}>
+                      <SceneRow scene={scene} now onOpen={openScene} />
+                    </li>
                   ))}
-                </div>
-              </div>
+                </ul>
+              </section>
             )}
 
-            {activeScenes.length > 0 && (
-              <div>
-                <h3 className="font-semibold mb-3">All Active Scenes</h3>
-                <div className="space-y-2">
-                  {activeScenes
-                    .filter((scene) => !suggestedScenes.find((suggested) => suggested.id === scene.id))
-                    .map((scene) => (
-                      <Card
-                        key={scene.id}
-                        className="cursor-pointer hover:shadow-md transition-shadow"
-                        onClick={() => openScene(scene.id)}
-                      >
-                        <CardHeader className="pb-3">
-                          <CardTitle className="text-base">{scene.label}</CardTitle>
-                          {scene.description && <CardDescription className="text-sm">{scene.description}</CardDescription>}
-                        </CardHeader>
-                        <CardContent>
-                          <TriggerChips scene={scene} />
-                          <div className="text-xs text-muted-foreground mb-2">
-                            {scene.actions.length} action{scene.actions.length !== 1 ? 's' : ''} • Used {scene.usageCount}{' '}
-                            time{scene.usageCount !== 1 ? 's' : ''}
-                          </div>
-                          <Button variant="outline" size="sm" className="w-full">
-                            <Play className="h-4 w-4 mr-2" />
-                            Use This Scene
-                          </Button>
-                        </CardContent>
-                      </Card>
-                    ))}
-                </div>
-              </div>
+            {otherScenes.length > 0 && (
+              <section className="mt-6" aria-labelledby="scenes-all">
+                <h3 id="scenes-all" className={LABEL}>
+                  {suggestedScenes.length > 0 ? 'Your other scenes' : 'Your scenes'}
+                </h3>
+                <ul className="mt-1">
+                  {otherScenes.map((scene) => (
+                    <li key={scene.id}>
+                      <SceneRow scene={scene} onOpen={openScene} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
             )}
 
             {activeScenes.length === 0 && (
-              <Card>
-                <CardContent className="py-12 text-center">
-                  <p className="text-muted-foreground mb-4">
-                    No active scenes yet. Create your first recovery scene to get started!
-                  </p>
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      setIsSheetOpen(false)
-                      setIsEditorOpen(true)
-                    }}
-                  >
-                    Create Scene
-                  </Button>
-                </CardContent>
-              </Card>
+              <p className="mt-6 max-w-sm text-[0.9375rem] leading-relaxed text-muted-foreground">
+                No scenes yet. A scene is a plan for one situation you know is risky for you, made on a steady day.
+              </p>
             )}
+
+            <div className="mt-6 border-t border-border/80 pt-2">
+              <RowButton
+                onClick={() => {
+                  setIsSheetOpen(false)
+                  setIsEditorOpen(true)
+                }}
+                testId="button-create-scene"
+                leading={
+                  <RowGlyph>
+                    <Plus className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" />
+                  </RowGlyph>
+                }
+                title={activeScenes.length === 0 ? 'Set up your first scene' : 'Set up another scene'}
+              />
+            </div>
           </div>
         </SheetContent>
       </Sheet>
