@@ -40,6 +40,11 @@ export interface MeetingRecord extends Meeting {
   distanceKm?: number
   onlineDetails?: OnlineDetails
   notes?: string
+  /**
+   * Starred or reminded, and missing from the latest search. Kept in the cache so the star outlives that search; never
+   * listed as a search result.
+   */
+  keptAfterSearch?: boolean
 }
 
 export interface MeetingSearchCache extends MeetingCache {
@@ -120,6 +125,7 @@ export function toMeetingRecord(meeting: Meeting): MeetingRecord {
     distanceKm: readNumber(meeting.distanceKm),
     onlineDetails: readOnlineDetails(meeting.onlineDetails),
     notes: readString(meeting.notes),
+    keptAfterSearch: meeting.keptAfterSearch === true,
   }
 }
 

@@ -30,3 +30,19 @@ export function useMeetingsWithReminders(): MeetingRecord[] {
     [meetings, meetingCache, getMeetingsWithReminders],
   )
 }
+
+/**
+ * The meeting as the store holds it now, so a sheet opened from a search result shows the star and reminder set since;
+ * the record passed in when the store has no copy.
+ */
+export function useLiveMeeting(meeting: MeetingRecord | null): MeetingRecord | null {
+  const meetings = useRecoveryStore((s) => s.meetings)
+  const meetingCache = useRecoveryStore((s) => s.meetingCache)
+  return useMemo(() => {
+    if (!meeting) return null
+    const stored =
+      (meetings || []).find((candidate) => candidate.id === meeting.id) ??
+      meetingCache?.meetings.find((candidate) => candidate.id === meeting.id)
+    return stored ? { ...meeting, ...toMeetingRecord(stored) } : meeting
+  }, [meeting, meetings, meetingCache])
+}

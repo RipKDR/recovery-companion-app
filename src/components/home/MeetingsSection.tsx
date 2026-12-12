@@ -1,37 +1,10 @@
 import { Bell, MapPin } from 'lucide-react'
 import { formatDistance } from '@/lib/location'
 import { Section, RowGlyph, RowLink } from '@/components/ui/section'
-import { minutesUntilStart, type MeetingView } from './meetings'
+import { StartTime } from '@/components/meetings/StartTime'
+import { minutesUntilStart, untilReminder, type MeetingView } from './meetings'
 
 const SHOWN = 3
-
-/** "7:30" and "PM", split so the time can lead the row in mono and the half of the day sits small beside it. */
-function clockParts(time: string): { clock: string; half: string } {
-  const [hourText = '0', minutes = '00'] = time.split(':')
-  const hour = Number.parseInt(hourText, 10) || 0
-  return { clock: `${hour % 12 || 12}:${minutes}`, half: hour >= 12 ? 'PM' : 'AM' }
-}
-
-function untilReminder(minutes: number): string {
-  if (minutes < 60) return `Reminder in ${minutes} min`
-  if (minutes < 24 * 60) {
-    const hours = Math.floor(minutes / 60)
-    const rest = minutes % 60
-    return rest === 0 ? `Reminder in ${hours}h` : `Reminder in ${hours}h ${rest}m`
-  }
-  const days = Math.floor(minutes / (24 * 60))
-  return `Reminder in ${days} ${days === 1 ? 'day' : 'days'}`
-}
-
-function StartTime({ time }: { time: string }) {
-  const { clock, half } = clockParts(time)
-  return (
-    <span className="flex w-12 flex-col items-start leading-none">
-      <span className="font-mono text-[0.9375rem] font-semibold tabular-nums tracking-[-0.02em] text-foreground">{clock}</span>
-      <span className="mt-1 font-mono text-[0.625rem] font-semibold tracking-[0.12em] text-muted-foreground">{half}</span>
-    </span>
-  )
-}
 
 interface MeetingsSectionProps {
   soon: MeetingView[]

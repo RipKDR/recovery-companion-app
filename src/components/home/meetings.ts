@@ -88,3 +88,15 @@ export function minutesUntilStart(meeting: MeetingView): number {
   start.setHours(hours, minutes, 0, 0)
   return Math.max(0, Math.floor((start.getTime() - now.getTime()) / 60_000))
 }
+
+/** "Reminder in 3h 20m", for the next reminder across saved meetings. */
+export function untilReminder(minutes: number): string {
+  if (minutes < 60) return `Reminder in ${minutes} min`
+  if (minutes < 24 * 60) {
+    const hours = Math.floor(minutes / 60)
+    const rest = minutes % 60
+    return rest === 0 ? `Reminder in ${hours}h` : `Reminder in ${hours}h ${rest}m`
+  }
+  const days = Math.floor(minutes / (24 * 60))
+  return `Reminder in ${days} ${days === 1 ? 'day' : 'days'}`
+}

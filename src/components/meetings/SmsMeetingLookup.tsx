@@ -1,79 +1,103 @@
-import { useState } from 'react'
-import { MessageCircle, Search } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { useId, useState } from 'react'
+import { ChevronDown, MessageCircle } from 'lucide-react'
+import { haptics } from '@/lib/haptics'
+import { cn } from '@/lib/utils'
+import { RowButton, RowGlyph } from '@/components/ui/section'
+import { Choice, Question } from '@/components/home/check-in-kit'
 
 const STATES = ['NSW', 'VIC', 'QLD', 'SA', 'WA', 'TAS', 'NT', 'ACT']
 const SMS_NUMBER = '0488811247'
 
-/** NA Australia's SMS meeting lookup: texting "<postcode> <state>" returns nearby meetings. */
+const PRIMARY =
+  'flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-6 text-base font-semibold text-background transition-[opacity,transform] duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2'
+
+/**
+ * NA Australia's SMS meeting lookup: texting "<postcode> <state>" to 0488 811 247 gets a list of meetings back. Opens in
+ * place, so it works with no data and no location.
+ */
 export function SmsMeetingLookup() {
+  const [open, setOpen] = useState(false)
   const [postcode, setPostcode] = useState('')
   const [state, setState] = useState('')
-  const isReady = !!postcode && !!state
+  const panelId = useId()
+  const postcodeId = useId()
+  const stateLabelId = useId()
+  const isReady = /^\d{4}$/.test(postcode) && !!state
+  const body = `${postcode} ${state}`
 
   return (
-    <Card className="bg-primary/5 border-primary/20">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-primary">
-          <Search className="h-5 w-5" />
-          Find NA Meetings Near You (SMS)
-        </CardTitle>
-        <CardDescription>Get meeting information sent directly to your phone via SMS</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-2">
-            <Label htmlFor="postcode">Postcode</Label>
-            <Input
-              id="postcode"
+    <div>
+      <RowButton
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        aria-controls={panelId}
+        leading={
+          <RowGlyph>
+            <MessageCircle className="h-[1.125rem] w-[1.125rem]" strokeWidth={1.75} aria-hidden="true" />
+          </RowGlyph>
+        }
+        title="Text for meetings near a postcode"
+        detail="NA Australia texts back a list. No data needed."
+        trailing={
+          <ChevronDown
+            aria-hidden="true"
+            className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200', open && 'rotate-180')}
+          />
+        }
+        testId="button-sms-lookup-toggle"
+      />
+
+      {open && (
+        <div id={panelId} className="space-y-5 pb-2 pl-[3.875rem] pt-2">
+          <div className="space-y-2.5">
+            <Question htmlFor={postcodeId}>Postcode</Question>
+            <input
+              id={postcodeId}
               value={postcode}
-              onChange={(event) => setPostcode(event.target.value)}
+              onChange={(event) => setPostcode(event.target.value.replace(/\D/g, '').slice(0, 4))}
               placeholder="2000"
+              inputMode="numeric"
+              autoComplete="postal-code"
               maxLength={4}
+              className="h-12 w-32 rounded-2xl border-0 bg-foreground/[0.06] px-4 font-mono text-base tabular-nums tracking-[0.08em] text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring"
               data-testid="input-postcode"
             />
           </div>
+
+          <div className="space-y-2.5">
+            <Question id={stateLabelId}>State or territory</Question>
+            <div className="flex flex-wrap gap-2" role="group" aria-labelledby={stateLabelId} data-testid="select-state">
+              {STATES.map((code) => (
+                <Choice key={code} shape="chip" pressed={state === code} onPress={() => setState(code)} testId={`state-${code}`}>
+                  {code}
+                </Choice>
+              ))}
+            </div>
+          </div>
+
           <div className="space-y-2">
-            <Label htmlFor="state">State/Territory</Label>
-            <Select value={state} onValueChange={setState}>
-              <SelectTrigger id="state" data-testid="select-state">
-                <SelectValue placeholder="Select..." />
-              </SelectTrigger>
-              <SelectContent>
-                {STATES.map((code) => (
-                  <SelectItem key={code} value={code}>
-                    {code}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-        <div className="space-y-3">
-          <a
-            href={isReady ? `sms:${SMS_NUMBER}?body=${encodeURIComponent(`${postcode} ${state}`)}` : `sms:${SMS_NUMBER}`}
-            className="block"
-          >
-            <Button className="w-full" disabled={!isReady} data-testid="button-sms-lookup">
-              <MessageCircle className="h-4 w-4 mr-2" />
-              {isReady ? `SMS "${postcode} ${state}" to 0488 811 247` : 'Enter Postcode & State'}
-            </Button>
-          </a>
-          <div className="text-xs text-muted-foreground p-3 bg-muted/30 rounded-md space-y-1">
-            <p>
-              <strong>How it works:</strong>
+            {isReady ? (
+              <a
+                href={`sms:${SMS_NUMBER}?body=${encodeURIComponent(body)}`}
+                onClick={() => haptics.success()}
+                aria-label={`Text ${body} to 0488 811 247`}
+                className={PRIMARY}
+                data-testid="button-sms-lookup"
+              >
+                <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                Text “{body}”
+              </a>
+            ) : (
+              <button type="button" disabled className={cn(PRIMARY, 'opacity-35')} data-testid="button-sms-lookup">
+                Add a postcode and state
+              </button>
+            )}
+            <p className="text-center text-[0.8125rem] text-muted-foreground">
+              Goes to NA Australia on <span className="font-mono tabular-nums">0488 811 247</span>
             </p>
-            <p>• Enter your postcode and state above</p>
-            <p>• Tap the button to open your SMS app</p>
-            <p>• Send the message to receive meeting info</p>
-            <p>• You'll get a list of meetings in your area within the next 24 hours</p>
           </div>
         </div>
-      </CardContent>
-    </Card>
+      )}
+    </div>
   )
 }

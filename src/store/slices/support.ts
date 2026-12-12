@@ -383,14 +383,18 @@ export const createSupportSlice: Slice<
     )
   },
 
+  // A logged attendance carries a date; a listing does not. Logging a starred meeting used to copy its star and
+  // reminder onto the log entry, which then showed twice; only listings count.
   getFavoriteMeetings: () => {
     const state = get()
-    return allKnownMeetings(state.meetings || [], state.meetingCache).filter((meeting) => meeting.isFavorite)
+    return allKnownMeetings(state.meetings || [], state.meetingCache).filter((meeting) => meeting.isFavorite && !meeting.date)
   },
 
   getMeetingsWithReminders: () => {
     const state = get()
-    return allKnownMeetings(state.meetings || [], state.meetingCache).filter((meeting) => meeting.reminderEnabled)
+    return allKnownMeetings(state.meetings || [], state.meetingCache).filter(
+      (meeting) => meeting.reminderEnabled && !meeting.date,
+    )
   },
 
   updateMeetingSearchFilters: (updates) => {

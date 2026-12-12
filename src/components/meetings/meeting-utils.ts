@@ -10,6 +10,13 @@ export function formatMeetingTime(meeting: MeetingRecord): string {
   return `${hour % 12 || 12}:${minutes} ${period}`
 }
 
+/** "in-person" as "In person", for detail lines. */
+export function formatLabel(format: string): string {
+  if (format === 'online') return 'Online'
+  if (format === 'hybrid') return 'Hybrid'
+  return 'In person'
+}
+
 type Region = 'US' | 'CA' | 'UK' | 'AU'
 
 function detectRegion(profileTimeZone?: string): Region {
@@ -79,15 +86,24 @@ function toICSDate(date: Date): string {
   return `${date.getUTCFullYear()}${pad(date.getUTCMonth() + 1)}${pad(date.getUTCDate())}T${pad(date.getUTCHours())}${pad(date.getUTCMinutes())}${pad(date.getUTCSeconds())}Z`
 }
 
-function nextOccurrence(meeting: MeetingRecord): Date {
-  const now = new Date()
+/** When the weekly meeting next starts. A meeting that started earlier today counts from next week. */
+export function nextOccurrence(meeting: MeetingRecord, now: Date = new Date()): Date {
   const today = now.getDay()
-  const [hours, minutes] = meeting.time.split(':').map(Number)
+  const [hours = 0, minutes = 0] = meeting.time.split(':').map(Number)
   const next = new Date(now)
   next.setDate(now.getDate() + ((meeting.dayOfWeek - today + 7) % 7))
   next.setHours(hours, minutes, 0, 0)
   if (meeting.dayOfWeek === today && next <= now) next.setDate(next.getDate() + 7)
   return next
+}
+
+/** "Today", "Tomorrow", or the weekday, for when a meeting next starts. */
+export function dayLabel(date: Date, now: Date = new Date()): string {
+  const startOfDay = (value: Date) => new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime()
+  const days = Math.round((startOfDay(date) - startOfDay(now)) / 86_400_000)
+  if (days === 0) return 'Today'
+  if (days === 1) return 'Tomorrow'
+  return DAY_NAMES[date.getDay()]
 }
 
 /** A weekly recurring VEVENT for the meeting's next occurrence, one hour long. */
@@ -153,6 +169,27 @@ export function downloadICS(content: string, filename = 'meetings.ics') {
   URL.revokeObjectURL(url)
 }
 
+const twoDigits = (value: number) => String(value).padStart(2, '0')
+
+/**
+ * Today's date as YYYY-MM-DD, in the member's own time zone. The log used toISOString(), which is UTC: before 10 or 11
+ * in the morning in Australia that gave yesterday's date.
+ */
+export function todayISODate(now: Date = new Date()): string {
+  return `${now.getFullYear()}-${twoDigits(now.getMonth() + 1)}-${twoDigits(now.getDate())}`
+}
+
+/**
+ * Reads a logged meeting's date. A bare YYYY-MM-DD is a calendar day where the member is, so it is read as local
+ * midnight; new Date() would read it as UTC and show the day before anywhere west of Greenwich.
+ */
+export function parseMeetingDate(value: string | undefined): Date | null {
+  if (!value) return null
+  const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  const date = day ? new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3])) : new Date(value)
+  return isNaN(date.getTime()) ? null : date
+}
+
 export function createLoggedMeetingId(): string {
   return `meeting_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
 }
@@ -161,5 +198,5 @@ export function createLoggedMeetingId(): string {
 export function describeLocation(location: MeetingRecord['location']): string {
   if (!location) return ''
   if (typeof location === 'string') return location
-  return `${location.name || ''} ${location.address || ''} ${location.city || ''}`.trim()
+  return [location.name, location.address, location.city].map((part) => part?.trim()).filter(Boolean).join(', ')
 }

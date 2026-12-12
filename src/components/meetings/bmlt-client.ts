@@ -1,5 +1,6 @@
 import { calculateDistance, type Coordinates } from '@/lib/location'
-import type { MeetingLocation, MeetingRecord, MeetingSearchCache, SearchFilters } from './types'
+import type { Meeting } from '@/store/types'
+import { toMeetingRecord as readStoredMeeting, type MeetingLocation, type MeetingRecord, type MeetingSearchCache, type SearchFilters } from './types'
 
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000
 const MAX_RETRIES = 3
@@ -100,10 +101,13 @@ function meetingTypeFromFormats(formatIds: string): string {
   return 'other'
 }
 
-/** BMLT weekdays run 1 (Sunday) to 7 (Saturday); 7 maps to 0 like the original. */
+/**
+ * BMLT weekdays run 1 (Sunday) to 7 (Saturday); JavaScript's run 0 (Sunday) to 6. The original mapped 7 to 0 and kept
+ * the rest, which put every meeting a day late (Sunday's on Monday) and Saturday's on Sunday.
+ */
 function toDayOfWeek(weekday: string): number {
   const day = parseInt(weekday, 10)
-  return day === 7 ? 0 : day
+  return day >= 1 && day <= 7 ? day - 1 : 0
 }
 
 function toMeetingRecord(row: BmltMeetingRow, userLocation: Coordinates | null): MeetingRecord {
@@ -263,6 +267,28 @@ export async function searchMeetings(
     console.error('Error searching BMLT meetings:', error)
     throw new Error('An unexpected error occurred while searching for meetings')
   }
+}
+
+/**
+ * The meetings to cache after a search. The cache is where a starred search result lives and each search replaces it,
+ * which used to drop every star and reminder. Each result keeps the star and reminder it had, and starred or reminded
+ * meetings the new search did not return stay too, marked so the finder never lists them as results.
+ */
+export function withSavedChoices(results: MeetingRecord[], previous: readonly Meeting[] = []): MeetingRecord[] {
+  const saved = new Map(previous.filter((meeting) => meeting.isFavorite || meeting.reminderEnabled).map((meeting) => [meeting.id, meeting]))
+  const merged = results.map((result) => {
+    const before = saved.get(result.id)
+    if (!before) return result
+    saved.delete(result.id)
+    return {
+      ...result,
+      isFavorite: before.isFavorite ?? false,
+      reminderEnabled: before.reminderEnabled ?? false,
+      reminderMinutesBefore: before.reminderMinutesBefore ?? result.reminderMinutesBefore,
+    }
+  })
+  const kept = Array.from(saved.values(), (meeting) => ({ ...readStoredMeeting(meeting), keptAfterSearch: true }))
+  return [...merged, ...kept]
 }
 
 export function createMeetingCache(
