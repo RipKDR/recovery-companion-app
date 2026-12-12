@@ -1,23 +1,42 @@
 import { useMemo } from 'react'
-import { Activity, Calendar, ChartColumn, Download, TrendingUp } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Separator } from '@/components/ui/separator'
-import { EVENT_LABELS, calculateMetrics, downloadAnalyticsExport, getDailyEventCounts } from '@/components/usage-insights/metrics'
+import { format, parseISO } from 'date-fns'
+import { Download, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { DailyCountChart, type DailyCount } from '@/components/analytics/charts'
+import { RowButton, RowGlyph, RowLink, Section } from '@/components/ui/section'
+import { UndoBar } from '@/components/ui/undo-bar'
+import {
+  calculateMetrics,
+  downloadAnalyticsExport,
+  getDailyEventCounts,
+  listActivities,
+} from '@/components/usage-insights/metrics'
+import { useDeferredRemoval } from '@/hooks/use-deferred-removal'
 import { useRecoveryStore } from '@/store'
+import type { AnalyticsEvent } from '@/store/types'
 
-function SummaryCard({ label, value }: { label: string; value: number }) {
-  return (
-    <Card>
-      <CardHeader className="pb-3">
-        <CardDescription>{label}</CardDescription>
-        <CardTitle className="text-3xl">{value}</CardTitle>
-      </CardHeader>
-    </Card>
-  )
+const DAYS_SHOWN = 28
+const HEADING = 'font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground'
+const PAGE = 'mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8'
+
+/** Deletes the counts made up to `cutoffISO`, the moment Delete was pressed; anything counted since stays. */
+function deleteCountsUpTo(cutoffISO: string) {
+  useRecoveryStore.setState((state) => {
+    const kept: Record<string, AnalyticsEvent> = {}
+    for (const [id, event] of Object.entries(state.analyticsEvents || {})) {
+      if (event.timestamp > cutoffISO) kept[id] = event
+    }
+    return { analyticsEvents: kept }
+  })
 }
 
+function plural(count: number, one: string, many: string) {
+  return `${count} ${count === 1 ? one : many}`
+}
+
+/**
+ * Usage insights, from Settings: what the app has counted about how it is used, on this phone only. Its job is
+ * transparency, so it says what is kept and for how long, and lets the member take the counts away or delete them.
+ */
 export default function UsageInsights() {
   const analyticsEvents = useRecoveryStore((s) => s.analyticsEvents)
   const analyticsSettings = useRecoveryStore((s) => s.settings.analytics)
@@ -27,163 +46,159 @@ export default function UsageInsights() {
   const dailyCards = useRecoveryStore((s) => s.dailyCards)
   const meetings = useRecoveryStore((s) => s.meetings)
 
-  const metrics = useMemo(
-    () => calculateMetrics({ analyticsEvents, streaks, profile, journalEntries, dailyCards, meetings }),
-    [analyticsEvents, streaks, profile, journalEntries, dailyCards, meetings],
-  )
-  const dailyCounts = useMemo(() => getDailyEventCounts(analyticsEvents, 30), [analyticsEvents])
+  const removal = useDeferredRemoval(deleteCountsUpTo)
+  // While a delete waits on its undo, show the screen as it will be.
+  const events = useMemo(() => {
+    const all = analyticsEvents || {}
+    if (!removal.pending) return all
+    const cutoff = removal.pending
+    return Object.fromEntries(Object.entries(all).filter(([, event]) => event.timestamp > cutoff))
+  }, [analyticsEvents, removal.pending])
 
-  if (!analyticsSettings.enabled) {
+  const total = Object.keys(events).length
+  const activities = useMemo(() => listActivities(events), [events])
+  const days: DailyCount[] = useMemo(
+    () =>
+      getDailyEventCounts(events, DAYS_SHOWN).map(({ day, count }) => {
+        const date = parseISO(day)
+        return { day, count, tick: format(date, 'd MMM'), fullLabel: format(date, 'EEEE d MMMM') }
+      }),
+    [events],
+  )
+  const busiest = activities[0]?.count ?? 0
+  const retention = analyticsSettings.retentionDays
+
+  const header = <h1 className={HEADING}>Usage insights</h1>
+
+  if (!analyticsSettings.enabled && total === 0) {
     return (
-      <div className="max-w-4xl mx-auto px-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-8">
-        <div className="mb-6">
-          <h1 className="text-3xl font-bold">Usage Insights</h1>
-          <p className="text-muted-foreground mt-2">Privacy-first usage analytics</p>
-        </div>
-        <Card>
-          <CardContent className="pt-6">
-            <div className="text-center py-8">
-              <ChartColumn className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-              <h3 className="text-lg font-semibold mb-2">Analytics Disabled</h3>
-              <p className="text-muted-foreground mb-4">Enable analytics in Settings to see your usage insights.</p>
-              <p className="text-sm text-muted-foreground max-w-md mx-auto">
-                All analytics data is stored locally on your device and never sent to external servers. You have complete
-                control over what is tracked.
-              </p>
-            </div>
-          </CardContent>
-        </Card>
+      <div className={PAGE}>
+        {header}
+        <p className="mt-3 text-2xl font-bold tracking-[-0.02em]" data-testid="text-usage-headline">
+          Counting is off
+        </p>
+        <p className="mt-2 text-base text-muted-foreground">
+          Turn it on to see which parts of the app you use most. The counts stay on this phone and are never sent anywhere.
+        </p>
+        <Section id="usage-off" label="Settings" className="mt-8">
+          <RowLink
+            href="/settings?section=usage"
+            leading={
+              <RowGlyph>
+                <SlidersHorizontal className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" />
+              </RowGlyph>
+            }
+            title="Turn on counting"
+            detail="In Settings, under Usage insights"
+            testId="link-enable-analytics"
+          />
+        </Section>
       </div>
     )
   }
 
-  const topActivities = Object.entries(metrics.eventsByType)
-    .filter(([, count]) => count > 0)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 10)
-
-  const last28Days = Object.entries(dailyCounts)
-    .sort((a, b) => a[0].localeCompare(b[0]))
-    .slice(-28)
+  const settingsSummary = [
+    analyticsSettings.enabled ? 'Counting on' : 'Counting off',
+    `kept ${retention} days`,
+    analyticsSettings.collectUsageData ? 'screens and features' : null,
+    analyticsSettings.collectPerformanceData ? 'speed' : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
 
   return (
-    <div className="max-w-4xl mx-auto px-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-8">
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold">Usage Insights</h1>
-        <p className="text-muted-foreground mt-2">Your recovery journey insights (stored locally)</p>
-      </div>
+    <div className={PAGE}>
+      {header}
+      <p className="mt-3 text-2xl font-bold tracking-[-0.02em]" data-testid="text-usage-headline">
+        {total === 0 ? 'Nothing counted yet' : `${plural(total, 'thing', 'things')} counted`}
+      </p>
+      <p className="mt-2 text-base text-muted-foreground" data-testid="text-usage-promise">
+        {analyticsSettings.enabled
+          ? `Kept on this phone for ${retention} days, then deleted. Nothing is sent anywhere.`
+          : 'Counting is off, so nothing new is added. What was counted before is still here until you delete it.'}
+      </p>
 
-      <Card className="mb-6 border-green-500/50 bg-green-500/5">
-        <CardContent className="pt-6">
-          <div className="flex items-start gap-3">
-            <Activity className="h-5 w-5 text-green-600 mt-0.5" />
-            <div className="space-y-1">
-              <h3 className="font-semibold text-green-900 dark:text-green-100">Privacy-First Analytics</h3>
-              <p className="text-sm text-green-800 dark:text-green-200">
-                All data is stored locally on your device. Nothing is sent to external servers. You can export or delete this
-                data at any time.
-              </p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      <div className="mt-8 space-y-7">
+        {total > 0 && (
+          <DailyCountChart data={days} caption={`Everything counted on each of the last ${DAYS_SHOWN} days.`} />
+        )}
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mb-6">
-        <SummaryCard label="Total Events" value={metrics.totalEvents} />
-        <SummaryCard label="Active Streaks" value={metrics.activeStreaks} />
-        <SummaryCard label="Sobriety Days" value={metrics.sobrietyDays} />
-        <SummaryCard label="Journal Entries" value={metrics.totalJournalEntries} />
-      </div>
-
-      <Card className="mb-6">
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <div>
-              <CardTitle>Activity Breakdown</CardTitle>
-              <CardDescription>Top activities in your recovery journey</CardDescription>
-            </div>
-            <TrendingUp className="h-5 w-5 text-muted-foreground" />
-          </div>
-        </CardHeader>
-        <CardContent>
-          {topActivities.length === 0 ? (
-            <p className="text-muted-foreground text-center py-8">
-              No activity recorded yet. Start using the app to see your insights!
-            </p>
-          ) : (
-            <div className="space-y-4">
-              {topActivities.map(([type, count]) => (
-                <div key={type} className="space-y-2">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="font-medium">{EVENT_LABELS[type]}</span>
-                    <Badge variant="secondary">{count}</Badge>
+        {activities.length > 0 && (
+          <Section id="usage-activities" label="What you used" meta={plural(activities.length, 'kind', 'kinds')}>
+            <ul className="mt-2 space-y-3.5" data-testid="list-usage-activities">
+              {activities.map((activity) => (
+                <li key={activity.label} data-testid={`activity-${activity.type}`}>
+                  <div className="flex items-baseline justify-between gap-4">
+                    <span className="min-w-0 text-[0.9375rem] font-semibold leading-snug text-foreground">{activity.label}</span>
+                    <span className="shrink-0 text-[0.9375rem] font-semibold tabular-nums text-foreground">{activity.count}</span>
                   </div>
-                  <div className="h-2 bg-secondary rounded-full overflow-hidden">
-                    <div className="h-full bg-primary transition-all" style={{ width: `${(count / metrics.totalEvents) * 100}%` }} />
-                  </div>
-                </div>
+                  <span className="mt-1.5 block h-1.5 overflow-hidden rounded-r-[3px] bg-foreground/[0.06]" aria-hidden="true">
+                    <span
+                      className="block h-full rounded-r-[3px] bg-foreground"
+                      style={{ width: `${Math.max((activity.count / busiest) * 100, 2)}%` }}
+                    />
+                  </span>
+                </li>
               ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+            </ul>
+          </Section>
+        )}
 
-      <Card className="mb-6">
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <div>
-              <CardTitle>30-Day Activity</CardTitle>
-              <CardDescription>Daily event counts for the past month</CardDescription>
-            </div>
-            <Calendar className="h-5 w-5 text-muted-foreground" />
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-7 gap-2">
-            {last28Days.map(([dateKey, count]) => (
-              <div key={dateKey} className="text-center">
-                <div
-                  className="h-10 rounded bg-primary mb-1"
-                  style={{ opacity: count === 0 ? 0.1 : Math.min(0.3 + (count / 20) * 0.7, 1) }}
-                  title={`${dateKey}: ${count} events`}
-                />
-                <p className="text-xs text-muted-foreground">{count}</p>
-              </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
+        <Section id="usage-data" label="Your counts">
+          <ul>
+            <li>
+              <RowButton
+                onClick={() => {
+                  const metrics = calculateMetrics({ analyticsEvents: events, streaks, profile, journalEntries, dailyCards, meetings })
+                  downloadAnalyticsExport(metrics, events, analyticsSettings)
+                }}
+                disabled={total === 0}
+                className="disabled:pointer-events-none disabled:opacity-50"
+                leading={
+                  <RowGlyph>
+                    <Download className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" />
+                  </RowGlyph>
+                }
+                title="Save the counts as a file"
+                detail="Every count, to keep or to check"
+                trailing={<span />}
+                testId="button-export-analytics"
+              />
+            </li>
+            <li>
+              <RowButton
+                onClick={() => removal.remove(new Date().toISOString())}
+                disabled={total === 0}
+                className="disabled:pointer-events-none disabled:opacity-50"
+                leading={
+                  <RowGlyph>
+                    <Trash2 className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" />
+                  </RowGlyph>
+                }
+                title="Delete the counts"
+                detail="From this phone, now. Your journal and check-ins are not touched."
+                trailing={<span />}
+                testId="button-delete-analytics"
+              />
+            </li>
+            <li>
+              <RowLink
+                href="/settings?section=usage"
+                leading={
+                  <RowGlyph>
+                    <SlidersHorizontal className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" />
+                  </RowGlyph>
+                }
+                title="What gets counted"
+                detail={settingsSummary}
+                testId="link-analytics-settings"
+              />
+            </li>
+          </ul>
+        </Section>
+      </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Data Management</CardTitle>
-          <CardDescription>Export your analytics data for transparency</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="space-y-1">
-              <p className="font-medium">Export Analytics Data</p>
-              <p className="text-sm text-muted-foreground">Download all tracked events as JSON</p>
-            </div>
-            <Button onClick={() => downloadAnalyticsExport(metrics, analyticsEvents, analyticsSettings)} variant="outline">
-              <Download className="h-4 w-4 mr-2" />
-              Export
-            </Button>
-          </div>
-          <Separator />
-          <div className="space-y-2 text-sm text-muted-foreground">
-            <p>
-              <strong>Retention Period:</strong> {analyticsSettings.retentionDays} days
-            </p>
-            <p>
-              <strong>Usage Data:</strong> {analyticsSettings.collectUsageData ? 'Enabled' : 'Disabled'}
-            </p>
-            <p>
-              <strong>Performance Data:</strong> {analyticsSettings.collectPerformanceData ? 'Enabled' : 'Disabled'}
-            </p>
-          </div>
-        </CardContent>
-      </Card>
+      <UndoBar removal={removal} message="Counts deleted" testId="undo-delete-analytics" undoTestId="button-undo-delete-analytics" />
     </div>
   )
 }

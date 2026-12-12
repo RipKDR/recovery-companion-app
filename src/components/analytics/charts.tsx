@@ -42,12 +42,24 @@ export interface WeeklyCount {
   fullLabel: string
   count: number
 }
+export interface DailyCount {
+  /** yyyy-MM-dd, local. */
+  day: string
+  /** Short axis label. */
+  tick: string
+  fullLabel: string
+  count: number
+}
 
 function isMoodPoint(value: unknown): value is MoodPoint {
   return typeof value === 'object' && value !== null && 'mood' in value && 'fullLabel' in value
 }
 function isWeeklyCount(value: unknown): value is WeeklyCount {
   return typeof value === 'object' && value !== null && 'count' in value && 'fullLabel' in value
+}
+
+function isDailyCount(value: unknown): value is DailyCount {
+  return typeof value === 'object' && value !== null && 'day' in value && 'count' in value && 'fullLabel' in value
 }
 
 /** Value first and strong, what it belongs to second. */
@@ -70,6 +82,12 @@ function WeekTooltip({ active, payload }: TooltipContentProps) {
   const row: unknown = payload?.[0]?.payload
   if (!active || !isWeeklyCount(row)) return null
   return <TooltipCard value={`${row.count} ${row.count === 1 ? 'entry' : 'entries'}`} label={row.fullLabel} />
+}
+
+function DayTooltip({ active, payload }: TooltipContentProps) {
+  const row: unknown = payload?.[0]?.payload
+  if (!active || !isDailyCount(row)) return null
+  return <TooltipCard value={`${row.count} counted`} label={row.fullLabel} />
 }
 
 interface ChartFigureProps {
@@ -192,6 +210,30 @@ export function EntryFrequencyChart({ data }: { data: WeeklyCount[] }) {
             <YAxis allowDecimals={false} domain={[0, 'dataMax']} tick={TICK} tickLine={false} axisLine={false} width={40} />
             <Tooltip content={WeekTooltip} cursor={{ fill: 'hsl(var(--foreground) / 0.05)', stroke: 'none' }} isAnimationActive={false} />
             <Bar dataKey="count" fill={INK} maxBarSize={24} radius={[4, 4, 0, 0]} activeBar={{ fillOpacity: 0.75 }} isAnimationActive={false} />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </ChartFigure>
+  )
+}
+
+/** Everything Usage insights counted, one bar a day. Days with nothing stay on the axis, so a gap reads as a gap. */
+export function DailyCountChart({ data, caption }: { data: DailyCount[]; caption: string }) {
+  return (
+    <ChartFigure
+      title="Each day"
+      caption={caption}
+      table={{ head: ['Day', 'Counted'], rows: data.map((day) => [day.fullLabel, `${day.count}`]) }}
+      testId="chart-daily-usage"
+    >
+      <div className="h-44">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -16 }} barCategoryGap={2}>
+            <CartesianGrid vertical={false} stroke={GRID} strokeWidth={1} />
+            <XAxis dataKey="tick" tick={TICK} tickLine={false} axisLine={{ stroke: GRID }} interval="preserveStartEnd" minTickGap={28} />
+            <YAxis allowDecimals={false} domain={[0, 'dataMax']} tick={TICK} tickLine={false} axisLine={false} width={40} />
+            <Tooltip content={DayTooltip} cursor={{ fill: 'hsl(var(--foreground) / 0.05)', stroke: 'none' }} isAnimationActive={false} />
+            <Bar dataKey="count" fill={INK} maxBarSize={24} radius={[3, 3, 0, 0]} activeBar={{ fillOpacity: 0.75 }} isAnimationActive={false} />
           </BarChart>
         </ResponsiveContainer>
       </div>

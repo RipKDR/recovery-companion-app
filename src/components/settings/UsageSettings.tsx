@@ -1,7 +1,8 @@
 import { useId } from 'react'
 import { useRecoveryStore } from '@/store'
 import type { AnalyticsSettings } from '@/store/types'
-import { Section } from '@/components/ui/section'
+import { ChartColumn } from 'lucide-react'
+import { RowGlyph, RowLink, Section } from '@/components/ui/section'
 import { SwitchRow } from './SettingRow'
 
 /** How the member uses the app, counted on the phone for their own Usage insights. Nothing is sent anywhere. */
@@ -66,6 +67,17 @@ export function UsageSection() {
           </div>
         </div>
       )}
+      <RowLink
+        href="/usage-insights"
+        leading={
+          <RowGlyph>
+            <ChartColumn className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" />
+          </RowGlyph>
+        }
+        title="See what has been counted"
+        detail="Save the counts as a file, or delete them"
+        testId="link-usage-insights"
+      />
     </Section>
   )
 }

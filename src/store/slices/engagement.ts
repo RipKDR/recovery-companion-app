@@ -140,8 +140,10 @@ export const createEngagementSlice: Slice<
 
   clearOldAnalyticsEvents: () =>
     set((state) => {
+      // Clamped as Settings clamps it, so a half-typed "1" left in the field can't wipe the counts.
+      const days = Math.min(365, Math.max(7, state.settings.analytics.retentionDays || 90))
       const cutoff = new Date()
-      cutoff.setDate(cutoff.getDate() - state.settings.analytics.retentionDays)
+      cutoff.setDate(cutoff.getDate() - days)
       const cutoffISO = cutoff.toISOString()
       const kept: Record<string, AnalyticsEvent> = {}
       for (const [id, event] of Object.entries(state.analyticsEvents || {})) {

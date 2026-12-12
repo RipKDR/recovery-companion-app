@@ -119,6 +119,18 @@ function MemberShell() {
     document.documentElement.classList.toggle('high-contrast', highContrast)
   }, [highContrast])
 
+  // Usage counts older than the retention set in Settings are deleted, as Settings promises. Once per start, after
+  // the saved state is back (this shell mounts before it is): the retention field updates as it is typed, and
+  // clearing on every keystroke could drop counts mid-edit.
+  useEffect(() => {
+    const clean = () => useRecoveryStore.getState().clearOldAnalyticsEvents()
+    if (useRecoveryStore.persist.hasHydrated()) {
+      clean()
+      return undefined
+    }
+    return useRecoveryStore.persist.onFinishHydration(clean)
+  }, [])
+
   const applyUpdate = () => {
     activateWaitingServiceWorker()
     window.location.reload()
