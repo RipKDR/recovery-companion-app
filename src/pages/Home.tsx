@@ -3,9 +3,9 @@ import { Clock, Sparkles } from 'lucide-react'
 import { useLocation } from 'wouter'
 import { MilestoneDialog } from '@/components/MilestoneDialog'
 import { ChallengeCompleteDialog } from '@/components/home/ChallengeCompleteDialog'
-import { CleanTimeCard } from '@/components/home/CleanTimeCard'
 import { CollapsibleSection } from '@/components/home/CollapsibleSection'
 import { EveningInventoryCard, type StayedCleanAnswer, type StayedConnected } from '@/components/home/EveningInventoryCard'
+import { KeyringHero } from '@/components/home/KeyringHero'
 import { MeetingRow } from '@/components/home/MeetingRow'
 import { MiddayPulseCheck } from '@/components/home/MiddayPulseCheck'
 import { MorningIntentionCard } from '@/components/home/MorningIntentionCard'
@@ -21,18 +21,11 @@ import { SceneQuickAccess } from '@/components/scenes/SceneQuickAccess'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import {
-  checkNewAchievements,
-  checkSobrietyMilestone,
-  checkStreakMilestone,
-  type Achievement,
-  type Milestone,
-} from '@/lib/achievements'
+import { checkNewAchievements, checkSobrietyMilestone, type Achievement, type Milestone } from '@/lib/achievements'
 import { loadAllSteps } from '@/lib/content-loader'
 import { getTodayDateKey } from '@/lib/time'
 import { useRecoveryStore } from '@/store'
 
-const MILESTONE_STREAKS = ['journaling', 'dailyCards', 'meetings', 'stepWork'] as const
 const TOTAL_STEPS = 12
 
 function achievementText(achievement: Achievement, key: 'title' | 'description'): string {
@@ -121,19 +114,10 @@ export default function Home() {
   useEffect(() => {
     if (!profile?.cleanDate) return
     const celebrated = celebratedMilestones || {}
+    // Home celebrates clean time only. Streak milestones stay out of it (PRODUCT.md: no streaks that break).
     const sobriety = checkSobrietyMilestone(profile.cleanDate, celebrated)
-    if (sobriety) {
-      setMilestone(sobriety)
-      return
-    }
-    for (const type of MILESTONE_STREAKS) {
-      const streakMilestone = checkStreakMilestone(streaks[type].current, type, celebrated)
-      if (streakMilestone) {
-        setMilestone(streakMilestone)
-        return
-      }
-    }
-  }, [profile?.cleanDate, celebratedMilestones, streaks])
+    if (sobriety) setMilestone(sobriety)
+  }, [profile?.cleanDate, celebratedMilestones])
 
   useEffect(() => {
     checkNewAchievements(useRecoveryStore.getState()).then((achievements) => {
@@ -158,18 +142,9 @@ export default function Home() {
             metadata: { behavior: points.behavior, trigger: points.trigger },
           })
         }
-        setMilestone(
-          (current) =>
-            current ?? {
-              id: achievement.id,
-              type: 'achievement',
-              milestone: achievement.id,
-              title,
-              message: achievementText(achievement, 'description'),
-            },
-        )
       })
     })
+    // Achievements and points still record for the Achievements page in More; Home no longer announces them.
     // Re-checks when streaks, clean date or step answers change, as in the original.
   }, [streaks, profile?.cleanDate, stepAnswers, unlockAchievement, trackAnalyticsEvent, awardPoints])
 
@@ -244,31 +219,21 @@ export default function Home() {
         }}
       >
         <main id="main-content" role="main" className="max-w-2xl mx-auto px-6 py-8 space-y-6" aria-live="polite" aria-atomic="true">
+          {profile?.cleanDate ? (
+            <section aria-labelledby="sobriety-heading" className="-mt-8">
+              <h1 className="sr-only">Home</h1>
+              <KeyringHero cleanDate={profile.cleanDate} />
+            </section>
+          ) : (
+            <h1 className="sr-only">Home</h1>
+          )}
+
           {activeSignals.length > 0 && (
             <div className="space-y-3">
               {activeSignals.map((signal) => (
                 <RiskSignalCard key={signal.id} signal={signal} onDismiss={() => dismissRiskSignal(signal.id)} />
               ))}
             </div>
-          )}
-
-          <section className="flex items-center gap-3">
-            <Sparkles className="h-6 w-6 text-primary" />
-            <div>
-              <h1 className="text-2xl font-bold text-foreground">Welcome back</h1>
-              <p className="text-sm text-muted-foreground mt-1">
-                This space keeps the next right moves visible, not overwhelming.
-              </p>
-            </div>
-          </section>
-
-          {profile?.cleanDate && (
-            <section aria-labelledby="sobriety-heading">
-              <h2 id="sobriety-heading" className="sr-only">
-                Your Clean Time
-              </h2>
-              <CleanTimeCard cleanDate={profile.cleanDate} nextMilestone={30} />
-            </section>
           )}
 
           <section aria-labelledby="step-progress-heading">
@@ -356,16 +321,6 @@ export default function Home() {
               <MorningIntentionCard dailyCard={dailyCard} onComplete={completeMorning} />
               <MiddayPulseCheck dailyCard={dailyCard} onComplete={completeMidday} />
               <EveningInventoryCard dailyCard={dailyCard} onComplete={completeEvening} />
-              {streaks.recoveryRhythm.current > 0 && (
-                <div className="pt-2 border-t">
-                  <div className="flex items-center gap-2 text-sm">
-                    <Sparkles className="h-4 w-4 text-primary" />
-                    <span className="font-medium">
-                      {streaks.recoveryRhythm.current} day{streaks.recoveryRhythm.current !== 1 ? 's' : ''} of complete rhythm
-                    </span>
-                  </div>
-                </div>
-              )}
             </div>
           </CollapsibleSection>
 

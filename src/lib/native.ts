@@ -11,7 +11,7 @@ export function initNative() {
 
   void StatusBar.setStyle({ style: Style.Dark }).catch(() => {})
   if (Capacitor.getPlatform() === 'android') {
-    void StatusBar.setBackgroundColor({ color: '#0A0E1B' }).catch(() => {})
+    void StatusBar.setBackgroundColor({ color: '#141618' }).catch(() => {})
   }
 
   // Hardware back: close an open dialog/sheet first (Radix closes on Escape), else go back, else leave the app.
