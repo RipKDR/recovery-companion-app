@@ -1,9 +1,8 @@
 import type { RecoveryData } from '@/store/state'
-import type { CelebratedMilestone, StreakType } from '@/store/types'
+import type { CelebratedMilestone } from '@/store/types'
 import { getCleanDays } from './time.ts'
 
 const SOBRIETY_MILESTONE_DAYS = [1, 7, 30, 60, 90, 180, 365]
-const STREAK_MILESTONE_DAYS = [3, 7, 14, 30, 90]
 
 export type MilestoneType = 'sobriety' | 'streak' | 'achievement' | 'step'
 
@@ -24,8 +23,6 @@ export interface Achievement {
   criteria: { type: string; target: number }
   [key: string]: unknown
 }
-
-type MilestoneStreakType = Exclude<StreakType, 'recoveryRhythm'>
 
 export function daysSince(dateISO: string, nowMs: number = Date.now()): number {
   return getCleanDays(dateISO, nowMs) ?? 0
@@ -73,58 +70,10 @@ function sobrietyMessage(days: number): string {
   }
 }
 
-const STREAK_LABELS: Record<MilestoneStreakType, string> = {
-  journaling: 'Journaling',
-  dailyCards: 'Daily Practice',
-  meetings: 'Meeting Attendance',
-  stepWork: 'Step Work',
-}
-
-function streakTitle(type: MilestoneStreakType, days: number): string {
-  const label = STREAK_LABELS[type]
-  switch (days) {
-    case 7:
-      return `Week-Long ${label} Streak!`
-    case 14:
-      return `Two-Week ${label} Streak!`
-    case 30:
-      return `Month-Long ${label} Streak!`
-    case 90:
-      return `90-Day ${label} Streak!`
-    default:
-      return `${days}-Day ${label} Streak!`
-  }
-}
-
-const STREAK_MESSAGES: Record<MilestoneStreakType, string[]> = {
-  journaling: [
-    "You're building a powerful habit of self-reflection. Keep it up!",
-    'Consistent journaling helps you understand yourself better. Great work!',
-    'Your commitment to writing is paying off. Each entry is progress.',
-  ],
-  dailyCards: [
-    'Your daily practice is building a strong foundation for recovery.',
-    "Showing up every day makes all the difference. You're doing it!",
-    'Consistency is the key to lasting change. Keep going!',
-  ],
-  meetings: [
-    'Regular meeting attendance keeps you connected and supported.',
-    "You're showing up for yourself and the fellowship. That's powerful!",
-    "Connection is the opposite of addiction. You're doing the work!",
-  ],
-  stepWork: [
-    'Your dedication to step work is transforming your life.',
-    'Working the steps consistently is how real change happens.',
-    "You're putting in the work and it shows. Keep going!",
-  ],
-}
-
-function streakMessage(type: MilestoneStreakType, days: number): string {
-  const messages = STREAK_MESSAGES[type]
-  return messages[Math.min(Math.floor(days / 30), messages.length - 1)]
-}
-
-/** Highest uncelebrated sobriety milestone reached, if any. */
+/**
+ * The highest sobriety milestone reached, if it hasn't been celebrated yet. Milestones under it are passed, not
+ * queued: a member who arrives with a year clean sees "One Year Clean!" once, not every milestone below it in turn.
+ */
 export function checkSobrietyMilestone(
   cleanDateISO: string,
   celebrated: Record<string, CelebratedMilestone>,
@@ -134,37 +83,15 @@ export function checkSobrietyMilestone(
   if (days === null) return null
   for (let index = SOBRIETY_MILESTONE_DAYS.length - 1; index >= 0; index--) {
     const milestoneDays = SOBRIETY_MILESTONE_DAYS[index]
+    if (days < milestoneDays) continue
     const id = `sobriety-${milestoneDays}d`
-    if (days >= milestoneDays && !celebrated[id]) {
-      return {
-        id,
-        type: 'sobriety',
-        milestone: `${milestoneDays}d`,
-        title: sobrietyTitle(milestoneDays),
-        message: sobrietyMessage(milestoneDays),
-      }
-    }
-  }
-  return null
-}
-
-/** Highest uncelebrated streak milestone reached, if any. */
-export function checkStreakMilestone(
-  currentStreak: number,
-  type: MilestoneStreakType,
-  celebrated: Record<string, CelebratedMilestone>,
-): Milestone | null {
-  for (let index = STREAK_MILESTONE_DAYS.length - 1; index >= 0; index--) {
-    const milestoneDays = STREAK_MILESTONE_DAYS[index]
-    const id = `streak-${type}-${milestoneDays}d`
-    if (currentStreak >= milestoneDays && !celebrated[id]) {
-      return {
-        id,
-        type: 'streak',
-        milestone: `${milestoneDays}d`,
-        title: streakTitle(type, milestoneDays),
-        message: streakMessage(type, milestoneDays),
-      }
+    if (celebrated[id]) return null
+    return {
+      id,
+      type: 'sobriety',
+      milestone: `${milestoneDays}d`,
+      title: sobrietyTitle(milestoneDays),
+      message: sobrietyMessage(milestoneDays),
     }
   }
   return null
