@@ -3,8 +3,8 @@ import { useRecoveryStore } from '@/store'
 import { useToast } from '@/hooks/use-toast'
 import { exportEncrypted } from '@/lib/export'
 import { Question } from '@/components/home/check-in-kit'
-import { SETTINGS_FIELD } from './settings-styles'
-import { FieldProblem, SettingsSheet } from './SettingsSheet'
+import { FIELD } from '@/components/ui/field-styles'
+import { FieldProblem, FormSheet } from '@/components/ui/form-sheet'
 
 interface EncryptedBackupDialogProps {
   open: boolean
@@ -62,7 +62,7 @@ export function EncryptedBackupDialog({ open, onOpenChange }: EncryptedBackupDia
   }
 
   return (
-    <SettingsSheet
+    <FormSheet
       open={open}
       onOpenChange={close}
       eyebrow="Your data"
@@ -83,7 +83,7 @@ export function EncryptedBackupDialog({ open, onOpenChange }: EncryptedBackupDia
           onChange={(event) => setPassphrase(event.target.value)}
           autoComplete="new-password"
           aria-describedby={hintId}
-          className={SETTINGS_FIELD}
+          className={FIELD}
           data-testid="input-passphrase"
         />
         <p id={hintId} className="text-sm text-muted-foreground">
@@ -103,7 +103,7 @@ export function EncryptedBackupDialog({ open, onOpenChange }: EncryptedBackupDia
           autoComplete="new-password"
           aria-invalid={showMismatch}
           aria-describedby={showMismatch ? mismatchId : undefined}
-          className={SETTINGS_FIELD}
+          className={FIELD}
           data-testid="input-confirm-passphrase"
         />
         {showMismatch && <FieldProblem id={mismatchId}>These don't match yet.</FieldProblem>}
@@ -111,6 +111,6 @@ export function EncryptedBackupDialog({ open, onOpenChange }: EncryptedBackupDia
       {failed && (
         <FieldProblem id={failedId}>The backup couldn't be saved. Nothing was changed; try again.</FieldProblem>
       )}
-    </SettingsSheet>
+    </FormSheet>
   )
 }

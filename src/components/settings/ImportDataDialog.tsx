@@ -5,8 +5,8 @@ import { useToast } from '@/hooks/use-toast'
 import { Question } from '@/components/home/check-in-kit'
 import { cn } from '@/lib/utils'
 import { isImportableBackup, readEncryptedBackup, readJSONBackup } from './backup-files'
-import { SETTINGS_FIELD } from './settings-styles'
-import { FieldProblem, SettingsSheet } from './SettingsSheet'
+import { FIELD } from '@/components/ui/field-styles'
+import { FieldProblem, FormSheet } from '@/components/ui/form-sheet'
 
 interface ImportDataDialogProps {
   open: boolean
@@ -61,7 +61,7 @@ export function ImportDataDialog({ open, onOpenChange }: ImportDataDialogProps) 
   }
 
   return (
-    <SettingsSheet
+    <FormSheet
       open={open}
       onOpenChange={close}
       eyebrow="Your data"
@@ -91,7 +91,7 @@ export function ImportDataDialog({ open, onOpenChange }: ImportDataDialogProps) 
         <label
           htmlFor={fileId}
           className={cn(
-            SETTINGS_FIELD,
+            FIELD,
             'flex cursor-pointer items-center gap-3 peer-focus-visible:ring-2 peer-focus-visible:ring-ring',
             !file && 'text-muted-foreground',
           )}
@@ -117,7 +117,7 @@ export function ImportDataDialog({ open, onOpenChange }: ImportDataDialogProps) 
             autoComplete="current-password"
             aria-invalid={problem === 'passphrase'}
             aria-describedby={problem === 'passphrase' ? problemId : undefined}
-            className={SETTINGS_FIELD}
+            className={FIELD}
             data-testid="input-import-passphrase"
           />
           {problem === 'passphrase' && (
@@ -125,6 +125,6 @@ export function ImportDataDialog({ open, onOpenChange }: ImportDataDialogProps) 
           )}
         </div>
       )}
-    </SettingsSheet>
+    </FormSheet>
   )
 }

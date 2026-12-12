@@ -2,10 +2,10 @@ import type { ReactNode } from 'react'
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
 import { Submit } from '@/components/home/check-in-kit'
 
-interface SettingsSheetProps {
+interface FormSheetProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** The small mono label above the title, naming the section the sheet came from. */
+  /** The small mono label above the title, naming where the sheet came from. */
   eyebrow: string
   title: string
   description: ReactNode
@@ -17,8 +17,8 @@ interface SettingsSheetProps {
   cancelTestId?: string
 }
 
-/** A settings task in a bottom sheet: what it does, its fields, one primary action and a way out. */
-export function SettingsSheet({
+/** A form in a bottom sheet: what it does, its fields, one primary action and a way out. */
+export function FormSheet({
   open,
   onOpenChange,
   eyebrow,
@@ -30,7 +30,7 @@ export function SettingsSheet({
   submitDisabled,
   submitTestId,
   cancelTestId,
-}: SettingsSheetProps) {
+}: FormSheetProps) {
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
       <DrawerContent className="max-h-[94dvh] rounded-t-[1.75rem] border-border/80 bg-background">

@@ -9,8 +9,8 @@ import {
   detectTimezone,
   getTodayDateKey,
 } from '@/lib/time'
-import { SETTINGS_FIELD } from './settings-styles'
-import { FieldProblem, SettingsSheet } from './SettingsSheet'
+import { FIELD } from '@/components/ui/field-styles'
+import { FieldProblem, FormSheet } from '@/components/ui/form-sheet'
 
 interface EditProfileDialogProps {
   open: boolean
@@ -44,7 +44,7 @@ export function EditProfileDialog({ open, onOpenChange }: EditProfileDialogProps
   }
 
   return (
-    <SettingsSheet
+    <FormSheet
       open={open}
       onOpenChange={onOpenChange}
       eyebrow="You"
@@ -64,7 +64,7 @@ export function EditProfileDialog({ open, onOpenChange }: EditProfileDialogProps
           onChange={(event) => setName(event.target.value)}
           placeholder="First name is enough"
           autoComplete="given-name"
-          className={SETTINGS_FIELD}
+          className={FIELD}
           data-testid="input-profile-name"
         />
       </div>
@@ -82,11 +82,11 @@ export function EditProfileDialog({ open, onOpenChange }: EditProfileDialogProps
           }}
           aria-invalid={problem !== null}
           aria-describedby={problem ? problemId : undefined}
-          className={SETTINGS_FIELD}
+          className={FIELD}
           data-testid="input-profile-clean-date"
         />
         {problem && <FieldProblem id={problemId}>{problem}</FieldProblem>}
       </div>
-    </SettingsSheet>
+    </FormSheet>
   )
 }

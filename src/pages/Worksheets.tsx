@@ -1,202 +1,314 @@
-import { useEffect, useState } from 'react'
-import { FileText, Save } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { format } from 'date-fns'
+import { ClipboardList, FileText } from 'lucide-react'
 import { useRecoveryStore } from '@/store'
 import { useToast } from '@/hooks/use-toast'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import { Label } from '@/components/ui/label'
+import { Question } from '@/components/home/check-in-kit'
+import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
+import { FieldProblem, FormSheet } from '@/components/ui/form-sheet'
+import { RowButton, RowGlyph, Section } from '@/components/ui/section'
 import { WorksheetFieldInput } from '@/components/worksheets/WorksheetFieldInput'
-import { isWorksheetTemplate, type WorksheetTemplateData } from '@/components/worksheets/types'
+import { isWorksheetTemplate, type WorksheetField, type WorksheetTemplateData } from '@/components/worksheets/types'
 import { getAvailableWorksheets, loadWorksheetTemplate } from '@/lib/content-loader'
+import type { WorksheetResponse } from '@/store/types'
+
+const GLYPH = 'h-[1.125rem] w-[1.125rem]'
 
 interface LoadedWorksheet {
   id: string
   template: WorksheetTemplateData | null
 }
 
+type Answers = Record<string, string>
+
+function answerText(value: unknown): string {
+  if (typeof value === 'string') return value.trim()
+  if (typeof value === 'number') return String(value)
+  return ''
+}
+
+function missingText(field: WorksheetField): string {
+  return field.type === 'select' ? 'Choose one.' : 'This one needs an answer.'
+}
+
+function hasAnswers(answers: Answers | undefined): boolean {
+  return Object.values(answers ?? {}).some((value) => value.trim() !== '')
+}
+
 export default function Worksheets() {
-  const [worksheets, setWorksheets] = useState<LoadedWorksheet[]>([])
-  const [activeTemplate, setActiveTemplate] = useState<WorksheetTemplateData | null>(null)
-  const [responses, setResponses] = useState<Record<string, string>>({})
-  const [dialogOpen, setDialogOpen] = useState(false)
+  const [worksheets, setWorksheets] = useState<LoadedWorksheet[] | null>(null)
+  const [activeId, setActiveId] = useState<string | null>(null)
+  const [sheetOpen, setSheetOpen] = useState(false)
+  // Answers in progress, per worksheet. Closing the sheet keeps them; only saving clears them.
+  const [drafts, setDrafts] = useState<Record<string, Answers>>({})
+  const [attempted, setAttempted] = useState(false)
+  const [reading, setReading] = useState<WorksheetResponse | null>(null)
+  const [readingOpen, setReadingOpen] = useState(false)
   const worksheetResponses = useRecoveryStore((s) => s.worksheetResponses)
   const saveWorksheetResponse = useRecoveryStore((s) => s.saveWorksheetResponse)
   const { toast } = useToast()
 
   useEffect(() => {
+    let cancelled = false
     Promise.all(
       getAvailableWorksheets().map(async (id) => {
         const raw = await loadWorksheetTemplate(id)
         return { id, template: isWorksheetTemplate(raw) ? raw : null }
       }),
-    ).then(setWorksheets)
+    ).then((loaded) => {
+      if (!cancelled) setWorksheets(loaded)
+    })
+    return () => {
+      cancelled = true
+    }
   }, [])
 
+  const templates = useMemo(() => {
+    const byId = new Map<string, WorksheetTemplateData>()
+    for (const worksheet of worksheets ?? []) if (worksheet.template) byId.set(worksheet.template.id, worksheet.template)
+    return byId
+  }, [worksheets])
+
   // Responses are saved with the template's own id ("halt"), not the file id ("demo-halt").
-  // The original counted by file id, so its count stayed 0.
-  const savedCount = (template: WorksheetTemplateData) =>
-    Object.values(worksheetResponses).filter((response) => response.templateId === template.id).length
+  const saved = useMemo(
+    () => Object.values(worksheetResponses).sort((a, b) => b.createdAtISO.localeCompare(a.createdAtISO)),
+    [worksheetResponses],
+  )
+  const savedCount = (template: WorksheetTemplateData) => saved.filter((response) => response.templateId === template.id).length
 
-  const openWorksheet = (worksheetId: string) => {
-    const worksheet = worksheets.find((w) => w.id === worksheetId)
-    if (worksheet?.template) {
-      setActiveTemplate(worksheet.template)
-      setResponses({})
-      setDialogOpen(true)
-    }
+  const active = activeId ? templates.get(activeId) ?? null : null
+  const answers = activeId ? drafts[activeId] ?? {} : {}
+  const missing = active ? active.fields.filter((field) => field.required && !(answers[field.id] ?? '').trim()) : []
+
+  const openWorksheet = (template: WorksheetTemplateData) => {
+    setActiveId(template.id)
+    setAttempted(false)
+    setSheetOpen(true)
   }
 
-  const closeWorksheet = () => {
-    setDialogOpen(false)
-    setActiveTemplate(null)
-    setResponses({})
+  const setAnswer = (fieldId: string, value: string) => {
+    if (!activeId) return
+    setDrafts((previous) => ({ ...previous, [activeId]: { ...previous[activeId], [fieldId]: value } }))
   }
 
-  const setFieldValue = (fieldId: string, value: string) => {
-    setResponses((previous) => ({ ...previous, [fieldId]: value }))
-  }
-
-  const validate = () => {
-    if (!activeTemplate) return false
-    const missing = activeTemplate.fields
-      .filter((field) => field.required)
-      .filter((field) => {
-        const value = responses[field.id]
-        return value == null || value === ''
-      })
+  const save = () => {
+    if (!active) return
     if (missing.length > 0) {
-      toast({
-        title: 'Missing required fields',
-        description: `Please fill in: ${missing.map((field) => field.label).join(', ')}`,
-        variant: 'destructive',
-      })
-      return false
+      setAttempted(true)
+      document.getElementById(missing[0].id)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      return
     }
-    return true
+    saveWorksheetResponse({ templateId: active.id, responses: answers })
+    setDrafts((previous) => {
+      const next = { ...previous }
+      delete next[active.id]
+      return next
+    })
+    toast({ title: 'Saved', description: `Under “Your responses”.` })
+    setSheetOpen(false)
   }
 
-  const handleSave = () => {
-    if (!validate() || !activeTemplate) return
-    saveWorksheetResponse({ templateId: activeTemplate.id, responses })
-    toast({ title: 'Response saved', description: 'Your worksheet response has been recorded.' })
-    closeWorksheet()
+  const openResponse = (response: WorksheetResponse) => {
+    setReading(response)
+    setReadingOpen(true)
   }
+
+  const readingTemplate = reading ? templates.get(reading.templateId) : undefined
 
   return (
     <>
-      <div className="max-w-4xl mx-auto px-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-8">
-        <header className="mb-8">
-          <h1 className="text-3xl font-semibold text-foreground mb-2" data-testid="text-worksheets-title">
+      <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8">
+        <header className="mb-6">
+          <h1
+            className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground"
+            data-testid="text-worksheets-title"
+          >
             Worksheets
           </h1>
-          <p className="text-base text-muted-foreground">Structured exercises to support your recovery</p>
+          <p className="mt-3 text-2xl font-bold tracking-[-0.02em] text-foreground">Work it through</p>
+          <p className="mt-1 text-base text-muted-foreground">Short exercises for a hard moment, or a quiet one.</p>
         </header>
-        <div className="space-y-6">
-          {worksheets.length === 0 && (
-            <div className="text-center py-12 text-muted-foreground">
-              <p>Loading worksheets...</p>
-            </div>
+
+        <div className="space-y-7">
+          <Section id="worksheets-list" label="Start one" testId="worksheets-list">
+            {worksheets === null ? (
+              <ul aria-busy="true" aria-label="Loading worksheets">
+                {[0, 1].map((index) => (
+                  <li key={index} className="flex min-h-14 items-center gap-3.5 py-2.5">
+                    <span className="h-10 w-10 shrink-0 animate-pulse rounded-full bg-foreground/[0.06]" />
+                    <span className="flex-1 space-y-2">
+                      <span className="block h-3.5 w-1/3 animate-pulse rounded bg-foreground/[0.06]" />
+                      <span className="block h-3 w-2/3 animate-pulse rounded bg-foreground/[0.06]" />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <ul>
+                {worksheets.map((worksheet) => {
+                  const template = worksheet.template
+                  if (!template) {
+                    return (
+                      <li key={worksheet.id} data-testid={`worksheet-${worksheet.id}`}>
+                        <RowButton
+                          disabled
+                          className="opacity-50"
+                          leading={
+                            <RowGlyph>
+                              <FileText className={GLYPH} strokeWidth={1.75} aria-hidden="true" />
+                            </RowGlyph>
+                          }
+                          title="Not on this phone"
+                          detail="This worksheet didn't load. Try again later."
+                          trailing={<span />}
+                        />
+                      </li>
+                    )
+                  }
+                  const count = savedCount(template)
+                  const draft = hasAnswers(drafts[template.id])
+                  return (
+                    <li key={worksheet.id} data-testid={`worksheet-${worksheet.id}`}>
+                      <RowButton
+                        onClick={() => openWorksheet(template)}
+                        leading={
+                          <RowGlyph>
+                            <FileText className={GLYPH} strokeWidth={1.75} aria-hidden="true" />
+                          </RowGlyph>
+                        }
+                        title={template.title}
+                        detail={draft ? 'Started. Pick up where you left off' : template.description}
+                        trailing={
+                          count > 0 ? (
+                            <span className="shrink-0 font-mono text-xs tracking-[0.06em] text-muted-foreground">
+                              {count} saved
+                            </span>
+                          ) : undefined
+                        }
+                        testId={`button-start-${worksheet.id}`}
+                      />
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </Section>
+
+          {saved.length > 0 && (
+            <Section id="worksheets-saved" label="Your responses" meta={saved.length} testId="worksheets-saved">
+              <ul>
+                {saved.map((response) => {
+                  const template = templates.get(response.templateId)
+                  return (
+                    <li key={response.id}>
+                      <RowButton
+                        onClick={() => openResponse(response)}
+                        leading={
+                          <RowGlyph>
+                            <ClipboardList className={GLYPH} strokeWidth={1.75} aria-hidden="true" />
+                          </RowGlyph>
+                        }
+                        title={template?.title ?? 'Worksheet'}
+                        detail={format(new Date(response.createdAtISO), "EEE d MMM, h:mm aaa")}
+                        testId={`response-${response.id}`}
+                      />
+                    </li>
+                  )
+                })}
+              </ul>
+            </Section>
           )}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {worksheets.map((worksheet) => {
-              if (!worksheet.template) {
-                return (
-                  <Card key={worksheet.id} className="opacity-50">
-                    <CardHeader>
-                      <CardTitle>Worksheet not available</CardTitle>
-                      <CardDescription>Template file missing for {worksheet.id}</CardDescription>
-                    </CardHeader>
-                  </Card>
-                )
-              }
-              const completed = savedCount(worksheet.template)
-              return (
-                <Card
-                  key={worksheet.id}
-                  className="cursor-pointer hover-elevate active-elevate-2 transition-all"
-                  onClick={() => openWorksheet(worksheet.id)}
-                  data-testid={`worksheet-${worksheet.id}`}
-                >
-                  <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-3 mb-2">
-                        <FileText className="h-5 w-5 text-primary" />
-                        <CardTitle>{worksheet.template.title}</CardTitle>
-                      </div>
-                      <CardDescription>{worksheet.template.description}</CardDescription>
-                    </div>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-2">
-                      <div className="flex justify-between text-sm text-muted-foreground">
-                        <span>Saved Responses</span>
-                        <span>{completed}</span>
-                      </div>
-                    </div>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="w-full mt-4"
-                      onClick={(event) => {
-                        event.stopPropagation()
-                        openWorksheet(worksheet.id)
-                      }}
-                      data-testid={`button-start-${worksheet.id}`}
-                    >
-                      {completed === 0 ? 'Complete This Worksheet' : 'Add New Response'}
-                    </Button>
-                  </CardContent>
-                </Card>
-              )
-            })}
-          </div>
         </div>
       </div>
 
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <FileText className="h-5 w-5" />
-              {activeTemplate?.title}
-            </DialogTitle>
-            <DialogDescription>{activeTemplate?.description}</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-6 py-4">
-            {activeTemplate?.fields.map((field) => (
-              <div key={field.id} className="space-y-2">
-                <Label htmlFor={field.id} className="flex items-center gap-2">
+      <FormSheet
+        open={sheetOpen}
+        onOpenChange={setSheetOpen}
+        eyebrow="Worksheet"
+        title={active?.title ?? ''}
+        description={active?.description ?? ''}
+        submitLabel="Save"
+        onSubmit={save}
+        submitTestId="button-save-worksheet"
+        cancelTestId="button-cancel-worksheet"
+      >
+        {active?.fields.map((field) => {
+          const labelId = `${field.id}-label`
+          const problemId = `${field.id}-problem`
+          const helpId = `${field.id}-help`
+          const showProblem = attempted && missing.includes(field)
+          return (
+            <div key={field.id} className="space-y-2.5">
+              {field.type === 'select' ? (
+                <Question id={labelId}>
                   {field.label}
-                  {field.required && <span className="text-destructive">*</span>}
-                </Label>
-                {field.help && !field.required && <p className="text-sm text-muted-foreground">{field.help}</p>}
+                  {!field.required && <span className="ml-1.5 font-normal text-muted-foreground">optional</span>}
+                </Question>
+              ) : (
+                <Question htmlFor={field.id} id={labelId}>
+                  {field.label}
+                  {!field.required && <span className="ml-1.5 font-normal text-muted-foreground">optional</span>}
+                </Question>
+              )}
+              {field.help && (
+                <p id={helpId} className="-mt-1 text-sm text-muted-foreground">
+                  {field.help}
+                </p>
+              )}
+              <div id={field.type === 'select' ? field.id : undefined}>
                 <WorksheetFieldInput
                   field={field}
-                  value={responses[field.id] || ''}
-                  onChange={(value) => setFieldValue(field.id, value)}
+                  labelId={labelId}
+                  value={answers[field.id] ?? ''}
+                  onChange={(value) => setAnswer(field.id, value)}
+                  invalid={showProblem}
+                  describedBy={[field.help ? helpId : '', showProblem ? problemId : ''].filter(Boolean).join(' ') || undefined}
                 />
               </div>
-            ))}
+              {showProblem && <FieldProblem id={problemId}>{missingText(field)}</FieldProblem>}
+            </div>
+          )
+        })}
+      </FormSheet>
+
+      <Drawer open={readingOpen} onOpenChange={setReadingOpen}>
+        <DrawerContent className="max-h-[94dvh] rounded-t-[1.75rem] border-border/80 bg-background">
+          <div className="overflow-y-auto px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5" data-testid="response-sheet">
+            <p className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+              {reading ? format(new Date(reading.createdAtISO), 'EEEE d MMMM, h:mm aaa') : ''}
+            </p>
+            <DrawerTitle className="mt-1 text-2xl font-bold tracking-[-0.02em] text-foreground">
+              {readingTemplate?.title ?? 'Worksheet'}
+            </DrawerTitle>
+            <DrawerDescription className="sr-only">Your saved answers</DrawerDescription>
+            <dl className="mt-6 space-y-5">
+              {reading &&
+                (readingTemplate
+                  ? readingTemplate.fields.map((field) => ({ id: field.id, label: field.label }))
+                  : Object.keys(reading.responses).map((id) => ({ id, label: id }))
+                ).map(({ id, label }) => {
+                  const text = answerText(reading.responses[id])
+                  return (
+                    <div key={id}>
+                      <dt className="text-sm font-semibold text-muted-foreground">{label}</dt>
+                      <dd className={text ? 'mt-1 whitespace-pre-wrap text-base text-foreground' : 'mt-1 text-base text-muted-foreground'}>
+                        {text || 'Left blank'}
+                      </dd>
+                    </div>
+                  )
+                })}
+            </dl>
+            <button
+              type="button"
+              onClick={() => setReadingOpen(false)}
+              className="mt-8 flex min-h-12 w-full items-center justify-center rounded-full bg-foreground/[0.07] text-[0.9375rem] font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              data-testid="button-close-response"
+            >
+              Close
+            </button>
           </div>
-          <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={closeWorksheet} data-testid="button-cancel-worksheet">
-              Cancel
-            </Button>
-            <Button onClick={handleSave} className="gap-2" data-testid="button-save-worksheet">
-              <Save className="h-4 w-4" />
-              Save Response
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        </DrawerContent>
+      </Drawer>
     </>
   )
 }

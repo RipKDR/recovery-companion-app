@@ -5,7 +5,7 @@ import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
 import { Section } from '@/components/ui/section'
 import { Question, Submit } from '@/components/home/check-in-kit'
-import { SETTINGS_FIELD } from './settings-styles'
+import { FIELD } from '@/components/ui/field-styles'
 
 /** The host, for showing which list is in use without the whole URL. */
 function hostOf(url: string): string {
@@ -63,7 +63,7 @@ export function MeetingSearchSection() {
             placeholder="https://bmlt.example.org/main_server"
             value={apiRoot}
             onChange={(event) => setApiRoot(event.target.value)}
-            className={SETTINGS_FIELD}
+            className={FIELD}
             data-testid="input-bmlt-api-root"
           />
         </div>
@@ -76,7 +76,7 @@ export function MeetingSearchSection() {
             placeholder="Only if your region gave you one"
             value={apiKey}
             onChange={(event) => setApiKey(event.target.value)}
-            className={SETTINGS_FIELD}
+            className={FIELD}
             data-testid="input-bmlt-api-key"
           />
         </div>
