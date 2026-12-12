@@ -20,6 +20,8 @@ export default function Steps() {
   const [, navigate] = useLocation()
   const [selectedStep, setSelectedStep] = useState<number | null>(null)
   const [opened, setOpened] = useState<Opened | null>(null)
+  // Bumped by "Try again" to load the open step's questions afresh.
+  const [attempt, setAttempt] = useState(0)
   const [questionCounts, setQuestionCounts] = useState<Map<number, number> | null>(null)
   const saveStepAnswer = useRecoveryStore((s) => s.saveStepAnswer)
   const getStepAnswers = useRecoveryStore((s) => s.getStepAnswers)
@@ -70,7 +72,7 @@ export default function Steps() {
     return () => {
       cancelled = true
     }
-  }, [selectedStep, getStepAnswers])
+  }, [selectedStep, getStepAnswers, attempt])
 
   const steps = useMemo<StepSummary[]>(
     () =>
@@ -127,17 +129,21 @@ export default function Steps() {
         <p className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
           Step {view.step}
         </p>
-        <h1 className="mt-2 text-2xl font-bold tracking-[-0.02em] text-foreground">These questions aren't on this phone</h1>
+        <h1 className="mt-2 text-2xl font-bold tracking-[-0.02em] text-foreground">These questions didn't load</h1>
         <p className="mt-2 text-base text-muted-foreground">
-          Your answers are safe. Import the step questions in Settings, then come back here.
+          Your answers are safe. The questions open once the app has loaded them, so check your connection and try again.
         </p>
         <div className="mt-6 flex gap-3">
           <button
             type="button"
-            onClick={() => navigate('/settings')}
+            onClick={() => {
+              setOpened(null)
+              setAttempt((count) => count + 1)
+            }}
             className="flex min-h-12 items-center rounded-full bg-foreground px-6 text-[0.9375rem] font-semibold text-background"
+            data-testid="button-retry-step"
           >
-            Open Settings
+            Try again
           </button>
           <button
             type="button"

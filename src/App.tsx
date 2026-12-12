@@ -113,6 +113,12 @@ function MemberShell() {
 
   useEffect(() => startSponsorLinkPublisher(), [])
 
+  // High contrast, from Settings: a class on <html> that strengthens the muted text and hairline tokens.
+  const highContrast = useRecoveryStore((s) => s.settings.highContrast)
+  useEffect(() => {
+    document.documentElement.classList.toggle('high-contrast', highContrast)
+  }, [highContrast])
+
   const applyUpdate = () => {
     activateWaitingServiceWorker()
     window.location.reload()

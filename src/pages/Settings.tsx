@@ -1,46 +1,45 @@
-import { Bell, ChartColumn, Settings as SettingsIcon, Shield } from 'lucide-react'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { AnalyticsTab } from '@/components/settings/AnalyticsTab'
-import { GeneralTab } from '@/components/settings/GeneralTab'
-import { NotificationsTab } from '@/components/settings/NotificationsTab'
-import { PrivacyTab } from '@/components/settings/PrivacyTab'
+import { useEffect } from 'react'
+import { useSearch } from 'wouter'
+import { AppearanceSection, KeyringSection, ProfileSection } from '@/components/settings/GeneralSettings'
+import { MeetingSearchSection } from '@/components/settings/MeetingSearchSettings'
+import { DataSection, DiscreetSection } from '@/components/settings/PrivacySettings'
+import { RemindersSection } from '@/components/settings/ReminderSettings'
+import { UsageSection } from '@/components/settings/UsageSettings'
 
-const TABS = [
-  { value: 'general', label: 'General', icon: SettingsIcon },
-  { value: 'notifications', label: 'Notifications', icon: Bell },
-  { value: 'analytics', label: 'Analytics', icon: ChartColumn },
-  { value: 'privacy', label: 'Privacy', icon: Shield },
-]
-
+/**
+ * One page, most personal first: who you are and who might see the phone, then how the app looks and sounds, what it
+ * reminds you of, where it searches, and your data. It had four tabs, which on a phone were four unlabelled icons.
+ */
 export default function Settings() {
+  const search = useSearch()
+
+  // Other screens link to a part of this page with ?section=, e.g. the meeting finder to "meeting-search".
+  useEffect(() => {
+    const section = new URLSearchParams(search).get('section')
+    if (!section) return
+    document.getElementById(`settings-${section}`)?.closest('section')?.scrollIntoView({ block: 'start' })
+  }, [search])
+
   return (
-    <div className="max-w-4xl mx-auto px-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-8">
-      <header className="mb-8">
-        <h1 className="text-3xl font-semibold text-foreground mb-2">Settings</h1>
-        <p className="text-base text-muted-foreground">Manage your preferences and data</p>
+    <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8" data-testid="tabs-settings">
+      <header className="mb-5">
+        <h1 className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Settings</h1>
       </header>
-      <Tabs defaultValue="general" className="space-y-6" data-testid="tabs-settings">
-        <TabsList className="grid w-full grid-cols-4">
-          {TABS.map(({ value, label, icon: Icon }) => (
-            <TabsTrigger key={value} value={value} data-testid={`tab-${value}`} aria-label={label}>
-              <Icon className="h-4 w-4 mr-2" />
-              <span className="hidden sm:inline">{label}</span>
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        <TabsContent value="general" className="space-y-6">
-          <GeneralTab />
-        </TabsContent>
-        <TabsContent value="notifications" className="space-y-6">
-          <NotificationsTab />
-        </TabsContent>
-        <TabsContent value="analytics" className="space-y-6">
-          <AnalyticsTab />
-        </TabsContent>
-        <TabsContent value="privacy" className="space-y-6">
-          <PrivacyTab />
-        </TabsContent>
-      </Tabs>
+
+      <div className="space-y-7">
+        <ProfileSection />
+        <DiscreetSection />
+        <AppearanceSection />
+        <KeyringSection />
+        <RemindersSection />
+        <MeetingSearchSection />
+        <DataSection />
+        <UsageSection />
+      </div>
+
+      <p className="mt-10 text-center font-mono text-[0.6875rem] tracking-[0.06em] text-muted-foreground">
+        Recovery Companion 1.0.0 · Works offline
+      </p>
     </div>
   )
 }

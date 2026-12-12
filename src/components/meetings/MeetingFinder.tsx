@@ -226,7 +226,7 @@ export function MeetingFinder({ onOpen }: MeetingFinderProps) {
     <Section id="meetings-find" label="Find a meeting" meta={meta} className="scroll-mt-6" testId="meetings-find">
       {!apiRoot ? (
         <RowLink
-          href="/settings"
+          href="/settings?section=meeting-search"
           leading={
             <RowGlyph>
               <Settings2 className={GLYPH} strokeWidth={1.75} aria-hidden="true" />

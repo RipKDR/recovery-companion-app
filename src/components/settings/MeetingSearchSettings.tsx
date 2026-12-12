@@ -1,0 +1,110 @@
+import { useId, useState } from 'react'
+import { ChevronDown } from 'lucide-react'
+import { useRecoveryStore } from '@/store'
+import { useToast } from '@/hooks/use-toast'
+import { cn } from '@/lib/utils'
+import { Section } from '@/components/ui/section'
+import { Question, Submit } from '@/components/home/check-in-kit'
+import { SETTINGS_FIELD } from './settings-styles'
+
+/** The host, for showing which list is in use without the whole URL. */
+function hostOf(url: string): string {
+  try {
+    return new URL(url).host
+  } catch {
+    return url
+  }
+}
+
+/**
+ * Which meeting list the finder searches. NA regions publish theirs on a BMLT server; the member's area or region can
+ * give them its address.
+ */
+export function MeetingSearchSection() {
+  const savedApiRoot = useRecoveryStore((s) => s.bmltApiRoot)
+  const savedApiKey = useRecoveryStore((s) => s.bmltApiKey)
+  const setBMLTConfig = useRecoveryStore((s) => s.setBMLTConfig)
+  const [apiRoot, setApiRoot] = useState(savedApiRoot || '')
+  const [apiKey, setApiKey] = useState(savedApiKey || '')
+  const [helpOpen, setHelpOpen] = useState(false)
+  const { toast } = useToast()
+  const rootId = useId()
+  const keyId = useId()
+  const helpId = useId()
+
+  const trimmedRoot = apiRoot.trim().replace(/\/+$/, '')
+  const isUrl = /^https?:\/\/\S+$/i.test(trimmedRoot)
+  const changed = trimmedRoot !== (savedApiRoot || '') || apiKey.trim() !== (savedApiKey || '')
+
+  const save = () => {
+    if (!isUrl) return
+    setBMLTConfig(trimmedRoot, apiKey.trim() || undefined)
+    setApiRoot(trimmedRoot)
+    toast({ title: 'Meeting list saved', description: `Searching ${hostOf(trimmedRoot)}` })
+  }
+
+  return (
+    <Section
+      id="settings-meeting-search"
+      label="Meeting search"
+      meta={savedApiRoot ? hostOf(savedApiRoot) : 'Not set up'}
+      testId="settings-meeting-search"
+    >
+      <div className="space-y-5 pb-2 pt-2">
+        <div className="space-y-2.5">
+          <Question htmlFor={rootId}>Meeting list address</Question>
+          <input
+            id={rootId}
+            type="url"
+            inputMode="url"
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+            placeholder="https://bmlt.example.org/main_server"
+            value={apiRoot}
+            onChange={(event) => setApiRoot(event.target.value)}
+            className={SETTINGS_FIELD}
+            data-testid="input-bmlt-api-root"
+          />
+        </div>
+        <div className="space-y-2.5">
+          <Question htmlFor={keyId}>Key</Question>
+          <input
+            id={keyId}
+            type="password"
+            autoComplete="off"
+            placeholder="Only if your region gave you one"
+            value={apiKey}
+            onChange={(event) => setApiKey(event.target.value)}
+            className={SETTINGS_FIELD}
+            data-testid="input-bmlt-api-key"
+          />
+        </div>
+        <Submit onPress={save} disabled={!isUrl || !changed} testId="button-save-bmlt-config">
+          {savedApiRoot && !changed ? 'Saved' : 'Save'}
+        </Submit>
+
+        <div>
+          <button
+            type="button"
+            onClick={() => setHelpOpen((open) => !open)}
+            aria-expanded={helpOpen}
+            aria-controls={helpId}
+            className="flex min-h-11 items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Where do I find this?
+            <ChevronDown aria-hidden="true" className={cn('h-4 w-4 transition-transform duration-200', helpOpen && 'rotate-180')} />
+          </button>
+          {helpOpen && (
+            <div id={helpId} className="space-y-2 rounded-2xl bg-foreground/[0.04] px-4 py-3 text-sm leading-relaxed text-foreground">
+              <p>NA regions keep their meetings on a BMLT server. Ask your area or region service committee for its address.</p>
+              <p className="text-muted-foreground">
+                Searches send the server where you are, to find meetings near you. Nothing else from the app goes with them.
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
+    </Section>
+  )
+}
