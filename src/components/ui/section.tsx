@@ -97,12 +97,21 @@ interface RowAnchorProps extends RowContentProps {
   href: string
   ariaLabel?: string
   testId?: string
+  /** A web page: opens in a new tab, without handing it this page. */
+  external?: boolean
 }
 
-/** A row that leaves the app: a phone call, a message. */
-export function RowAnchor({ href, ariaLabel, testId, ...content }: RowAnchorProps) {
+/** A row that leaves the app: a phone call, a message, a web page. */
+export function RowAnchor({ href, ariaLabel, testId, external = false, ...content }: RowAnchorProps) {
   return (
-    <a href={href} aria-label={ariaLabel} className={ROW} data-testid={testId}>
+    <a
+      href={href}
+      aria-label={ariaLabel}
+      className={ROW}
+      data-testid={testId}
+      target={external ? '_blank' : undefined}
+      rel={external ? 'noopener noreferrer' : undefined}
+    >
       <RowContent {...content} />
     </a>
   )

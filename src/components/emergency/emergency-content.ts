@@ -89,12 +89,6 @@ export const BREATHING_INSTRUCTION: Record<BreathingPhase, string> = {
   exhale: 'Breathe out slowly through your mouth',
 }
 
-export const BREATHING_COLOR: Record<BreathingPhase, string> = {
-  inhale: 'text-blue-500',
-  hold: 'text-amber-500',
-  exhale: 'text-green-500',
-}
-
 export const MINDFULNESS_TRANSCRIPT = [
   'Notice your breath as an anchor—steady, present, and always available to you.',
   'Scan through the body and acknowledge each sensation without needing to change it.',

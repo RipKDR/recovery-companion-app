@@ -1,35 +1,21 @@
-import { useEffect, useRef, useState } from 'react'
-import {
-  CircleAlert,
-  Clock,
-  FileText,
-  Heart,
-  LoaderCircle,
-  MessageCircle,
-  Phone,
-  Shield,
-  Sparkles,
-  Users,
-  Waves,
-} from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Clock, FileText, Heart, MapPin, MessageCircle, Phone, Shield, Sparkles, Waves, Wind } from 'lucide-react'
 import { useRecoveryStore } from '@/store'
 import { useToast } from '@/hooks/use-toast'
-import { Badge } from '@/components/ui/badge'
+import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Separator } from '@/components/ui/separator'
+import { RowAnchor, RowButton, RowGlyph, Section } from '@/components/ui/section'
 import { SponsorCard } from '@/components/emergency/SponsorCard'
 import { MindfulnessPack } from '@/components/emergency/MindfulnessPack'
 import { RecommendedTools } from '@/components/emergency/RecommendedTools'
 import { ToolFeedbackDialog } from '@/components/emergency/ToolFeedbackDialog'
-import { SafetyPlanDialogs, SafetyPlanFab } from '@/components/emergency/SafetyPlanDialogs'
+import { SafetyPlanDialogs } from '@/components/emergency/SafetyPlanDialogs'
 import { SceneQuickAccess } from '@/components/scenes/SceneQuickAccess'
 import { readTodayPulse } from '@/components/emergency/use-today-pulse'
 import {
-  BREATHING_COLOR,
   BREATHING_CYCLE,
   BREATHING_INSTRUCTION,
   COPING_STRATEGIES,
@@ -41,45 +27,46 @@ import {
 const TIMER_SECONDS = 300
 const FEEDBACK_DELAY_MS = 10 * 60 * 1000
 
+const NA_HELPLINE = { name: 'NA Helpline', description: 'Recovery support and information, 24/7', tel: '1300652820', number: '1300 652 820' }
+const NA_MEETING_LINE = { tel: '0488811247', number: '0488 811 247' }
+
 function formatTimer(seconds: number): string {
   const minutes = Math.floor(seconds / 60)
   return `${minutes}:${(seconds % 60).toString().padStart(2, '0')}`
 }
 
-function HotlineRow({ name, description, tel, number, testId }: (typeof CRISIS_LINES)[number]) {
+const glyph = (icon: ReactNode, strong = false) => <RowGlyph strong={strong}>{icon}</RowGlyph>
+const ICON = 'h-[1.125rem] w-[1.125rem]'
+
+/** A phone number at the end of a row: mono, so the digits line up down the list. */
+function PhoneNumber({ children }: { children: ReactNode }) {
   return (
-    <div className="flex justify-between items-start gap-4">
-      <div className="flex-1">
-        <div className="font-semibold">{name}</div>
-        <div className="text-sm text-muted-foreground">{description}</div>
-      </div>
-      <a
-        href={`tel:${tel}`}
-        className="text-primary font-bold hover:underline text-lg whitespace-nowrap"
-        data-testid={testId}
-      >
-        {number}
-      </a>
+    <span className="shrink-0 font-mono text-[0.875rem] font-semibold tracking-[0.02em] text-foreground">{children}</span>
+  )
+}
+
+/** The trailing state of a tool row: what tapping it will do. */
+function ToolState({ open }: { open: boolean }) {
+  return (
+    <span className={cn('shrink-0 font-mono text-[0.6875rem] tracking-[0.06em]', open ? 'text-foreground' : 'text-muted-foreground')}>
+      {open ? 'Close' : 'Open'}
+    </span>
+  )
+}
+
+/** The open part of a tool, set under its row so the member's place on the screen does not jump. */
+function ToolPanel({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <div id={id} className="mb-3 mt-1 rounded-2xl bg-foreground/[0.04] px-4 py-5">
+      {children}
     </div>
   )
 }
 
-interface ToolButtonProps {
-  active: boolean
-  onClick: () => void
-  testId: string
-  icon: React.ReactNode
-  label: string
-}
+type ToolKey = 'timer' | 'breathing' | 'grounding' | 'mindfulness' | 'coping-strategies'
 
-function ToolButton({ active, onClick, testId, icon, label }: ToolButtonProps) {
-  return (
-    <Button variant={active ? 'default' : 'outline'} className="h-24 flex-col gap-2" onClick={onClick} data-testid={testId}>
-      {icon}
-      <span className="font-medium">{label}</span>
-    </Button>
-  )
-}
+const isToolKey = (value: string): value is ToolKey =>
+  value === 'timer' || value === 'breathing' || value === 'grounding' || value === 'mindfulness' || value === 'coping-strategies'
 
 export default function Emergency() {
   const profile = useRecoveryStore((s) => s.profile)
@@ -165,6 +152,49 @@ export default function Emergency() {
     setTimeLeft(TIMER_SECONDS)
   }
 
+  const isOpen = (tool: ToolKey) =>
+    ({
+      timer: timerActive,
+      breathing: breathingActive,
+      grounding: showGrounding,
+      mindfulness: showMindfulness,
+      'coping-strategies': showCoping,
+    })[tool]
+
+  /** Opens or closes a tool. Opening one logs it, as before; closing does not. */
+  const toggleTool = (tool: ToolKey) => {
+    const opening = !isOpen(tool)
+    if (opening) logToolUse(tool)
+    switch (tool) {
+      case 'timer':
+        if (opening) setTimerActive(true)
+        else stopTimer()
+        break
+      case 'breathing':
+        setBreathingActive(opening)
+        break
+      case 'grounding':
+        setShowGrounding(opening)
+        break
+      case 'mindfulness':
+        setShowMindfulness(opening)
+        break
+      case 'coping-strategies':
+        setShowCoping(opening)
+        break
+    }
+  }
+
+  /** A suggested tool opens on this screen and scrolls into view. */
+  const pickRecommended = (toolName: string) => {
+    if (!isToolKey(toolName)) {
+      logToolUse(toolName)
+      return
+    }
+    if (!isOpen(toolName)) toggleTool(toolName)
+    requestAnimationFrame(() => document.getElementById(`tool-${toolName}`)?.scrollIntoView({ block: 'center' }))
+  }
+
   const openSponsorDialog = () => {
     setSponsorName(profile?.sponsorName || '')
     setSponsorPhone(profile?.sponsorPhone || '')
@@ -176,319 +206,246 @@ export default function Emergency() {
     setSponsorDialogOpen(false)
   }
 
+  const toolRow = (tool: ToolKey, testId: string, icon: ReactNode, title: string, detail: string) => (
+    <RowButton
+      onClick={() => toggleTool(tool)}
+      aria-expanded={isOpen(tool)}
+      aria-controls={isOpen(tool) ? `tool-${tool}` : undefined}
+      testId={testId}
+      leading={glyph(icon, isOpen(tool))}
+      title={title}
+      detail={detail}
+      trailing={<ToolState open={isOpen(tool)} />}
+    />
+  )
+
   return (
-    <div className="max-w-3xl mx-auto px-6 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-8">
-      <header className="text-center mb-8">
-        <div className="w-16 h-16 bg-destructive/10 rounded-full flex items-center justify-center mx-auto mb-4">
-          <CircleAlert className="h-8 w-8 text-destructive" />
-        </div>
-        <h1 className="text-3xl font-semibold text-foreground mb-2" data-testid="text-emergency-title">
-          Emergency Help
+    <div className="mx-auto max-w-2xl px-6 pb-[calc(8rem+env(safe-area-inset-bottom))] pt-8">
+      <header className="mb-7">
+        <p className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Right now</p>
+        <h1 className="mt-2 text-[1.75rem] font-bold leading-tight tracking-[-0.02em] text-foreground" data-testid="text-emergency-title">
+          You don't have to get through this alone.
         </h1>
-        <p className="text-base text-muted-foreground">You're not alone. Help is available right now.</p>
+        <p className="mt-2 text-base text-muted-foreground">Call someone, or ride it out for five minutes. Either is enough.</p>
       </header>
 
-      <div className="space-y-6">
-        {hasSafetyPlan ? (
-          <Card className="bg-primary/10 border-primary/30">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-primary">
-                <Shield className="h-5 w-5" />
-                Your Safety Plan
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground mb-4">
-                Your personalized safety plan is ready. Open it when you need support.
-              </p>
-              <Button onClick={() => setViewerOpen(true)} className="w-full min-h-[44px]" size="lg">
-                <Shield className="h-5 w-5 mr-2" />
-                Open Safety Plan
-              </Button>
-            </CardContent>
-          </Card>
-        ) : (
-          <Card className="bg-primary/5 border-primary/20">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-primary">
-                <Shield className="h-5 w-5" />
-                Create Your Safety Plan
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground mb-4">
-                Build a personalized safety plan when you're stable. It will be ready when you need it most.
-              </p>
-              <Button onClick={() => setBuilderOpen(true)} className="w-full min-h-[44px]" size="lg">
-                <Shield className="h-5 w-5 mr-2" />
-                Create Safety Plan
-              </Button>
-            </CardContent>
-          </Card>
+      <div className="space-y-8">
+        {hasSafetyPlan && (
+          <RowButton
+            onClick={() => setViewerOpen(true)}
+            testId="button-safety-plan"
+            className="-mt-2"
+            leading={glyph(<Shield className={ICON} aria-hidden="true" />, true)}
+            title="Open your safety plan"
+            detail="Your warning signs, your people, your next steps"
+          />
         )}
 
-        <RecommendedTools />
-
-        <Card className="bg-destructive/5 border-destructive/20">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-destructive">
-              <Phone className="h-5 w-5" />
-              Crisis Lines - Available 24/7
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
+        <Section id="emergency-call" label="Call someone">
+          <SponsorCard
+            sponsorName={profile?.sponsorName}
+            sponsorPhone={profile?.sponsorPhone}
+            onEdit={openSponsorDialog}
+            testId="sponsor-card"
+          />
+          <ul className="mt-1">
             {CRISIS_LINES.map((line) => (
-              <HotlineRow key={line.tel} {...line} />
+              <li key={line.tel}>
+                <RowAnchor
+                  href={`tel:${line.tel}`}
+                  ariaLabel={`Call ${line.name}, ${line.number}`}
+                  testId={line.testId}
+                  leading={glyph(<Phone className={ICON} aria-hidden="true" />)}
+                  title={line.name}
+                  detail={line.description}
+                  trailing={<PhoneNumber>{line.number}</PhoneNumber>}
+                />
+              </li>
             ))}
-          </CardContent>
-        </Card>
+            <li>
+              <RowAnchor
+                href={`tel:${NA_HELPLINE.tel}`}
+                ariaLabel={`Call the ${NA_HELPLINE.name}, ${NA_HELPLINE.number}`}
+                testId="link-na-helpline"
+                leading={glyph(<Phone className={ICON} aria-hidden="true" />)}
+                title={NA_HELPLINE.name}
+                detail={NA_HELPLINE.description}
+                trailing={<PhoneNumber>{NA_HELPLINE.number}</PhoneNumber>}
+              />
+            </li>
+          </ul>
+        </Section>
 
-        <Card className="bg-primary/5 border-primary/20">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-primary">
-              <Users className="h-5 w-5" />
-              NA Australia Fellowship Support
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <HotlineRow
-              name="NA Helpline"
-              description="24/7 recovery support and information"
-              tel="1300652820"
-              number="1300 652 820"
-              testId="link-na-helpline"
-            />
-            <Separator />
-            <div className="space-y-2">
-              <div className="flex justify-between items-start gap-4">
-                <div className="flex-1">
-                  <div className="font-semibold">Meeting Info Line</div>
-                  <div className="text-sm text-muted-foreground">Call or SMS for nearby meetings</div>
-                </div>
-                <div className="flex flex-col items-end gap-1">
-                  <a
-                    href="tel:0488811247"
-                    className="text-primary font-bold hover:underline text-lg whitespace-nowrap"
-                    data-testid="link-na-meeting-voice"
+        <Section id="emergency-tools" label="Ride it out">
+          <RecommendedTools onPick={pickRecommended} />
+          <ul>
+            <li>
+              {toolRow('timer', 'button-timer', <Clock className={ICON} aria-hidden="true" />, 'Wait five minutes', 'A timer to sit it out with')}
+              {timerActive && (
+                <ToolPanel id="tool-timer">
+                  <p className="text-center font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                    Just wait. This will pass.
+                  </p>
+                  <p
+                    className="mt-3 text-center font-mono text-6xl font-semibold tabular-nums tracking-[-0.02em] text-foreground"
+                    role="timer"
+                    aria-live="off"
+                    data-testid="text-timer"
                   >
-                    0488 811 247
-                  </a>
-                </div>
-              </div>
-              <div className="flex gap-2 justify-end">
-                <Button size="sm" variant="outline" asChild data-testid="button-sms-meeting">
-                  <a href="sms:0488811247">
-                    <MessageCircle className="h-4 w-4 mr-2" />
-                    SMS for Meetings
-                  </a>
-                </Button>
-              </div>
-              <div className="text-xs text-muted-foreground mt-2 p-3 bg-muted/30 rounded-md">
-                <strong>SMS Tip:</strong> Text your postcode and state (e.g., "2000 NSW") to receive a list of meetings
-                in your area within the next 24 hours.
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <SponsorCard
-          sponsorName={profile?.sponsorName}
-          sponsorPhone={profile?.sponsorPhone}
-          onEdit={openSponsorDialog}
-          testId="sponsor-card"
-        />
-
-        <Card className="bg-primary/5 border-primary/20">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Sparkles className="h-5 w-5" />
-              Recovery Scenes
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-sm text-muted-foreground mb-4">
-              Open a situation-specific playbook for your current moment. These scenes help you navigate high-risk
-              situations with prepared actions.
-            </p>
-            <SceneQuickAccess variant="inline" />
-          </CardContent>
-        </Card>
-
-        <Button variant="default" size="lg" className="w-full h-16 text-lg" asChild data-testid="button-find-meeting">
-          <a href="https://www.na.org.au/multi/searchable-map/" target="_blank" rel="noopener noreferrer">
-            <Users className="h-6 w-6 mr-3" />
-            Find NA Meeting Near Me
-          </a>
-        </Button>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <ToolButton
-            active={timerActive}
-            onClick={() => {
-              if (timerActive) stopTimer()
-              else {
-                logToolUse('timer')
-                setTimerActive(true)
-              }
-            }}
-            testId="button-timer"
-            icon={timerActive ? <LoaderCircle className="h-8 w-8 animate-spin" /> : <Clock className="h-8 w-8" />}
-            label={timerActive ? 'Stop Timer' : '5 Minute Timer'}
-          />
-          <ToolButton
-            active={breathingActive}
-            onClick={() => {
-              if (!breathingActive) logToolUse('breathing')
-              setBreathingActive(!breathingActive)
-            }}
-            testId="button-breathing"
-            icon={<Heart className="h-8 w-8" />}
-            label={breathingActive ? 'Stop Breathing' : 'Breathing Exercise'}
-          />
-          <ToolButton
-            active={showGrounding}
-            onClick={() => {
-              if (!showGrounding) logToolUse('grounding')
-              setShowGrounding(!showGrounding)
-            }}
-            testId="button-grounding"
-            icon={<Users className="h-8 w-8" />}
-            label="Grounding Techniques"
-          />
-          <ToolButton
-            active={showMindfulness}
-            onClick={() => {
-              if (!showMindfulness) logToolUse('mindfulness')
-              setShowMindfulness(!showMindfulness)
-            }}
-            testId="button-mindfulness"
-            icon={<Waves className="h-8 w-8" />}
-            label="Mindfulness Pack"
-          />
-          <ToolButton
-            active={showCoping}
-            onClick={() => {
-              if (!showCoping) logToolUse('coping-strategies')
-              setShowCoping(!showCoping)
-            }}
-            testId="button-coping"
-            icon={<FileText className="h-8 w-8" />}
-            label="Coping Strategies"
-          />
-        </div>
-
-        {timerActive && (
-          <Card className="border-primary bg-primary/5">
-            <CardHeader>
-              <CardTitle className="text-center">Just Wait - This Will Pass</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-7xl font-bold text-center text-primary mb-4" data-testid="text-timer">
-                {formatTimer(timeLeft)}
-              </div>
-              <p className="text-center text-muted-foreground mb-4">You're doing great. Ride this wave. It will pass.</p>
-              <div className="text-center text-sm text-muted-foreground">
-                Use this time to breathe, pray, or just be still.
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {breathingActive && (
-          <Card className="border-primary transition-colors duration-1000">
-            <CardHeader>
-              <CardTitle className="text-center">Box Breathing Exercise</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              <div
-                className={`text-8xl font-bold text-center transition-colors duration-500 ${BREATHING_COLOR[breathingPhase]}`}
-                data-testid="text-breathing-count"
-              >
-                {breathingCount}
-              </div>
-              <div className="text-center space-y-2">
-                <div className="text-2xl font-semibold" data-testid="text-breathing-phase">
-                  {breathingPhase.toUpperCase()}
-                </div>
-                <div className="text-muted-foreground">{BREATHING_INSTRUCTION[breathingPhase]}</div>
-              </div>
-              <div className="flex justify-center gap-2">
-                <Badge variant={breathingPhase === 'inhale' ? 'default' : 'outline'}>Inhale 4s</Badge>
-                <Badge variant={breathingPhase === 'hold' ? 'default' : 'outline'}>Hold 4s</Badge>
-                <Badge variant={breathingPhase === 'exhale' ? 'default' : 'outline'}>Exhale 6s</Badge>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {showMindfulness && <MindfulnessPack />}
-
-        {showGrounding && (
-          <div className="space-y-4">
-            <h2 className="text-xl font-semibold">Grounding Techniques</h2>
-            <p className="text-muted-foreground text-sm">
-              These exercises help you reconnect with the present moment and calm your nervous system.
-            </p>
-            {GROUNDING_TECHNIQUES.map((technique) => (
-              <Card key={technique.title}>
-                <CardHeader>
-                  <CardTitle className="text-lg">{technique.title}</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <ol className="space-y-2">
-                    {technique.steps.map((step, index) => (
-                      <li key={index} className="flex gap-3">
-                        <span className="font-semibold text-primary">{index + 1}.</span>
-                        <span>{step}</span>
+                    {formatTimer(timeLeft)}
+                  </p>
+                  <p className="mt-3 text-center text-[0.9375rem] text-muted-foreground">
+                    Breathe, pray, or just be still. The wave peaks and then it drops.
+                  </p>
+                </ToolPanel>
+              )}
+            </li>
+            <li>
+              {toolRow('breathing', 'button-breathing', <Wind className={ICON} aria-hidden="true" />, 'Breathe', 'In for 4, hold for 4, out for 6')}
+              {breathingActive && (
+                <ToolPanel id="tool-breathing">
+                  <p
+                    className="text-center font-mono text-7xl font-semibold tabular-nums text-foreground"
+                    aria-hidden="true"
+                    data-testid="text-breathing-count"
+                  >
+                    {breathingCount}
+                  </p>
+                  <p className="mt-2 text-center text-2xl font-bold tracking-[-0.01em] text-foreground" aria-live="polite" data-testid="text-breathing-phase">
+                    {breathingPhase.toUpperCase()}
+                  </p>
+                  <p className="mt-1 text-center text-[0.9375rem] text-muted-foreground">{BREATHING_INSTRUCTION[breathingPhase]}</p>
+                  <ol className="mt-4 flex justify-center gap-2 font-mono text-[0.6875rem] tracking-[0.06em]" aria-label="Breathing pattern">
+                    {BREATHING_CYCLE.map((step) => (
+                      <li
+                        key={step.phase}
+                        aria-current={breathingPhase === step.phase ? 'step' : undefined}
+                        className={cn(
+                          'rounded-full px-3 py-1.5',
+                          breathingPhase === step.phase ? 'bg-foreground text-background' : 'bg-foreground/[0.06] text-muted-foreground',
+                        )}
+                      >
+                        {step.phase} {step.duration}s
                       </li>
                     ))}
                   </ol>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        )}
+                </ToolPanel>
+              )}
+            </li>
+            <li>
+              {toolRow('grounding', 'button-grounding', <Heart className={ICON} aria-hidden="true" />, 'Ground yourself', 'Come back to the room you are in')}
+              {showGrounding && (
+                <ToolPanel id="tool-grounding">
+                  <div className="space-y-6">
+                    {GROUNDING_TECHNIQUES.map((technique) => (
+                      <div key={technique.title}>
+                        <h3 className="text-[0.9375rem] font-semibold text-foreground">{technique.title}</h3>
+                        <ol className="mt-2 space-y-2">
+                          {technique.steps.map((step, index) => (
+                            <li key={index} className="flex gap-3 text-[0.9375rem] leading-snug text-foreground">
+                              <span className="w-4 shrink-0 font-mono text-[0.8125rem] text-muted-foreground">{index + 1}</span>
+                              <span>{step}</span>
+                            </li>
+                          ))}
+                        </ol>
+                      </div>
+                    ))}
+                  </div>
+                </ToolPanel>
+              )}
+            </li>
+            <li>
+              {toolRow('mindfulness', 'button-mindfulness', <Waves className={ICON} aria-hidden="true" />, 'Mindfulness', 'Short guided exercises')}
+              {showMindfulness && (
+                <div id="tool-mindfulness" className="mb-3 mt-1">
+                  <MindfulnessPack />
+                </div>
+              )}
+            </li>
+            <li>
+              {toolRow('coping-strategies', 'button-coping', <FileText className={ICON} aria-hidden="true" />, 'Ways through a craving', 'A short list to work down')}
+              {showCoping && (
+                <ToolPanel id="tool-coping-strategies">
+                  <ul className="space-y-2.5">
+                    {COPING_STRATEGIES.map((strategy, index) => (
+                      <li key={index} className="flex gap-3 text-[0.9375rem] leading-snug text-foreground">
+                        <span aria-hidden="true" className="mt-[0.5rem] h-1.5 w-1.5 shrink-0 rounded-full bg-foreground/50" />
+                        <span>{strategy}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-5 border-t border-border/80 pt-4 text-center text-[0.9375rem] italic text-muted-foreground">
+                    This too shall pass. Just for today, I don't have to use.
+                  </p>
+                </ToolPanel>
+              )}
+            </li>
+          </ul>
+        </Section>
 
-        {showCoping && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <MessageCircle className="h-5 w-5" />
-                Coping Strategies for Cravings
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground mb-4">Remember these strategies when you're struggling:</p>
-              <ul className="space-y-2">
-                {COPING_STRATEGIES.map((strategy, index) => (
-                  <li key={index} className="flex gap-3 items-start">
-                    <div className="w-2 h-2 rounded-full bg-primary mt-2 flex-shrink-0" />
-                    <span>{strategy}</span>
-                  </li>
-                ))}
-              </ul>
-              <Separator className="my-4" />
-              <div className="text-center text-sm text-muted-foreground italic">
-                "This too shall pass. Just for today, I don't have to use."
-              </div>
-            </CardContent>
-          </Card>
-        )}
+        <Section id="emergency-plan" label="Your plan">
+          <ul>
+            {!hasSafetyPlan && (
+              <li>
+                <RowButton
+                  onClick={() => setBuilderOpen(true)}
+                  testId="button-safety-plan"
+                  leading={glyph(<Shield className={ICON} aria-hidden="true" />)}
+                  title="Make a safety plan"
+                  detail="Best done on a steady day, so it is ready on a hard one"
+                />
+              </li>
+            )}
+            <li>
+              <RowAnchor
+                href="https://www.na.org.au/multi/searchable-map/"
+                external
+                testId="button-find-meeting"
+                leading={glyph(<MapPin className={ICON} aria-hidden="true" />)}
+                title="Find a meeting near me"
+                detail="NA Australia's meeting map, in your browser"
+              />
+            </li>
+            <li>
+              <RowAnchor
+                href={`tel:${NA_MEETING_LINE.tel}`}
+                ariaLabel={`Call the meeting info line, ${NA_MEETING_LINE.number}`}
+                testId="link-na-meeting-voice"
+                leading={glyph(<Phone className={ICON} aria-hidden="true" />)}
+                title="Meeting info line"
+                detail="Call for meetings near you"
+                trailing={<PhoneNumber>{NA_MEETING_LINE.number}</PhoneNumber>}
+              />
+            </li>
+            <li>
+              <RowAnchor
+                href={`sms:${NA_MEETING_LINE.tel}`}
+                ariaLabel={`Text the meeting info line, ${NA_MEETING_LINE.number}`}
+                testId="button-sms-meeting"
+                leading={glyph(<MessageCircle className={ICON} aria-hidden="true" />)}
+                title="Text for meetings"
+                detail={'Send your postcode and state, like "2000 NSW", for meetings in the next 24 hours'}
+              />
+            </li>
+          </ul>
+        </Section>
 
-        <Card className="bg-muted/30">
-          <CardContent className="pt-6">
-            <h3 className="font-semibold mb-3 flex items-center gap-2">
-              <Heart className="h-4 w-4 text-primary" />
-              Remember
-            </h3>
-            <div className="space-y-2 text-sm text-muted-foreground">
-              <p>• Cravings are temporary - they will pass</p>
-              <p>• You have the tools to get through this</p>
-              <p>• Reaching out is a sign of strength, not weakness</p>
-              <p>• One day at a time - you've got this</p>
-            </div>
-          </CardContent>
-        </Card>
+        <Section id="emergency-scenes" label="If you're in a scene">
+          <p className="mb-3 flex items-start gap-2 text-[0.9375rem] text-muted-foreground">
+            <Sparkles className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            A playbook for the situation you are in, with the steps you set up on a steadier day.
+          </p>
+          <SceneQuickAccess variant="inline" />
+        </Section>
+
+        <Section id="emergency-remember" label="Remember">
+          <ul className="space-y-1.5 text-[0.9375rem] leading-relaxed text-muted-foreground">
+            <li>Cravings are temporary. They pass.</li>
+            <li>You have the tools to get through this.</li>
+            <li>Reaching out is strength, not weakness.</li>
+            <li>Just for today.</li>
+          </ul>
+        </Section>
 
         <Dialog open={sponsorDialogOpen} onOpenChange={setSponsorDialogOpen}>
           <DialogContent data-testid="dialog-sponsor">
@@ -543,7 +500,6 @@ export default function Emergency() {
           />
         )}
 
-        <SafetyPlanFab />
         <SafetyPlanDialogs
           viewerOpen={viewerOpen}
           onViewerOpenChange={setViewerOpen}
