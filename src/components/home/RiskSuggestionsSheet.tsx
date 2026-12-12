@@ -12,7 +12,7 @@ import { useRecoveryStore } from '@/store'
 import type { InterventionActionType, RiskSignal } from '@/store/types'
 import { MeetingRow } from './MeetingRow'
 import { getMeetingsStartingSoon } from './meetings'
-import { riskActionLabel } from './RiskSignalCard'
+import { riskActionLabel } from './risk-actions'
 
 function actionLabel(action: InterventionActionType) {
   return action === 'send-message' ? 'Send Message' : riskActionLabel(action)
@@ -111,7 +111,7 @@ export function RiskSuggestionsSheet({ signals, open, onOpenChange }: RiskSugges
             sortedSignals.map((signal) => (
               <Card key={signal.id} className="border-l-4 border-l-orange-500">
                 <CardHeader className="pb-3">
-                  <CardTitle className="text-base">I noticed something</CardTitle>
+                  <CardTitle className="text-base">Worth a look</CardTitle>
                   <CardDescription>{getRiskSignalExplanation(signal.type, signal.inputs)}</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">

@@ -1,0 +1,133 @@
+import { useState } from 'react'
+import * as RadioGroupPrimitive from '@radix-ui/react-radio-group'
+import { useLocation } from 'wouter'
+import { haptics } from '@/lib/haptics'
+import type { DailyCard } from '@/store/types'
+import { readStayedClean, readStayedConnected, type StayedCleanAnswer, type StayedConnected } from './check-in-data'
+import { Choice, Field, Question, Submit } from './check-in-kit'
+
+const CLEAN_OPTIONS: readonly { value: StayedCleanAnswer; id: string; label: string }[] = [
+  { value: 'yes', id: 'clean-yes', label: 'Yes' },
+  { value: 'close-call', id: 'clean-close', label: 'Close call' },
+  { value: 'no', id: 'clean-no', label: 'No' },
+]
+
+const CONNECTION_ROWS: readonly { key: keyof StayedConnected; id: string; label: string }[] = [
+  { key: 'meetings', id: 'connected-meetings', label: 'A meeting' },
+  { key: 'sponsor', id: 'connected-sponsor', label: 'My sponsor' },
+  { key: 'recoveryFriends', id: 'connected-friends', label: 'Recovery friends' },
+]
+
+interface EveningInventoryFormProps {
+  dailyCard?: DailyCard
+  onComplete: (stayedClean: StayedCleanAnswer, connected: StayedConnected, gratitude?: string, improvement?: string) => void
+}
+
+/** Tiny inventory: the day looked at once, honestly, without a score. */
+export function EveningInventoryForm({ dailyCard, onComplete }: EveningInventoryFormProps) {
+  const [, navigate] = useLocation()
+  const [stayedClean, setStayedClean] = useState(() => readStayedClean(dailyCard))
+  const [connected, setConnected] = useState(() => readStayedConnected(dailyCard))
+  const [gratitude, setGratitude] = useState(dailyCard?.eveningGratitude || '')
+  const [improvement, setImprovement] = useState(dailyCard?.eveningImprovement || '')
+
+  const complete = () => {
+    if (!stayedClean) return
+    haptics.success()
+    onComplete(stayedClean, connected, gratitude.trim() || undefined, improvement.trim() || undefined)
+  }
+
+  // The reflection goes to the AI guide in More through session storage, never through the URL.
+  const reflectOnToday = () => {
+    const cleanText =
+      stayedClean === 'yes' ? 'stayed clean' : stayedClean === 'no' ? 'did not stay clean' : 'had a close call'
+    const message = `Can you help me reflect on today? I ${cleanText} today. ${connected.meetings ? 'I went to a meeting. ' : ''}${connected.sponsor ? 'I connected with my sponsor. ' : ''}${connected.recoveryFriends ? 'I connected with recovery friends. ' : ''}${gratitude ? `I'm grateful for: ${gratitude}. ` : ''}${improvement ? `I'd like to improve: ${improvement}. ` : ''}Can you help me process today and prepare for tomorrow?`
+    sessionStorage.setItem('copilot_initial_message', message)
+    navigate('/ai-sponsor')
+  }
+
+  return (
+    <div className="space-y-7" data-testid="evening-inventory-card">
+      <div className="space-y-3">
+        <Question id="stayed-clean-question">Did I stay clean today?</Question>
+        <RadioGroupPrimitive.Root
+          aria-labelledby="stayed-clean-question"
+          value={stayedClean ?? ''}
+          onValueChange={(next) => {
+            const option = CLEAN_OPTIONS.find((candidate) => candidate.value === next)
+            if (!option) return
+            haptics.light()
+            setStayedClean(option.value)
+          }}
+          className="grid grid-cols-3 gap-1 rounded-full bg-foreground/[0.06] p-1"
+          data-testid="stayed-clean-radio"
+        >
+          {CLEAN_OPTIONS.map((option) => (
+            <RadioGroupPrimitive.Item
+              key={option.value}
+              id={option.id}
+              value={option.value}
+              className="min-h-11 rounded-full text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 data-[state=checked]:bg-foreground data-[state=checked]:text-background"
+            >
+              {option.label}
+            </RadioGroupPrimitive.Item>
+          ))}
+        </RadioGroupPrimitive.Root>
+      </div>
+      <div className="space-y-3" role="group" aria-labelledby="connected-question">
+        <Question id="connected-question">Who did I connect with?</Question>
+        <div className="flex flex-wrap gap-2">
+          {CONNECTION_ROWS.map(({ key, id, label }) => (
+            <Choice
+              key={key}
+              shape="chip"
+              id={id}
+              pressed={connected[key]}
+              onPress={() => setConnected((previous) => ({ ...previous, [key]: !previous[key] }))}
+              testId={id}
+            >
+              {label}
+            </Choice>
+          ))}
+        </div>
+      </div>
+      <div className="space-y-2">
+        <Question htmlFor="evening-gratitude">One thing I'm grateful for</Question>
+        <Field
+          id="evening-gratitude"
+          value={gratitude}
+          onChange={setGratitude}
+          placeholder="Optional"
+          testId="evening-gratitude-input"
+        />
+      </div>
+      <div className="space-y-2">
+        <Question htmlFor="evening-improvement">One thing I'd do differently tomorrow</Question>
+        <Field
+          id="evening-improvement"
+          value={improvement}
+          onChange={setImprovement}
+          placeholder="Optional"
+          testId="evening-improvement-input"
+        />
+      </div>
+      <div className="space-y-2">
+        <Submit
+          onPress={complete}
+          disabled={stayedClean === undefined}
+          testId="complete-evening-inventory"
+          ariaLabel="Complete evening inventory"
+        >
+          Save inventory
+        </Submit>
+        <button
+          type="button"
+          onClick={reflectOnToday}
+          className="flex min-h-11 w-full items-center justify-center text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground"
+        >
+          Talk it through with the AI guide
+        </button>
+      </div>
+    </div>
+  )
+}

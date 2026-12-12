@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { Clock, Play, Sparkles } from 'lucide-react'
+import { RowButton, RowGlyph } from '@/components/home/HomeSection'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -22,11 +23,12 @@ function TriggerChips({ scene }: { scene: SceneView }) {
 }
 
 interface SceneQuickAccessProps {
-  variant?: 'fab' | 'inline'
+  /** "row" is a Home row among the other ways to reach for support; "inline" is a plain button. */
+  variant?: 'inline' | 'row'
 }
 
-/** "I'm in a scene" button: opens the scenes sheet, then the scene player or the scene editor. */
-export function SceneQuickAccess({ variant = 'fab' }: SceneQuickAccessProps) {
+/** "I'm in a scene": opens the scenes sheet, then the scene player or the scene editor. */
+export function SceneQuickAccess({ variant = 'inline' }: SceneQuickAccessProps) {
   const [playingSceneId, setPlayingSceneId] = useState<string | null>(null)
   const [isSheetOpen, setIsSheetOpen] = useState(false)
   const [isEditorOpen, setIsEditorOpen] = useState(false)
@@ -52,13 +54,23 @@ export function SceneQuickAccess({ variant = 'fab' }: SceneQuickAccessProps) {
     <>
       <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
         <SheetTrigger asChild>
-          <Button
-            size={variant === 'fab' ? 'lg' : 'default'}
-            className={variant === 'fab' ? 'fixed bottom-24 right-4 z-50 rounded-full shadow-lg' : ''}
-          >
-            <Sparkles className="h-5 w-5 mr-2" />
-            I'm in a scene
-          </Button>
+          {variant === 'row' ? (
+            <RowButton
+              leading={
+                <RowGlyph>
+                  <Sparkles className="h-[1.125rem] w-[1.125rem]" strokeWidth={1.75} aria-hidden="true" />
+                </RowGlyph>
+              }
+              title="I'm in a scene"
+              detail="A plan for the moment you're in"
+              testId="home-scene"
+            />
+          ) : (
+            <Button>
+              <Sparkles className="h-5 w-5 mr-2" />
+              I'm in a scene
+            </Button>
+          )}
         </SheetTrigger>
         <SheetContent side="bottom" className="h-[80vh]">
           <SheetHeader>

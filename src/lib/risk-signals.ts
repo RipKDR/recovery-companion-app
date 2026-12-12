@@ -54,28 +54,28 @@ export function getRiskSignalExplanation(type: RiskSignalType | string, inputs: 
   switch (type) {
     case 'high-cravings': {
       const days = inputs.days || 0
-      return `I noticed you've logged high cravings (${(inputs.avgCraving || 0).toFixed(1)}/10) ${days} ${plural(days, 'night', 'nights')} in a row.`
+      return `Cravings have been high (${(inputs.avgCraving || 0).toFixed(1)} out of 10) ${days} ${plural(days, 'night', 'nights')} running.`
     }
     case 'low-mood': {
       const days = inputs.days || 0
-      return `I noticed your mood has been low (${(inputs.avgMood || 0).toFixed(1)}/5) for ${days} ${plural(days, 'day', 'days')} in a row.`
+      return `Your mood has been low (${(inputs.avgMood || 0).toFixed(1)} out of 5) for ${days} ${plural(days, 'day', 'days')} running.`
     }
     case 'skipped-meetings': {
       const gapDays = inputs.gapDays || 0
-      return `I noticed it's been ${gapDays} ${plural(gapDays, 'day', 'days')} since your last meeting.`
+      return `It's been ${gapDays} ${plural(gapDays, 'day', 'days')} since your last meeting.`
     }
     case 'isolation': {
       const days = inputs.days || 0
-      return `I noticed you haven't journaled in ${days} ${plural(days, 'day', 'days')}.`
+      return `You haven't written in your journal for ${days} ${plural(days, 'day', 'days')}.`
     }
     case 'trigger-scene': {
       const count = inputs.activationCount || 0
-      return `I noticed you've activated a recovery scene ${count} ${plural(count, 'time', 'times')} recently.`
+      return `You've opened a recovery scene ${count} ${plural(count, 'time', 'times')} lately.`
     }
     case 'custom':
-      return inputs.explanation || 'A pattern you defined has been detected.'
+      return inputs.explanation || 'A pattern you set up has come up.'
     default:
-      return 'A risk pattern has been detected.'
+      return 'Something in your check-ins is worth a look.'
   }
 }
 

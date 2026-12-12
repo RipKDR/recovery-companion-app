@@ -77,6 +77,22 @@ export function getTodayDateKey(timeZone = DEFAULT_TIMEZONE, now: Date = new Dat
   }).format(now)
 }
 
+/** The hour of the day, 0 to 23, in the given timezone. */
+export function getHourIn(timeZone = DEFAULT_TIMEZONE, now: Date = new Date()): number {
+  const hour = new Intl.DateTimeFormat('en-US', { timeZone: safeTimeZone(timeZone), hour: 'numeric', hourCycle: 'h23' })
+    .formatToParts(now)
+    .find((part) => part.type === 'hour')?.value
+  const parsed = Number(hour)
+  return Number.isInteger(parsed) && parsed >= 0 && parsed <= 23 ? parsed : now.getHours()
+}
+
+/** e.g. "Sat 12 Dec" in the given timezone (en-AU), for a heading that names today. */
+export function formatDayLabel(timeZone = DEFAULT_TIMEZONE, now: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-AU', { timeZone: safeTimeZone(timeZone), weekday: 'short', day: 'numeric', month: 'short' })
+    .format(now)
+    .replace(',', '')
+}
+
 export function detectTimezone(): string {
   try {
     return safeTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone)
