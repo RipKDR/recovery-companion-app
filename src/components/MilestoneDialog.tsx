@@ -1,22 +1,7 @@
-import { BookOpen, CircleCheckBig, Flame, Share2, Sparkles, Trophy } from 'lucide-react'
+import { CircleCheckBig, Share2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import type { Milestone } from '@/lib/achievements'
-
-function milestoneIcon(type: string) {
-  switch (type) {
-    case 'sobriety':
-      return CircleCheckBig
-    case 'streak':
-      return Flame
-    case 'achievement':
-      return Trophy
-    case 'step':
-      return BookOpen
-    default:
-      return Sparkles
-  }
-}
 
 interface MilestoneDialogProps {
   open: boolean
@@ -25,33 +10,30 @@ interface MilestoneDialogProps {
   onShare?: () => void
 }
 
+/**
+ * An unlocked achievement, opened from Achievements in More. Clean-time milestones don't use it: a new keytag drops
+ * onto the Home keyring instead. States what happened and gets out of the way.
+ */
 export function MilestoneDialog({ open, onOpenChange, milestone, onShare }: MilestoneDialogProps) {
   if (!milestone) return null
-  const Icon = milestoneIcon(milestone.type)
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[500px]" data-testid="dialog-milestone">
-        <DialogHeader className="text-center space-y-4">
+      <DialogContent className="sm:max-w-[440px]" data-testid="dialog-milestone">
+        <DialogHeader className="space-y-3 text-left">
           <div
-            className="mx-auto w-20 h-20 rounded-full bg-primary/10 flex items-center justify-center"
+            className="flex h-11 w-11 items-center justify-center rounded-full bg-secondary text-foreground"
             data-testid="icon-milestone"
           >
-            <Icon className="h-10 w-10 text-primary" />
+            <CircleCheckBig className="h-5 w-5" aria-hidden="true" />
           </div>
-          <DialogTitle className="text-2xl font-semibold text-center" data-testid="text-milestone-title">
+          <DialogTitle className="text-xl font-semibold tracking-[-0.01em]" data-testid="text-milestone-title">
             {milestone.title}
           </DialogTitle>
-          <DialogDescription className="text-base text-center px-4" data-testid="text-milestone-message">
+          <DialogDescription className="text-base" data-testid="text-milestone-message">
             {milestone.message}
           </DialogDescription>
         </DialogHeader>
-        <div className="py-4 flex justify-center">
-          <div className="flex items-center gap-2 text-muted-foreground">
-            <Sparkles className="h-4 w-4" />
-            <span className="text-sm">Keep going. One day at a time.</span>
-          </div>
-        </div>
-        <DialogFooter className="flex flex-col sm:flex-row gap-2">
+        <DialogFooter className="flex flex-col gap-2 pt-2 sm:flex-row">
           {onShare && (
             <Button
               type="button"
@@ -68,7 +50,7 @@ export function MilestoneDialog({ open, onOpenChange, milestone, onShare }: Mile
             </Button>
           )}
           <Button type="button" onClick={() => onOpenChange(false)} className="w-full sm:w-auto" data-testid="button-continue">
-            Continue
+            Done
           </Button>
         </DialogFooter>
       </DialogContent>

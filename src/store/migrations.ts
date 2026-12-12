@@ -143,6 +143,13 @@ const migrations: Record<number, Migration> = {
     }
     return state
   },
+  13: (state) => {
+    if (state.settings) {
+      if (state.settings.discreetMode === undefined) state.settings.discreetMode = false
+      if (state.settings.keyringFeedback === undefined) state.settings.keyringFeedback = 'jingle'
+    }
+    return state
+  },
 }
 
 /** Runs every migration after the state's own `version` field, up to STORE_VERSION. */

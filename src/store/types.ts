@@ -162,6 +162,9 @@ export interface AnalyticsSettings {
   retentionDays: number
 }
 
+/** What the Home keyring does when it is handled or a keytag arrives: sound and haptics, haptics only, or nothing. */
+export type KeyringFeedback = 'jingle' | 'touch' | 'silent'
+
 export interface Settings {
   theme: 'system' | 'light' | 'dark'
   highContrast: boolean
@@ -170,6 +173,9 @@ export interface Settings {
   notifications: NotificationSettings
   enableVoiceRecording: boolean
   analytics: AnalyticsSettings
+  /** Shared-phone mode: plain shapes instead of keytags and no recovery words on Home. */
+  discreetMode: boolean
+  keyringFeedback: KeyringFeedback
 }
 
 export type StreakType = 'journaling' | 'dailyCards' | 'meetings' | 'stepWork' | 'recoveryRhythm'

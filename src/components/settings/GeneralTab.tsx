@@ -1,13 +1,20 @@
 import { useState } from 'react'
 import { User } from 'lucide-react'
-import { useRecoveryStore } from '@/store'
+import { previewKeyringFeedback } from '@/components/home/keyring-sound'
+import { useRecoveryStore, type KeyringFeedback } from '@/store'
 import { formatDateTime } from '@/lib/time'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
 import { EditProfileDialog } from './EditProfileDialog'
-import { SwitchRow } from './SettingRow'
+import { ChoiceRow, SwitchRow } from './SettingRow'
 import { ThemeToggle } from './ThemeToggle'
+
+const KEYRING_FEEDBACK: readonly { value: KeyringFeedback; label: string }[] = [
+  { value: 'jingle', label: 'Jingle' },
+  { value: 'touch', label: 'Touch only' },
+  { value: 'silent', label: 'Silent' },
+]
 
 export function GeneralTab() {
   const profile = useRecoveryStore((s) => s.profile)
@@ -88,6 +95,27 @@ export function GeneralTab() {
             checked={settings.enableVoiceRecording}
             onCheckedChange={(checked) => updateSettings({ enableVoiceRecording: checked })}
             testId="switch-voice-recording"
+          />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Keyring</CardTitle>
+          <CardDescription>The keytags at the top of Home</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ChoiceRow
+            id="keyring-feedback"
+            label="Sound and touch"
+            description="When you handle the ring, or a new keytag drops onto it. Touch only buzzes without sound."
+            value={settings.keyringFeedback}
+            options={KEYRING_FEEDBACK}
+            onValueChange={(keyringFeedback) => {
+              updateSettings({ keyringFeedback })
+              previewKeyringFeedback(keyringFeedback)
+            }}
+            testId="choice-keyring-feedback"
           />
         </CardContent>
       </Card>

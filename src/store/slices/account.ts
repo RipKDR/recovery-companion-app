@@ -177,7 +177,8 @@ export const createAccountSlice: Slice<
         ? mergeByUpdatedAt(state.fellowshipContacts, data.fellowshipContacts)
         : state.fellowshipContacts,
       favoriteQuotes: data.favoriteQuotes || state.favoriteQuotes,
-      settings: data.settings || state.settings,
+      // A backup from an older version lacks newer settings: keep the current value for anything it doesn't carry.
+      settings: data.settings ? { ...state.settings, ...data.settings } : state.settings,
       recoveryPoints: data.recoveryPoints
         ? mergeRecoveryPoints(state.recoveryPoints, data.recoveryPoints)
         : state.recoveryPoints,

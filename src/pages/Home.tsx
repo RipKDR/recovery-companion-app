@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Clock, Sparkles } from 'lucide-react'
 import { useLocation } from 'wouter'
-import { MilestoneDialog } from '@/components/MilestoneDialog'
 import { ChallengeCompleteDialog } from '@/components/home/ChallengeCompleteDialog'
 import { CollapsibleSection } from '@/components/home/CollapsibleSection'
 import { EveningInventoryCard, type StayedCleanAnswer, type StayedConnected } from '@/components/home/EveningInventoryCard'
@@ -21,7 +20,7 @@ import { SceneQuickAccess } from '@/components/scenes/SceneQuickAccess'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { checkNewAchievements, checkSobrietyMilestone, type Achievement, type Milestone } from '@/lib/achievements'
+import { checkNewAchievements, type Achievement } from '@/lib/achievements'
 import { loadAllSteps } from '@/lib/content-loader'
 import { getTodayDateKey } from '@/lib/time'
 import { useRecoveryStore } from '@/store'
@@ -56,8 +55,6 @@ export default function Home() {
   const stepAnswers = useRecoveryStore((state) => state.stepAnswers)
   const streaks = useRecoveryStore((state) => state.streaks)
   const checkAllStreaks = useRecoveryStore((state) => state.checkAllStreaks)
-  const celebratedMilestones = useRecoveryStore((state) => state.celebratedMilestones)
-  const celebrateMilestone = useRecoveryStore((state) => state.celebrateMilestone)
   const unlockAchievement = useRecoveryStore((state) => state.unlockAchievement)
   const completeChallenge = useRecoveryStore((state) => state.completeChallenge)
   const trackAnalyticsEvent = useRecoveryStore((state) => state.trackAnalyticsEvent)
@@ -73,7 +70,6 @@ export default function Home() {
 
   const [questionCounts, setQuestionCounts] = useState<Map<number, number>>(new Map())
   const [isRiskSheetOpen, setIsRiskSheetOpen] = useState(false)
-  const [milestone, setMilestone] = useState<Milestone | null>(null)
   const [challenge, setChallenge] = useState<Challenge | null>(null)
   // The original never opens this dialog (no setter sets it true); kept wired for parity.
   const [isChallengeDialogOpen, setIsChallengeDialogOpen] = useState(false)
@@ -112,14 +108,6 @@ export default function Home() {
   }, [checkAllStreaks, trackAnalyticsEvent])
 
   useEffect(() => {
-    if (!profile?.cleanDate) return
-    const celebrated = celebratedMilestones || {}
-    // Home celebrates clean time only. Streak milestones stay out of it (PRODUCT.md: no streaks that break).
-    const sobriety = checkSobrietyMilestone(profile.cleanDate, celebrated)
-    if (sobriety) setMilestone(sobriety)
-  }, [profile?.cleanDate, celebratedMilestones])
-
-  useEffect(() => {
     checkNewAchievements(useRecoveryStore.getState()).then((achievements) => {
       achievements.forEach((achievement) => {
         const title = achievementText(achievement, 'title')
@@ -147,18 +135,6 @@ export default function Home() {
     // Achievements and points still record for the Achievements page in More; Home no longer announces them.
     // Re-checks when streaks, clean date or step answers change, as in the original.
   }, [streaks, profile?.cleanDate, stepAnswers, unlockAchievement, trackAnalyticsEvent, awardPoints])
-
-  const closeMilestone = () => {
-    if (!milestone) return
-    celebrateMilestone({
-      id: milestone.id,
-      type: milestone.type,
-      milestone: milestone.milestone,
-      celebratedAtISO: new Date().toISOString(),
-    })
-    trackAnalyticsEvent('milestone_celebrated', { type: milestone.type, milestone: milestone.milestone })
-    setMilestone(null)
-  }
 
   const stepProgress = useMemo(() => {
     let currentStep = 1
@@ -218,7 +194,7 @@ export default function Home() {
           await new Promise((resolve) => setTimeout(resolve, 500))
         }}
       >
-        <main id="main-content" role="main" className="max-w-2xl mx-auto px-6 py-8 space-y-6" aria-live="polite" aria-atomic="true">
+        <main id="main-content" role="main" className="max-w-2xl mx-auto px-6 py-8 space-y-6">
           {profile?.cleanDate ? (
             <section aria-labelledby="sobriety-heading" className="-mt-8">
               <h1 className="sr-only">Home</h1>
@@ -335,7 +311,6 @@ export default function Home() {
         </main>
       </PullToRefresh>
 
-      <MilestoneDialog open={Boolean(milestone)} onOpenChange={(open) => !open && closeMilestone()} milestone={milestone} />
       <ChallengeCompleteDialog open={isChallengeDialogOpen} onOpenChange={setIsChallengeDialogOpen} onSave={saveChallenge} />
       <RiskSuggestionsSheet signals={activeSignals} open={isRiskSheetOpen} onOpenChange={setIsRiskSheetOpen} />
       <SceneQuickAccess variant="fab" />

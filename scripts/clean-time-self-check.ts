@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { checkSobrietyMilestone, daysSince } from '../src/lib/achievements.ts'
+import { keytagToPickUp, nextKeytag, pickupId } from '../src/components/home/keytags.ts'
+import { daysSince } from '../src/lib/achievements.ts'
 import {
   buildCleanDateISO,
   cleanDateInputValue,
@@ -18,7 +19,6 @@ const farFuture = '2928-07-23T00:00:00.000Z'
 assert.equal(parseCleanDate(farFuture, nowMs), null)
 assert.equal(getCleanDays(farFuture, nowMs), null)
 assert.equal(daysSince(farFuture, nowMs), 0)
-assert.equal(checkSobrietyMilestone(farFuture, {}, nowMs), null)
 
 // Invalid and out-of-range dates never produce NaN, negative days, or format crashes.
 for (const bad of ['', 'not-a-date', '20260-07-23T00:00:00.000Z', '1899-12-31T00:00:00.000Z', '2026-02-31']) {
@@ -32,7 +32,27 @@ assert.equal(formatDateTime('not-a-date'), 'Invalid date')
 assert.equal(getCleanDays('2026-12-11T19:53:00.000Z', nowMs), 0)
 assert.equal(getCleanDays('2026-12-04T19:53:00.000Z', nowMs), 7)
 assert.equal(daysSince('2026-11-11T19:53:00.000Z', nowMs), 30)
-assert.equal(checkSobrietyMilestone('2026-11-11T19:53:00.000Z', {}, nowMs)?.id, 'sobriety-30d')
+
+// Keytag pickups: the newest earned tag drops onto the ring once; tags under it are already there.
+const thirtyDays = parseCleanDate('2026-11-11T19:53:00.000Z', nowMs)
+assert.ok(thirtyDays)
+const thirtyTag = keytagToPickUp(thirtyDays, now, {})
+assert.equal(thirtyTag?.id, '30d')
+assert.ok(thirtyTag)
+assert.equal(keytagToPickUp(thirtyDays, now, { [pickupId(thirtyTag)]: { id: pickupId(thirtyTag) } }), null)
+assert.equal(nextKeytag(thirtyDays, now)?.tag.id, '60d')
+// A member who arrives with a year clean picks up the one-year tag only, not every tag below it.
+const aYear = parseCleanDate('2025-12-01T00:00:00.000Z', nowMs)
+assert.ok(aYear)
+assert.equal(keytagToPickUp(aYear, now, {})?.id, '1y')
+// Day 0 (a clean date set today) picks up the welcome tag.
+const today = parseCleanDate('2026-12-11T19:00:00.000Z', nowMs)
+assert.ok(today)
+assert.equal(keytagToPickUp(today, now, {})?.id, 'welcome')
+// Three years: the newest multi-year tag.
+const threeYears = parseCleanDate('2023-12-01T00:00:00.000Z', nowMs)
+assert.ok(threeYears)
+assert.equal(keytagToPickUp(threeYears, now, {})?.id, '3y')
 
 // Input builder rejects future calendar days, non-4-digit years, and rollover dates.
 assert.equal(buildCleanDateISO('2928-07-23', '00:00', 'Australia/Melbourne', now), null)

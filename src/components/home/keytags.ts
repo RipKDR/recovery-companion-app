@@ -55,6 +55,25 @@ export function earnedKeytags(clean: Date, now: Date): KeytagSpec[] {
   return earned
 }
 
+/** Key in `celebratedMilestones` for a keytag the member has picked up, so its drop onto the ring plays once. */
+export function pickupId(tag: KeytagSpec): string {
+  return `keytag-${tag.id}`
+}
+
+/**
+ * The newest earned keytag, if the member hasn't picked it up yet. Tags under it are already on the ring: a member
+ * who arrives with a year clean watches the one-year tag drop in, not every tag below it in turn.
+ */
+export function keytagToPickUp(clean: Date, now: Date, pickedUp: Record<string, unknown>): KeytagSpec | null {
+  const newest = earnedKeytags(clean, now).at(-1)
+  return newest && !pickedUp[pickupId(newest)] ? newest : null
+}
+
+/** What the tag says, read aloud: "Welcome", "30 days", "1 year". */
+export function keytagLabel(tag: KeytagSpec): string {
+  return tag.id === 'welcome' ? 'Welcome' : `${tag.figure} ${tag.unit.toLowerCase()}`
+}
+
 export function nextKeytag(clean: Date, now: Date): { tag: KeytagSpec; daysLeft: number } | null {
   const years = intervalToDuration({ start: clean, end: now }).years ?? 0
   const tag = SEQUENCE.find((t) => t.due(clean) > now) ?? multiYear(Math.max(2, years + 1))

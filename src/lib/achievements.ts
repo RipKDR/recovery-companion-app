@@ -2,9 +2,8 @@ import type { RecoveryData } from '@/store/state'
 import type { CelebratedMilestone } from '@/store/types'
 import { getCleanDays } from './time.ts'
 
-const SOBRIETY_MILESTONE_DAYS = [1, 7, 30, 60, 90, 180, 365]
-
-export type MilestoneType = 'sobriety' | 'streak' | 'achievement' | 'step'
+/** Clean-time milestones are keytags on the Home keyring now; the dialog shows unlocked achievements. */
+export type MilestoneType = 'achievement'
 
 export interface Milestone extends CelebratedMilestone {
   id: string
@@ -26,75 +25,6 @@ export interface Achievement {
 
 export function daysSince(dateISO: string, nowMs: number = Date.now()): number {
   return getCleanDays(dateISO, nowMs) ?? 0
-}
-
-function sobrietyTitle(days: number): string {
-  switch (days) {
-    case 1:
-      return 'One Day Clean!'
-    case 7:
-      return 'One Week Clean!'
-    case 30:
-      return 'One Month Clean!'
-    case 60:
-      return 'Two Months Clean!'
-    case 90:
-      return '90 Days Clean!'
-    case 180:
-      return 'Six Months Clean!'
-    case 365:
-      return 'One Year Clean!'
-    default:
-      return `${days} Days Clean!`
-  }
-}
-
-function sobrietyMessage(days: number): string {
-  switch (days) {
-    case 1:
-      return 'You did it! The first 24 hours are the hardest, and you made it through. That takes real courage.'
-    case 7:
-      return "A full week of recovery! You're building momentum. Each day gets a little easier."
-    case 30:
-      return "Thirty days is a huge accomplishment! You're proving to yourself that recovery is possible. Keep going!"
-    case 60:
-      return "Two months clean! You're developing new habits and patterns. Your future self will thank you."
-    case 90:
-      return "Ninety days is a major milestone! You've built a foundation. Now it's time to keep building on it."
-    case 180:
-      return "Half a year clean! Look how far you've come. You're not just surviving—you're thriving."
-    case 365:
-      return "ONE YEAR CLEAN! 🎉 You've shown incredible strength and perseverance. This is just the beginning of your new life."
-    default:
-      return `${days} days of choosing recovery, one day at a time. You're doing amazing!`
-  }
-}
-
-/**
- * The highest sobriety milestone reached, if it hasn't been celebrated yet. Milestones under it are passed, not
- * queued: a member who arrives with a year clean sees "One Year Clean!" once, not every milestone below it in turn.
- */
-export function checkSobrietyMilestone(
-  cleanDateISO: string,
-  celebrated: Record<string, CelebratedMilestone>,
-  nowMs: number = Date.now(),
-): Milestone | null {
-  const days = getCleanDays(cleanDateISO, nowMs)
-  if (days === null) return null
-  for (let index = SOBRIETY_MILESTONE_DAYS.length - 1; index >= 0; index--) {
-    const milestoneDays = SOBRIETY_MILESTONE_DAYS[index]
-    if (days < milestoneDays) continue
-    const id = `sobriety-${milestoneDays}d`
-    if (celebrated[id]) return null
-    return {
-      id,
-      type: 'sobriety',
-      milestone: `${milestoneDays}d`,
-      title: sobrietyTitle(milestoneDays),
-      message: sobrietyMessage(milestoneDays),
-    }
-  }
-  return null
 }
 
 let achievementsCache: Achievement[] | null = null

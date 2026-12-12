@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Download, FileText, Lock, Trash2, Upload } from 'lucide-react'
+import { Download, EyeOff, FileText, Lock, Trash2, Upload } from 'lucide-react'
 import { useRecoveryStore } from '@/store'
 import { useToast } from '@/hooks/use-toast'
 import { exportToJSON } from '@/lib/export'
@@ -23,6 +23,8 @@ import { SwitchRow } from './SettingRow'
 export function PrivacyTab() {
   const exportData = useRecoveryStore((s) => s.exportData)
   const cloudSync = useRecoveryStore((s) => s.settings.cloudSync)
+  const discreetMode = useRecoveryStore((s) => s.settings.discreetMode)
+  const updateSettings = useRecoveryStore((s) => s.updateSettings)
   const clearAllData = useRecoveryStore((s) => s.clearAllData)
   const [isBackupOpen, setIsBackupOpen] = useState(false)
   const [isImportOpen, setIsImportOpen] = useState(false)
@@ -35,6 +37,26 @@ export function PrivacyTab() {
 
   return (
     <>
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-3">
+            <EyeOff className="h-5 w-5 text-primary" />
+            <CardTitle>On a shared phone</CardTitle>
+          </div>
+          <CardDescription>For a phone someone else might pick up or look over</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <SwitchRow
+            id="discreet-mode"
+            label="Discreet mode"
+            description="Plain shapes instead of keytags, and neutral words under them on Home."
+            checked={discreetMode}
+            onCheckedChange={(checked) => updateSettings({ discreetMode: checked })}
+            testId="switch-discreet-mode"
+          />
+        </CardContent>
+      </Card>
+
       <Card>
         <CardHeader>
           <div className="flex items-center gap-3">
