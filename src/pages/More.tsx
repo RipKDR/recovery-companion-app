@@ -1,71 +1,125 @@
 import type { LucideIcon } from 'lucide-react'
 import { Bot, ChartColumn, FileText, Library, Phone, Settings, Trophy, UserCheck, Users } from 'lucide-react'
-import { Link } from 'wouter'
-import { Card, CardContent } from '@/components/ui/card'
+import { useRecoveryStore } from '@/store'
+import { RowGlyph, RowLink, Section } from '@/components/ui/section'
 
 interface MoreItem {
   title: string
-  description: string
+  detail: string
   icon: LucideIcon
   path: string
   testId: string
 }
 
-const MORE_ITEMS: MoreItem[] = [
-  { title: 'Worksheets', description: 'Recovery worksheets and exercises', icon: FileText, path: '/worksheets', testId: 'more-worksheets' },
-  { title: 'Meetings', description: 'Track your meeting attendance', icon: Users, path: '/meetings', testId: 'more-meetings' },
-  { title: 'Resources', description: 'Helpful recovery resources', icon: Library, path: '/resources', testId: 'more-resources' },
-  { title: 'Contacts', description: 'Sponsor and fellowship contacts', icon: Phone, path: '/contacts', testId: 'more-contacts' },
-  {
-    title: 'Sponsor link',
-    description: 'Share step answers with your sponsor',
-    icon: UserCheck,
-    path: '/sponsor-connection',
-    testId: 'more-sponsor-connection',
-  },
-  {
-    title: 'AI Sponsor',
-    description: '24/7 supportive chat for guidance and validation',
-    icon: Bot,
-    path: '/ai-sponsor',
-    testId: 'more-ai-sponsor',
-  },
-  { title: 'Achievements', description: 'View your progress and milestones', icon: Trophy, path: '/achievements', testId: 'more-achievements' },
-  { title: 'Analytics', description: 'Track your recovery journey', icon: ChartColumn, path: '/analytics', testId: 'more-analytics' },
-  { title: 'Settings', description: 'App preferences and data', icon: Settings, path: '/settings', testId: 'more-settings' },
-]
+interface MoreGroup {
+  id: string
+  label: string
+  items: MoreItem[]
+}
+
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 export default function More() {
+  const contactCount = useRecoveryStore((s) => Object.keys(s.fellowshipContacts).length)
+  const worksheetCount = useRecoveryStore((s) => Object.keys(s.worksheetResponses).length)
+  const meetingCount = useRecoveryStore((s) => s.meetings.length)
+  const sponsorLinked = useRecoveryStore((s) => s.sponsorLink !== undefined)
+
+  // People first: the reason most members open this screen is to reach someone. Progress sits low, by design.
+  const groups: MoreGroup[] = [
+    {
+      id: 'more-people',
+      label: 'People',
+      items: [
+        {
+          title: 'Contacts',
+          detail: contactCount > 0 ? `Sponsor and fellowship · ${count(contactCount, 'number', 'numbers')} saved` : 'Sponsor and fellowship numbers',
+          icon: Phone,
+          path: '/contacts',
+          testId: 'more-contacts',
+        },
+        {
+          title: 'Sponsor link',
+          detail: sponsorLinked ? 'Your sponsor can see the step answers you share' : 'Share step answers with your sponsor',
+          icon: UserCheck,
+          path: '/sponsor-connection',
+          testId: 'more-sponsor-connection',
+        },
+        {
+          title: 'Meetings',
+          detail: meetingCount > 0 ? `Find a meeting · ${count(meetingCount, 'meeting', 'meetings')} logged` : 'Find a meeting, log the ones you go to',
+          icon: Users,
+          path: '/meetings',
+          testId: 'more-meetings',
+        },
+      ],
+    },
+    {
+      id: 'more-work',
+      label: 'Working it',
+      items: [
+        {
+          title: 'Worksheets',
+          detail: worksheetCount > 0 ? `Exercises to work through · ${worksheetCount} filled in` : 'Guided exercises to fill in',
+          icon: FileText,
+          path: '/worksheets',
+          testId: 'more-worksheets',
+        },
+        { title: 'Resources', detail: 'Reading, helplines and other help', icon: Library, path: '/resources', testId: 'more-resources' },
+        {
+          title: 'AI Sponsor',
+          detail: 'A chat that is always awake. Not a person, and not your sponsor.',
+          icon: Bot,
+          path: '/ai-sponsor',
+          testId: 'more-ai-sponsor',
+        },
+      ],
+    },
+    {
+      id: 'more-looking-back',
+      label: 'Looking back',
+      items: [
+        { title: 'Mood analytics', detail: 'Patterns in your check-ins and journal', icon: ChartColumn, path: '/analytics', testId: 'more-analytics' },
+        { title: 'Achievements', detail: 'Milestones and what you have worked through', icon: Trophy, path: '/achievements', testId: 'more-achievements' },
+      ],
+    },
+    {
+      id: 'more-app',
+      label: 'App',
+      items: [{ title: 'Settings', detail: 'Privacy, discreet mode, sound, your data', icon: Settings, path: '/settings', testId: 'more-settings' }],
+    },
+  ]
+
   return (
-    <div className="max-w-4xl mx-auto px-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-8">
-      <header className="mb-8">
-        <h1 className="text-3xl font-semibold text-foreground mb-2">More</h1>
-        <p className="text-base text-muted-foreground">Additional tools and resources</p>
+    <div className="mx-auto max-w-2xl px-6 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-8">
+      <header className="mb-6">
+        <h1 className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">More</h1>
       </header>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        {MORE_ITEMS.map((item) => {
-          const Icon = item.icon
-          return (
-            <Link key={item.path} href={item.path}>
-              <Card
-                className="cursor-pointer hover-elevate transition-smooth card-hover button-press h-full"
-                data-testid={item.testId}
-              >
-                <CardContent className="p-6">
-                  <div className="flex items-start gap-4">
-                    <div className="p-3 rounded-lg bg-primary/10 text-primary shrink-0">
-                      <Icon className="h-6 w-6" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <h3 className="font-semibold text-base text-foreground mb-1">{item.title}</h3>
-                      <p className="text-sm text-muted-foreground leading-relaxed">{item.description}</p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </Link>
-          )
-        })}
+      <div className="space-y-7">
+        {groups.map((group) => (
+          <Section key={group.id} id={group.id} label={group.label}>
+            <ul>
+              {group.items.map((item) => {
+                const Icon = item.icon
+                return (
+                  <li key={item.path}>
+                    <RowLink
+                      href={item.path}
+                      testId={item.testId}
+                      leading={
+                        <RowGlyph>
+                          <Icon className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" />
+                        </RowGlyph>
+                      }
+                      title={item.title}
+                      detail={item.detail}
+                    />
+                  </li>
+                )
+              })}
+            </ul>
+          </Section>
+        ))}
       </div>
     </div>
   )
