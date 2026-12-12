@@ -53,18 +53,22 @@ export default function Analytics() {
       .map(([name, value]) => ({ name, value }))
   }, [entriesInRange])
 
+  // Entries per week, oldest week first, weeks starting Monday. Entries arrive newest first, so the weeks are keyed by
+  // their start time and sorted, rather than relying on insertion order (which put the newest week first and then kept
+  // the oldest eight).
   const weeklyCounts = useMemo<WeeklyCount[]>(() => {
-    const counts = new Map<string, number>()
+    const counts = new Map<number, number>()
     for (const entry of entriesInRange) {
-      const date = new Date(entry.date)
-      const weekStart = new Date(date)
-      weekStart.setDate(date.getDate() - date.getDay())
-      const label = weekStart.toLocaleDateString('en-AU', SHORT_DATE)
-      counts.set(label, (counts.get(label) || 0) + 1)
+      const weekStart = new Date(entry.date)
+      weekStart.setHours(0, 0, 0, 0)
+      weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7))
+      const key = weekStart.getTime()
+      counts.set(key, (counts.get(key) ?? 0) + 1)
     }
     return Array.from(counts.entries())
-      .map(([week, count]) => ({ week, count }))
+      .sort(([a], [b]) => a - b)
       .slice(-8)
+      .map(([start, count]) => ({ week: new Date(start).toLocaleDateString('en-AU', SHORT_DATE), count }))
   }, [entriesInRange])
 
   const stats = useMemo(() => {
