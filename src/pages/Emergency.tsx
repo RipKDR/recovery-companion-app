@@ -398,7 +398,7 @@ export default function Emergency() {
             )}
             <li>
               <RowAnchor
-                href="https://www.na.org.au/multi/searchable-map/"
+                href="https://www.na.org.au/multi/meeting-search/"
                 external
                 testId="button-find-meeting"
                 leading={glyph(<MapPin className={ICON} aria-hidden="true" />)}

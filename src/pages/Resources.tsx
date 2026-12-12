@@ -1,183 +1,204 @@
 import type { ReactNode } from 'react'
-import { BookOpen, Briefcase, ExternalLink, FileText, HeartHandshake, Users } from 'lucide-react'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { ArrowUpRight, BookOpen, Briefcase, FileText, HeartHandshake, LifeBuoy, Map as MapIcon, MessageSquare, Phone, Presentation, Users } from 'lucide-react'
+import { RowAnchor, RowGlyph, RowLink, Section } from '@/components/ui/section'
+
+const GLYPH = 'h-[1.125rem] w-[1.125rem]'
 
 interface ResourceLink {
   title: string
-  description: string
+  detail: string
   url: string
   icon: ReactNode
   testId: string
 }
 
-const FELLOWSHIP_RESOURCES: ResourceLink[] = [
+// Checked 2026-12-12: the searchable map now lives at /meeting-search/, and the old na.org PDF path was a 404.
+const MEETINGS: ResourceLink[] = [
   {
-    title: 'Find NA Meetings',
-    description: 'Searchable map of NA meetings across Australia',
-    url: 'https://www.na.org.au/multi/searchable-map/',
-    icon: <Users className="h-5 w-5" />,
+    title: 'NA meeting map',
+    detail: 'Every NA meeting in Australia, by place',
+    url: 'https://www.na.org.au/multi/meeting-search/',
+    icon: <MapIcon className={GLYPH} strokeWidth={1.75} aria-hidden="true" />,
     testId: 'link-find-meetings',
   },
   {
-    title: 'Print Meeting Lists',
-    description: 'Download and print local meeting schedules',
+    title: 'Printable meeting lists',
+    detail: 'Your area’s schedule on paper',
     url: 'https://www.na.org.au/multi/print-a-meetings-list/',
-    icon: <FileText className="h-5 w-5" />,
+    icon: <FileText className={GLYPH} strokeWidth={1.75} aria-hidden="true" />,
     testId: 'link-print-meetings',
-  },
-  {
-    title: 'NA Today Blog',
-    description: 'Recovery stories and insights from Australian members',
-    url: 'https://www.na.org.au/multi/category/na-today-blog/',
-    icon: <BookOpen className="h-5 w-5" />,
-    testId: 'link-na-today',
   },
 ]
 
-const LITERATURE_RESOURCES: ResourceLink[] = [
+const READING: ResourceLink[] = [
   {
-    title: 'Information About NA',
-    description: 'Learn about Narcotics Anonymous and how it works',
-    url: 'http://www.na.org/admin/include/spaw2/uploads/pdf/PR/Information_about_NA.pdf',
-    icon: <BookOpen className="h-5 w-5" />,
+    title: 'NA Today',
+    detail: 'Recovery stories from members in Australia',
+    url: 'https://www.na.org.au/multi/category/na-today-blog/',
+    icon: <BookOpen className={GLYPH} strokeWidth={1.75} aria-hidden="true" />,
+    testId: 'link-na-today',
+  },
+  {
+    title: 'Information about NA',
+    detail: 'What NA is and how it works. A PDF from NA World Services',
+    url: 'https://na.org/wp-content/uploads/2026/07/2302_InfoNA_2026.pdf',
+    icon: <FileText className={GLYPH} strokeWidth={1.75} aria-hidden="true" />,
     testId: 'link-info-brochure',
   },
   {
-    title: 'Australian NA Member Survey',
-    description: 'Insights from NA members across Australia',
+    title: 'Member survey, 2013',
+    detail: 'Who comes to NA in Australia',
     url: 'https://www.na.org.au/multi/2013-na-members-survey/',
-    icon: <FileText className="h-5 w-5" />,
+    icon: <Users className={GLYPH} strokeWidth={1.75} aria-hidden="true" />,
     testId: 'link-member-survey',
   },
 ]
 
-const PROFESSIONAL_RESOURCES: ResourceLink[] = [
+const PROFESSIONALS: ResourceLink[] = [
   {
-    title: 'Information for Professionals',
-    description: 'Resources for counselors, healthcare workers, and legal professionals',
+    title: 'For professionals',
+    detail: 'For counsellors, health workers and the courts',
     url: 'https://www.na.org.au/multi/healthcare-professionals/',
-    icon: <Briefcase className="h-5 w-5" />,
+    icon: <Briefcase className={GLYPH} strokeWidth={1.75} aria-hidden="true" />,
     testId: 'link-professionals',
   },
   {
-    title: 'Request a Presentation',
-    description: 'Book an NA presentation for your staff or clients',
+    title: 'Book a presentation',
+    detail: 'NA members talk to your staff or clients',
     url: 'https://www.na.org.au/multi/contact-public-relations/',
-    icon: <HeartHandshake className="h-5 w-5" />,
+    icon: <HeartHandshake className={GLYPH} strokeWidth={1.75} aria-hidden="true" />,
     testId: 'link-presentation',
   },
   {
-    title: 'Online H&I Presentations',
-    description: 'Request virtual presentations for hospitals and institutions',
+    title: 'Online H&I presentations',
+    detail: 'For hospitals and institutions, by video',
     url: 'https://www.na.org.au/multi/online-hospitals-and-institutions-hi-presentations/',
-    icon: <Users className="h-5 w-5" />,
+    icon: <Presentation className={GLYPH} strokeWidth={1.75} aria-hidden="true" />,
     testId: 'link-online-hi',
   },
 ]
 
-function ResourceSection({ title, description, links }: { title: string; description: string; links: ResourceLink[] }) {
-  return (
-    <section className="space-y-4">
-      <div>
-        <h2 className="text-xl font-semibold mb-2">{title}</h2>
-        <p className="text-sm text-muted-foreground">{description}</p>
-      </div>
-      <div className="grid gap-3">
-        {links.map((link) => (
-          <a
-            key={link.testId}
-            href={link.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="block"
-            data-testid={link.testId}
-          >
-            <Card className="hover-elevate active-elevate-2 cursor-pointer">
-              <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0 pb-3">
-                <div className="flex items-start gap-3 flex-1">
-                  <div className="text-primary mt-1">{link.icon}</div>
-                  <div className="flex-1">
-                    <CardTitle className="text-base mb-1">{link.title}</CardTitle>
-                    <CardDescription className="text-sm">{link.description}</CardDescription>
-                  </div>
-                </div>
-                <ExternalLink className="h-4 w-4 text-muted-foreground flex-shrink-0 mt-1" />
-              </CardHeader>
-            </Card>
-          </a>
-        ))}
-      </div>
-    </section>
-  )
+/** Leaving the app for a web page, said by the arrow instead of a chevron. */
+const LEAVES = <ArrowUpRight aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
+
+function PhoneNumber({ children }: { children: ReactNode }) {
+  return <span className="shrink-0 font-mono text-sm font-semibold tabular-nums tracking-[0.02em] text-foreground">{children}</span>
 }
 
-function ContactRow({ label, detail, href, number, testId }: { label: string; detail: string; href: string; number: string; testId: string }) {
+function LinkList({ links }: { links: ResourceLink[] }) {
   return (
-    <div className="flex justify-between items-start gap-4">
-      <div className="flex-1">
-        <div className="font-semibold">{label}</div>
-        <div className="text-sm text-muted-foreground">{detail}</div>
-      </div>
-      <a href={href} className="text-primary font-bold hover:underline text-lg whitespace-nowrap" data-testid={testId}>
-        {number}
-      </a>
-    </div>
+    <ul>
+      {links.map((link) => (
+        <li key={link.testId}>
+          <RowAnchor
+            href={link.url}
+            external
+            ariaLabel={`${link.title}, opens in your browser`}
+            testId={link.testId}
+            leading={<RowGlyph>{link.icon}</RowGlyph>}
+            title={link.title}
+            detail={link.detail}
+            trailing={LEAVES}
+          />
+        </li>
+      ))}
+    </ul>
   )
 }
 
 export default function Resources() {
   return (
-    <div className="max-w-4xl mx-auto px-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-8">
-      <header className="mb-8">
-        <h1 className="text-3xl font-semibold text-foreground mb-2" data-testid="text-resources-title">
-          NA Resources
+    <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8">
+      <header className="mb-5">
+        <h1
+          className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground"
+          data-testid="text-resources-title"
+        >
+          Resources
         </h1>
-        <p className="text-base text-muted-foreground">Helpful links and information from Narcotics Anonymous Australia</p>
+        <p className="mt-3 text-2xl font-bold tracking-[-0.02em] text-foreground">Help from the fellowship</p>
+        <p className="mt-1 text-base text-muted-foreground">Phone lines, meetings and reading from NA Australia.</p>
       </header>
 
-      <Card className="bg-primary/5 border-primary/20">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <HeartHandshake className="h-5 w-5 text-primary" />
-            Quick Contact
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <ContactRow label="NA Helpline" detail="24/7 recovery support" href="tel:1300652820" number="1300 652 820" testId="link-helpline" />
-          <ContactRow
-            label="Meeting Info Line"
-            detail="Call or SMS for meetings near you"
-            href="tel:0488811247"
-            number="0488 811 247"
-            testId="link-meeting-info"
-          />
-        </CardContent>
-      </Card>
+      <div className="space-y-7">
+        <Section id="resources-call" label="Call or text" testId="resources-call">
+          <ul>
+            <li>
+              <RowAnchor
+                href="tel:1300652820"
+                ariaLabel="Call the NA Helpline, 1300 652 820"
+                testId="link-helpline"
+                leading={
+                  <RowGlyph strong>
+                    <Phone className={GLYPH} strokeWidth={1.75} aria-hidden="true" />
+                  </RowGlyph>
+                }
+                title="NA Helpline"
+                detail="Someone in recovery, any hour"
+                trailing={<PhoneNumber>1300 652 820</PhoneNumber>}
+              />
+            </li>
+            <li>
+              <RowAnchor
+                href="tel:0488811247"
+                ariaLabel="Call the meeting info line, 0488 811 247"
+                testId="link-meeting-info"
+                leading={
+                  <RowGlyph>
+                    <Phone className={GLYPH} strokeWidth={1.75} aria-hidden="true" />
+                  </RowGlyph>
+                }
+                title="Meeting info line"
+                detail="Call for meetings near you"
+                trailing={<PhoneNumber>0488 811 247</PhoneNumber>}
+              />
+            </li>
+            <li>
+              <RowLink
+                href="/meetings?tab=text"
+                testId="link-text-meeting-line"
+                leading={
+                  <RowGlyph>
+                    <MessageSquare className={GLYPH} strokeWidth={1.75} aria-hidden="true" />
+                  </RowGlyph>
+                }
+                title="Text for meetings"
+                detail="Send your postcode and state; the app writes the message"
+              />
+            </li>
+            <li>
+              <RowLink
+                href="/emergency"
+                testId="link-crisis"
+                leading={
+                  <RowGlyph>
+                    <LifeBuoy className={GLYPH} strokeWidth={1.75} aria-hidden="true" />
+                  </RowGlyph>
+                }
+                title="In crisis right now"
+                detail="Your people, crisis lines and your safety plan"
+              />
+            </li>
+          </ul>
+        </Section>
 
-      <ResourceSection
-        title="Fellowship Resources"
-        description="Find meetings, connect with the fellowship, and read recovery stories"
-        links={FELLOWSHIP_RESOURCES}
-      />
-      <ResourceSection
-        title="NA Literature & Information"
-        description="Learn more about Narcotics Anonymous and read member experiences"
-        links={LITERATURE_RESOURCES}
-      />
-      <ResourceSection
-        title="Professional Resources"
-        description="Information for counselors, healthcare providers, and institutions"
-        links={PROFESSIONAL_RESOURCES}
-      />
+        <Section id="resources-meetings" label="Meetings" testId="resources-meetings">
+          <LinkList links={MEETINGS} />
+        </Section>
 
-      <Card className="bg-muted/30">
-        <CardContent className="pt-6">
-          <p className="text-sm text-muted-foreground">
-            <strong>Note:</strong> All external links open the official NA Australia website. This app is an independent tool
-            for personal recovery support and is not affiliated with or endorsed by Narcotics Anonymous.
-          </p>
-        </CardContent>
-      </Card>
+        <Section id="resources-reading" label="Reading" testId="resources-reading">
+          <LinkList links={READING} />
+        </Section>
+
+        <Section id="resources-professionals" label="For professionals" testId="resources-professionals">
+          <LinkList links={PROFESSIONALS} />
+        </Section>
+      </div>
+
+      <p className="mt-10 text-sm leading-relaxed text-muted-foreground">
+        Web links open NA Australia’s or NA World Services’ own pages in your browser. Recovery Companion is an independent
+        app, not affiliated with or endorsed by Narcotics Anonymous.
+      </p>
     </div>
   )
 }

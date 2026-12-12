@@ -23,11 +23,12 @@ const FELLOWSHIPS = new Set(['NA', 'AA', 'CA', 'SMART', 'Other'])
 const LOG_SHOWN = 10
 const DAY_MS = 86_400_000
 
-/** Home links here with ?tab=, from when this screen had tabs; each now scrolls to its part of the page. */
+/** Home links here with ?tab=, from when this screen had tabs; each now scrolls to its part of the page. Resources uses "text". */
 const TAB_TARGETS: Record<string, string[]> = {
   finder: ['meetings-find'],
   reminders: ['meetings-mine', 'meetings-find'],
   log: ['meetings-log'],
+  text: ['meetings-sms'],
 }
 
 /** The attended day, falling back to when the entry was made. */
