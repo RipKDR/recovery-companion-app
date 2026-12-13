@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Trash2 } from 'lucide-react'
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
 import { Switch } from '@/components/ui/switch'
@@ -41,9 +41,11 @@ interface ContactFormDialogProps {
   onFormChange: (form: ContactFormState) => void
   onCancel: () => void
   onSave: () => void
-  /** Editing only: removing the contact (the page asks to confirm). */
+  /** Editing only: removes the contact. Called after the sheet's own "Remove?" step. */
   onDelete?: () => void
   deleteTestId?: string
+  /** Where focus goes when the sheet closes; preventDefault keeps it from returning to a row that is gone. */
+  onCloseAutoFocus?: (event: Event) => void
 }
 
 /** Add or edit a person, on the same bottom sheet as the check-ins. */
@@ -57,17 +59,50 @@ export function ContactFormDialog({
   onSave,
   onDelete,
   deleteTestId,
+  onCloseAutoFocus,
 }: ContactFormDialogProps) {
+  // Asked in place, not in a second dialog on top of this one.
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const removeTitleRef = useRef<HTMLParagraphElement>(null)
+  const removeButtonRef = useRef<HTMLButtonElement>(null)
+  const askedRef = useRef(false)
+  // Focus follows the question: onto it when asked, back to Remove from contacts after Keep.
+  useEffect(() => {
+    if (confirmingDelete) {
+      askedRef.current = true
+      removeTitleRef.current?.focus()
+    } else if (askedRef.current) {
+      askedRef.current = false
+      removeButtonRef.current?.focus()
+    }
+  }, [confirmingDelete])
   const nameId = useId()
   const phoneId = useId()
   const emailId = useId()
   const notesId = useId()
   const emergencyId = useId()
   const relationshipLabelId = useId()
+  const removeTitleId = useId()
 
   return (
-    <Drawer open={open} onOpenChange={onOpenChange}>
-      <DrawerContent className="max-h-[94dvh] rounded-t-[1.75rem] border-border/80 bg-background">
+    <Drawer
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) {
+          askedRef.current = false
+          setConfirmingDelete(false)
+        }
+        onOpenChange(next)
+      }}
+    >
+      <DrawerContent
+        className="max-h-[94dvh] rounded-t-[1.75rem] border-border/80 bg-background"
+        onCloseAutoFocus={(event) => {
+          askedRef.current = false
+          setConfirmingDelete(false)
+          onCloseAutoFocus?.(event)
+        }}
+      >
         <div className="overflow-y-auto px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5">
           <p className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
             {isEditing ? 'Edit contact' : 'New contact'}
@@ -177,16 +212,55 @@ export function ContactFormDialog({
               >
                 Cancel
               </button>
-              {isEditing && onDelete && (
+              {isEditing && onDelete && !confirmingDelete && (
                 <button
+                  ref={removeButtonRef}
                   type="button"
-                  onClick={onDelete}
+                  onClick={() => setConfirmingDelete(true)}
                   className="flex min-h-11 w-full items-center justify-center gap-2 rounded-full text-[0.9375rem] font-medium text-destructive transition-colors hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   data-testid={deleteTestId}
                 >
                   <Trash2 className="h-4 w-4" aria-hidden="true" />
                   Remove from contacts
                 </button>
+              )}
+              {isEditing && onDelete && confirmingDelete && (
+                <div
+                  role="group"
+                  aria-labelledby={removeTitleId}
+                  className="mt-2 border-l-2 border-destructive pl-4"
+                  data-testid="contact-remove-confirm"
+                >
+                  <p
+                    id={removeTitleId}
+                    ref={removeTitleRef}
+                    tabIndex={-1}
+                    className="text-[0.9375rem] font-semibold text-foreground focus:outline-none"
+                  >
+                    Remove {form.name.trim() || 'this contact'}?
+                  </p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Their number and notes leave this phone. This can't be undone.
+                  </p>
+                  <div className="mt-3 flex gap-2">
+                    <button
+                      type="button"
+                      onClick={onDelete}
+                      className="flex min-h-11 flex-1 items-center justify-center rounded-full bg-destructive px-5 text-[0.9375rem] font-semibold text-destructive-foreground transition-[opacity,transform] duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                      data-testid="button-confirm-delete"
+                    >
+                      Remove
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmingDelete(false)}
+                      className="flex min-h-11 flex-1 items-center justify-center rounded-full bg-foreground/[0.07] px-5 text-[0.9375rem] font-semibold text-foreground transition-colors hover:bg-foreground/[0.11] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      data-testid="button-cancel-delete"
+                    >
+                      Keep
+                    </button>
+                  </div>
+                </div>
               )}
             </div>
           </div>

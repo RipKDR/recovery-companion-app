@@ -1,17 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Plus } from 'lucide-react'
 import { useRecoveryStore } from '@/store'
-import { useToast } from '@/hooks/use-toast'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
 import { RowButton, RowGlyph, Section } from '@/components/ui/section'
 import { ContactCard } from '@/components/contacts/ContactCard'
 import { ContactFormDialog, emptyContactForm, type ContactFormState } from '@/components/contacts/ContactFormDialog'
@@ -24,10 +13,11 @@ export default function Contacts() {
   const updateContact = useRecoveryStore((s) => s.updateContact)
   const deleteContact = useRecoveryStore((s) => s.deleteContact)
   const [formOpen, setFormOpen] = useState(false)
-  const [deleteOpen, setDeleteOpen] = useState(false)
   const [editingContact, setEditingContact] = useState<FellowshipContact | null>(null)
   const [form, setForm] = useState<ContactFormState>(() => emptyContactForm())
-  const { toast } = useToast()
+  const [status, setStatus] = useState('')
+  const addRowRef = useRef<HTMLDivElement>(null)
+  const removedRef = useRef(false)
 
   // fellowshipContacts is the dependency so the list refreshes when the store changes.
   const contacts = useMemo(() => getContacts(), [getContacts, fellowshipContacts])
@@ -59,10 +49,8 @@ export default function Contacts() {
   }
 
   const handleSave = () => {
-    if (!form.name.trim()) {
-      toast({ title: 'Name required', description: 'Please enter a contact name', variant: 'destructive' })
-      return
-    }
+    // Save is disabled until there is a name; this only guards a stray submit.
+    if (!form.name.trim()) return
     const contact = {
       ...form,
       name: form.name.trim(),
@@ -72,20 +60,20 @@ export default function Contacts() {
     }
     if (editingContact) {
       updateContact(editingContact.id, contact)
-      toast({ title: 'Contact updated', description: `${contact.name} has been updated` })
+      setStatus(`Saved changes to ${contact.name}.`)
     } else {
       addContact(contact)
-      toast({ title: 'Contact added', description: `${contact.name} has been added to your contacts` })
+      setStatus(`Added ${contact.name}.`)
     }
     closeForm()
   }
 
-  // Removing goes through the edit sheet, then a confirm: a contact is not something to lose by a stray tap.
+  // Removing goes through the edit sheet, then its own "Remove?" step: a contact is not something to lose by a stray tap.
   const confirmDelete = () => {
     if (!editingContact) return
     deleteContact(editingContact.id)
-    toast({ title: 'Contact removed', description: `${editingContact.name} has been removed` })
-    setDeleteOpen(false)
+    setStatus(`Removed ${editingContact.name}.`)
+    removedRef.current = true
     closeForm()
   }
 
@@ -111,7 +99,7 @@ export default function Contacts() {
       </header>
 
       {/* The empty list's own test id wraps the same row, so both ids keep working. */}
-      <div data-testid={contacts.length === 0 ? 'button-add-first-contact' : undefined}>
+      <div ref={addRowRef} data-testid={contacts.length === 0 ? 'button-add-first-contact' : undefined}>
         <RowButton
           onClick={() => openForm()}
           testId="button-add-contact"
@@ -125,7 +113,11 @@ export default function Contacts() {
         />
       </div>
 
-      <div className="mt-6 space-y-7">
+      <p className="mt-1 min-h-5 text-sm text-muted-foreground" role="status" data-testid="text-contacts-status">
+        {status}
+      </p>
+
+      <div className="mt-5 space-y-7">
         {emergencyContacts.length > 0 && (
           <Section id="contacts-first" label="First to call" meta={emergencyContacts.length}>
             {list(emergencyContacts)}
@@ -146,26 +138,16 @@ export default function Contacts() {
         onFormChange={setForm}
         onCancel={closeForm}
         onSave={handleSave}
-        onDelete={() => setDeleteOpen(true)}
+        onDelete={confirmDelete}
         deleteTestId={editingContact ? `button-delete-contact-${editingContact.id}` : undefined}
+        onCloseAutoFocus={(event) => {
+          // The removed person's row is gone, so focus goes to Add someone rather than the top of the page.
+          if (!removedRef.current) return
+          removedRef.current = false
+          event.preventDefault()
+          addRowRef.current?.querySelector('button')?.focus()
+        }}
       />
-
-      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Remove {editingContact?.name ?? 'this contact'}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Their number and notes are removed from this phone. This can't be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel data-testid="button-cancel-delete">Keep</AlertDialogCancel>
-            <AlertDialogAction onClick={confirmDelete} data-testid="button-confirm-delete">
-              Remove
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   )
 }
