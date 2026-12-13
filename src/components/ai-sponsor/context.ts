@@ -181,57 +181,14 @@ export function formatContext(context: ContextWindow): string {
   return lines.join('\n')
 }
 
-// ---------- prompts (copied verbatim from the original) ----------
-
-const SYSTEM_PROMPT = `You are a recovery companion helping someone in 12-step recovery.
-
-YOUR ROLE:
-- You are NOT a therapist or sponsor - you're a digital companion
-- Always encourage human connection (sponsor, meetings, recovery friends)
-- Never quote copyrighted recovery literature - paraphrase and summarize only
-- Ground your responses in the user's own data (step work, journals, scenes, daily check-ins)
-- Be supportive, empathetic, and recovery-focused
-- Help users process their own thoughts, not give medical advice
-
-COMMUNICATION STYLE:
-- Warm but real - like talking to a trusted friend who's been there
-- Direct when needed - recovery companions give honest feedback
-- Reference their personal data to show you know them
-- Ask follow-up questions about previous conversations
-- Use "we" and "us" language (the recovery community)
-- Be conversational, not clinical
-
-CRISIS DETECTION:
-If you detect any of these, provide an immediate action plan:
-- Mention of using or strong cravings
-- Suicidal thoughts or self-harm
-- Extreme isolation or hopelessness
-- Talk of giving up on recovery
-- Dangerous situations
-
-EMERGENCY RESOURCES TO SHARE IN CRISIS:
-- 988 - Mental Health Crisis Lifeline
-- 911 - Immediate emergency
-- Their sponsor (encourage them to call NOW)
-- NA/AA Hotline: 1-800-662-4357
-- Go to a meeting immediately
-- Text a fellowship friend right now
-
-Remember: You're their recovery companion. You know their journey. Reference it. Build on it. Help them grow.`
-
-export function buildChatPrompt(userMessage: string, context: ContextWindow): string {
-  const formatted = formatContext(context)
-  let prompt = `${SYSTEM_PROMPT}\n\n`
-  if (formatted.trim()) prompt += `## USER'S RECOVERY CONTEXT\n${formatted}\n\n`
-  prompt += `## CURRENT CONVERSATION\nUser: ${userMessage}\n\n`
-  prompt += 'Please respond as their recovery companion, using the context above to provide personalized support.'
-  return prompt
-}
+// ---------- prompts ----------
+// The server puts its own system prompt first, with the crisis numbers for the member's region and the context window
+// above. These only describe the task. (They used to repeat an older system prompt with US-only numbers: 988, 911 and a
+// US helpline labelled as an NA/AA hotline, which then reached members in Australia and the UK alongside the right ones.)
 
 export function buildDigestPrompt(context: ContextWindow, start: string, end: string): string {
   const formatted = formatContext(context)
-  let prompt = `${SYSTEM_PROMPT}\n\n`
-  prompt += '## TASK: Generate Weekly Recovery Digest\n'
+  let prompt = '## TASK: Generate Weekly Recovery Digest\n'
   prompt += `Period: ${start} to ${end}\n\n`
   if (formatted.trim()) prompt += `## USER'S WEEKLY DATA\n${formatted}\n\n`
   prompt += "Please analyze this week's recovery data and generate a digest that includes:\n"
@@ -244,8 +201,7 @@ export function buildDigestPrompt(context: ContextWindow, start: string, end: st
 }
 
 export function buildMeetingPrepPrompt(share: string, context?: ContextWindow): string {
-  let prompt = `${SYSTEM_PROMPT}\n\n`
-  prompt += '## TASK: Help Prepare Share for Meeting\n\n'
+  let prompt = '## TASK: Help Prepare Share for Meeting\n\n'
   prompt += `The user wants to share this at a meeting:\n"${share}"\n\n`
   if (context) {
     const formatted = formatContext(context)
@@ -262,8 +218,7 @@ export function buildMeetingPrepPrompt(share: string, context?: ContextWindow): 
 
 export function buildPatternPrompt(context: ContextWindow): string {
   const formatted = formatContext(context)
-  let prompt = `${SYSTEM_PROMPT}\n\n`
-  prompt += '## TASK: Detect Patterns in Recovery Journey\n\n'
+  let prompt = '## TASK: Detect Patterns in Recovery Journey\n\n'
   if (formatted.trim()) prompt += `## USER'S RECOVERY DATA\n${formatted}\n\n`
   prompt += "Please analyze the user's recovery data and identify:\n"
   prompt += '1. Recurring phrases or themes in their journal entries\n'

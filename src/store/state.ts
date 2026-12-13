@@ -173,6 +173,10 @@ export interface RecoveryActions {
   getAISponsorMessages: () => AISponsorMessage[]
   setAISponsorTyping: (isTyping: boolean) => void
   clearAISponsorChat: () => void
+  /** Removes one message, e.g. an answer the member asked to replace. */
+  removeAISponsorMessage: (id: string) => void
+  /** Removes every message sent at or before the cutoff; later ones, the digest, patterns and settings stay. */
+  clearAISponsorMessagesThrough: (cutoffISO: string) => void
   updateCopilotSettings: (updates: Partial<CopilotSettings>) => void
   setWeeklyDigest: (digest: unknown) => void
   setDetectedPatterns: (patterns: unknown) => void

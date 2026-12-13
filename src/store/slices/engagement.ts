@@ -1,6 +1,13 @@
 import { createDefaultCopilotSettings, longIdSuffix, shortIdSuffix } from '../state'
 import type { Slice } from '../slice-types'
-import type { AISponsorChat, AnalyticsEvent, PointsTransaction, RecoveryPointsSummary, Redemption } from '../types'
+import type {
+  AISponsorChat,
+  AISponsorMessage,
+  AnalyticsEvent,
+  PointsTransaction,
+  RecoveryPointsSummary,
+  Redemption,
+} from '../types'
 
 /** Rebuilds the chat object the way the original did: messages/isTyping kept, settings defaulted. */
 function chatWith(chat: AISponsorChat | undefined, changes: Partial<AISponsorChat>): AISponsorChat {
@@ -25,6 +32,8 @@ export const createEngagementSlice: Slice<
   | 'getAISponsorMessages'
   | 'setAISponsorTyping'
   | 'clearAISponsorChat'
+  | 'removeAISponsorMessage'
+  | 'clearAISponsorMessagesThrough'
   | 'updateCopilotSettings'
   | 'setWeeklyDigest'
   | 'setDetectedPatterns'
@@ -190,6 +199,24 @@ export const createEngagementSlice: Slice<
         isTyping: false,
         settings: get().aiSponsorChat?.settings || createDefaultCopilotSettings(),
       },
+    }),
+
+  removeAISponsorMessage: (id) =>
+    set((state) => {
+      const kept: Record<string, AISponsorMessage> = {}
+      for (const [key, message] of Object.entries(state.aiSponsorChat?.messages || {})) {
+        if (key !== id) kept[key] = message
+      }
+      return { aiSponsorChat: chatWith(state.aiSponsorChat, { messages: kept }) }
+    }),
+
+  clearAISponsorMessagesThrough: (cutoffISO) =>
+    set((state) => {
+      const kept: Record<string, AISponsorMessage> = {}
+      for (const [key, message] of Object.entries(state.aiSponsorChat?.messages || {})) {
+        if (message.timestamp > cutoffISO) kept[key] = message
+      }
+      return { aiSponsorChat: chatWith(state.aiSponsorChat, { messages: kept, isTyping: false }) }
     }),
 
   updateCopilotSettings: (updates) =>
