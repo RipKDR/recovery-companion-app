@@ -13,7 +13,7 @@ import {
   revokeSponsorLink,
   type PublishOutcome,
 } from '@/lib/sponsor-link/publisher'
-import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
+import { ConfirmSheet } from '@/components/ui/confirm-sheet'
 import { RowButton, RowGlyph, Section } from '@/components/ui/section'
 import { Submit } from '@/components/home/check-in-kit'
 import { SendSponsorLink } from '@/components/sponsor-link/SendSponsorLink'
@@ -44,84 +44,6 @@ function statusText(link: SponsorLink, upToDate: boolean): string {
 }
 
 const STOP_FAILED = "Couldn't reach the server, so sharing is still on. Try again when you're online."
-
-/** Asks before the link stops working. Stays open, with the reason, if stopping fails. */
-function StopSharingSheet({
-  open,
-  onOpenChange,
-  busy,
-  error,
-  onConfirm,
-  onCloseAutoFocus,
-}: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  busy: boolean
-  error: string | undefined
-  onConfirm: () => void
-  onCloseAutoFocus: (event: Event) => void
-}) {
-  const contentRef = useRef<HTMLDivElement>(null)
-  return (
-    <Drawer open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
-      <DrawerContent
-        ref={contentRef}
-        className="max-h-[94dvh] rounded-t-[1.75rem] border-border/80 bg-background"
-        onOpenAutoFocus={(event) => {
-          const title = contentRef.current?.querySelector<HTMLElement>('[data-sheet-title]')
-          if (!title) return
-          event.preventDefault()
-          title.focus({ preventScroll: true })
-        }}
-        onCloseAutoFocus={onCloseAutoFocus}
-        data-testid="sheet-stop-sharing"
-      >
-        <div className="overflow-y-auto overscroll-contain px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5">
-          <DrawerTitle
-            tabIndex={-1}
-            data-sheet-title=""
-            className="text-2xl font-semibold tracking-[-0.02em] text-foreground focus:outline-none"
-          >
-            Stop sharing?
-          </DrawerTitle>
-          <DrawerDescription className="mt-2 text-base leading-relaxed text-muted-foreground">
-            Your sponsor won't be able to read your step work any more. Their notes stay on their phone, and you can
-            make a new link later.
-          </DrawerDescription>
-          {error && (
-            <p
-              role="alert"
-              className="mt-4 border-l-2 border-destructive pl-4 text-[0.9375rem] font-medium leading-snug text-foreground"
-              data-testid="text-stop-sharing-error"
-            >
-              {error}
-            </p>
-          )}
-          <div className="mt-6 space-y-2">
-            <button
-              type="button"
-              onClick={onConfirm}
-              disabled={busy}
-              className="flex min-h-12 w-full items-center justify-center rounded-full bg-destructive px-6 text-base font-semibold text-destructive-foreground transition-[opacity,transform] duration-150 active:scale-[0.98] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-              data-testid="button-confirm-stop-sharing"
-            >
-              {busy ? 'Stopping…' : 'Stop sharing'}
-            </button>
-            <button
-              type="button"
-              onClick={() => onOpenChange(false)}
-              disabled={busy}
-              className="flex min-h-11 w-full items-center justify-center rounded-full text-[0.9375rem] font-medium text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              data-testid="button-keep-sharing"
-            >
-              Keep sharing
-            </button>
-          </div>
-        </div>
-      </DrawerContent>
-    </Drawer>
-  )
-}
 
 const PROMISES = [
   'Your answers are locked on this phone before they leave it.',
@@ -311,12 +233,21 @@ export default function SponsorConnection() {
         </div>
       )}
 
-      <StopSharingSheet
+      <ConfirmSheet
         open={stopOpen}
         onOpenChange={setStopOpen}
+        title="Stop sharing?"
+        description="Your sponsor won't be able to read your step work any more. Their notes stay on their phone, and you can make a new link later."
+        confirmLabel="Stop sharing"
+        busyLabel="Stopping…"
+        cancelLabel="Keep sharing"
         busy={busy}
         error={stopError}
         onConfirm={() => void stopSharing()}
+        testId="sheet-stop-sharing"
+        confirmTestId="button-confirm-stop-sharing"
+        cancelTestId="button-keep-sharing"
+        errorTestId="text-stop-sharing-error"
         onCloseAutoFocus={(event) => {
           // The Stop sharing row is gone once sharing stops; land on the page's new heading instead.
           if (!stoppedRef.current) return

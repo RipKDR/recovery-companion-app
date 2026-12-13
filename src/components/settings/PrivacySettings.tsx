@@ -1,20 +1,8 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Download, Lock, Trash2, Upload } from 'lucide-react'
 import { useRecoveryStore } from '@/store'
-import { useToast } from '@/hooks/use-toast'
 import { exportToJSON } from '@/lib/export'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@/components/ui/alert-dialog'
-import { buttonVariants } from '@/components/ui/button'
+import { ConfirmSheet } from '@/components/ui/confirm-sheet'
 import { RowButton, RowGlyph, Section } from '@/components/ui/section'
 import { EncryptedBackupDialog } from './EncryptedBackupDialog'
 import { ImportDataDialog } from './ImportDataDialog'
@@ -48,11 +36,13 @@ export function DataSection() {
   const clearAllData = useRecoveryStore((s) => s.clearAllData)
   const [isBackupOpen, setIsBackupOpen] = useState(false)
   const [isImportOpen, setIsImportOpen] = useState(false)
-  const { toast } = useToast()
+  const [isResetOpen, setIsResetOpen] = useState(false)
+  const [status, setStatus] = useState('')
+  const wipedRef = useRef(false)
 
   const exportJSON = () => {
     exportToJSON(exportData())
-    toast({ title: 'Export saved', description: 'A copy of everything, as a JSON file.' })
+    setStatus('Export saved as a JSON file. Anyone with it can read it, so keep it somewhere private.')
   }
 
   return (
@@ -99,44 +89,44 @@ export function DataSection() {
         testId="switch-cloud-sync"
       />
 
+      <p className="min-h-5 py-1 text-sm text-muted-foreground" role="status" data-testid="text-settings-data-status">
+        {status}
+      </p>
+
       {/* New in the rebuild: the original Settings had no way to reset data. */}
-      <AlertDialog>
-        <AlertDialogTrigger asChild>
-          <RowButton
-            leading={
-              <RowGlyph>
-                <Trash2 className={`${GLYPH} text-destructive`} strokeWidth={1.75} aria-hidden="true" />
-              </RowGlyph>
-            }
-            title={<span className="text-destructive">Delete everything</span>}
-            detail="Your profile, journal, step work, meetings and settings"
-            className="mt-1"
-            testId="button-reset-data"
-          />
-        </AlertDialogTrigger>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete everything on this phone?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Your profile, journal, step work, meetings and settings go, and can't be brought back. Make an encrypted
-              backup first if you might want them.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Keep my data</AlertDialogCancel>
-            <AlertDialogAction
-              className={buttonVariants({ variant: 'destructive' })}
-              onClick={() => {
-                clearAllData()
-                toast({ title: 'Everything deleted', description: 'Your data has been removed from this phone.' })
-              }}
-              data-testid="button-reset-confirm"
-            >
-              Delete everything
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <RowButton
+        onClick={() => setIsResetOpen(true)}
+        aria-haspopup="dialog"
+        leading={
+          <RowGlyph>
+            <Trash2 className={`${GLYPH} text-destructive`} strokeWidth={1.75} aria-hidden="true" />
+          </RowGlyph>
+        }
+        title={<span className="text-destructive">Delete everything</span>}
+        detail="Your profile, journal, step work, meetings and settings"
+        className="mt-1"
+        testId="button-reset-data"
+      />
+      <ConfirmSheet
+        open={isResetOpen}
+        onOpenChange={setIsResetOpen}
+        title="Delete everything on this phone?"
+        description="Your profile, journal, step work, meetings and settings go, and can't be brought back. Make an encrypted backup first if you might want them."
+        confirmLabel="Delete everything"
+        cancelLabel="Keep my data"
+        onConfirm={() => {
+          // The app starts again at Getting started once the data is gone; that screen is the confirmation.
+          wipedRef.current = true
+          setIsResetOpen(false)
+          clearAllData()
+        }}
+        onCloseAutoFocus={(event) => {
+          if (wipedRef.current) event.preventDefault()
+        }}
+        testId="sheet-reset-data"
+        confirmTestId="button-reset-confirm"
+        cancelTestId="button-reset-cancel"
+      />
 
       <EncryptedBackupDialog open={isBackupOpen} onOpenChange={setIsBackupOpen} />
       <ImportDataDialog open={isImportOpen} onOpenChange={setIsImportOpen} />
