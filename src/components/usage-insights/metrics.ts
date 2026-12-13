@@ -17,6 +17,10 @@ export const EVENT_LABELS: Record<string, string> = {
   tool_used: 'Coping tools used',
   tool_outcome_recorded: 'Said how a coping tool went',
   ai_sponsor_chat_opened: 'AI Sponsor chats opened',
+  ai_sponsor_message_sent: 'Messages to the AI Sponsor',
+  ai_sponsor_message_received: 'Answers from the AI Sponsor',
+  ai_sponsor_feedback_positive: 'AI Sponsor answers that helped',
+  ai_sponsor_feedback_negative: 'AI Sponsor answers that did not help',
   daily_challenge_completed: 'Daily challenges done',
   achievement_unlocked: 'Achievements',
   // Older versions.

@@ -249,11 +249,18 @@ export function getCurrentWeekRange(): { start: string; end: string } {
 
 // ---------- response parsers ----------
 
+/** Bold and italic markers, which the views show as plain text. */
+function plain(text: string) {
+  return text.replace(/\*\*(.+?)\*\*/g, '$1').replace(/__(.+?)__/g, '$1')
+}
+
 function stripListMarker(line: string) {
-  return line
-    .replace(/^[-•*]\s*/, '')
-    .replace(/^\d+\.\s*/, '')
-    .trim()
+  return plain(
+    line
+      .replace(/^[-•*]\s*/, '')
+      .replace(/^\d+\.\s*/, '')
+      .trim(),
+  )
 }
 
 function collectSection(text: string, pattern: RegExp, minLength: number): string[] {
@@ -266,19 +273,29 @@ function collectSection(text: string, pattern: RegExp, minLength: number): strin
     .filter((line) => line && line.length > minLength)
 }
 
+// A section runs until the next line that starts another section's label ("Insights:", "## Suggestions", "**Summary**").
+// The original stopped only at "##" headings or the end, so a plain "Summary:" swallowed every section after it.
+const SECTION_LABELS = 'themes?|key points?|summary|overview|insights?|observations?|suggestions?|recommendations?'
+const LABEL_START = String.raw`[ \t]*(?:#+[ \t]*)?(?:\*\*)?(?:(?:key|main|weekly)[ \t]+)?`
+const NEXT_SECTION = String.raw`(?=\n${LABEL_START}(?:${SECTION_LABELS})\b|$)`
+
+function sectionPattern(labels: string): RegExp {
+  return new RegExp(String.raw`(?:^|\n)${LABEL_START}(?:${labels})\b[^\n:]*?(?:\*\*)?[ \t]*:?[ \t]*\n?([\s\S]*?)` + NEXT_SECTION, 'i')
+}
+
 export function parseDigestResponse(text: string): Omit<WeeklyDigest, 'generatedAtISO' | 'readyToShare'> {
-  const themes = collectSection(text, /(?:themes?|key points?)[:\n]+(.*?)(?:\n\n|\n##|$)/is, 10)
+  const themes = collectSection(text, sectionPattern('themes?|key points?'), 10)
 
   let summary = ''
-  const summaryMatch = text.match(/(?:summary|overview)[:\n]+(.*?)(?:\n\n##|\n###|$)/is)
-  if (summaryMatch) summary = summaryMatch[1].trim()
+  const summaryMatch = text.match(sectionPattern('summary|overview'))
+  if (summaryMatch && summaryMatch[1].trim()) summary = summaryMatch[1].trim()
   else {
     const longParagraphs = text.split('\n\n').filter((paragraph) => paragraph.trim().length > 50)
     if (longParagraphs.length > 0) summary = longParagraphs[0].trim()
   }
 
-  const insights = collectSection(text, /(?:insights?|observations?)[:\n]+(.*?)(?:\n\n##|\n###|$)/is, 20)
-  const suggestions = collectSection(text, /(?:suggestions?|recommendations?)[:\n]+(.*?)(?:\n\n##|\n###|$)/is, 20)
+  const insights = collectSection(text, sectionPattern('insights?|observations?'), 20)
+  const suggestions = collectSection(text, sectionPattern('suggestions?|recommendations?'), 20)
 
   if (themes.length === 0) {
     for (const line of text.split('\n').slice(0, 5)) {
@@ -323,24 +340,35 @@ export function parsePatternResponse(text: string): DetectedPattern[] {
     }
   }
 
+  // Patterns are numbered (or headed) and their examples bulleted under them; when the patterns themselves are
+  // bullets, an example is an indented bullet. The original started a new pattern at every bullet, examples included.
+  let numbered = false
   for (const rawLine of text.split('\n')) {
     const line = rawLine.trim()
-    if (/^\d+\.|^[-•*]/.test(line) || /^##|^###/.test(line)) {
+    const startsNumbered = /^\d+\.|^##/.test(line)
+    const isBullet = /^[-•*]/.test(line)
+    const isExample = isBullet && current !== null && ((section === 'examples' && numbered) || /^\s/.test(rawLine))
+    if (startsNumbered || (isBullet && !isExample)) {
+      if (!current && startsNumbered) numbered = true
       flush()
       current = {
         type: classifyPattern(line),
-        description: line
-          .replace(/^\d+\.\s*/, '')
-          .replace(/^[-•*]\s*/, '')
-          .replace(/^##+\s*/, '')
-          .trim(),
+        description: plain(
+          line
+            .replace(/^\d+\.\s*/, '')
+            .replace(/^[-•*]\s*/, '')
+            .replace(/^##+\s*/, '')
+            .trim(),
+        ),
         frequency: 1,
         examples: [],
       }
       section = 'description'
     } else if (current) {
       const lower = line.toLowerCase()
-      if (lower.includes('frequency') || lower.includes('appears')) {
+      if (isExample) {
+        if (line.length > 20) current.examples.push(stripListMarker(line))
+      } else if (lower.includes('frequency') || lower.includes('appears')) {
         const count = line.match(/\d+/)
         if (count) current.frequency = parseInt(count[0], 10)
       } else if (lower.includes('example')) {
@@ -362,10 +390,7 @@ export function parseMeetingPrepResponse(text: string): string[] {
   for (const rawLine of text.split('\n')) {
     const line = rawLine.trim()
     if (/^\d+\./.test(line) || /^[-•*]/.test(line)) {
-      const cleaned = line
-        .replace(/^\d+\.\s*/, '')
-        .replace(/^[-•*]\s*/, '')
-        .trim()
+      const cleaned = stripListMarker(line)
       if (cleaned.length > 20) suggestions.push(cleaned)
     }
   }

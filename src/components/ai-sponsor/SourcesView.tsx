@@ -52,7 +52,8 @@ export function SourcesView({ settings, onWithdraw }: SourcesViewProps) {
   return (
     <div data-testid="ai-sources">
       <p className="text-base text-muted-foreground">
-        Sent with each message, so its answers fit your days. The more it sees, the less you have to explain.
+        Sent with each message, so its answers fit your days. Turn off any of them and it still answers, from what you
+        type.
       </p>
       <div className="mt-4 divide-y divide-border/60">
         {SOURCES.map((source) => (

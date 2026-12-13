@@ -13,7 +13,7 @@ const STARTERS = [
     id: 'talk',
     prompt: 'I need to talk something through.',
     title: 'Talk something through',
-    detail: 'Say it out loud, in writing',
+    detail: 'Put it into words, at your pace',
     icon: MessageCircle,
   },
   {
