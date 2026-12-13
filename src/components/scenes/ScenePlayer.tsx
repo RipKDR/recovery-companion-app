@@ -12,20 +12,12 @@ import { useReduceMotion } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import { useRecoveryStore } from '@/store'
 import type { FellowshipContact } from '@/store/types'
-import { toSceneView, type SceneAction, type SceneActionType, type SceneView } from './scene-data'
+import { findSceneTool, toSceneView, type SceneAction, type SceneActionType, type SceneView } from './scene-data'
 
 const LABEL = 'font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground'
 const ICON = 'h-[1.125rem] w-[1.125rem]'
 const TITLE_SELECTOR = '[data-sheet-title]'
 const NONE_DONE: string[] = []
-
-const TOOLS: Record<string, { route: string; label: string }> = {
-  breathing: { route: '/emergency?tool=breathing', label: 'Breathe' },
-  grounding: { route: '/emergency?tool=grounding', label: 'Ground yourself' },
-  meditation: { route: '/resources?tool=meditation', label: 'Meditation' },
-  journal: { route: '/journal?quick=true', label: 'Write it down' },
-  affirmations: { route: '/resources?tool=affirmations', label: 'Affirmations' },
-}
 
 /** Dialers accept spaces, but not every one: keep digits and a leading +. */
 const dial = (phone: string) => phone.replace(/[^\d+]/g, '')
@@ -51,13 +43,15 @@ interface ScenePlayerProps {
   sceneId: string
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** Offers "Change this scene", which closes the player and hands the scene to the editor. */
+  onEdit?: (sceneId: string) => void
 }
 
 /**
  * A scene, played back in the moment: the member's own note, the steps they set up, and what the moment looks like.
  * Each opening is one use of the scene; steps taken are kept with it, and one optional question follows Done.
  */
-export function ScenePlayer({ sceneId, open, onOpenChange }: ScenePlayerProps) {
+export function ScenePlayer({ sceneId, open, onOpenChange, onEdit }: ScenePlayerProps) {
   const contentRef = useRef<HTMLDivElement>(null)
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
@@ -72,14 +66,24 @@ export function ScenePlayer({ sceneId, open, onOpenChange }: ScenePlayerProps) {
         }}
         data-testid="scene-player"
       >
-        <PlayerBody sceneId={sceneId} close={() => onOpenChange(false)} />
+        <PlayerBody
+          sceneId={sceneId}
+          close={() => onOpenChange(false)}
+          onEdit={
+            onEdit &&
+            (() => {
+              onOpenChange(false)
+              onEdit(sceneId)
+            })
+          }
+        />
       </DrawerContent>
     </Drawer>
   )
 }
 
 /** Mounted fresh on each opening, so each opening is recorded once and starts clean. */
-function PlayerBody({ sceneId, close }: { sceneId: string; close: () => void }) {
+function PlayerBody({ sceneId, close, onEdit }: { sceneId: string; close: () => void; onEdit?: () => void }) {
   const reduceMotion = useReduceMotion()
   const storedScene = useRecoveryStore((s) => s.recoveryScenes?.[sceneId])
   const activateScene = useRecoveryStore((s) => s.activateScene)
@@ -126,6 +130,7 @@ function PlayerBody({ sceneId, close }: { sceneId: string; close: () => void }) 
             scene={scene}
             usageId={usageId}
             close={close}
+            onEdit={onEdit}
             onDone={() => (usageId ? setView('outcome') : close())}
           />
         ) : (
@@ -172,10 +177,11 @@ interface PlayViewProps {
   scene: SceneView
   usageId: string | null
   close: () => void
+  onEdit?: () => void
   onDone: () => void
 }
 
-function PlayView({ scene, usageId, close, onDone }: PlayViewProps) {
+function PlayView({ scene, usageId, close, onEdit, onDone }: PlayViewProps) {
   const reduceMotion = useReduceMotion()
   const baseId = useId()
   const [, navigate] = useLocation()
@@ -285,10 +291,20 @@ function PlayView({ scene, usageId, close, onDone }: PlayViewProps) {
           )}
       </div>
 
-      <div className="mt-8">
+      <div className="mt-8 space-y-2">
         <Submit onPress={onDone} testId="button-scene-done">
           Done
         </Submit>
+        {onEdit && (
+          <button
+            type="button"
+            onClick={onEdit}
+            className="flex min-h-11 w-full items-center justify-center rounded-full text-[0.9375rem] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            data-testid="button-scene-edit"
+          >
+            Change this scene
+          </button>
+        )}
       </div>
 
       <SafetyPlanSheet open={planOpen} onOpenChange={setPlanOpen} activationType="scene" nested />
@@ -404,7 +420,7 @@ function SceneStep({ action, contact, done, onReach, onToggle, onTool, onPlan }:
     action.label.toLowerCase().includes(place.toLowerCase()) ? undefined : `Opens ${place}`
 
   if (action.type === 'tool' || action.type === 'meeting') {
-    const tool = action.type === 'tool' ? (TOOLS[action.data] ?? { route: '/emergency', label: 'Tools' }) : null
+    const tool = action.type === 'tool' ? (findSceneTool(action.data) ?? { route: '/emergency', label: 'Tools' }) : null
     return (
       <button
         type="button"

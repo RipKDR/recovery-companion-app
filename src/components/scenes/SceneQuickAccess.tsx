@@ -47,6 +47,9 @@ export function SceneQuickAccess({ variant = 'inline' }: SceneQuickAccessProps) 
   const [isPlayerOpen, setIsPlayerOpen] = useState(false)
   const [isSheetOpen, setIsSheetOpen] = useState(false)
   const [isEditorOpen, setIsEditorOpen] = useState(false)
+  // Each change gets its own session, so the editor reads the scene fresh every time.
+  const [editing, setEditing] = useState<{ id: string; session: number } | null>(null)
+  const [isEditOpen, setIsEditOpen] = useState(false)
   const recoveryScenes = useRecoveryStore((state) => state.recoveryScenes)
   const getActiveRecoveryScenes = useRecoveryStore((state) => state.getActiveRecoveryScenes)
   const getScenesForTime = useRecoveryStore((state) => state.getScenesForTime)
@@ -58,6 +61,19 @@ export function SceneQuickAccess({ variant = 'inline' }: SceneQuickAccessProps) 
     // isSheetOpen re-evaluates the time match each time the sheet opens.
     [getScenesForTime, recoveryScenes, isSheetOpen],
   )
+
+  const editingScene = useMemo(() => {
+    const stored = editing ? recoveryScenes?.[editing.id] : undefined
+    return stored ? toSceneView(stored) : undefined
+  }, [editing, recoveryScenes])
+
+  const startEdit = useCallback((sceneId: string) => {
+    setEditing((current) => ({ id: sceneId, session: (current?.session ?? 0) + 1 }))
+    setIsEditOpen(true)
+  }, [])
+
+  // After saving, the list comes back with the scene in it.
+  const showList = useCallback(() => setIsSheetOpen(true), [])
 
   const otherScenes = useMemo(
     () => activeScenes.filter((scene) => !suggestedScenes.some((suggested) => suggested.id === scene.id)),
@@ -164,9 +180,18 @@ export function SceneQuickAccess({ variant = 'inline' }: SceneQuickAccessProps) 
       </Sheet>
       {playingSceneId && (
         // Stays mounted after closing, so the sheet can slide away; the last scene id is kept until the next one.
-        <ScenePlayer sceneId={playingSceneId} open={isPlayerOpen} onOpenChange={setIsPlayerOpen} />
+        <ScenePlayer sceneId={playingSceneId} open={isPlayerOpen} onOpenChange={setIsPlayerOpen} onEdit={startEdit} />
       )}
-      <SceneEditor open={isEditorOpen} onOpenChange={setIsEditorOpen} />
+      <SceneEditor open={isEditorOpen} onOpenChange={setIsEditorOpen} onSaved={showList} />
+      {editing && editingScene && (
+        <SceneEditor
+          key={`${editing.id}-${editing.session}`}
+          scene={editingScene}
+          open={isEditOpen}
+          onOpenChange={setIsEditOpen}
+          onSaved={showList}
+        />
+      )}
     </>
   )
 }

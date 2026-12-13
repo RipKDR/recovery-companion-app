@@ -65,6 +65,33 @@ export interface SafetyPlanView {
   crisisResources: CrisisResourceView[]
 }
 
+export interface SceneTool {
+  id: string
+  /** Where the step goes, as the player says it: "Opens Breathe". */
+  label: string
+  /** The step's own words when the member writes none. */
+  stepLabel: string
+  route: string
+}
+
+/** Tools a scene step can open. The id is what a step stores in its data. */
+export const SCENE_TOOLS: SceneTool[] = [
+  { id: 'breathing', label: 'Breathe', stepLabel: 'Slow my breathing', route: '/emergency?tool=breathing' },
+  { id: 'grounding', label: 'Ground yourself', stepLabel: 'Ground myself', route: '/emergency?tool=grounding' },
+  { id: 'meditation', label: 'Meditation', stepLabel: 'Sit for a few minutes', route: '/resources?tool=meditation' },
+  { id: 'journal', label: 'Write it down', stepLabel: 'Write it down', route: '/journal?quick=true' },
+  {
+    id: 'affirmations',
+    label: 'Affirmations',
+    stepLabel: 'Read my affirmations',
+    route: '/resources?tool=affirmations',
+  },
+]
+
+export function findSceneTool(id: string): SceneTool | undefined {
+  return SCENE_TOOLS.find((tool) => tool.id === id)
+}
+
 const ACTION_TYPES: readonly SceneActionType[] = ['call', 'text', 'tool', 'reminder', 'custom', 'meeting', 'safety-plan']
 
 function readField(source: unknown, key: string): unknown {
