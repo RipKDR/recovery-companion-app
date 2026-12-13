@@ -1,16 +1,17 @@
-import { useEffect, useRef, useState } from 'react'
-import { BookOpen, CircleCheck, LoaderCircle, Pause, Play, Sparkles, Vibrate, Volume2, VolumeX, Waves } from 'lucide-react'
-import { useToast } from '@/hooks/use-toast'
-import { formatDuration } from '@/lib/voice'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Label } from '@/components/ui/label'
-import { Separator } from '@/components/ui/separator'
+import { useEffect, useId, useRef, useState } from 'react'
+import { Pause, Play, Volume2, VolumeX } from 'lucide-react'
+import { Question } from '@/components/home/check-in-kit'
 import { Slider } from '@/components/ui/slider'
-import { Switch } from '@/components/ui/switch'
-import { Textarea } from '@/components/ui/textarea'
+import { haptics } from '@/lib/haptics'
+import { formatDuration } from '@/lib/voice'
+import { useRecoveryStore } from '@/store'
 import { MINDFULNESS_TRANSCRIPT, REFLECTION_PROMPTS, URGE_SURFING_STEPS } from './emergency-content'
+
+const LABEL = 'font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground'
+const AREA =
+  'block min-h-20 w-full resize-none rounded-2xl border-0 bg-background px-4 py-3 text-base leading-relaxed text-foreground [field-sizing:content] placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring'
+const QUIET =
+  'flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground/[0.07] px-5 text-[0.9375rem] font-semibold text-foreground transition-[background-color,transform,opacity] duration-150 hover:bg-foreground/[0.11] active:scale-[0.98] disabled:opacity-40 disabled:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
 interface MindfulnessContent {
   title: string
@@ -31,84 +32,53 @@ function isMindfulnessContent(value: unknown): value is MindfulnessContent {
   )
 }
 
+type AudioState = 'loading' | 'ready' | 'unavailable'
+
+/**
+ * Urge surfing, inside the Emergency tool list: a recording when it can load, and the same steps in writing, which
+ * work offline. What the member notices can go to their journal; nothing here claims a save it did not make.
+ */
 export function MindfulnessPack() {
   const [pack, setPack] = useState<MindfulnessContent | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const [audioState, setAudioState] = useState<AudioState>('loading')
   const [playing, setPlaying] = useState(false)
   const [muted, setMuted] = useState(false)
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
   const [showTranscript, setShowTranscript] = useState(false)
-  const [hapticsEnabled, setHapticsEnabled] = useState(true)
-  const [logged, setLogged] = useState(false)
-  const [reflections, setReflections] = useState({ sensation: '', compassionateAction: '' })
+  const [noticed, setNoticed] = useState('')
+  const [nextStep, setNextStep] = useState('')
+  const [saved, setSaved] = useState(false)
   const audioRef = useRef<HTMLAudioElement>(null)
-  const { toast } = useToast()
+  const addJournalEntry = useRecoveryStore((s) => s.addJournalEntry)
+  const baseId = useId()
 
   useEffect(() => {
     let active = true
     const audio = audioRef
-    async function load() {
-      try {
-        const response = await fetch('/content/mindfulness.json')
-        if (!response.ok) throw new Error('Unable to load mindfulness pack.')
-        const data: unknown = await response.json()
-        if (!isMindfulnessContent(data)) throw new Error('Failed to load mindfulness pack.')
-        if (active) setPack(data)
-      } catch (err) {
-        if (active) setError(err instanceof Error ? err.message : 'Failed to load mindfulness pack.')
-      } finally {
-        if (active) setLoading(false)
-      }
-    }
-    load()
+    fetch('/content/mindfulness.json')
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: unknown) => {
+        if (!active) return
+        if (isMindfulnessContent(data)) setPack(data)
+        else setAudioState('unavailable')
+      })
+      .catch(() => {
+        if (active) setAudioState('unavailable')
+      })
     return () => {
       active = false
       audio.current?.pause()
     }
   }, [])
 
-  const fallbackDuration = pack ? pack.durationMinutes * 60 : 0
-  const totalDuration = duration || fallbackDuration
-
-  // ponytail: the original calls store.logMindfulnessSession({ title, durationSeconds, audioUrl, hapticsEnabled,
-  // reflections }), which does not exist in the store, so nothing is persisted. Copy no longer claims a save; only the UI state flips.
-  const logSession = (title: string, description: string) => {
-    setLogged(true)
-    toast({ title, description })
-  }
-
-  useEffect(() => {
-    const audio = audioRef.current
-    if (!audio) return
-    const onLoaded = () => setDuration(audio.duration || fallbackDuration)
-    const onTime = () => setCurrentTime(audio.currentTime)
-    const onEnded = () => {
-      setPlaying(false)
-      setCurrentTime(audio.duration)
-      if (!logged && pack) logSession('Mindfulness complete', 'Nice work. Take that calm with you.')
-    }
-    const onPlay = () => setPlaying(true)
-    const onPause = () => setPlaying(false)
-    audio.addEventListener('loadedmetadata', onLoaded)
-    audio.addEventListener('timeupdate', onTime)
-    audio.addEventListener('ended', onEnded)
-    audio.addEventListener('play', onPlay)
-    audio.addEventListener('pause', onPause)
-    return () => {
-      audio.removeEventListener('loadedmetadata', onLoaded)
-      audio.removeEventListener('timeupdate', onTime)
-      audio.removeEventListener('ended', onEnded)
-      audio.removeEventListener('play', onPlay)
-      audio.removeEventListener('pause', onPause)
-    }
-  })
+  const totalDuration = duration || (pack ? pack.durationMinutes * 60 : 0)
 
   const togglePlay = () => {
     const audio = audioRef.current
     if (!audio) return
-    if (audio.paused) audio.play()
+    haptics.light()
+    if (audio.paused) audio.play().catch(() => setAudioState('unavailable'))
     else audio.pause()
   }
   const toggleMute = () => {
@@ -119,205 +89,196 @@ export function MindfulnessPack() {
   }
   const seek = (value: number[]) => {
     const audio = audioRef.current
-    if (!audio) return
+    if (!audio || value[0] === undefined) return
     audio.currentTime = value[0]
     setCurrentTime(value[0])
   }
-  const markComplete = () => {
-    if (!pack || logged) return
-    logSession('Session complete', 'Nice work. Take that calm with you.')
+
+  const canSave = Boolean(noticed.trim() || nextStep.trim())
+  const saveToJournal = () => {
+    if (!canSave) return
+    const parts = [
+      'Urge surfing',
+      noticed.trim() && `What I noticed: ${noticed.trim()}`,
+      nextStep.trim() && `What I'll do next: ${nextStep.trim()}`,
+    ].filter(Boolean)
+    addJournalEntry({ date: new Date().toISOString(), content: parts.join('\n\n'), tags: ['mindfulness'] })
+    haptics.success()
+    setNoticed('')
+    setNextStep('')
+    setSaved(true)
   }
 
-  if (loading) {
-    return (
-      <Card aria-live="polite">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <LoaderCircle className="h-4 w-4 animate-spin" />
-            Loading mindfulness tools
-          </CardTitle>
-        </CardHeader>
-      </Card>
-    )
-  }
-
-  if (error || !pack) {
-    return (
-      <Card role="alert">
-        <CardHeader>
-          <CardTitle>Mindfulness pack unavailable</CardTitle>
-          <CardDescription>{error ?? 'Please try again later.'}</CardDescription>
-        </CardHeader>
-      </Card>
-    )
-  }
+  const minutes = pack?.durationMinutes
 
   return (
-    <Card className="border-primary/40">
-      <CardHeader>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <CardTitle className="flex items-center gap-2 text-primary">
-              <Waves className="h-5 w-5" aria-hidden />
-              {pack.title}
-            </CardTitle>
-            <CardDescription>{pack.overview ?? 'Ride out cravings with guided urge-surfing mindfulness.'}</CardDescription>
-          </div>
-          <Badge variant="outline" className="uppercase tracking-wide">
-            {pack.durationMinutes} min session
-          </Badge>
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        <div className="space-y-3">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Sparkles className="h-4 w-4" aria-hidden />
-              Mindful audio guidance
-            </div>
-            <Button variant="outline" size="sm" onClick={toggleMute} className="gap-2">
-              {muted ? (
-                <>
-                  <VolumeX className="h-4 w-4" aria-hidden />
-                  Unmute
-                </>
-              ) : (
-                <>
-                  <Volume2 className="h-4 w-4" aria-hidden />
-                  Mute
-                </>
-              )}
-            </Button>
-          </div>
-          <div className="rounded-lg border bg-muted/40 p-4">
-            <div className="flex items-center gap-3">
-              <Button onClick={togglePlay} size="icon" variant="secondary" className="h-10 w-10">
-                {playing ? <Pause className="h-5 w-5" aria-hidden /> : <Play className="h-5 w-5" aria-hidden />}
-                <span className="sr-only">{playing ? 'Pause audio' : 'Play audio'}</span>
-              </Button>
-              <div className="flex-1 space-y-2">
-                <Slider
-                  value={[currentTime]}
-                  max={totalDuration}
-                  min={0}
-                  step={0.1}
-                  onValueChange={seek}
-                  aria-label="Mindfulness audio progress"
-                />
-                <div className="flex justify-between text-xs text-muted-foreground">
-                  <span>{formatDuration(currentTime)}</span>
-                  <span>{formatDuration(totalDuration)}</span>
-                </div>
-              </div>
-            </div>
-            <audio ref={audioRef} src={pack.audioUrl} preload="metadata" aria-label={`${pack.title} audio`} />
-          </div>
-        </div>
+    <div className="space-y-7" data-testid="mindfulness-pack">
+      <div>
+        <p className={LABEL}>Urge surfing{minutes ? ` · ${minutes} min` : ''}</p>
+        <p className="mt-1.5 text-[0.9375rem] leading-relaxed text-muted-foreground">
+          A craving rises, peaks and falls, like a wave. Stay with it, without acting on it, until it passes.
+        </p>
 
-        <Separator />
-
-        <section aria-labelledby="urge-surfing-guidance" className="space-y-3">
-          <div className="flex items-center gap-2">
-            <Waves className="h-4 w-4 text-primary" aria-hidden />
-            <h3 id="urge-surfing-guidance" className="font-semibold">
-              Urge-surfing guidance
-            </h3>
-          </div>
-          <ol className="space-y-3 text-sm text-muted-foreground">
-            {URGE_SURFING_STEPS.map((step, index) => (
-              <li key={index} className="flex gap-3">
-                <span className="font-semibold text-primary">{index + 1}.</span>
-                <span>{step}</span>
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        <section aria-labelledby="accessibility-support" className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div id="accessibility-support" className="flex items-center gap-2 text-sm text-muted-foreground">
-              <BookOpen className="h-4 w-4" aria-hidden />
-              Transcript &amp; accessibility tools
-            </div>
-            <div className="flex items-center gap-4">
-              <div className="flex items-center gap-2">
-                <Switch
-                  id="haptics-toggle"
-                  checked={hapticsEnabled}
-                  onCheckedChange={setHapticsEnabled}
-                  aria-describedby="haptics-hint"
-                />
-                <Label htmlFor="haptics-toggle" className="flex items-center gap-2 text-sm">
-                  <Vibrate className="h-4 w-4" aria-hidden />
-                  Haptics
-                </Label>
-              </div>
-              <Button variant="ghost" size="sm" onClick={() => setShowTranscript((shown) => !shown)}>
-                {showTranscript ? 'Hide transcript' : 'View transcript'}
-              </Button>
-            </div>
-          </div>
-          <p id="haptics-hint" className="text-xs text-muted-foreground">
-            Toggle to note whether you used device vibrations or tactile tools alongside the session.
+        {audioState === 'unavailable' ? (
+          <p className="mt-4 text-[0.9375rem] text-foreground" data-testid="text-mindfulness-audio-error">
+            The recording is not available right now. The steps below work without it.
           </p>
-          {showTranscript && (
-            <div className="rounded-md border bg-muted/30 p-4 text-sm leading-relaxed" role="region" aria-live="polite">
-              {MINDFULNESS_TRANSCRIPT.map((line, index) => (
-                <p key={index} className="mb-2 last:mb-0">
-                  {line}
-                </p>
-              ))}
+        ) : (
+          <div className="mt-4 flex items-center gap-3">
+            <button
+              type="button"
+              onClick={togglePlay}
+              disabled={!pack}
+              aria-label={playing ? 'Pause the recording' : 'Play the recording'}
+              className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-foreground text-background transition-[opacity,transform] duration-150 active:scale-95 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              data-testid="button-mindfulness-play"
+            >
+              {playing ? (
+                <Pause className="h-6 w-6" aria-hidden="true" />
+              ) : (
+                <Play className="ml-0.5 h-6 w-6" aria-hidden="true" />
+              )}
+            </button>
+            <div className="min-w-0 flex-1">
+              <Slider
+                value={[currentTime]}
+                min={0}
+                max={totalDuration || 1}
+                step={1}
+                onValueChange={seek}
+                disabled={!pack || audioState !== 'ready'}
+                thumbLabel="Place in the recording"
+                valueText={`${formatDuration(currentTime)} of ${formatDuration(totalDuration)}`}
+              />
+              <div className="mt-2 flex justify-between font-mono text-[0.75rem] tracking-[0.04em] text-muted-foreground">
+                <span>{formatDuration(currentTime)}</span>
+                <span>{totalDuration ? formatDuration(totalDuration) : '--:--'}</span>
+              </div>
             </div>
-          )}
-        </section>
-
-        <section aria-labelledby="post-session-reflection" className="space-y-4">
-          <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-primary" aria-hidden />
-            <h3 id="post-session-reflection" className="font-semibold">
-              Post-session reflection
-            </h3>
+            <button
+              type="button"
+              onClick={toggleMute}
+              disabled={!pack}
+              aria-label="Mute"
+              aria-pressed={muted}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              data-testid="button-mindfulness-mute"
+            >
+              {muted ? (
+                <VolumeX className="h-5 w-5" aria-hidden="true" />
+              ) : (
+                <Volume2 className="h-5 w-5" aria-hidden="true" />
+              )}
+            </button>
+            {pack && (
+              <audio
+                ref={audioRef}
+                src={pack.audioUrl}
+                preload="metadata"
+                onLoadedMetadata={(event) => {
+                  setDuration(event.currentTarget.duration || 0)
+                  setAudioState('ready')
+                }}
+                onTimeUpdate={(event) => setCurrentTime(event.currentTarget.currentTime)}
+                onPlay={() => setPlaying(true)}
+                onPause={() => setPlaying(false)}
+                onEnded={() => setPlaying(false)}
+                onError={() => {
+                  setPlaying(false)
+                  setAudioState('unavailable')
+                }}
+              />
+            )}
           </div>
-          <div className="space-y-4">
-            <Textarea
-              placeholder="Noticed sensations, emotions, or insights..."
-              value={reflections.sensation}
-              onChange={(e) => setReflections((prev) => ({ ...prev, sensation: e.target.value }))}
-              aria-label={REFLECTION_PROMPTS[0]}
-            />
-            <Textarea
-              placeholder="Supportive action I'll take next..."
-              value={reflections.compassionateAction}
-              onChange={(e) => setReflections((prev) => ({ ...prev, compassionateAction: e.target.value }))}
-              aria-label={REFLECTION_PROMPTS[2]}
-            />
-            <div className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
-              <p className="font-medium text-foreground">Reflection prompts</p>
-              <ul className="mt-2 space-y-2">
-                {REFLECTION_PROMPTS.map((prompt, index) => (
-                  <li key={index} className="flex gap-2">
-                    <span className="text-primary">•</span>
-                    <span>{prompt}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </section>
+        )}
+      </div>
 
-        <Separator />
-
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <CircleCheck className="h-4 w-4 text-primary" aria-hidden />
-            {logged ? 'Session logged in your recovery record.' : 'Mark complete once you finish the practice.'}
+      <section aria-labelledby={`${baseId}-steps`}>
+        <h3 id={`${baseId}-steps`} className="text-[0.9375rem] font-semibold text-foreground">
+          The steps
+        </h3>
+        <ol className="mt-2 space-y-2.5">
+          {URGE_SURFING_STEPS.map((step, index) => (
+            <li key={index} className="flex gap-3 text-[0.9375rem] leading-snug text-foreground">
+              <span className="w-4 shrink-0 font-mono text-[0.8125rem] text-muted-foreground">{index + 1}</span>
+              <span>{step}</span>
+            </li>
+          ))}
+        </ol>
+        <button
+          type="button"
+          onClick={() => setShowTranscript((shown) => !shown)}
+          aria-expanded={showTranscript}
+          aria-controls={`${baseId}-transcript`}
+          className="mt-3 min-h-11 text-sm font-medium text-muted-foreground underline decoration-foreground/25 underline-offset-4 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          data-testid="button-mindfulness-transcript"
+        >
+          {showTranscript ? 'Hide the words of the recording' : 'Read the recording instead'}
+        </button>
+        {showTranscript && (
+          <div
+            id={`${baseId}-transcript`}
+            className="mt-2 space-y-2 border-l-2 border-foreground/20 pl-4 text-[0.9375rem] leading-relaxed text-foreground"
+            data-testid="text-mindfulness-transcript"
+          >
+            {MINDFULNESS_TRANSCRIPT.map((line, index) => (
+              <p key={index}>{line}</p>
+            ))}
           </div>
-          <Button onClick={markComplete} disabled={logged} className="gap-2">
-            <CircleCheck className="h-4 w-4" aria-hidden />
-            {logged ? 'Completed' : 'Mark session complete'}
-          </Button>
+        )}
+      </section>
+
+      <section aria-labelledby={`${baseId}-after`} className="space-y-4">
+        <p id={`${baseId}-after`} className={LABEL}>
+          Afterwards, if you like
+        </p>
+        <div className="space-y-2">
+          <Question htmlFor={`${baseId}-noticed`}>What did you notice?</Question>
+          <textarea
+            id={`${baseId}-noticed`}
+            value={noticed}
+            onChange={(event) => {
+              setNoticed(event.target.value)
+              setSaved(false)
+            }}
+            placeholder={REFLECTION_PROMPTS[1]}
+            rows={2}
+            className={AREA}
+            data-testid="input-mindfulness-noticed"
+          />
         </div>
-      </CardContent>
-    </Card>
+        <div className="space-y-2">
+          <Question htmlFor={`${baseId}-next`}>What will you do next?</Question>
+          <textarea
+            id={`${baseId}-next`}
+            value={nextStep}
+            onChange={(event) => {
+              setNextStep(event.target.value)
+              setSaved(false)
+            }}
+            placeholder="Call someone, eat something, get some air"
+            rows={2}
+            className={AREA}
+            data-testid="input-mindfulness-next"
+          />
+        </div>
+        <button
+          type="button"
+          onClick={saveToJournal}
+          disabled={!canSave}
+          className={QUIET}
+          data-testid="button-mindfulness-save"
+        >
+          Save to my journal
+        </button>
+        <p
+          className="min-h-5 text-center text-sm text-muted-foreground"
+          role="status"
+          data-testid="text-mindfulness-saved"
+        >
+          {saved ? 'Saved to your journal.' : ''}
+        </p>
+      </section>
+    </div>
   )
 }

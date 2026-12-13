@@ -13,7 +13,8 @@
   .light.high-contrast{--muted-foreground: 210 9% 26%;--border: 60 4% 58%;--input: 60 4% 46%;--ring: 210 9% 20%}
 
   * { @apply border-border; }
-  html { -webkit-tap-highlight-color: transparent; }
+  /* Keep what keyboard focus or scrollIntoView brings up clear of the fixed bottom nav (WCAG 2.4.11). */
+  html { -webkit-tap-highlight-color: transparent; scroll-padding-bottom: calc(6.5rem + env(safe-area-inset-bottom)); }
   body {
     @apply bg-background font-sans text-foreground antialiased;
     overscroll-behavior-y: none;

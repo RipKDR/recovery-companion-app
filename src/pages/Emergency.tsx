@@ -339,9 +339,9 @@ export default function Emergency() {
             <li>
               {toolRow('mindfulness', 'button-mindfulness', <Waves className={ICON} aria-hidden="true" />, 'Mindfulness', 'Short guided exercises')}
               {showMindfulness && (
-                <div id="tool-mindfulness" className="mb-3 mt-1">
+                <ToolPanel id="tool-mindfulness">
                   <MindfulnessPack />
-                </div>
+                </ToolPanel>
               )}
             </li>
             <li>
