@@ -73,13 +73,12 @@ export const createConnectionSlice: Slice<
     return usageId
   },
 
-  completeSceneAction: (usageId, action) =>
+  completeSceneAction: (usageId, action, done = true) =>
     set((state) => {
       const usage = state.sceneUsages?.[usageId]
       if (!usage) return state
-      const actionsCompleted = usage.actionsCompleted.includes(action)
-        ? usage.actionsCompleted
-        : [...usage.actionsCompleted, action]
+      const others = usage.actionsCompleted.filter((id) => id !== action)
+      const actionsCompleted = done ? [...others, action] : others
       return { sceneUsages: { ...(state.sceneUsages || {}), [usageId]: { ...usage, actionsCompleted } } }
     }),
 

@@ -44,6 +44,7 @@ interface SceneQuickAccessProps {
 /** "I'm in a scene": opens the scenes sheet, then the scene player or the scene editor. */
 export function SceneQuickAccess({ variant = 'inline' }: SceneQuickAccessProps) {
   const [playingSceneId, setPlayingSceneId] = useState<string | null>(null)
+  const [isPlayerOpen, setIsPlayerOpen] = useState(false)
   const [isSheetOpen, setIsSheetOpen] = useState(false)
   const [isEditorOpen, setIsEditorOpen] = useState(false)
   const recoveryScenes = useRecoveryStore((state) => state.recoveryScenes)
@@ -66,6 +67,7 @@ export function SceneQuickAccess({ variant = 'inline' }: SceneQuickAccessProps) 
   // The original also called activateScene here, so every use logged two usages. The player activates once.
   const openScene = useCallback((sceneId: string) => {
     setPlayingSceneId(sceneId)
+    setIsPlayerOpen(true)
     setIsSheetOpen(false)
   }, [])
 
@@ -161,11 +163,8 @@ export function SceneQuickAccess({ variant = 'inline' }: SceneQuickAccessProps) 
         </SheetContent>
       </Sheet>
       {playingSceneId && (
-        <ScenePlayer
-          sceneId={playingSceneId}
-          open={Boolean(playingSceneId)}
-          onOpenChange={(isOpen) => !isOpen && setPlayingSceneId(null)}
-        />
+        // Stays mounted after closing, so the sheet can slide away; the last scene id is kept until the next one.
+        <ScenePlayer sceneId={playingSceneId} open={isPlayerOpen} onOpenChange={setIsPlayerOpen} />
       )}
       <SceneEditor open={isEditorOpen} onOpenChange={setIsEditorOpen} />
     </>

@@ -6,6 +6,11 @@ export function Drawer({ shouldScaleBackground = true, ...props }: ComponentProp
   return <DrawerPrimitive.Root shouldScaleBackground={shouldScaleBackground} {...props} />
 }
 
+/** A drawer opened from inside another drawer's content. The one beneath steps back while it is open. */
+export function DrawerNested({ shouldScaleBackground = true, ...props }: ComponentProps<typeof DrawerPrimitive.NestedRoot>) {
+  return <DrawerPrimitive.NestedRoot shouldScaleBackground={shouldScaleBackground} {...props} />
+}
+
 export const DrawerTrigger = DrawerPrimitive.Trigger
 export const DrawerPortal = DrawerPrimitive.Portal
 export const DrawerClose = DrawerPrimitive.Close

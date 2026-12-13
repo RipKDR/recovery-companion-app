@@ -190,7 +190,8 @@ export interface RecoveryActions {
   getAllRecoveryScenes: () => RecoveryScene[]
   getActiveRecoveryScenes: () => RecoveryScene[]
   activateScene: (sceneId: string, activationType: string) => string
-  completeSceneAction: (usageId: string, action: string) => void
+  /** Marks a scene step done on this use of the scene, or not done again when done is false. */
+  completeSceneAction: (usageId: string, action: string, done?: boolean) => void
   recordSceneOutcome: (usageId: string, outcome: string, notes?: string) => void
   getScenesForTime: (time: Date) => RecoveryScene[]
   getScenesForContext: (mood?: number, craving?: number, contextTags?: string[]) => RecoveryScene[]
