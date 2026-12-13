@@ -31,3 +31,16 @@ export function unknownKeys(step: SponsorStep, keys: Iterable<string>): string[]
   const prefix = `${step.number}:`
   return [...keys].filter((key) => key.startsWith(prefix) && !known.has(key))
 }
+
+/** The sponsor view's shared looks: the same graphite language as the member's app. */
+export const LABEL = 'font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground'
+export const AREA =
+  'block min-h-24 w-full resize-none rounded-2xl border-0 bg-foreground/[0.06] px-4 py-3 text-base leading-relaxed text-foreground [field-sizing:content] placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring'
+export const PRIMARY =
+  'flex min-h-12 w-full items-center justify-center rounded-full bg-foreground px-6 text-base font-semibold text-background transition-[opacity,transform] duration-150 active:scale-[0.98] disabled:opacity-35 disabled:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background'
+export const QUIET =
+  'flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground/[0.07] px-5 text-[0.9375rem] font-semibold text-foreground transition-[background-color,transform,opacity] duration-150 hover:bg-foreground/[0.11] active:scale-[0.98] disabled:opacity-40 disabled:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+export const PILL =
+  'flex min-h-11 items-center rounded-full bg-foreground/[0.06] px-4 text-sm font-medium text-foreground transition-[background-color,transform,opacity] duration-150 hover:bg-foreground/[0.1] active:scale-[0.98] disabled:opacity-40 disabled:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+export const TEXT_LINK =
+  'inline-flex min-h-11 items-center text-sm font-semibold text-foreground underline decoration-foreground/30 underline-offset-4 transition-colors hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'

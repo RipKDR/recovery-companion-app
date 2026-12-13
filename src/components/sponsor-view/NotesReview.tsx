@@ -1,10 +1,22 @@
 import { useId, useRef, useState } from 'react'
 import { format } from 'date-fns'
-import { Button } from '@/components/ui/button'
-import { useToast } from '@/hooks/use-toast'
+import { ChevronDown } from 'lucide-react'
 import { NoteField } from './NoteField'
 import type { SponsorNotes } from '@/lib/sponsor-link/format'
-import { itemKey, stepNoteKey, unknownKeys, type AnswerMap, type SetNote, type SponsorStep } from './shared'
+import {
+  LABEL,
+  PILL,
+  TEXT_LINK,
+  itemKey,
+  stepNoteKey,
+  unknownKeys,
+  type AnswerMap,
+  type SetNote,
+  type SponsorStep,
+} from './shared'
+
+const SELECT =
+  'h-11 rounded-full border-0 bg-foreground/[0.06] pl-4 pr-9 text-sm font-medium text-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring'
 
 function notesAsText(step: SponsorStep, notes: SponsorNotes, count: number): string {
   const lines = [`Sponsor notes, Step ${step.number} (${count} ${count === 1 ? 'note' : 'notes'})`]
@@ -23,17 +35,31 @@ function Answer({ text }: { text: string | undefined }) {
   if (!text) return <p className="text-sm text-muted-foreground">Not answered yet</p>
   return (
     <div>
-      <p className={expanded ? 'whitespace-pre-wrap text-sm' : 'line-clamp-3 whitespace-pre-wrap text-sm'}>{text}</p>
-      {/* ponytail: length heuristic for the toggle, not a measured overflow */}
+      <p
+        className={
+          expanded
+            ? 'whitespace-pre-wrap text-[0.9375rem] leading-relaxed text-foreground'
+            : 'line-clamp-3 whitespace-pre-wrap text-[0.9375rem] leading-relaxed text-foreground'
+        }
+      >
+        {text}
+      </p>
+      {/* A length guess, not a measured overflow: short answers never clamp. */}
       {text.length > 160 && (
-        <Button variant="ghost" size="sm" className="h-auto min-h-[44px] p-0" onClick={() => setExpanded((open) => !open)}>
+        <button
+          type="button"
+          className={TEXT_LINK}
+          aria-expanded={expanded}
+          onClick={() => setExpanded((open) => !open)}
+        >
           {expanded ? 'Show less' : 'Show all'}
-        </Button>
+        </button>
       )}
     </div>
   )
 }
 
+/** The sponsor's notes, a step at a time, with their answers beside them; and the backup that keeps them. */
 export function NotesReview({
   steps,
   answers,
@@ -43,6 +69,7 @@ export function NotesReview({
   lastBackupISO,
   onBackup,
   onRestore,
+  answersShown,
 }: {
   steps: SponsorStep[]
   answers: AnswerMap
@@ -51,17 +78,22 @@ export function NotesReview({
   defaultStep: number
   lastBackupISO: string | undefined
   onBackup: () => void
-  onRestore: (file: File) => void
+  /** Resolves true when the file was a notes backup and its notes were merged in. */
+  onRestore: (file: File) => Promise<boolean>
+  /** False when no copy of the step work is on this phone: then a missing answer means unknown, not unanswered. */
+  answersShown: boolean
 }) {
-  const { toast } = useToast()
   const pickerId = useId()
   const fileInput = useRef<HTMLInputElement>(null)
   const [picked, setPicked] = useState<number | undefined>()
+  const [fileStatus, setFileStatus] = useState('')
+  const [copyStatus, setCopyStatus] = useState('')
   const step = steps.find((candidate) => candidate.number === (picked ?? defaultStep)) ?? steps[0]
 
   const allNotes = Object.values(notes)
   const newest = allNotes.reduce((latest, note) => (note.updatedAtISO > latest ? note.updatedAtISO : latest), '')
   const backupDue = allNotes.length > 0 && (!lastBackupISO || newest > lastBackupISO)
+  const lastBackup = lastBackupISO ? format(new Date(lastBackupISO), 'd MMM yyyy, h:mm a') : 'never'
 
   const prefix = step ? `${step.number}:` : ''
   const count = step ? Object.keys(notes).filter((key) => key.startsWith(prefix)).length : 0
@@ -76,97 +108,161 @@ export function NotesReview({
     if (!step) return
     try {
       await navigator.clipboard.writeText(notesAsText(step, notes, count))
-      toast({ title: 'Notes copied' })
+      setCopyStatus(`Step ${step.number} notes copied.`)
     } catch {
-      toast({ title: "Couldn't copy the notes", variant: 'destructive' })
+      setCopyStatus("Couldn't copy the notes. Select and copy them by hand.")
     }
   }
 
   return (
-    <div className="space-y-4">
-      <p className={backupDue ? 'text-sm text-amber-700 dark:text-amber-400' : 'text-sm text-muted-foreground'}>
-        Notes are saved on this phone only. Last backup:{' '}
-        {lastBackupISO ? format(new Date(lastBackupISO), 'd MMM yyyy, h:mm a') : 'never'}.
-      </p>
-      <div className="flex flex-wrap gap-2">
-        <Button variant="outline" className="min-h-[44px]" disabled={count === 0} onClick={() => void copy()}>
-          Copy as text
-        </Button>
-        <Button variant="outline" className="min-h-[44px]" disabled={allNotes.length === 0} onClick={onBackup}>
-          Back up notes
-        </Button>
-        <Button variant="outline" className="min-h-[44px]" onClick={() => fileInput.current?.click()}>
-          Restore notes
-        </Button>
-        <input
-          ref={fileInput}
-          type="file"
-          accept="application/json,.json"
-          className="hidden"
-          aria-label="Notes backup file"
-          onChange={(event) => {
-            const file = event.target.files?.[0]
-            if (file) onRestore(file)
-            event.target.value = ''
-          }}
-        />
+    <div className="space-y-6" data-testid="sponsor-notes">
+      <div>
+        <p className="text-[0.9375rem] text-foreground" data-testid="text-sponsor-backup">
+          {backupDue ? (
+            <>
+              <span className="font-semibold">Changed since the last backup.</span> Notes are kept on this phone only,
+              so a cleared browser takes them with it.
+            </>
+          ) : (
+            'Notes are kept on this phone only.'
+          )}
+        </p>
+        <p className="mt-1 font-mono text-[0.75rem] tracking-[0.02em] text-muted-foreground">
+          Last backup: {lastBackup}
+        </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button
+            type="button"
+            className={PILL}
+            disabled={allNotes.length === 0}
+            onClick={() => {
+              onBackup()
+              setFileStatus('Backup file saved. Keep it somewhere safe.')
+            }}
+            data-testid="button-sponsor-backup"
+          >
+            Back up notes
+          </button>
+          <button
+            type="button"
+            className={PILL}
+            onClick={() => fileInput.current?.click()}
+            data-testid="button-sponsor-restore"
+          >
+            Restore notes
+          </button>
+          <input
+            ref={fileInput}
+            type="file"
+            accept="application/json,.json"
+            className="hidden"
+            aria-label="Notes backup file"
+            data-testid="input-sponsor-restore-file"
+            onChange={(event) => {
+              const file = event.target.files?.[0]
+              event.target.value = ''
+              if (!file) return
+              void onRestore(file).then((ok) =>
+                setFileStatus(ok ? 'Notes restored.' : "That file isn't a notes backup."),
+              )
+            }}
+          />
+        </div>
+        <p className="mt-2 min-h-5 text-sm text-muted-foreground" role="status" data-testid="text-sponsor-notes-status">
+          {fileStatus}
+        </p>
       </div>
+
       {step && (
-        <>
-          <div className="flex items-center gap-2">
-            <label htmlFor={pickerId} className="text-sm font-medium">
+        <section aria-labelledby={`${pickerId}-heading`} className="border-t border-border/80 pt-4">
+          <h2 id={`${pickerId}-heading`} className={LABEL}>
+            Notes by step
+          </h2>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <label htmlFor={pickerId} className="sr-only">
               Step
             </label>
-            <select
-              id={pickerId}
-              className="min-h-[44px] rounded-md border bg-background px-3 text-sm"
-              value={step.number}
-              onChange={(event) => setPicked(Number(event.target.value))}
-            >
-              {steps.map((option) => (
-                <option key={option.number} value={option.number}>
-                  Step {option.number}
-                </option>
-              ))}
-            </select>
-            <span className="text-sm text-muted-foreground">
-              {count} {count === 1 ? 'note' : 'notes'} on Step {step.number}
+            <span className="relative">
+              <select
+                id={pickerId}
+                className={`${SELECT} appearance-none`}
+                value={step.number}
+                onChange={(event) => setPicked(Number(event.target.value))}
+                data-testid="select-sponsor-notes-step"
+              >
+                {steps.map((option) => (
+                  <option key={option.number} value={option.number}>
+                    Step {option.number}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                aria-hidden="true"
+                className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+              />
             </span>
+            <span className="font-mono text-[0.75rem] tracking-[0.02em] text-muted-foreground">
+              {count} {count === 1 ? 'note' : 'notes'}
+            </span>
+            <button
+              type="button"
+              className={`${PILL} ml-auto`}
+              disabled={count === 0}
+              onClick={() => void copy()}
+              data-testid="button-sponsor-copy-notes"
+            >
+              Copy as text
+            </button>
           </div>
-          {count === 0 && <p className="text-sm">No notes yet. Open a step and tap Add note under any answer.</p>}
-          <NoteField
-            label={`Notes on Step ${step.number} as a whole`}
-            noteKey={stepNoteKey(step.number)}
-            notes={notes}
-            setNote={setNote}
-          />
-          <ul className="space-y-4">
+          <p
+            className="mt-2 min-h-5 text-sm text-muted-foreground"
+            role="status"
+            data-testid="text-sponsor-copy-status"
+          >
+            {copyStatus}
+          </p>
+          {count === 0 && (
+            <p className="mt-1 text-[0.9375rem] text-foreground">
+              {answersShown
+                ? `No notes on Step ${step.number} yet. Open it under Step work and tap Add a note under any answer.`
+                : `No notes on Step ${step.number}.`}
+            </p>
+          )}
+          <div className="mt-3">
+            <NoteField
+              label={`Notes on Step ${step.number} as a whole`}
+              noteKey={stepNoteKey(step.number)}
+              notes={notes}
+              setNote={setNote}
+            />
+          </div>
+          <ul className="mt-2">
             {noted.map(({ question, index, key }) => (
-              <li key={key} className="space-y-2 border-b pb-4 last:border-b-0">
-                <p className="text-xs text-muted-foreground">
+              <li key={key} className="space-y-2 border-b border-border/60 py-4 last:border-b-0">
+                <p className="font-mono text-[0.75rem] tracking-[0.02em] text-muted-foreground">
                   Q{index + 1}
                   {question.section ? ` · ${question.section}` : ''}
                 </p>
-                <p className="text-sm font-medium">{question.prompt}</p>
-                <Answer text={answers.get(key)?.answer} />
+                <p className="text-[0.9375rem] font-semibold leading-snug text-foreground">{question.prompt}</p>
+                {answersShown && <Answer text={answers.get(key)?.answer} />}
                 <NoteField label="Your note" noteKey={key} notes={notes} setNote={setNote} />
               </li>
             ))}
           </ul>
           {others.length > 0 && (
-            <section className="space-y-2">
-              <h3 className="text-sm font-semibold">Other notes</h3>
-              <ul className="space-y-4">
+            <section className="pt-4">
+              <h3 className={LABEL}>Other notes</h3>
+              <ul>
                 {others.map((key) => (
-                  <li key={key} className="space-y-2">
-                    <Answer text={answers.get(key)?.answer} />
+                  <li key={key} className="space-y-2 py-4">
+                    {answersShown && <Answer text={answers.get(key)?.answer} />}
                     <NoteField label={`Note on ${key}`} noteKey={key} notes={notes} setNote={setNote} />
                   </li>
                 ))}
               </ul>
             </section>
           )}
-        </>
+        </section>
       )}
     </div>
   )
