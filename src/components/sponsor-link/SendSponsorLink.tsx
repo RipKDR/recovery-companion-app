@@ -1,6 +1,6 @@
+import { useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { Copy } from 'lucide-react'
-import { useToast } from '@/hooks/use-toast'
 import {
   copyText,
   sponsorShareMessage,
@@ -24,20 +24,22 @@ const CHIP =
 
 /** The ways to send the link: an app per chip, then Copy. Each chip leaves for that app with the message written. */
 export function SendSponsorLink({ url }: { url: string }) {
-  const { toast } = useToast()
   const targets = sponsorShareTargets(url, sharePlatform())
+  const [status, setStatus] = useState('')
 
   const copyLink = async () => {
     const copied = await copyText(url)
-    toast(copied ? { title: 'Link copied' } : { title: "Couldn't copy the link", variant: 'destructive' })
+    setStatus(
+      copied ? 'Link copied. Paste it into a message to your sponsor.' : "Couldn't copy the link. Try one of the apps above.",
+    )
   }
 
   const copyForPaste = (target: ShareTarget) => {
     void copyText(sponsorShareMessage(url)).then((copied) => {
-      toast(
+      setStatus(
         copied
-          ? { title: 'Message copied', description: `Paste it into ${target.label}.` }
-          : { title: "Couldn't copy the link", variant: 'destructive' },
+          ? `Message copied. Paste it into ${target.label}.`
+          : `Couldn't copy the message for ${target.label}. Try Copy link instead.`,
       )
     })
   }
@@ -66,6 +68,9 @@ export function SendSponsorLink({ url }: { url: string }) {
           Copy link
         </button>
       </div>
+      <p className="min-h-5 text-sm font-medium text-foreground" role="status" data-testid="text-share-status">
+        {status}
+      </p>
       <p className="text-sm text-muted-foreground">Messenger and Instagram copy the message for you to paste into the chat.</p>
     </div>
   )
