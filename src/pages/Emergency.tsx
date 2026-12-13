@@ -17,13 +17,13 @@ import {
   COPING_STRATEGIES,
   CRISIS_LINES,
   GROUNDING_TECHNIQUES,
+  NA_HELPLINE,
   type BreathingPhase,
 } from '@/components/emergency/emergency-content'
 
 const TIMER_SECONDS = 300
 const FEEDBACK_DELAY_MS = 10 * 60 * 1000
 
-const NA_HELPLINE = { name: 'NA Helpline', description: 'Recovery support and information, 24/7', tel: '1300652820', number: '1300 652 820' }
 const NA_MEETING_LINE = { tel: '0488811247', number: '0488 811 247' }
 
 function formatTimer(seconds: number): string {

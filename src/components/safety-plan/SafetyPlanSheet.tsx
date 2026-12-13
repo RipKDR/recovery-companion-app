@@ -21,6 +21,8 @@ export interface SafetyPlanSheetProps {
   onSaved?: () => void
   /** Set when opened from inside another drawer, such as a scene; render it inside that drawer's content. */
   nested?: boolean
+  /** Once it has closed: call event.preventDefault() to put focus somewhere other than where it was at opening. */
+  onCloseAutoFocus?: (event: Event) => void
 }
 
 /**
@@ -33,6 +35,7 @@ export default function SafetyPlanSheet({
   activationType = 'manual',
   onSaved,
   nested = false,
+  onCloseAutoFocus,
 }: SafetyPlanSheetProps) {
   const contentRef = useRef<HTMLDivElement>(null)
   const content = (
@@ -46,6 +49,7 @@ export default function SafetyPlanSheet({
         event.preventDefault()
         title.focus({ preventScroll: true })
       }}
+      onCloseAutoFocus={onCloseAutoFocus}
       data-testid="safety-plan-sheet"
     >
       <SheetBody activationType={activationType} onSaved={onSaved} close={() => onOpenChange(false)} />

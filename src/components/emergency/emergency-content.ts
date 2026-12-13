@@ -29,6 +29,14 @@ export const CRISIS_LINES = [
   },
 ]
 
+/** Narcotics Anonymous Australia's helpline: a member of the fellowship answers, any hour. */
+export const NA_HELPLINE = {
+  name: 'NA Helpline',
+  description: 'Recovery support and information, 24/7',
+  tel: '1300652820',
+  number: '1300 652 820',
+}
+
 export const GROUNDING_TECHNIQUES = [
   {
     title: '5-4-3-2-1 Grounding',
