@@ -7,13 +7,18 @@ interface SliderProps extends ComponentProps<typeof SliderPrimitive.Root> {
   thumbLabel?: string
   /** Read out in place of the bare number, e.g. "Steady, 5 out of 10". */
   valueText?: string
+  /** Overrides for the rail and its filled part, where the default grey would vanish on a tinted surface. */
+  trackClassName?: string
+  rangeClassName?: string
 }
 
-export function Slider({ className, thumbLabel, valueText, ...props }: SliderProps) {
+export function Slider({ className, thumbLabel, valueText, trackClassName, rangeClassName, ...props }: SliderProps) {
   return (
     <SliderPrimitive.Root className={cn('relative flex w-full touch-none select-none items-center', className)} {...props}>
-      <SliderPrimitive.Track className="relative h-2 w-full grow overflow-hidden rounded-full bg-secondary">
-        <SliderPrimitive.Range className="absolute h-full bg-primary" />
+      <SliderPrimitive.Track
+        className={cn('relative h-2 w-full grow overflow-hidden rounded-full bg-secondary', trackClassName)}
+      >
+        <SliderPrimitive.Range className={cn('absolute h-full bg-primary', rangeClassName)} />
       </SliderPrimitive.Track>
       <SliderPrimitive.Thumb
         aria-label={thumbLabel}
