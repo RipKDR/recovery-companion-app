@@ -12,7 +12,7 @@ import { SponsorCard } from '@/components/emergency/SponsorCard'
 import { MindfulnessPack } from '@/components/emergency/MindfulnessPack'
 import { RecommendedTools } from '@/components/emergency/RecommendedTools'
 import { ToolFeedbackDialog } from '@/components/emergency/ToolFeedbackDialog'
-import { SafetyPlanDialogs } from '@/components/emergency/SafetyPlanDialogs'
+import SafetyPlanSheet from '@/components/safety-plan/SafetyPlanSheet'
 import { SceneQuickAccess } from '@/components/scenes/SceneQuickAccess'
 import { readTodayPulse } from '@/components/emergency/use-today-pulse'
 import {
@@ -89,8 +89,7 @@ export default function Emergency() {
   const [feedbackUsageId, setFeedbackUsageId] = useState<string | null>(null)
   const [feedbackToolName, setFeedbackToolName] = useState('')
   const feedbackTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>())
-  const [viewerOpen, setViewerOpen] = useState(false)
-  const [builderOpen, setBuilderOpen] = useState(false)
+  const [planOpen, setPlanOpen] = useState(false)
 
   useEffect(() => {
     if (!timerActive) return
@@ -232,12 +231,12 @@ export default function Emergency() {
       <div className="space-y-8">
         {hasSafetyPlan && (
           <RowButton
-            onClick={() => setViewerOpen(true)}
+            onClick={() => setPlanOpen(true)}
             testId="button-safety-plan"
             className="-mt-2"
             leading={glyph(<Shield className={ICON} aria-hidden="true" />, true)}
             title="Open your safety plan"
-            detail="Your warning signs, your people, your next steps"
+            detail="Your people, your reasons, your next steps"
           />
         )}
 
@@ -388,7 +387,7 @@ export default function Emergency() {
             {!hasSafetyPlan && (
               <li>
                 <RowButton
-                  onClick={() => setBuilderOpen(true)}
+                  onClick={() => setPlanOpen(true)}
                   testId="button-safety-plan"
                   leading={glyph(<Shield className={ICON} aria-hidden="true" />)}
                   title="Make a safety plan"
@@ -500,12 +499,7 @@ export default function Emergency() {
           />
         )}
 
-        <SafetyPlanDialogs
-          viewerOpen={viewerOpen}
-          onViewerOpenChange={setViewerOpen}
-          builderOpen={builderOpen}
-          onBuilderOpenChange={setBuilderOpen}
-        />
+        <SafetyPlanSheet open={planOpen} onOpenChange={setPlanOpen} />
       </div>
     </div>
   )

@@ -1,318 +1,344 @@
-import { useEffect, useRef, useState } from 'react'
-import { CircleCheckBig, Heart, MessageSquare, Phone, Shield } from 'lucide-react'
+import { useId, type ReactNode } from 'react'
+import { motion } from 'framer-motion'
+import { Check, MessageCircle, Pencil, Phone } from 'lucide-react'
+import { DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
+import { Submit } from '@/components/home/check-in-kit'
+import { Section } from '@/components/ui/section'
+import { haptics } from '@/lib/haptics'
+import { useReduceMotion } from '@/lib/motion'
+import { cn } from '@/lib/utils'
 import { useRecoveryStore } from '@/store'
-import { useToast } from '@/hooks/use-toast'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import type { SafetyPlan } from '@/store/types'
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { readActions, readContacts, readCrisisResources } from './plan-fields'
+  dial,
+  formatLineNumber,
+  readActions,
+  readContacts,
+  readCrisisResources,
+  relationshipLabel,
+} from './plan-fields'
 
-interface SafetyPlanViewerProps {
-  onClose?: () => void
+const LABEL = 'font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground'
+const ACTION =
+  'flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-[background-color,transform] duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+const QUIET_ACTION = cn(ACTION, 'bg-foreground/[0.07] text-foreground hover:bg-foreground/[0.11]')
+const STRONG_ACTION = cn(ACTION, 'bg-foreground text-background')
+
+const NONE_DONE: string[] = []
+
+const initials = (name: string) =>
+  name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join('')
+
+export interface SafetyPlanViewerProps {
+  plan: SafetyPlan
+  /** The opening this view records into. Null when the member is looking over a plan they have just saved. */
+  usageId: string | null
+  onEdit: () => void
+  onDone: () => void
 }
 
-/** Shows the saved safety plan; mounting it logs one manual activation. */
-export default function SafetyPlanViewer({ onClose }: SafetyPlanViewerProps) {
-  const [feedbackOpen, setFeedbackOpen] = useState(false)
-  const [outcome, setOutcome] = useState<string>()
-  const [notes, setNotes] = useState('')
-  const { toast } = useToast()
-  const plan = useRecoveryStore((s) => s.safetyPlan)
-  const activateSafetyPlan = useRecoveryStore((s) => s.activateSafetyPlan)
+/**
+ * The plan, read back in the member's own words: the note first, then people to call, things to try, reasons, and
+ * lines that always answer. Calls, texts and things tried are kept with the opening, so the plan can show later
+ * what got used.
+ */
+export default function SafetyPlanViewer({ plan, usageId, onEdit, onDone }: SafetyPlanViewerProps) {
+  const reduceMotion = useReduceMotion()
+  const baseId = useId()
+  const done =
+    useRecoveryStore((s) => (usageId ? s.safetyPlanUsages?.[usageId]?.actionsCompleted : undefined)) ?? NONE_DONE
   const completeSafetyPlanAction = useRecoveryStore((s) => s.completeSafetyPlanAction)
   const contactSafetyPlanPerson = useRecoveryStore((s) => s.contactSafetyPlanPerson)
-  const recordSafetyPlanOutcome = useRecoveryStore((s) => s.recordSafetyPlanOutcome)
-  const [usageId, setUsageId] = useState<string | null>(null)
-  const [completedActions, setCompletedActions] = useState<Set<string>>(new Set())
-  // Fix: the original re-ran activation as the plan object changed and logged ~50 usages per open.
-  const activated = useRef(false)
 
-  useEffect(() => {
-    if (!plan || activated.current) return
-    activated.current = true
-    try {
-      setUsageId(activateSafetyPlan('manual'))
-    } catch (error) {
-      console.error('Failed to activate safety plan:', error)
-    }
-  }, [plan, activateSafetyPlan])
+  const contacts = readContacts(plan)
+  const actions = readActions(plan).filter((action) => action.label.trim())
+  const reasons = (plan.reasonsNotToUse ?? []).filter((reason) => reason.trim())
+  const resources = readCrisisResources(plan)
+  const message = plan.messageFromSoberMe?.trim()
+  const reviewing = usageId === null
 
-  if (!plan) {
+  const reached = (personId: string) => {
+    if (usageId) contactSafetyPlanPerson(usageId, personId)
+  }
+
+  // Parts arrive one after another when the sheet opens; all at once with reduced motion.
+  const present = [Boolean(message), contacts.length > 0, actions.length > 0, reasons.length > 0, resources.length > 0]
+  const reveal = (part: number, children: ReactNode) => {
+    const position = present.slice(0, part).filter(Boolean).length
+    const delay = reduceMotion ? 0 : 0.05 + position * 0.05
     return (
-      <div className="min-h-screen flex items-center justify-center p-4 bg-background">
-        <Card className="w-full max-w-md">
-          <CardContent className="p-6 text-center">
-            <p className="text-muted-foreground">No safety plan found.</p>
-          </CardContent>
-        </Card>
-      </div>
+      <motion.div
+        initial={reduceMotion ? false : { opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.28, delay, ease: [0.2, 0, 0, 1] }}
+      >
+        {children}
+      </motion.div>
     )
   }
 
-  const contacts = readContacts(plan)
-  const actions = readActions(plan)
-  const crisisResources = readCrisisResources(plan)
-  const reasons = plan.reasonsNotToUse ?? []
-
-  const recordContact = (phone: string) => {
-    if (!usageId) return
-    const contact = contacts.find((c) => c.phone === phone)
-    if (contact) contactSafetyPlanPerson(contact.id)
-  }
-  const call = (phone: string) => {
-    window.location.href = `tel:${phone}`
-    recordContact(phone)
-  }
-  const text = (phone: string) => {
-    window.location.href = `sms:${phone}`
-    recordContact(phone)
-  }
-  const completeAction = (actionId: string) => {
-    if (!usageId) return
-    completeSafetyPlanAction(actionId)
-    setCompletedActions(new Set([...completedActions, actionId]))
-  }
-  const requestClose = () => {
-    if (usageId && !completedActions.size) {
-      toast({
-        title: 'Safety Plan Available',
-        description: 'Your safety plan is always available. Consider completing an action before closing.',
-        variant: 'default',
-      })
-    }
-    setFeedbackOpen(true)
-  }
-  const submitFeedback = () => {
-    if (usageId && outcome) {
-      recordSafetyPlanOutcome(usageId, outcome, notes)
-      toast({ title: 'Thank you', description: 'Your feedback helps improve your safety plan.' })
-    }
-    setFeedbackOpen(false)
-    onClose?.()
-  }
-
   return (
-    <>
-      <div className="min-h-screen bg-background p-4">
-        <div className="max-w-2xl mx-auto space-y-6">
-          <Card className="border-primary/50 bg-primary/5" role="region" aria-labelledby="sober-message-heading">
-            <CardContent className="p-6">
-              <div className="flex items-start gap-3">
-                <Heart className="h-6 w-6 text-primary shrink-0 mt-1" aria-hidden="true" />
-                <div className="flex-1">
-                  <h2 id="sober-message-heading" className="text-lg font-semibold mb-2">
-                    Message from Sober You
-                  </h2>
-                  <p className="text-base leading-relaxed whitespace-pre-wrap" role="article">
-                    {plan.messageFromSoberMe}
-                  </p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+    <div data-testid="safety-plan-viewer">
+      <div className="flex items-center justify-between gap-4">
+        <p className={LABEL}>Your safety plan</p>
+        <button
+          type="button"
+          onClick={onEdit}
+          className="-my-1 flex min-h-10 items-center gap-1.5 rounded-full bg-foreground/[0.07] px-4 text-sm font-semibold text-foreground transition-[background-color,transform] duration-150 hover:bg-foreground/[0.11] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          data-testid="button-safety-plan-edit"
+        >
+          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+          Change
+        </button>
+      </div>
+      <DrawerTitle
+        tabIndex={-1}
+        data-sheet-title=""
+        className="mt-2 text-2xl font-bold tracking-[-0.02em] text-foreground focus:outline-none"
+      >
+        {reviewing ? 'Your plan is saved.' : 'You made this for a moment like this.'}
+      </DrawerTitle>
+      <DrawerDescription className="mt-1 text-base text-muted-foreground">
+        {reviewing ? 'It is on Emergency whenever you need it.' : 'Start anywhere. One thing is enough.'}
+      </DrawerDescription>
 
-          {reasons.length > 0 && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Reasons Not to Use</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <ul className="space-y-2">
-                  {reasons.map((reason, index) => (
-                    <li key={index} className="flex items-start gap-2">
-                      <CircleCheckBig className="h-5 w-5 text-primary shrink-0 mt-0.5" />
-                      <span className="text-base">{reason}</span>
-                    </li>
-                  ))}
-                </ul>
-              </CardContent>
-            </Card>
+      <div className="mt-7 space-y-7">
+        {message &&
+          reveal(
+            0,
+            <figure className="border-l-2 border-foreground pl-4" data-testid="text-safety-plan-message">
+              <blockquote className="whitespace-pre-wrap text-xl font-medium leading-snug tracking-[-0.01em] text-foreground">
+                {message}
+              </blockquote>
+              <figcaption className="mt-2 text-sm text-muted-foreground">You, on a steady day</figcaption>
+            </figure>,
           )}
 
-          <Card role="region" aria-labelledby="contacts-heading">
-            <CardHeader>
-              <CardTitle id="contacts-heading" className="text-lg">
-                People to Contact
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {contacts.map((contact) => (
-                <div key={contact.id} className="flex items-center justify-between p-4 border rounded-lg bg-card">
-                  <div className="flex-1">
-                    <h3 className="font-medium text-base">{contact.name}</h3>
-                    <p className="text-sm text-muted-foreground capitalize">{contact.relationship.replace('-', ' ')}</p>
-                    {contact.phone && <p className="text-sm text-muted-foreground mt-1">{contact.phone}</p>}
-                  </div>
-                  <div className="flex gap-2">
-                    {contact.phone && (
-                      <>
-                        <Button
-                          size="lg"
-                          onClick={() => contact.phone && call(contact.phone)}
-                          className="min-h-[44px] min-w-[44px] p-0"
-                          aria-label={`Call ${contact.name} at ${contact.phone}`}
-                          title={`Call ${contact.name}`}
-                        >
-                          <Phone className="h-5 w-5" aria-hidden="true" />
-                        </Button>
-                        <Button
-                          size="lg"
-                          variant="outline"
-                          onClick={() => contact.phone && text(contact.phone)}
-                          className="min-h-[44px] min-w-[44px] p-0"
-                          aria-label={`Text ${contact.name} at ${contact.phone}`}
-                          title={`Text ${contact.name}`}
-                        >
-                          <MessageSquare className="h-5 w-5" aria-hidden="true" />
-                        </Button>
-                      </>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-
-          {actions.length > 0 && (
-            <Card role="region" aria-labelledby="actions-heading">
-              <CardHeader>
-                <CardTitle id="actions-heading" className="text-lg">
-                  Actions Before Using
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {actions.map((action) => {
-                  const done = completedActions.has(action.id)
+        {contacts.length > 0 &&
+          reveal(
+            1,
+            <Section id={`${baseId}-people`} label="Call someone">
+              <ul>
+                {contacts.map((contact) => {
+                  const relationship = relationshipLabel(contact.relationship)
                   return (
-                    <div
-                      key={action.id}
-                      className={`p-4 border rounded-lg transition-colors ${done ? 'bg-primary/10 border-primary/50' : 'bg-card'}`}
+                    <li
+                      key={contact.id}
+                      className="flex min-h-16 items-center gap-2 py-2"
+                      data-testid={`plan-person-${contact.id}`}
                     >
-                      <div className="flex items-center justify-between">
-                        <div className="flex-1">
-                          <h3 className="font-medium text-base">{action.label}</h3>
-                          <p className="text-sm text-muted-foreground capitalize mt-1">{action.type.replace('-', ' ')}</p>
-                        </div>
-                        {done ? (
-                          <div className="flex items-center gap-2 text-primary" role="status" aria-label={`${action.label} completed`}>
-                            <CircleCheckBig className="h-5 w-5" aria-hidden="true" />
-                            <span className="text-sm font-medium">Completed</span>
-                          </div>
-                        ) : (
-                          <Button
-                            size="lg"
-                            onClick={() => completeAction(action.id)}
-                            className="min-h-[44px]"
-                            aria-label={`Mark ${action.label} as complete`}
-                          >
-                            Mark Complete
-                          </Button>
+                      <span className="flex w-12 shrink-0 items-center" aria-hidden="true">
+                        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-foreground/[0.07] font-mono text-[0.8125rem] font-semibold text-foreground">
+                          {initials(contact.name) || '?'}
+                        </span>
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex min-w-0 items-baseline gap-1.5 leading-snug">
+                          <span className="min-w-0 truncate text-[0.9375rem] font-semibold text-foreground">
+                            {contact.name}
+                          </span>
+                          {relationship && (
+                            <span className="min-w-0 shrink-[2] truncate text-sm text-muted-foreground">
+                              {relationship}
+                            </span>
+                          )}
+                        </span>
+                        {contact.phone && (
+                          <span className="mt-0.5 block truncate text-sm tabular-nums text-muted-foreground">
+                            {contact.phone}
+                          </span>
                         )}
-                      </div>
-                    </div>
+                      </span>
+                      {contact.phone && (
+                        <>
+                          <a
+                            href={`sms:${dial(contact.phone)}`}
+                            onClick={() => {
+                              haptics.light()
+                              reached(contact.id)
+                            }}
+                            className={QUIET_ACTION}
+                            aria-label={`Text ${contact.name}`}
+                            data-testid={`link-plan-sms-${contact.id}`}
+                          >
+                            <MessageCircle className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" />
+                          </a>
+                          <a
+                            href={`tel:${dial(contact.phone)}`}
+                            onClick={() => {
+                              haptics.success()
+                              reached(contact.id)
+                            }}
+                            className={STRONG_ACTION}
+                            aria-label={`Call ${contact.name}, ${contact.phone}`}
+                            data-testid={`link-plan-call-${contact.id}`}
+                          >
+                            <Phone className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" />
+                          </a>
+                        </>
+                      )}
+                    </li>
                   )
                 })}
-              </CardContent>
-            </Card>
+              </ul>
+            </Section>,
           )}
 
-          {crisisResources.length > 0 && (
-            <Card>
-              <CardHeader>
-                <div className="flex items-center gap-2">
-                  <Shield className="h-5 w-5 text-primary" />
-                  <CardTitle className="text-lg">Crisis Resources</CardTitle>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {crisisResources.map((resource) => (
-                  <div key={resource.id} className="p-4 border rounded-lg bg-card">
-                    <h3 className="font-medium text-base">{resource.name}</h3>
-                    {resource.description && <p className="text-sm text-muted-foreground mt-1">{resource.description}</p>}
-                    <div className="flex gap-4 mt-3">
-                      {resource.phone && (
-                        <Button size="lg" onClick={() => resource.phone && call(resource.phone)} className="min-h-[44px]">
-                          <Phone className="h-4 w-4 mr-2" />
-                          Call {resource.phone}
-                        </Button>
-                      )}
-                      {resource.text && (
-                        <Button
-                          size="lg"
-                          variant="outline"
-                          onClick={() => resource.text && text(resource.text)}
-                          className="min-h-[44px]"
+        {actions.length > 0 &&
+          reveal(
+            2,
+            <Section id={`${baseId}-actions`} label="Before you pick up">
+              <ul className={cn(reviewing ? 'divide-y divide-border/80' : 'space-y-2 pt-2')}>
+                {actions.map((action, index) => {
+                  if (reviewing) {
+                    return (
+                      <li
+                        key={action.id}
+                        className="flex min-h-12 items-center gap-3 py-2 text-[0.9375rem] text-foreground"
+                      >
+                        <span className="w-6 shrink-0 font-mono text-xs text-muted-foreground" aria-hidden="true">
+                          {String(index + 1).padStart(2, '0')}
+                        </span>
+                        {action.label}
+                      </li>
+                    )
+                  }
+                  const isDone = done.includes(action.id)
+                  return (
+                    <li key={action.id}>
+                      <button
+                        type="button"
+                        aria-pressed={isDone}
+                        onClick={() => {
+                          if (!usageId) return
+                          if (isDone) haptics.light()
+                          else haptics.success()
+                          completeSafetyPlanAction(usageId, action.id, !isDone)
+                        }}
+                        className={cn(
+                          'flex min-h-14 w-full items-center gap-3 rounded-2xl px-4 text-left text-base font-medium transition-[background-color,color,transform] duration-200 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2',
+                          isDone
+                            ? 'bg-foreground text-background'
+                            : 'bg-foreground/[0.06] text-foreground hover:bg-foreground/[0.1]',
+                        )}
+                        data-testid={`button-plan-action-${action.id}`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            'flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 transition-colors duration-200',
+                            isDone ? 'border-background bg-background text-foreground' : 'border-foreground/25',
+                          )}
                         >
-                          <MessageSquare className="h-4 w-4 mr-2" />
-                          Text {resource.text}
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
+                          {isDone && (
+                            <motion.span
+                              initial={reduceMotion ? false : { scale: 0.4, opacity: 0 }}
+                              animate={{ scale: 1, opacity: 1 }}
+                              transition={{
+                                type: 'spring',
+                                stiffness: 520,
+                                damping: 28,
+                              }}
+                              className="flex"
+                            >
+                              <Check className="h-3.5 w-3.5" strokeWidth={3} />
+                            </motion.span>
+                          )}
+                        </span>
+                        <span className="min-w-0 flex-1">{action.label}</span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            </Section>,
           )}
 
-          <div className="flex justify-center pt-4">
-            <Button variant="outline" size="lg" onClick={requestClose} className="min-h-[44px] px-8">
-              Close Safety Plan
-            </Button>
-          </div>
-        </div>
+        {reasons.length > 0 &&
+          reveal(
+            3,
+            <Section id={`${baseId}-reasons`} label="Your reasons">
+              <ol className="divide-y divide-border/80">
+                {reasons.map((reason, index) => (
+                  <li key={index} className="flex gap-3 py-3 text-[0.9375rem] leading-relaxed text-foreground">
+                    <span className="w-6 shrink-0 pt-0.5 font-mono text-xs text-muted-foreground" aria-hidden="true">
+                      {String(index + 1).padStart(2, '0')}
+                    </span>
+                    <span className="min-w-0 whitespace-pre-wrap">{reason}</span>
+                  </li>
+                ))}
+              </ol>
+            </Section>,
+          )}
+
+        {resources.length > 0 &&
+          reveal(
+            4,
+            <Section id={`${baseId}-lines`} label="Lines that answer any time">
+              <ul>
+                {resources.map((resource) => (
+                  <li
+                    key={resource.id}
+                    className="flex min-h-16 items-center gap-2 py-2"
+                    data-testid={`plan-line-${resource.id}`}
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[0.9375rem] font-semibold leading-snug text-foreground">
+                        {resource.name}
+                      </span>
+                      {resource.description && (
+                        <span className="mt-0.5 block text-sm leading-snug text-muted-foreground">
+                          {resource.description}
+                        </span>
+                      )}
+                      <span className="mt-0.5 block text-sm tabular-nums text-muted-foreground">
+                        {[
+                          resource.phone && `Call ${formatLineNumber(resource.phone, resource.region)}`,
+                          resource.text && `Text ${formatLineNumber(resource.text, resource.region)}`,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </span>
+                    </span>
+                    {resource.text && (
+                      <a
+                        href={`sms:${dial(resource.text)}`}
+                        onClick={() => haptics.light()}
+                        className={QUIET_ACTION}
+                        aria-label={`Text ${resource.name}, ${formatLineNumber(resource.text, resource.region)}`}
+                        data-testid={`link-plan-line-sms-${resource.id}`}
+                      >
+                        <MessageCircle className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" />
+                      </a>
+                    )}
+                    {resource.phone && (
+                      <a
+                        href={`tel:${dial(resource.phone)}`}
+                        onClick={() => haptics.success()}
+                        className={QUIET_ACTION}
+                        aria-label={`Call ${resource.name}, ${formatLineNumber(resource.phone, resource.region)}`}
+                        data-testid={`link-plan-line-call-${resource.id}`}
+                      >
+                        <Phone className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" />
+                      </a>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </Section>,
+          )}
       </div>
 
-      <Dialog open={feedbackOpen} onOpenChange={setFeedbackOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Did this help?</DialogTitle>
-            <DialogDescription>Your feedback helps improve your safety plan for next time.</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label htmlFor="safety-plan-outcome">Outcome</Label>
-              <Select value={outcome} onValueChange={setOutcome}>
-                <SelectTrigger id="safety-plan-outcome">
-                  <SelectValue placeholder="Select outcome" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="helped">It helped</SelectItem>
-                  <SelectItem value="partial">It helped somewhat</SelectItem>
-                  <SelectItem value="didnt-help">It didn't help</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="outcome-notes">Notes (optional)</Label>
-              <Textarea
-                id="outcome-notes"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="What worked? What didn't?"
-                className="min-h-[100px]"
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setFeedbackOpen(false)}>
-              Skip
-            </Button>
-            <Button onClick={submitFeedback} disabled={!outcome}>
-              Submit
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
+      <div className="mt-8">
+        <Submit onPress={onDone} testId="button-safety-plan-done">
+          Done
+        </Submit>
+      </div>
+    </div>
   )
 }

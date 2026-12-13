@@ -1,9 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { MapPin, MessageCircle, Shield, Sparkles, Wind } from 'lucide-react'
 import { useLocation } from 'wouter'
-import SafetyPlanViewer from '@/components/safety-plan/SafetyPlanViewer'
-import SafetyPlanBuilder from '@/components/safety-plan/SafetyPlanBuilder'
-import { Dialog, DialogContent } from '@/components/ui/dialog'
+import SafetyPlanSheet from '@/components/safety-plan/SafetyPlanSheet'
 import { RowButton, RowGlyph } from '@/components/ui/section'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { formatDistance } from '@/lib/location'
@@ -65,10 +63,7 @@ interface RiskSuggestionsSheetProps {
 export function RiskSuggestionsSheet({ signals, open, onOpenChange }: RiskSuggestionsSheetProps) {
   const [, navigate] = useLocation()
   const [isSafetyPlanOpen, setIsSafetyPlanOpen] = useState(false)
-  const [isSafetyPlanBuilderOpen, setIsSafetyPlanBuilderOpen] = useState(false)
   const actOnRiskSignal = useRecoveryStore((state) => state.actOnRiskSignal)
-  const activateSafetyPlan = useRecoveryStore((state) => state.activateSafetyPlan)
-  const getSafetyPlan = useRecoveryStore((state) => state.getSafetyPlan)
   const recordInterventionFeedback = useRecoveryStore((state) => state.recordInterventionFeedback)
   const dismissRiskSignal = useRecoveryStore((state) => state.dismissRiskSignal)
   const meetingCache = useRecoveryStore((state) => state.meetingCache)
@@ -85,12 +80,8 @@ export function RiskSuggestionsSheet({ signals, open, onOpenChange }: RiskSugges
     actOnRiskSignal(signalId, action)
     switch (action) {
       case 'show-safety-plan':
-        if (getSafetyPlan()) {
-          activateSafetyPlan('jitai')
-          setIsSafetyPlanOpen(true)
-        } else {
-          setIsSafetyPlanBuilderOpen(true)
-        }
+        // The plan sheet records the opening itself, as "jitai"; with no plan yet it starts on making one.
+        setIsSafetyPlanOpen(true)
         onOpenChange(false)
         break
       case 'suggest-meeting':
@@ -208,22 +199,7 @@ export function RiskSuggestionsSheet({ signals, open, onOpenChange }: RiskSugges
           </button>
         </div>
       </SheetContent>
-      <Dialog open={isSafetyPlanOpen} onOpenChange={setIsSafetyPlanOpen}>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto p-0">
-          <SafetyPlanViewer onClose={() => setIsSafetyPlanOpen(false)} />
-        </DialogContent>
-      </Dialog>
-      <Dialog open={isSafetyPlanBuilderOpen} onOpenChange={setIsSafetyPlanBuilderOpen}>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto p-0">
-          <SafetyPlanBuilder
-            onComplete={() => {
-              setIsSafetyPlanBuilderOpen(false)
-              setIsSafetyPlanOpen(true)
-            }}
-            onCancel={() => setIsSafetyPlanBuilderOpen(false)}
-          />
-        </DialogContent>
-      </Dialog>
+      <SafetyPlanSheet open={isSafetyPlanOpen} onOpenChange={setIsSafetyPlanOpen} activationType="jitai" />
     </Sheet>
   )
 }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Calendar, CircleCheck, FileText, MessageSquare, Phone, Shield, Wrench } from 'lucide-react'
 import { useLocation } from 'wouter'
-import SafetyPlanBuilder from '@/components/safety-plan/SafetyPlanBuilder'
+import SafetyPlanSheet from '@/components/safety-plan/SafetyPlanSheet'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -11,7 +11,6 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Textarea } from '@/components/ui/textarea'
 import { useToast } from '@/hooks/use-toast'
 import { useRecoveryStore } from '@/store'
-import SafetyPlanViewer from '@/components/safety-plan/SafetyPlanViewer'
 import { toSceneView, type SceneAction, type SceneActionType } from './scene-data'
 
 const TOOL_ROUTES: Record<string, string> = {
@@ -55,7 +54,6 @@ export function ScenePlayer({ sceneId, open, onOpenChange }: ScenePlayerProps) {
   const [notes, setNotes] = useState('')
   const [isFeedbackVisible, setIsFeedbackVisible] = useState(false)
   const [isSafetyPlanOpen, setIsSafetyPlanOpen] = useState(false)
-  const [isSafetyPlanBuilderOpen, setIsSafetyPlanBuilderOpen] = useState(false)
   const { toast } = useToast()
   const [, navigate] = useLocation()
   const storedScene = useRecoveryStore((state) => state.recoveryScenes?.[sceneId])
@@ -63,8 +61,6 @@ export function ScenePlayer({ sceneId, open, onOpenChange }: ScenePlayerProps) {
   const completeSceneAction = useRecoveryStore((state) => state.completeSceneAction)
   const recordSceneOutcome = useRecoveryStore((state) => state.recordSceneOutcome)
   const getContacts = useRecoveryStore((state) => state.getContacts)
-  const getSafetyPlan = useRecoveryStore((state) => state.getSafetyPlan)
-  const activateSafetyPlan = useRecoveryStore((state) => state.activateSafetyPlan)
   const scene = useMemo(() => (storedScene ? toSceneView(storedScene) : null), [storedScene])
   const contacts = getContacts()
 
@@ -146,12 +142,8 @@ export function ScenePlayer({ sceneId, open, onOpenChange }: ScenePlayerProps) {
             toast({ title: action.label, description: action.data || 'Reminder' })
             break
           case 'safety-plan':
-            if (getSafetyPlan()) {
-              activateSafetyPlan('scene')
-              setIsSafetyPlanOpen(true)
-            } else {
-              setIsSafetyPlanBuilderOpen(true)
-            }
+            // The plan sheet records the opening itself, as "scene"; with no plan yet it starts on making one.
+            setIsSafetyPlanOpen(true)
             break
         }
         if (usageId) {
@@ -163,7 +155,7 @@ export function ScenePlayer({ sceneId, open, onOpenChange }: ScenePlayerProps) {
         toast({ title: 'Failed to execute action', description: errorMessage(error), variant: 'destructive' })
       }
     },
-    [completedActions, contacts, getSafetyPlan, activateSafetyPlan, usageId, completeSceneAction, toast, navigate, onOpenChange],
+    [completedActions, contacts, usageId, completeSceneAction, toast, navigate, onOpenChange],
   )
 
   const saveFeedback = useCallback(() => {
@@ -333,22 +325,7 @@ export function ScenePlayer({ sceneId, open, onOpenChange }: ScenePlayerProps) {
         </div>
       </DialogContent>
 
-      <Dialog open={isSafetyPlanOpen} onOpenChange={setIsSafetyPlanOpen}>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto p-0">
-          <SafetyPlanViewer onClose={() => setIsSafetyPlanOpen(false)} />
-        </DialogContent>
-      </Dialog>
-      <Dialog open={isSafetyPlanBuilderOpen} onOpenChange={setIsSafetyPlanBuilderOpen}>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto p-0">
-          <SafetyPlanBuilder
-            onComplete={() => {
-              setIsSafetyPlanBuilderOpen(false)
-              setIsSafetyPlanOpen(true)
-            }}
-            onCancel={() => setIsSafetyPlanBuilderOpen(false)}
-          />
-        </DialogContent>
-      </Dialog>
+      <SafetyPlanSheet open={isSafetyPlanOpen} onOpenChange={setIsSafetyPlanOpen} activationType="scene" />
     </Dialog>
   )
 }

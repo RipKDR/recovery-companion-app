@@ -14,14 +14,6 @@ import type {
   SafetyPlanUsage,
 } from '../types'
 
-const DAY_MS = 24 * 60 * 60 * 1000
-
-/** The most recent activation in the last 24h that has no outcome yet. */
-function findOpenSafetyPlanUsage(usages: Record<string, SafetyPlanUsage>): SafetyPlanUsage | undefined {
-  const cutoffISO = new Date(Date.now() - DAY_MS).toISOString()
-  return Object.values(usages).find((usage) => !usage.outcome && usage.activatedAtISO > cutoffISO)
-}
-
 function updateMeetingEverywhere(
   meetings: Meeting[],
   cache: MeetingCache | undefined,
@@ -305,7 +297,7 @@ export const createSupportSlice: Slice<
     const plan = state.safetyPlan
     if (!plan) throw new Error('No safety plan exists')
     const nowISO = new Date().toISOString()
-    const usageId = `safety-plan-usage-${Date.now()}`
+    const usageId = `safety-plan-usage-${Date.now()}-${shortIdSuffix()}`
     const usage: SafetyPlanUsage = {
       id: usageId,
       planId: plan.id,
@@ -320,20 +312,21 @@ export const createSupportSlice: Slice<
     return usageId
   },
 
-  completeSafetyPlanAction: (action) => {
+  completeSafetyPlanAction: (usageId, actionId, done) => {
     const usages = get().safetyPlanUsages || {}
-    const open = findOpenSafetyPlanUsage(usages)
-    if (!open) return
+    const usage = usages[usageId]
+    if (!usage) return
+    const others = usage.actionsCompleted.filter((id) => id !== actionId)
     set({
-      safetyPlanUsages: { ...usages, [open.id]: { ...open, actionsCompleted: [...new Set([...open.actionsCompleted, action])] } },
+      safetyPlanUsages: { ...usages, [usageId]: { ...usage, actionsCompleted: done ? [...others, actionId] : others } },
     })
   },
 
-  contactSafetyPlanPerson: (person) => {
+  contactSafetyPlanPerson: (usageId, personId) => {
     const usages = get().safetyPlanUsages || {}
-    const open = findOpenSafetyPlanUsage(usages)
-    if (!open) return
-    set({ safetyPlanUsages: { ...usages, [open.id]: { ...open, contactedPerson: person } } })
+    const usage = usages[usageId]
+    if (!usage) return
+    set({ safetyPlanUsages: { ...usages, [usageId]: { ...usage, contactedPerson: personId } } })
   },
 
   recordSafetyPlanOutcome: (usageId, outcome, notes) => {

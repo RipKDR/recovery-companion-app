@@ -220,8 +220,10 @@ export interface RecoveryActions {
   getSafetyPlan: () => SafetyPlan | undefined
   deleteSafetyPlan: () => void
   activateSafetyPlan: (activationType: string) => string
-  completeSafetyPlanAction: (action: string) => void
-  contactSafetyPlanPerson: (person: string) => void
+  /** Marks one of the plan's actions done or not done, on the opening it was done in. */
+  completeSafetyPlanAction: (usageId: string, actionId: string, done: boolean) => void
+  /** Records who the member reached from the plan, on the opening they reached them from. */
+  contactSafetyPlanPerson: (usageId: string, personId: string) => void
   recordSafetyPlanOutcome: (usageId: string, outcome: string, notes?: string) => void
   // Meetings (BMLT)
   setBMLTConfig: (apiRoot: string, apiKey?: string) => void

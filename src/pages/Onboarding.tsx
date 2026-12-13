@@ -3,10 +3,9 @@ import type { ReactNode } from 'react'
 import { Calendar, CircleCheckBig, Globe, Heart, Lock, Shield, Sparkles } from 'lucide-react'
 import { useLocation } from 'wouter'
 import { FeatureRow } from '@/components/onboarding/FeatureRow'
-import SafetyPlanBuilder from '@/components/safety-plan/SafetyPlanBuilder'
+import SafetyPlanSheet from '@/components/safety-plan/SafetyPlanSheet'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Progress } from '@/components/ui/progress'
@@ -205,21 +204,15 @@ export default function Onboarding() {
             </div>
           </CardContent>
         </StepShell>
-        {/* The original rendered this dialog in a branch that never ran, so Create Plan did nothing. Fixed here. */}
-        <Dialog open={isSafetyPlanOpen} onOpenChange={setIsSafetyPlanOpen}>
-          <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto p-0">
-            <SafetyPlanBuilder
-              onComplete={() => {
-                setIsSafetyPlanOpen(false)
-                setStep(4)
-              }}
-              onCancel={() => {
-                setIsSafetyPlanOpen(false)
-                setStep(4)
-              }}
-            />
-          </DialogContent>
-        </Dialog>
+        {/* Saving, or closing without saving, moves on: the plan can be made later from Emergency. */}
+        <SafetyPlanSheet
+          open={isSafetyPlanOpen}
+          onOpenChange={(open) => {
+            setIsSafetyPlanOpen(open)
+            if (!open) setStep(4)
+          }}
+          onSaved={() => setStep(4)}
+        />
       </>
     )
   }
