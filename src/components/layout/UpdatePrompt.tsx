@@ -1,13 +1,11 @@
 import { useState } from 'react'
-import { Download, X } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
 
 interface UpdatePromptProps {
   onUpdate: () => void
   onDismiss: () => void
 }
 
+/** A new version is downloaded. Sits above the bottom bar until the member updates or puts it off. */
 export function UpdatePrompt({ onUpdate, onDismiss }: UpdatePromptProps) {
   const [isOpen, setIsOpen] = useState(true)
   if (!isOpen) return null
@@ -18,39 +16,35 @@ export function UpdatePrompt({ onUpdate, onDismiss }: UpdatePromptProps) {
   }
 
   return (
-    <div className="fixed bottom-20 left-0 right-0 px-4 z-50 pointer-events-none">
-      <Card className="max-w-md mx-auto shadow-lg border-primary pointer-events-auto">
-        <CardContent className="pt-4">
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex-1">
-              <div className="flex items-center gap-2 mb-2">
-                <Download className="h-4 w-4 text-primary" />
-                <h3 className="font-semibold">Update Available</h3>
-              </div>
-              <p className="text-sm text-muted-foreground mb-4">
-                A new version of Recovery Companion is ready. Update now to get the latest features and improvements.
-              </p>
-              <div className="flex gap-2">
-                <Button size="sm" onClick={onUpdate} data-testid="button-update-app">
-                  Update Now
-                </Button>
-                <Button size="sm" variant="outline" onClick={dismiss} data-testid="button-dismiss-update">
-                  Later
-                </Button>
-              </div>
-            </div>
-            <Button
-              size="icon"
-              variant="ghost"
-              className="h-6 w-6 flex-shrink-0"
-              onClick={dismiss}
-              data-testid="button-close-update"
-            >
-              <X className="h-4 w-4" />
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-50 px-4">
+      <section
+        aria-labelledby="update-prompt-title"
+        className="pointer-events-auto mx-auto max-w-md rounded-2xl border border-border/80 bg-popover p-4 shadow-lg motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-300"
+        data-testid="update-prompt"
+      >
+        <h2 id="update-prompt-title" className="text-[0.9375rem] font-semibold text-foreground">
+          A new version is ready
+        </h2>
+        <p className="mt-0.5 text-sm text-muted-foreground">Updating restarts the app. What you have saved stays.</p>
+        <div className="mt-3 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={dismiss}
+            className="flex min-h-11 items-center rounded-full px-4 text-[0.9375rem] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            data-testid="button-dismiss-update"
+          >
+            Later
+          </button>
+          <button
+            type="button"
+            onClick={onUpdate}
+            className="flex min-h-11 items-center rounded-full bg-foreground px-5 text-[0.9375rem] font-semibold text-background transition-transform duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-popover"
+            data-testid="button-update-app"
+          >
+            Update
+          </button>
+        </div>
+      </section>
     </div>
   )
 }
