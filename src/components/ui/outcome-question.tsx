@@ -6,8 +6,13 @@ const LABEL = 'font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14
 const TEXT_BUTTON =
   'flex min-h-11 w-full items-center justify-center rounded-full text-[0.9375rem] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
-/** Values are what usages already store. */
-const OUTCOMES = [
+export interface OutcomeOption {
+  value: string
+  label: string
+}
+
+/** Values are what scene and safety plan usages already store. */
+const OUTCOMES: OutcomeOption[] = [
   { value: 'helped', label: 'It helped' },
   { value: 'partial', label: 'A little' },
   { value: 'didnt-help', label: 'Not this time' },
@@ -16,6 +21,10 @@ const OUTCOMES = [
 export interface OutcomeQuestionProps {
   /** The small label above the title: what was used. */
   label: string
+  /** Defaults to "Did it help?". */
+  title?: string
+  /** Defaults to It helped / A little / Not this time. */
+  options?: OutcomeOption[]
   /** Who sees the answer and what it is for. */
   description: string
   /** Test ids are built from it: "{prefix}-outcome", "button-{prefix}-outcome-helped", ... */
@@ -28,7 +37,15 @@ export interface OutcomeQuestionProps {
  * One optional question in a sheet, after something was used: did it help. Skipping is as easy as answering, and the
  * title carries data-sheet-title so the sheet can put focus on it.
  */
-export function OutcomeQuestion({ label, description, testPrefix, onSave, onSkip }: OutcomeQuestionProps) {
+export function OutcomeQuestion({
+  label,
+  title = 'Did it help?',
+  options = OUTCOMES,
+  description,
+  testPrefix,
+  onSave,
+  onSkip,
+}: OutcomeQuestionProps) {
   const [outcome, setOutcome] = useState<string | null>(null)
   const [notes, setNotes] = useState('')
   const groupId = useId()
@@ -42,7 +59,7 @@ export function OutcomeQuestion({ label, description, testPrefix, onSave, onSkip
         data-sheet-title=""
         className="mt-2 text-2xl font-bold tracking-[-0.02em] text-foreground focus:outline-none"
       >
-        Did it help?
+        {title}
       </DrawerTitle>
       <DrawerDescription className="mt-1 text-base text-muted-foreground">{description}</DrawerDescription>
 
@@ -50,7 +67,7 @@ export function OutcomeQuestion({ label, description, testPrefix, onSave, onSkip
         How it went
       </p>
       <div className="mt-6 space-y-2" role="group" aria-labelledby={groupId}>
-        {OUTCOMES.map((option) => (
+        {options.map((option) => (
           <Choice
             key={option.value}
             pressed={outcome === option.value}

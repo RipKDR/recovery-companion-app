@@ -1,17 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Clock, FileText, Heart, MapPin, MessageCircle, Phone, Shield, Sparkles, Waves, Wind } from 'lucide-react'
 import { useRecoveryStore } from '@/store'
-import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
-import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { RowAnchor, RowButton, RowGlyph, Section } from '@/components/ui/section'
 import { SponsorCard } from '@/components/emergency/SponsorCard'
 import { MindfulnessPack } from '@/components/emergency/MindfulnessPack'
 import { RecommendedTools } from '@/components/emergency/RecommendedTools'
-import { ToolFeedbackDialog } from '@/components/emergency/ToolFeedbackDialog'
+import { SponsorSheet } from '@/components/emergency/SponsorSheet'
+import { ToolFeedbackSheet } from '@/components/emergency/ToolFeedbackSheet'
 import SafetyPlanSheet from '@/components/safety-plan/SafetyPlanSheet'
 import { SceneQuickAccess } from '@/components/scenes/SceneQuickAccess'
 import { readTodayPulse } from '@/components/emergency/use-today-pulse'
@@ -70,10 +66,8 @@ const isToolKey = (value: string): value is ToolKey =>
 
 export default function Emergency() {
   const profile = useRecoveryStore((s) => s.profile)
-  const updateProfile = useRecoveryStore((s) => s.updateProfile)
   const recordToolUsage = useRecoveryStore((s) => s.recordToolUsage)
   const hasSafetyPlan = useRecoveryStore((s) => !!s.safetyPlan)
-  const { toast } = useToast()
 
   const [timerActive, setTimerActive] = useState(false)
   const [timeLeft, setTimeLeft] = useState(TIMER_SECONDS)
@@ -83,11 +77,10 @@ export default function Emergency() {
   const [showGrounding, setShowGrounding] = useState(false)
   const [showMindfulness, setShowMindfulness] = useState(false)
   const [showCoping, setShowCoping] = useState(false)
-  const [sponsorDialogOpen, setSponsorDialogOpen] = useState(false)
-  const [sponsorName, setSponsorName] = useState('')
-  const [sponsorPhone, setSponsorPhone] = useState('')
-  const [feedbackUsageId, setFeedbackUsageId] = useState<string | null>(null)
-  const [feedbackToolName, setFeedbackToolName] = useState('')
+  const [sponsorOpen, setSponsorOpen] = useState(false)
+  // The last check-in stays mounted after closing, so its sheet can slide away.
+  const [feedback, setFeedback] = useState<{ usageId: string; toolName: string } | null>(null)
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
   const feedbackTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>())
   const [planOpen, setPlanOpen] = useState(false)
 
@@ -139,8 +132,8 @@ export default function Emergency() {
     const existing = feedbackTimers.current.get(usageId)
     if (existing) clearTimeout(existing)
     const timer = setTimeout(() => {
-      setFeedbackUsageId(usageId)
-      setFeedbackToolName(toolName)
+      setFeedback({ usageId, toolName })
+      setFeedbackOpen(true)
       feedbackTimers.current.delete(usageId)
     }, FEEDBACK_DELAY_MS)
     feedbackTimers.current.set(usageId, timer)
@@ -194,16 +187,6 @@ export default function Emergency() {
     requestAnimationFrame(() => document.getElementById(`tool-${toolName}`)?.scrollIntoView({ block: 'center' }))
   }
 
-  const openSponsorDialog = () => {
-    setSponsorName(profile?.sponsorName || '')
-    setSponsorPhone(profile?.sponsorPhone || '')
-    setSponsorDialogOpen(true)
-  }
-  const saveSponsor = () => {
-    updateProfile({ sponsorName: sponsorName.trim() || undefined, sponsorPhone: sponsorPhone.trim() || undefined })
-    toast({ title: 'Sponsor info saved', description: 'Your sponsor contact information has been updated.' })
-    setSponsorDialogOpen(false)
-  }
 
   const toolRow = (tool: ToolKey, testId: string, icon: ReactNode, title: string, detail: string) => (
     <RowButton
@@ -244,7 +227,7 @@ export default function Emergency() {
           <SponsorCard
             sponsorName={profile?.sponsorName}
             sponsorPhone={profile?.sponsorPhone}
-            onEdit={openSponsorDialog}
+            onEdit={() => setSponsorOpen(true)}
             testId="sponsor-card"
           />
           <ul className="mt-1">
@@ -446,56 +429,15 @@ export default function Emergency() {
           </ul>
         </Section>
 
-        <Dialog open={sponsorDialogOpen} onOpenChange={setSponsorDialogOpen}>
-          <DialogContent data-testid="dialog-sponsor">
-            <DialogHeader>
-              <DialogTitle>Sponsor Contact Info</DialogTitle>
-            </DialogHeader>
-            <div className="space-y-4 py-4">
-              <div className="space-y-2">
-                <Label htmlFor="sponsor-name">Sponsor Name</Label>
-                <Input
-                  id="sponsor-name"
-                  value={sponsorName}
-                  onChange={(e) => setSponsorName(e.target.value)}
-                  placeholder="Enter sponsor's name"
-                  data-testid="input-sponsor-name"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="sponsor-phone">Phone Number</Label>
-                <Input
-                  id="sponsor-phone"
-                  type="tel"
-                  value={sponsorPhone}
-                  onChange={(e) => setSponsorPhone(e.target.value)}
-                  placeholder="Enter phone number"
-                  data-testid="input-sponsor-phone"
-                />
-              </div>
-            </div>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setSponsorDialogOpen(false)} data-testid="button-cancel">
-                Cancel
-              </Button>
-              <Button onClick={saveSponsor} data-testid="button-save">
-                Save
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        <SponsorSheet open={sponsorOpen} onOpenChange={setSponsorOpen} />
 
-        {feedbackUsageId && (
-          <ToolFeedbackDialog
-            usageId={feedbackUsageId}
-            toolName={feedbackToolName}
-            open={!!feedbackUsageId}
-            onOpenChange={(open) => {
-              if (!open) {
-                setFeedbackUsageId(null)
-                setFeedbackToolName('')
-              }
-            }}
+        {feedback && (
+          <ToolFeedbackSheet
+            key={feedback.usageId}
+            usageId={feedback.usageId}
+            toolName={feedback.toolName}
+            open={feedbackOpen}
+            onOpenChange={setFeedbackOpen}
           />
         )}
 
