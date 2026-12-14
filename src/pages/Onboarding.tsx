@@ -13,7 +13,7 @@ import type { Profile } from '@/store/types'
 
 const TOTAL_STEPS = 3
 
-const LABEL = 'font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground'
+const LABEL = 'text-[0.8125rem] font-semibold text-muted-foreground'
 const FIELD =
   'h-12 w-full min-w-0 rounded-2xl border-0 bg-foreground/[0.06] px-4 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring aria-[invalid=true]:outline-2 aria-[invalid=true]:outline-destructive'
 const AREA =
@@ -171,7 +171,7 @@ export default function Onboarding() {
         </div>
 
         <p className={cn(LABEL, 'mt-6')} data-testid="text-onboarding-step">
-          Getting started · {step} of {TOTAL_STEPS}
+          Step {step} of {TOTAL_STEPS}
         </p>
         <div className="mt-3 grid grid-cols-3 gap-1.5" aria-hidden="true">
           {Array.from({ length: TOTAL_STEPS }, (_, index) => (

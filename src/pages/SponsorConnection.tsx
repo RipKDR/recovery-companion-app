@@ -111,13 +111,13 @@ export default function SponsorConnection() {
   return (
     <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8" data-testid="sponsor-connection">
       <header className="mb-6">
-        <p className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+        <p className="text-[0.8125rem] font-semibold text-muted-foreground">
           Sponsor link
         </p>
         <h1
           ref={headingRef}
           tabIndex={-1}
-          className="mt-3 text-2xl font-bold tracking-[-0.02em] text-foreground focus:outline-none"
+          className="mt-3 font-serif text-[1.875rem] font-medium leading-[1.1] tracking-[-0.02em] [font-optical-sizing:auto] text-foreground focus:outline-none"
           data-testid="text-sponsor-connection-title"
         >
           {sponsorLink ? 'Your sponsor can read your step work' : 'Let your sponsor read your step work'}

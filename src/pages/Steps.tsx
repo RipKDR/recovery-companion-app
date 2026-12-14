@@ -126,10 +126,10 @@ export default function Steps() {
   if (view?.status === 'missing') {
     return (
       <div className="mx-auto max-w-2xl px-6 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-16">
-        <p className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+        <p className="text-[0.8125rem] font-semibold text-muted-foreground">
           Step {view.step}
         </p>
-        <h1 className="mt-2 text-2xl font-bold tracking-[-0.02em] text-foreground">These questions didn't load</h1>
+        <h1 className="mt-2 font-serif text-[1.875rem] font-medium leading-[1.1] tracking-[-0.02em] [font-optical-sizing:auto] text-foreground">These questions didn't load</h1>
         <p className="mt-2 text-base text-muted-foreground">
           Your answers are safe. The questions open once the app has loaded them, so check your connection and try again.
         </p>
@@ -180,12 +180,12 @@ export default function Steps() {
 
   return (
     <div className="mx-auto max-w-2xl px-6 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-8">
-      <header className="mb-7 flex items-baseline justify-between gap-4">
-        <h1 className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+      <header className="mb-11 flex items-baseline justify-between gap-4">
+        <h1 className="font-serif text-[2.5rem] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]">
           Step work
         </h1>
         {hasSponsorLink && (
-          <p className="font-mono text-[0.6875rem] tracking-[0.06em] text-muted-foreground">Shared with your sponsor</p>
+          <p className="text-[0.8125rem] text-muted-foreground">Shared with your sponsor</p>
         )}
       </header>
       <StepHero steps={steps} currentStep={currentStep} loading={loading} onContinue={setSelectedStep} />

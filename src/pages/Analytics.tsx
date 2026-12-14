@@ -84,10 +84,10 @@ export default function Analytics() {
 
   const header = (
     <header className="mb-6">
-      <h1 className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+      <h1 className="text-[0.8125rem] font-semibold text-muted-foreground">
         Mood analytics
       </h1>
-      <p className="mt-3 text-2xl font-bold tracking-[-0.02em] text-foreground">How you've been</p>
+      <p className="mt-3 font-serif text-[1.875rem] font-medium leading-[1.1] tracking-[-0.02em] [font-optical-sizing:auto] text-foreground">How you've been</p>
       <p className="mt-1 text-base text-muted-foreground">From the moods in your journal. Only on this phone.</p>
     </header>
   )

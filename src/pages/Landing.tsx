@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-const LABEL = 'font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground'
+const LABEL = 'text-[0.8125rem] font-semibold text-muted-foreground'
 
 /**
  * Shown while the member's data loads from this phone, usually for a moment. Nothing to press: every route shows

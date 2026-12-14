@@ -23,7 +23,7 @@ export default function Settings() {
   return (
     <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8" data-testid="tabs-settings">
       <header className="mb-5">
-        <h1 className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Settings</h1>
+        <h1 className="font-serif text-[2.5rem] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]">Settings</h1>
       </header>
 
       <div className="space-y-7">
@@ -37,8 +37,8 @@ export default function Settings() {
         <UsageSection />
       </div>
 
-      <p className="mt-10 text-center font-mono text-[0.6875rem] tracking-[0.06em] text-muted-foreground">
-        Recovery Companion 1.0.0 · Works offline
+      <p className="mt-10 text-center text-[0.8125rem] text-muted-foreground">
+        Recovery Companion 1.0.0, works offline
       </p>
     </div>
   )

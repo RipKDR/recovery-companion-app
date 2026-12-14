@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 import { Choice, Question, Submit } from '@/components/home/check-in-kit'
 import { DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
 
-const LABEL = 'font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground'
+const LABEL = 'text-[0.8125rem] font-semibold text-muted-foreground'
 const TEXT_BUTTON =
   'flex min-h-11 w-full items-center justify-center rounded-full text-[0.9375rem] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
@@ -57,7 +57,7 @@ export function OutcomeQuestion({
       <DrawerTitle
         tabIndex={-1}
         data-sheet-title=""
-        className="mt-2 text-2xl font-bold tracking-[-0.02em] text-foreground focus:outline-none"
+        className="mt-2 font-serif text-[1.875rem] font-medium leading-[1.1] tracking-[-0.02em] [font-optical-sizing:auto] text-foreground focus:outline-none"
       >
         {title}
       </DrawerTitle>

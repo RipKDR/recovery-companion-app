@@ -51,7 +51,7 @@ export function NoticedNote({ signal, onDismiss, onAction, discreet = false }: N
     >
       <p
         className={cn(
-          'font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em]',
+          'text-[0.8125rem] font-semibold',
           serious ? 'text-destructive' : 'text-muted-foreground',
         )}
       >

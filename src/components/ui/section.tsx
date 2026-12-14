@@ -14,17 +14,15 @@ interface SectionProps {
   testId?: string
 }
 
-/** A part of a screen: a hairline, a small mono label, then content. No card around it. */
+/** A part of a screen: a hairline, a plain heading, then content. No card around it. */
 export function Section({ id, label, meta, children, className, testId }: SectionProps) {
   return (
-    <section aria-labelledby={id} className={cn('border-t border-border/80 pt-4', className)} data-testid={testId}>
-      <div className="mb-1 flex min-h-6 items-baseline justify-between gap-4">
-        <h2 id={id} className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+    <section aria-labelledby={id} className={cn('border-t border-border/70 pt-5', className)} data-testid={testId}>
+      <div className="mb-1.5 flex min-h-6 items-baseline justify-between gap-4">
+        <h2 id={id} className="text-[1.0625rem] font-semibold tracking-[-0.01em] text-foreground">
           {label}
         </h2>
-        {meta !== undefined && (
-          <div className="font-mono text-[0.6875rem] tracking-[0.06em] text-muted-foreground">{meta}</div>
-        )}
+        {meta !== undefined && <div className="text-[0.8125rem] text-muted-foreground">{meta}</div>}
       </div>
       {children}
     </section>

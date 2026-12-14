@@ -120,12 +120,12 @@ export default function Worksheets() {
       <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8">
         <header className="mb-6">
           <h1
-            className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground"
+            className="font-serif text-[2.5rem] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]"
             data-testid="text-worksheets-title"
           >
             Worksheets
           </h1>
-          <p className="mt-3 text-2xl font-bold tracking-[-0.02em] text-foreground">Work it through</p>
+          <p className="mt-4 text-[1.1875rem] font-semibold leading-snug tracking-[-0.015em] text-foreground">Work it through</p>
           <p className="mt-1 text-base text-muted-foreground">Short exercises for a hard moment, or a quiet one.</p>
         </header>
 
@@ -278,10 +278,10 @@ export default function Worksheets() {
       <Drawer open={readingOpen} onOpenChange={setReadingOpen}>
         <DrawerContent className="max-h-[94dvh] rounded-t-[1.75rem] border-border/80 bg-background">
           <div className="overflow-y-auto px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5" data-testid="response-sheet">
-            <p className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+            <p className="text-[0.8125rem] font-semibold text-muted-foreground">
               {reading ? format(new Date(reading.createdAtISO), 'EEEE d MMMM, h:mm aaa') : ''}
             </p>
-            <DrawerTitle className="mt-1 text-2xl font-bold tracking-[-0.02em] text-foreground">
+            <DrawerTitle className="mt-1 font-serif text-[1.875rem] font-medium leading-[1.1] tracking-[-0.02em] [font-optical-sizing:auto] text-foreground">
               {readingTemplate?.title ?? 'Worksheet'}
             </DrawerTitle>
             <DrawerDescription className="sr-only">Your saved answers</DrawerDescription>

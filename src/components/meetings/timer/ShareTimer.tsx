@@ -196,7 +196,7 @@ export function ShareTimer() {
                 {clock(total)}
               </p>
             )}
-            <p className="mt-2 font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+            <p className="mt-2 text-[0.8125rem] font-semibold text-muted-foreground">
               {phase === 'done'
                 ? 'Thank you for sharing'
                 : lastMinute
@@ -279,7 +279,7 @@ export function ShareTimer() {
       </div>
 
       <div className="mt-7">
-        <h3 id="timer-buzzers" className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+        <h3 id="timer-buzzers" className="text-[0.8125rem] font-semibold text-muted-foreground">
           Buzzer
         </h3>
         <ul className="mt-1" role="radiogroup" aria-labelledby="timer-buzzers">
@@ -327,7 +327,7 @@ export function ShareTimer() {
                     </span>
                   </span>
                   {selected && (
-                    <span className="shrink-0 font-mono text-[0.6875rem] tracking-[0.06em] text-muted-foreground">in use</span>
+                    <span className="shrink-0 text-[0.8125rem] text-muted-foreground">in use</span>
                   )}
                 </button>
               </li>

@@ -66,7 +66,7 @@ export function DigestView({ context }: { context: ContextWindow }) {
 
   return (
     <div className="space-y-6" data-testid="ai-digest">
-      <p className="font-mono text-[0.6875rem] tracking-[0.06em] text-muted-foreground" data-testid="text-ai-digest-date">
+      <p className="text-[0.8125rem] text-muted-foreground" data-testid="text-ai-digest-date">
         Written {format(new Date(digest.generatedAtISO), 'EEEE d MMMM')}
       </p>
       <p className="-mt-3 whitespace-pre-wrap text-[0.9375rem] leading-relaxed text-foreground">{digest.summary}</p>

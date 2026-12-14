@@ -33,7 +33,7 @@ export function unknownKeys(step: SponsorStep, keys: Iterable<string>): string[]
 }
 
 /** The sponsor view's shared looks: the same graphite language as the member's app. */
-export const LABEL = 'font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground'
+export const LABEL = 'text-[0.8125rem] font-semibold text-muted-foreground'
 export const AREA =
   'block min-h-24 w-full resize-none rounded-2xl border-0 bg-foreground/[0.06] px-4 py-3 text-base leading-relaxed text-foreground [field-sizing:content] placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring'
 export const PRIMARY =

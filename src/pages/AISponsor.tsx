@@ -311,8 +311,8 @@ function AISponsorScreen() {
     <div className="mx-auto flex h-[100dvh] max-w-2xl flex-col">
       <header className="flex shrink-0 items-start justify-between gap-4 px-6 pb-3 pt-8">
         <div className="min-w-0">
-          <h1 className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">AI Sponsor</h1>
-          <p className="mt-1.5 text-[0.9375rem] font-semibold leading-snug text-foreground" data-testid="text-ai-not-a-person">
+          <h1 className="font-serif text-[1.75rem] font-medium leading-none tracking-[-0.02em] text-foreground [font-optical-sizing:auto]">AI Sponsor</h1>
+          <p className="mt-2 text-[0.875rem] leading-snug text-muted-foreground" data-testid="text-ai-not-a-person">
             Not a person, and not your sponsor.
           </p>
         </div>
@@ -455,8 +455,8 @@ function AISponsorScreen() {
                 </button>
               )}
               <div className="min-w-0">
-                <p className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">AI Sponsor</p>
-                <DrawerTitle className="mt-1 text-2xl font-bold tracking-[-0.02em] text-foreground" data-testid="text-ai-options-title">
+                <p className="text-[0.8125rem] font-semibold text-muted-foreground">AI Sponsor</p>
+                <DrawerTitle className="mt-1 font-serif text-[1.875rem] font-medium leading-[1.1] tracking-[-0.02em] [font-optical-sizing:auto] text-foreground" data-testid="text-ai-options-title">
                   {VIEW_TITLES[view]}
                 </DrawerTitle>
                 <DrawerDescription className="sr-only">{VIEW_DESCRIPTIONS[view]}</DrawerDescription>

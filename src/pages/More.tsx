@@ -33,7 +33,7 @@ export default function More() {
       items: [
         {
           title: 'Contacts',
-          detail: contactCount > 0 ? `Sponsor and fellowship · ${count(contactCount, 'number', 'numbers')} saved` : 'Sponsor and fellowship numbers',
+          detail: contactCount > 0 ? `Sponsor and fellowship, ${count(contactCount, 'number', 'numbers')} saved` : 'Sponsor and fellowship numbers',
           icon: Phone,
           path: '/contacts',
           testId: 'more-contacts',
@@ -47,7 +47,7 @@ export default function More() {
         },
         {
           title: 'Meetings',
-          detail: meetingCount > 0 ? `Find a meeting · ${count(meetingCount, 'meeting', 'meetings')} logged` : 'Find a meeting, log the ones you go to',
+          detail: meetingCount > 0 ? `Find a meeting, ${count(meetingCount, 'meeting', 'meetings')} logged` : 'Find a meeting, log the ones you go to',
           icon: Users,
           path: '/meetings',
           testId: 'more-meetings',
@@ -67,7 +67,7 @@ export default function More() {
       items: [
         {
           title: 'Worksheets',
-          detail: worksheetCount > 0 ? `Exercises to work through · ${worksheetCount} filled in` : 'Guided exercises to fill in',
+          detail: worksheetCount > 0 ? `Exercises to work through, ${worksheetCount} filled in` : 'Guided exercises to fill in',
           icon: FileText,
           path: '/worksheets',
           testId: 'more-worksheets',
@@ -100,7 +100,7 @@ export default function More() {
   return (
     <div className="mx-auto max-w-2xl px-6 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-8">
       <header className="mb-6">
-        <h1 className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">More</h1>
+        <h1 className="font-serif text-[2.5rem] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]">More</h1>
       </header>
       <div className="space-y-7">
         {groups.map((group) => (

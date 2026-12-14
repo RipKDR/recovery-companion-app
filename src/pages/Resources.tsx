@@ -111,12 +111,12 @@ export default function Resources() {
     <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8">
       <header className="mb-5">
         <h1
-          className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground"
+          className="font-serif text-[2.5rem] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]"
           data-testid="text-resources-title"
         >
           Resources
         </h1>
-        <p className="mt-3 text-2xl font-bold tracking-[-0.02em] text-foreground">Help from the fellowship</p>
+        <p className="mt-4 text-[1.1875rem] font-semibold leading-snug tracking-[-0.015em] text-foreground">Help from the fellowship</p>
         <p className="mt-1 text-base text-muted-foreground">Phone lines, meetings and reading from NA Australia.</p>
       </header>
 

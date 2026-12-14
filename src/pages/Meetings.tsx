@@ -155,7 +155,7 @@ export default function Meetings() {
     <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8">
       <header className="mb-5 flex items-center justify-between gap-4">
         <h1
-          className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground"
+          className="font-serif text-[2.5rem] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]"
           data-testid="text-meetings-title"
         >
           Meetings
@@ -224,10 +224,10 @@ export default function Meetings() {
                       return (
                         <li key={meeting.id} className="flex items-start gap-3.5 py-2.5" data-testid={`meeting-${meeting.id}`}>
                           <span className="flex w-12 shrink-0 flex-col items-start pt-0.5 leading-none" aria-hidden="true">
-                            <span className="font-mono text-[0.9375rem] font-semibold tabular-nums tracking-[-0.02em] text-foreground">
+                            <span className="font-serif text-[1.5rem] font-medium leading-none tracking-[-0.02em] text-foreground [font-optical-sizing:auto]">
                               {date ? format(date, 'd') : '–'}
                             </span>
-                            <span className="mt-1 font-mono text-[0.625rem] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                            <span className="mt-1 text-[0.6875rem] font-medium text-muted-foreground">
                               {date ? format(date, 'EEE') : ''}
                             </span>
                           </span>

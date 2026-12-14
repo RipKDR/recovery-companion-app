@@ -98,7 +98,7 @@ export function MeetingPrepView({ context }: { context: ContextWindow }) {
 
       {suggestions.length > 0 && (
         <section aria-labelledby="ai-share-ways" className="mt-7 border-t border-border/80 pt-4">
-          <h3 id="ai-share-ways" className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+          <h3 id="ai-share-ways" className="text-[0.8125rem] font-semibold text-muted-foreground">
             Ways to say it
           </h3>
           <ol className="mt-2 divide-y divide-border/60">

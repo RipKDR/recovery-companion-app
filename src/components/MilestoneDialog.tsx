@@ -32,12 +32,12 @@ export function MilestoneDialog({ open, onOpenChange, milestone, eyebrow, onShar
             <CircleCheckBig className="h-5 w-5" aria-hidden="true" />
           </div>
           {eyebrow && (
-            <p className="mt-5 font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+            <p className="mt-5 text-[0.8125rem] font-semibold text-muted-foreground">
               {eyebrow}
             </p>
           )}
           <DrawerTitle
-            className={eyebrow ? 'mt-1 text-2xl font-bold tracking-[-0.02em] text-foreground' : 'mt-5 text-2xl font-bold tracking-[-0.02em] text-foreground'}
+            className={eyebrow ? 'mt-1 font-serif text-[1.875rem] font-medium leading-[1.1] tracking-[-0.02em] [font-optical-sizing:auto] text-foreground' : 'mt-5 font-serif text-[1.875rem] font-medium leading-[1.1] tracking-[-0.02em] [font-optical-sizing:auto] text-foreground'}
             data-testid="text-milestone-title"
           >
             {milestone.title}

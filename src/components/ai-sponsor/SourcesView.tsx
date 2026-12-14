@@ -64,7 +64,7 @@ export function SourcesView({ settings, onWithdraw }: SourcesViewProps) {
       </div>
 
       <section aria-labelledby="ai-always-sent" className="mt-6 border-t border-border/80 pt-4">
-        <h3 id="ai-always-sent" className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+        <h3 id="ai-always-sent" className="text-[0.8125rem] font-semibold text-muted-foreground">
           Always sent
         </h3>
         <ul className="mt-3 space-y-2.5">
@@ -79,7 +79,7 @@ export function SourcesView({ settings, onWithdraw }: SourcesViewProps) {
       </section>
 
       <section aria-labelledby="ai-stop" className="mt-6 border-t border-border/80 pt-4">
-        <h3 id="ai-stop" className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+        <h3 id="ai-stop" className="text-[0.8125rem] font-semibold text-muted-foreground">
           Stop sending
         </h3>
         <p className="mt-2 text-sm text-muted-foreground">

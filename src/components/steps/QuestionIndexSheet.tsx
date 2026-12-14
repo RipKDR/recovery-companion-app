@@ -56,10 +56,10 @@ export function QuestionIndexSheet({
     <Drawer open={open} onOpenChange={onOpenChange}>
       <DrawerContent className="max-h-[88dvh] rounded-t-[1.75rem] border-border/80 bg-background" data-testid="question-index">
         <div className="px-6 pt-5">
-          <p className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+          <p className="text-[0.8125rem] font-semibold text-muted-foreground">
             Step {stepNumber}
           </p>
-          <DrawerTitle className="mt-1 text-2xl font-bold tracking-[-0.02em] text-foreground">Questions</DrawerTitle>
+          <DrawerTitle className="mt-1 font-serif text-[1.875rem] font-medium leading-[1.1] tracking-[-0.02em] [font-optical-sizing:auto] text-foreground">Questions</DrawerTitle>
           <DrawerDescription className="mt-1 text-base text-muted-foreground">
             {answeredCount} of {questions.length} answered
           </DrawerDescription>
@@ -68,7 +68,7 @@ export function QuestionIndexSheet({
           {groupBySection(questions).map((group) => (
             <section key={`${group.section ?? 'questions'}-${group.items[0].index}`} className="border-t border-border/80 pt-3 first:border-t-0">
               {group.section && (
-                <h3 className="mb-1 font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                <h3 className="mb-1 text-[0.8125rem] font-semibold text-muted-foreground">
                   {group.section}
                 </h3>
               )}

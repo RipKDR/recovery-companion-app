@@ -27,17 +27,17 @@ export function AIConsentGate({ children }: { children: ReactNode }) {
 
   return (
     <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8">
-      <h1 className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+      <h1 className="text-[0.8125rem] font-semibold text-muted-foreground">
         AI Sponsor
       </h1>
-      <p className="mt-3 text-2xl font-bold tracking-[-0.02em]">This one leaves your phone</p>
+      <p className="mt-3 font-serif text-[1.875rem] font-medium leading-[1.1] tracking-[-0.02em] [font-optical-sizing:auto]">This one leaves your phone</p>
       <p className="mt-2 text-base text-muted-foreground">
         Everything else in the app stays on this phone. To answer, the AI Sponsor sends your message over the internet
         to OpenCode, an outside AI service.
       </p>
 
       <section aria-labelledby="ai-consent-sent" className="mt-8 border-t border-border/80 pt-4">
-        <h2 id="ai-consent-sent" className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+        <h2 id="ai-consent-sent" className="text-[0.8125rem] font-semibold text-muted-foreground">
           Sent with each message
         </h2>
         <ul className="mt-3 space-y-2.5">
@@ -55,7 +55,7 @@ export function AIConsentGate({ children }: { children: ReactNode }) {
       </section>
 
       <section aria-labelledby="ai-consent-not" className="mt-7 border-t border-border/80 pt-4">
-        <h2 id="ai-consent-not" className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+        <h2 id="ai-consent-not" className="text-[0.8125rem] font-semibold text-muted-foreground">
           What it is not
         </h2>
         <p className="mt-3 text-[0.9375rem] leading-snug text-foreground">

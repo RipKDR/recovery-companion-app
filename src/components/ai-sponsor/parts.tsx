@@ -47,7 +47,7 @@ export function Problem({ children, testId }: { children: ReactNode; testId?: st
 export function NoteList({ id, label, items }: { id: string; label: string; items: string[] }) {
   return (
     <section aria-labelledby={id} className="border-t border-border/80 pt-4">
-      <h3 id={id} className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+      <h3 id={id} className="text-[0.8125rem] font-semibold text-muted-foreground">
         {label}
       </h3>
       <ul className="mt-3 space-y-2.5">

@@ -39,7 +39,7 @@ export function StepTrack({ currentStep, done, answered, questions, loading }: S
       >
         <span className="flex items-end justify-between gap-4">
           <span className="min-w-0">
-            <span className="block text-[2rem] font-bold leading-none tracking-[-0.03em] text-foreground tabular-nums">
+            <span className="block font-serif text-[2.125rem] font-medium leading-none tracking-[-0.025em] text-foreground tabular-nums [font-optical-sizing:auto]">
               {allDone ? 'Twelve steps' : `Step ${currentStep}`}
             </span>
             <span className="mt-2 block text-sm text-muted-foreground">{detail}</span>

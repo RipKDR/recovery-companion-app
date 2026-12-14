@@ -1,6 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 
-const LABEL = 'font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground'
+const LABEL = 'text-[0.8125rem] font-semibold text-muted-foreground'
 const PRIMARY =
   'flex min-h-12 w-full items-center justify-center rounded-full bg-foreground px-6 text-base font-semibold text-background transition-transform duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background'
 const QUIET =
@@ -40,7 +40,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
         data-testid="error-boundary"
       >
         <p className={LABEL}>Something broke</p>
-        <h1 className="mt-3 text-2xl font-bold tracking-[-0.02em] text-foreground">This screen stopped working</h1>
+        <h1 className="mt-3 font-serif text-[1.875rem] font-medium leading-[1.1] tracking-[-0.02em] [font-optical-sizing:auto] text-foreground">This screen stopped working</h1>
         <p className="mt-2 text-base text-muted-foreground">
           What you have saved is still on this phone. Try again, or restart the app.
         </p>

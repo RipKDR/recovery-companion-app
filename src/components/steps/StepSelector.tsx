@@ -35,8 +35,8 @@ function StepMark({ step, current }: { step: StepSummary; current: boolean }) {
 function stepDetail(step: StepSummary, current: boolean, loading: boolean): string {
   if (loading) return 'Loading'
   if (step.completed) return `Written, all ${step.total} answered`
-  if (step.answered > 0) return `${current ? "You're here · " : ''}${step.answered} of ${step.total} answered`
-  if (current) return step.total > 0 ? `Start here · ${step.total} questions` : 'Start here'
+  if (step.answered > 0) return `${current ? "You're here, " : ''}${step.answered} of ${step.total} answered`
+  if (current) return step.total > 0 ? `Start here, ${step.total} questions` : 'Start here'
   return step.total > 0 ? `${step.total} questions` : 'Not started'
 }
 

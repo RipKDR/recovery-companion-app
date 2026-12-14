@@ -36,7 +36,7 @@ const STARTERS = [
 export function EmptyState({ onPickPrompt }: { onPickPrompt: (prompt: string) => void }) {
   return (
     <div className="pb-6 pt-2" data-testid="ai-empty">
-      <p className="text-2xl font-bold tracking-[-0.02em]">What's on your mind?</p>
+      <p className="font-serif text-[1.875rem] font-medium leading-[1.1] tracking-[-0.02em] [font-optical-sizing:auto]">What's on your mind?</p>
       <p className="mt-2 text-base text-muted-foreground">
         Write it down and it answers, using what you let it see. It can be wrong, and it does not replace the people in
         your corner.

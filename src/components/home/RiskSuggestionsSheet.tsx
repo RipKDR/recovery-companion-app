@@ -10,7 +10,7 @@ import type { InterventionActionType, RiskSignal } from '@/store/types'
 import { formatMeetingTime, getMeetingsStartingSoon, minutesUntilStart } from './meetings'
 import { offeredActions, riskActionLabel } from './risk-actions'
 
-const LABEL = 'font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground'
+const LABEL = 'text-[0.8125rem] font-semibold text-muted-foreground'
 const ICON = 'h-[1.125rem] w-[1.125rem]'
 
 function actionDetail(action: InterventionActionType) {
@@ -69,7 +69,7 @@ export function RiskSuggestionsSheet({ signals, open, onOpenChange }: RiskSugges
       >
         <div className="overflow-y-auto px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-6">
           <p className={LABEL}>Noticed</p>
-          <SheetTitle className="mt-1 text-2xl font-bold tracking-[-0.02em] text-foreground">Worth a look</SheetTitle>
+          <SheetTitle className="mt-1 font-serif text-[1.875rem] font-medium leading-[1.1] tracking-[-0.02em] [font-optical-sizing:auto] text-foreground">Worth a look</SheetTitle>
           <SheetDescription className="mt-1 text-base text-muted-foreground">
             Something in your recent check-ins stood out. A few things that tend to help:
           </SheetDescription>

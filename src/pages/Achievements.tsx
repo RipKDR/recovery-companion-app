@@ -53,7 +53,7 @@ function unlockedTime(unlocked: UnlockedAchievement | undefined): number {
   return Number.isNaN(time) ? 0 : time
 }
 
-const HEADING = 'font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground'
+const HEADING = 'font-serif text-[2.5rem] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]'
 
 /**
  * Achievements, in More. A record of what the member has done, one section per part of recovery, with what is still
@@ -157,7 +157,7 @@ export default function Achievements() {
 
       {loadState === 'failed' && (
         <div className="mt-3" data-testid="achievements-failed">
-          <p className="text-2xl font-bold tracking-[-0.02em]">The list didn't load</p>
+          <p className="font-serif text-[1.875rem] font-medium leading-[1.1] tracking-[-0.02em] [font-optical-sizing:auto]">The list didn't load</p>
           <p className="mt-2 text-base text-muted-foreground">
             What you've done is still saved on this phone. Try again in a moment.
           </p>
@@ -177,10 +177,10 @@ export default function Achievements() {
 
       {loadState === 'ready' && (
         <>
-          <p className="mt-3 text-2xl font-bold tracking-[-0.02em]" data-testid="text-achievements-done">
+          <p className="mt-4 text-[1.125rem] font-semibold tracking-[-0.01em] text-foreground" data-testid="text-achievements-done">
             {doneCount === 0 ? 'The first ones are close' : `${doneCount} done so far`}
           </p>
-          <p className="mt-1 font-mono text-[0.8125rem] font-semibold tabular-nums tracking-[0.04em] text-muted-foreground" data-testid="text-achievements-points">
+          <p className="mt-0.5 text-[0.875rem] font-medium tabular-nums text-muted-foreground" data-testid="text-achievements-points">
             {pointsEarned.toLocaleString()} points
           </p>
           <p className="mt-2 text-base text-muted-foreground">

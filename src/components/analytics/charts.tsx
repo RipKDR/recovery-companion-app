@@ -103,7 +103,7 @@ function ChartFigure({ title, caption, children, table, testId }: ChartFigurePro
   const titleId = useId()
   return (
     <figure className="border-t border-border/80 pt-4" aria-labelledby={titleId} data-testid={testId}>
-      <h2 id={titleId} className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+      <h2 id={titleId} className="text-[0.8125rem] font-semibold text-muted-foreground">
         {title}
       </h2>
       <figcaption className="mt-1 text-sm text-muted-foreground">{caption}</figcaption>
@@ -250,7 +250,7 @@ export function MoodSpread({ buckets }: { buckets: MoodBucket[] }) {
   const titleId = useId()
   return (
     <section className="border-t border-border/80 pt-4" aria-labelledby={titleId} data-testid="card-mood-distribution">
-      <h2 id={titleId} className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+      <h2 id={titleId} className="text-[0.8125rem] font-semibold text-muted-foreground">
         How the moods split
       </h2>
       <ul className="mt-3 space-y-3">

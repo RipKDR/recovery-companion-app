@@ -118,7 +118,7 @@ export function AudioPlayer({ audioData, duration, className }: AudioPlayerProps
             trackClassName="h-1 bg-foreground/[0.16]"
             rangeClassName="bg-foreground"
           />
-          <p className="flex justify-between font-mono text-[0.6875rem] tracking-[0.04em] text-muted-foreground">
+          <p className="flex justify-between text-[0.8125rem] text-muted-foreground">
             <span>{formatDuration(currentTime)}</span>
             <span>{length ? formatDuration(length) : '–:––'}</span>
           </p>

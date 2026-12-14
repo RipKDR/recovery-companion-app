@@ -121,7 +121,7 @@ export function TodayRhythm({ dailyCard, dateLabel, hour, discreet, onMorning, o
                 <span className="min-w-0 flex-1">
                   <span className="flex items-baseline gap-2">
                     <span className="text-[0.9375rem] font-semibold text-foreground">{part.title}</span>
-                    <span className="font-mono text-[0.625rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                    <span className="text-[0.75rem] font-medium text-muted-foreground">
                       {state === 'now' ? `${part.when}, now` : part.when}
                     </span>
                   </span>
@@ -143,10 +143,10 @@ export function TodayRhythm({ dailyCard, dateLabel, hour, discreet, onMorning, o
         <DrawerContent className="max-h-[94dvh] rounded-t-[1.75rem] border-border/80 bg-background">
           {active && (
             <div className="overflow-y-auto px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5">
-              <p className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+              <p className="text-[0.8125rem] font-semibold text-muted-foreground">
                 {active.when}
               </p>
-              <DrawerTitle className="mt-1 text-2xl font-bold tracking-[-0.02em] text-foreground">{active.title}</DrawerTitle>
+              <DrawerTitle className="mt-1 font-serif text-[1.875rem] font-medium leading-[1.1] tracking-[-0.02em] [font-optical-sizing:auto] text-foreground">{active.title}</DrawerTitle>
               <DrawerDescription className="mt-1 text-base text-muted-foreground">{active.description}</DrawerDescription>
               <div className="mt-6">
                 {active.key === 'morning' && (

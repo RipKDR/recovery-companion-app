@@ -113,8 +113,8 @@ export function MeetingDetailDialog({ meeting: passed, open, onOpenChange, onLog
         <div className="overflow-y-auto px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5">
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
-              <p className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{kind}</p>
-              <DrawerTitle className="mt-1 text-2xl font-bold tracking-[-0.02em] text-foreground">
+              <p className="text-[0.8125rem] font-semibold text-muted-foreground">{kind}</p>
+              <DrawerTitle className="mt-1 font-serif text-[1.875rem] font-medium leading-[1.1] tracking-[-0.02em] [font-optical-sizing:auto] text-foreground">
                 {meeting.name || 'Meeting'}
               </DrawerTitle>
             </div>

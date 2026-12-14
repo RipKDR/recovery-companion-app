@@ -77,7 +77,7 @@ export function PatternsView({ context, onTalk }: PatternsViewProps) {
         <ul className="divide-y divide-border/60 border-y border-border/60" data-testid="list-ai-patterns">
           {patterns.map((pattern) => (
             <li key={pattern.id} className="py-4" data-testid={`ai-pattern-${pattern.id}`}>
-              <p className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+              <p className="text-[0.8125rem] font-semibold text-muted-foreground">
                 {PATTERN_LABELS[pattern.type]}
                 {pattern.frequency > 1 && <span className="font-normal tracking-[0.06em]"> · {pattern.frequency} times</span>}
               </p>

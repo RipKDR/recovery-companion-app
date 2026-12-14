@@ -90,9 +90,9 @@ export default function Contacts() {
   return (
     <div className="mx-auto max-w-2xl px-6 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-8">
       <header className="mb-5 flex items-baseline justify-between gap-4">
-        <h1 className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Contacts</h1>
+        <h1 className="font-serif text-[2.5rem] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]">Contacts</h1>
         {contacts.length > 0 && (
-          <p className="font-mono text-[0.6875rem] tracking-[0.06em] text-muted-foreground">
+          <p className="text-[0.8125rem] text-muted-foreground">
             {contacts.length} {contacts.length === 1 ? 'person' : 'people'}
           </p>
         )}

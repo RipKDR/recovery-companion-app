@@ -127,7 +127,7 @@ export function NotesReview({
             'Notes are kept on this phone only.'
           )}
         </p>
-        <p className="mt-1 font-mono text-[0.75rem] tracking-[0.02em] text-muted-foreground">
+        <p className="mt-1 text-[0.8125rem] text-muted-foreground">
           Last backup: {lastBackup}
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
@@ -201,7 +201,7 @@ export function NotesReview({
                 className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
               />
             </span>
-            <span className="font-mono text-[0.75rem] tracking-[0.02em] text-muted-foreground">
+            <span className="text-[0.8125rem] text-muted-foreground">
               {count} {count === 1 ? 'note' : 'notes'}
             </span>
             <button
@@ -239,7 +239,7 @@ export function NotesReview({
           <ul className="mt-2">
             {noted.map(({ question, index, key }) => (
               <li key={key} className="space-y-2 border-b border-border/60 py-4 last:border-b-0">
-                <p className="font-mono text-[0.75rem] tracking-[0.02em] text-muted-foreground">
+                <p className="text-[0.8125rem] text-muted-foreground">
                   Q{index + 1}
                   {question.section ? ` · ${question.section}` : ''}
                 </p>

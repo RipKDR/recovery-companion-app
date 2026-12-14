@@ -97,9 +97,9 @@ export function StepWriter({
         <button type="button" onClick={onBack} className={ROUND} aria-label="Back to step list" data-testid="button-back">
           <ArrowLeft className="h-5 w-5" aria-hidden="true" />
         </button>
-        <p className="flex-1 font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+        <p className="flex-1 text-[0.8125rem] font-semibold text-muted-foreground">
           Step {stepNumber}
-          {sharedWithSponsor && <span className="normal-case tracking-normal"> · shared with your sponsor</span>}
+          {sharedWithSponsor && <span className="font-normal">, shared with your sponsor</span>}
         </p>
         <button
           type="button"
@@ -113,19 +113,22 @@ export function StepWriter({
       </header>
 
       <div className="mt-3">
-        <h1 className="text-[2rem] font-bold leading-[1.05] tracking-[-0.03em] text-foreground">{content.title}</h1>
+        <h1 className="font-serif text-[2.25rem] font-medium leading-[1.05] tracking-[-0.025em] text-foreground [font-optical-sizing:auto]">{content.title}</h1>
         {content.subtitle && <p className="mt-3 text-base leading-relaxed text-muted-foreground">{content.subtitle}</p>}
         {content.overviewLabels && content.overviewLabels.length > 0 && (
-          <p className="mt-3 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground">
-            <span className="sr-only">Key themes: </span>
-            {content.overviewLabels.join(' · ')}
-          </p>
+          <ul className="mt-4 flex flex-wrap gap-1.5" aria-label="Key themes">
+            {content.overviewLabels.map((label) => (
+              <li key={label} className="rounded-full bg-foreground/[0.06] px-2.5 py-1 text-[0.75rem] font-medium text-muted-foreground">
+                {label}
+              </li>
+            ))}
+          </ul>
         )}
       </div>
 
       <div ref={topRef} className="scroll-mt-4 pt-7">
         <QuestionScrubber answered={answered} index={index} onCommit={go} />
-        <div className="mt-2.5 flex items-baseline justify-between font-mono text-[0.6875rem] tracking-[0.06em] text-muted-foreground">
+        <div className="mt-2.5 flex items-baseline justify-between text-[0.8125rem] text-muted-foreground">
           <span>
             Question {index + 1} of {total}
           </span>
@@ -147,7 +150,7 @@ export function StepWriter({
           data-testid={`question-${question.id}`}
         >
           {question.section && (
-            <p className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+            <p className="text-[0.8125rem] font-semibold text-muted-foreground">
               <span className="sr-only">Section: </span>
               {question.section}
             </p>

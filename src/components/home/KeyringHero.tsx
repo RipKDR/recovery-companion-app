@@ -30,7 +30,7 @@ function Pickup({ tag, discreet }: PickupProps) {
         style={{ background: tag.colour }}
       />
       <div>
-        <p className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+        <p className="text-[0.8125rem] font-semibold text-muted-foreground">
           {keytagLabel(tag)}
         </p>
         <p className="mt-1 text-base font-semibold text-foreground">Your {tag.name} keytag is on the ring.</p>
@@ -119,7 +119,7 @@ export function KeyringHero({ cleanDate }: KeyringHeroProps) {
         className="-mx-6 rounded-none focus-visible:outline-offset-[-2px]"
       />
       <h2 id="sobriety-heading" className="mt-1 text-foreground">
-        <span className="block text-[4.5rem] leading-[0.9] font-extrabold tracking-[-0.035em]" data-testid="clean-days">
+        <span className="block font-serif text-[5rem] font-medium leading-[0.9] tracking-[-0.035em] [font-optical-sizing:auto]" data-testid="clean-days">
           {days.toLocaleString()}
         </span>{' '}
         <span className="mt-2 block text-xl font-semibold tracking-[-0.01em]">

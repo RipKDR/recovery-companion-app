@@ -35,8 +35,8 @@ export function FormSheet({
     <Drawer open={open} onOpenChange={onOpenChange}>
       <DrawerContent className="max-h-[94dvh] rounded-t-[1.75rem] border-border/80 bg-background">
         <div className="overflow-y-auto px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5">
-          <p className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{eyebrow}</p>
-          <DrawerTitle className="mt-1 text-2xl font-bold tracking-[-0.02em] text-foreground">{title}</DrawerTitle>
+          <p className="text-[0.8125rem] font-semibold text-muted-foreground">{eyebrow}</p>
+          <DrawerTitle className="mt-1 font-serif text-[1.875rem] font-medium leading-[1.1] tracking-[-0.02em] [font-optical-sizing:auto] text-foreground">{title}</DrawerTitle>
           <DrawerDescription className="mt-1 text-base text-muted-foreground">{description}</DrawerDescription>
 
           <div className="mt-6 space-y-6">

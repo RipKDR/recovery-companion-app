@@ -35,12 +35,12 @@ export function StepHero({ steps, currentStep, loading, onContinue }: StepHeroPr
       <div className="flex items-end gap-5">
         <span
           aria-hidden="true"
-          className="font-sans text-[7.5rem] font-bold leading-[0.78] tracking-[-0.06em] text-foreground tabular-nums"
+          className="font-serif text-[7.5rem] font-medium leading-[0.78] tracking-[-0.04em] text-foreground tabular-nums [font-optical-sizing:auto]"
         >
           {allDone ? '12' : currentStep}
         </span>
         <div className="min-w-0 pb-1">
-          <p className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+          <p className="text-[0.8125rem] font-semibold text-muted-foreground">
             {allDone ? 'Every step' : `Step ${currentStep}, where you are`}
           </p>
           <h2 id="current-step-heading" className="mt-1.5 text-lg font-semibold leading-snug text-foreground">

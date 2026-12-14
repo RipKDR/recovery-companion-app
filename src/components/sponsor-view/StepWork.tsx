@@ -44,7 +44,7 @@ function QuestionBlock({
       {answer ? (
         <>
           <p className="mt-1.5 whitespace-pre-wrap text-[0.9375rem] leading-relaxed text-foreground">{answer.answer}</p>
-          <p className="mt-1 font-mono text-[0.75rem] tracking-[0.02em] text-muted-foreground">
+          <p className="mt-1 text-[0.8125rem] text-muted-foreground">
             Written {ago(answer.updatedAtISO)}
           </p>
         </>
@@ -198,7 +198,7 @@ export function StepWork({
           />
         </div>
         <p
-          className="mt-2 font-mono text-[0.75rem] tracking-[0.02em] text-muted-foreground"
+          className="mt-2 text-[0.8125rem] text-muted-foreground"
           data-testid="text-sponsor-answered"
         >
           {answered} of {total} answered
@@ -256,7 +256,7 @@ export function StepWork({
                     </span>
                     <span
                       aria-hidden="true"
-                      className="shrink-0 font-mono text-[0.75rem] tracking-[0.02em] text-muted-foreground"
+                      className="shrink-0 text-[0.8125rem] text-muted-foreground"
                     >
                       {done}/{step.questions.length}
                     </span>

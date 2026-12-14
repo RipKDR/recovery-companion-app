@@ -15,7 +15,7 @@ import { useRecoveryStore } from '@/store'
 import type { AnalyticsEvent } from '@/store/types'
 
 const DAYS_SHOWN = 28
-const HEADING = 'font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground'
+const HEADING = 'font-serif text-[2.5rem] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]'
 const PAGE = 'mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8'
 
 /** Deletes the counts made up to `cutoffISO`, the moment Delete was pressed; anything counted since stays. */
@@ -74,7 +74,7 @@ export default function UsageInsights() {
     return (
       <div className={PAGE}>
         {header}
-        <p className="mt-3 text-2xl font-bold tracking-[-0.02em]" data-testid="text-usage-headline">
+        <p className="mt-4 text-[1.1875rem] font-semibold leading-snug tracking-[-0.015em]" data-testid="text-usage-headline">
           Counting is off
         </p>
         <p className="mt-2 text-base text-muted-foreground">
@@ -109,7 +109,7 @@ export default function UsageInsights() {
   return (
     <div className={PAGE}>
       {header}
-      <p className="mt-3 text-2xl font-bold tracking-[-0.02em]" data-testid="text-usage-headline">
+      <p className="mt-4 text-[1.1875rem] font-semibold leading-snug tracking-[-0.015em]" data-testid="text-usage-headline">
         {total === 0 ? 'Nothing counted yet' : `${plural(total, 'thing', 'things')} counted`}
       </p>
       <p className="mt-2 text-base text-muted-foreground" data-testid="text-usage-promise">
