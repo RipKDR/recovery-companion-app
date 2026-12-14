@@ -28,6 +28,13 @@ export function achievementText(achievement: Achievement, key: 'title' | 'descri
   return typeof value === 'string' ? value : ''
 }
 
+/** Points an achievement is worth, read safely from the content file. */
+export function achievementPoints(achievement: Achievement): number {
+  const points = achievement.recoveryPoints
+  if (typeof points !== 'object' || points === null || !('amount' in points)) return 0
+  return typeof points.amount === 'number' ? points.amount : 0
+}
+
 export function daysSince(dateISO: string, nowMs: number = Date.now()): number {
   return getCleanDays(dateISO, nowMs) ?? 0
 }

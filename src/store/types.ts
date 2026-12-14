@@ -176,6 +176,9 @@ export interface Settings {
   /** Shared-phone mode: plain shapes instead of keytags and no recovery words on Home. */
   discreetMode: boolean
   keyringFeedback: KeyringFeedback
+  /** The share timer's chosen buzzer and share length, for whoever keeps time at a meeting. */
+  shareTimerBuzzer?: string
+  shareTimerSeconds?: number
 }
 
 export type StreakType = 'journaling' | 'dailyCards' | 'meetings' | 'stepWork' | 'recoveryRhythm'

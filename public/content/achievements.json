@@ -181,7 +181,7 @@
       "category": "community",
       "rarity": "common",
       "title": "First meeting logged",
-      "description": "Counted from the meetings you log.",
+      "description": "Counted from the meetings you log. Unlocks the Kitchen timer buzzer on the share timer.",
       "criteria": {
         "type": "meeting_count",
         "target": 1
@@ -193,11 +193,27 @@
       }
     },
     {
+      "id": "five-meetings",
+      "category": "community",
+      "rarity": "common",
+      "title": "Five meetings",
+      "description": "Counted from the meetings you log. Unlocks the Game show buzzer on the share timer.",
+      "criteria": {
+        "type": "meeting_count",
+        "target": 5
+      },
+      "recoveryPoints": {
+        "amount": 40,
+        "behavior": "meeting_engagement",
+        "trigger": "completion"
+      }
+    },
+    {
       "id": "meeting-regular",
       "category": "community",
       "rarity": "uncommon",
       "title": "Ten meetings",
-      "description": "Counted from the meetings you log.",
+      "description": "Counted from the meetings you log. Unlocks the Rubber duck buzzer on the share timer.",
       "criteria": {
         "type": "meeting_count",
         "target": 10
@@ -209,11 +225,27 @@
       }
     },
     {
+      "id": "twenty-five-meetings",
+      "category": "community",
+      "rarity": "uncommon",
+      "title": "Twenty-five meetings",
+      "description": "Counted from the meetings you log. Unlocks the Slide whistle buzzer on the share timer.",
+      "criteria": {
+        "type": "meeting_count",
+        "target": 25
+      },
+      "recoveryPoints": {
+        "amount": 85,
+        "behavior": "meeting_engagement",
+        "trigger": "completion"
+      }
+    },
+    {
       "id": "meeting-committed",
       "category": "community",
       "rarity": "rare",
       "title": "Fifty meetings",
-      "description": "Counted from the meetings you log.",
+      "description": "Counted from the meetings you log. Unlocks the Kazoo fanfare buzzer on the share timer.",
       "criteria": {
         "type": "meeting_count",
         "target": 50
@@ -229,7 +261,7 @@
       "category": "community",
       "rarity": "epic",
       "title": "A hundred meetings",
-      "description": "Counted from the meetings you log.",
+      "description": "Counted from the meetings you log. Unlocks the Cartoon boing buzzer on the share timer.",
       "criteria": {
         "type": "meeting_count",
         "target": 100

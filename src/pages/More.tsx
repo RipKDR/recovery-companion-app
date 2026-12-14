@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react'
-import { Bot, ChartColumn, FileText, Library, Phone, Settings, Trophy, UserCheck, Users } from 'lucide-react'
+import { Bot, ChartColumn, FileText, Library, Phone, Settings, Timer, Trophy, UserCheck, Users } from 'lucide-react'
 import { useRecoveryStore } from '@/store'
 import { RowGlyph, RowLink, Section } from '@/components/ui/section'
 
@@ -51,6 +51,13 @@ export default function More() {
           icon: Users,
           path: '/meetings',
           testId: 'more-meetings',
+        },
+        {
+          title: 'Share timer',
+          detail: 'For the timekeeper, with buzzers to pick from',
+          icon: Timer,
+          path: '/meetings?tab=timer',
+          testId: 'more-share-timer',
         },
       ],
     },

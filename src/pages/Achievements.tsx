@@ -8,6 +8,7 @@ import { MilestoneDialog } from '@/components/MilestoneDialog'
 import { useAchievementUnlocks } from '@/hooks/use-achievement-unlocks'
 import { AheadAchievementRow, DoneAchievementRow } from '@/components/achievements/AchievementRow'
 import {
+  achievementPoints,
   achievementText,
   getAchievementProgress,
   isTrackedAchievement,
@@ -56,8 +57,8 @@ const HEADING = 'font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.
 
 /**
  * Achievements, in More. A record of what the member has done, one section per part of recovery, with what is still
- * ahead beside it. Points, rewards and rarity stay in the data but not on screen (PRODUCT.md: no points or streak
- * language). Achievements nothing in the app can record yet are left out until they are unlocked.
+ * ahead beside it, and the points each is worth. Achievements nothing in the app can record yet are left out until
+ * they are unlocked.
  */
 export default function Achievements() {
   const [achievements, setAchievements] = useState<Achievement[]>([])
@@ -124,6 +125,10 @@ export default function Achievements() {
   }, [achievements, profile, stepAnswers, journalEntries, streaks, dailyCards, meetings, fellowshipContacts, unlockedAchievements])
 
   const doneCount = sections.reduce((sum, section) => sum + section.done.length, 0)
+  const pointsEarned = sections.reduce(
+    (sum, section) => sum + section.done.reduce((inner, { achievement }) => inner + achievementPoints(achievement), 0),
+    0,
+  )
 
   const open = useCallback((next: Opened) => {
     setOpened(next)
@@ -174,6 +179,9 @@ export default function Achievements() {
         <>
           <p className="mt-3 text-2xl font-bold tracking-[-0.02em]" data-testid="text-achievements-done">
             {doneCount === 0 ? 'The first ones are close' : `${doneCount} done so far`}
+          </p>
+          <p className="mt-1 font-mono text-[0.8125rem] font-semibold tabular-nums tracking-[0.04em] text-muted-foreground" data-testid="text-achievements-points">
+            {pointsEarned.toLocaleString()} points
           </p>
           <p className="mt-2 text-base text-muted-foreground">
             {doneCount === 0

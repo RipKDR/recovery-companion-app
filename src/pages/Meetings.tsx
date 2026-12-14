@@ -12,6 +12,7 @@ import { MeetingDetailDialog } from '@/components/meetings/MeetingDetailDialog'
 import { MeetingFinder } from '@/components/meetings/MeetingFinder'
 import { SavedMeetings } from '@/components/meetings/SavedMeetings'
 import { SmsMeetingLookup } from '@/components/meetings/SmsMeetingLookup'
+import { ShareTimer } from '@/components/meetings/timer/ShareTimer'
 import { appendLoggedMeeting, removeLoggedMeeting } from '@/components/meetings/meeting-log-store'
 import { createLoggedMeetingId, describeLocation, parseMeetingDate } from '@/components/meetings/meeting-utils'
 import { toMeetingRecord, type MeetingRecord } from '@/components/meetings/types'
@@ -28,6 +29,7 @@ const TAB_TARGETS: Record<string, string[]> = {
   reminders: ['meetings-mine', 'meetings-find'],
   log: ['meetings-log'],
   text: ['meetings-sms'],
+  timer: ['meetings-timer'],
 }
 
 /** The attended day, falling back to when the entry was made. */
@@ -177,6 +179,8 @@ export default function Meetings() {
         {favorites.length > 0 && <SavedMeetings meetings={favorites} onOpen={openMeeting} />}
 
         <MeetingFinder onOpen={openMeeting} />
+
+        <ShareTimer />
 
         <Section id="meetings-sms" label="By text" testId="meetings-sms">
           <SmsMeetingLookup />
