@@ -3,7 +3,7 @@ import { useRecoveryStore } from '@/store'
 import type { CopilotSettings } from '@/store/types'
 import { ActionButton } from './parts'
 
-type SourceKey = 'includeJournals' | 'includeStepWork' | 'includeScenes' | 'includeDailyCards'
+type SourceKey = 'includeJournals' | 'includeStepWork' | 'includeDailyCards'
 
 // These must match buildContextWindow (context.ts) and the consent gate's list.
 const SOURCES: { key: SourceKey; id: string; label: string; description: string }[] = [
@@ -18,12 +18,6 @@ const SOURCES: { key: SourceKey; id: string; label: string; description: string 
     id: 'ai-include-steps',
     label: 'Step answers',
     description: 'The first 150 characters of your five latest answers',
-  },
-  {
-    key: 'includeScenes',
-    id: 'ai-include-scenes',
-    label: 'Recovery scenes',
-    description: 'The triggers and actions of the scenes you have turned on',
   },
   {
     key: 'includeDailyCards',

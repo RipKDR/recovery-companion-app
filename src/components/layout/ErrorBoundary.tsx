@@ -1,25 +1,10 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
-import { Phone } from 'lucide-react'
-import { crisisLinesFor, emergencyLineFor, naHelplineFor, type CrisisLine } from '@/components/emergency/emergency-content'
-import { deviceRegion } from '@/components/safety-plan/crisis-resources'
-import { RowAnchor, RowGlyph } from '@/components/ui/section'
 
 const LABEL = 'font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground'
 const PRIMARY =
   'flex min-h-12 w-full items-center justify-center rounded-full bg-foreground px-6 text-base font-semibold text-background transition-transform duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background'
 const QUIET =
   'flex min-h-12 w-full items-center justify-center rounded-full bg-foreground/[0.07] px-5 text-[0.9375rem] font-semibold text-foreground transition-[background-color,transform] duration-150 hover:bg-foreground/[0.11] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
-
-/**
- * When the app breaks, SOS breaks with it, so the first lines are here too: a phone link needs no app to work. The
- * store may be what broke, so the phone's own zone picks the country.
- */
-function firstLines(): CrisisLine[] {
-  const region = deviceRegion()
-  const first = crisisLinesFor(region)[0]
-  const na = naHelplineFor(region)
-  return [first, na, emergencyLineFor(region)].filter((line): line is CrisisLine => line !== undefined && line !== null)
-}
 
 interface ErrorBoundaryProps {
   children: ReactNode
@@ -72,35 +57,6 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             Restart the app
           </button>
         </div>
-
-        <section aria-labelledby="error-lines" className="mt-10 border-t border-border/80 pt-4">
-          <h2 id="error-lines" className={LABEL}>
-            If you need someone now
-          </h2>
-          <ul className="mt-1">
-            {firstLines().map((line) => (
-              <li key={line.testId}>
-                <RowAnchor
-                  href={line.href}
-                  ariaLabel={line.ariaLabel}
-                  testId={line.testId}
-                  leading={
-                    <RowGlyph>
-                      <Phone className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" />
-                    </RowGlyph>
-                  }
-                  title={line.name}
-                  detail={line.description}
-                  trailing={
-                    <span className="shrink-0 font-mono text-[0.875rem] font-semibold tracking-[0.02em] text-foreground">
-                      {line.number}
-                    </span>
-                  }
-                />
-              </li>
-            ))}
-          </ul>
-        </section>
 
         {this.state.error && (
           <details className="mt-auto pt-10 text-sm text-muted-foreground">

@@ -11,7 +11,7 @@ export interface OutcomeOption {
   label: string
 }
 
-/** Values are what scene and safety plan usages already store. */
+/** Values match the outcomes earlier versions stored with each use. */
 const OUTCOMES: OutcomeOption[] = [
   { value: 'helped', label: 'It helped' },
   { value: 'partial', label: 'A little' },

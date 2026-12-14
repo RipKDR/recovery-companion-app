@@ -20,7 +20,6 @@ const Journal = lazy(() => import('@/pages/Journal'))
 const More = lazy(() => import('@/pages/More'))
 const Worksheets = lazy(() => import('@/pages/Worksheets'))
 const Meetings = lazy(() => import('@/pages/Meetings'))
-const Emergency = lazy(() => import('@/pages/Emergency'))
 const Resources = lazy(() => import('@/pages/Resources'))
 const Settings = lazy(() => import('@/pages/Settings'))
 const Onboarding = lazy(() => import('@/pages/Onboarding'))
@@ -77,7 +76,6 @@ function AppRouter() {
             <Route path="/more" component={More} />
             <Route path="/worksheets" component={Worksheets} />
             <Route path="/meetings" component={Meetings} />
-            <Route path="/emergency" component={Emergency} />
             <Route path="/resources" component={Resources} />
             <Route path="/analytics" component={Analytics} />
             <Route path="/usage-insights" component={UsageInsights} />

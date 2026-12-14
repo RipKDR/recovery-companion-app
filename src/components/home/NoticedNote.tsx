@@ -4,7 +4,7 @@ import { getRiskSignalExplanation } from '@/lib/risk-signals'
 import { cn } from '@/lib/utils'
 import { useRecoveryStore } from '@/store'
 import type { InterventionActionType, RiskSignal } from '@/store/types'
-import { riskActionLabel } from './risk-actions'
+import { offeredActions, riskActionLabel } from './risk-actions'
 
 interface NoticedNoteProps {
   signal: RiskSignal
@@ -78,9 +78,9 @@ export function NoticedNote({ signal, onDismiss, onAction, discreet = false }: N
           Show
         </button>
       )}
-      {!hidden && signal.suggestedActions.length > 0 && (
+      {!hidden && offeredActions(signal.suggestedActions).length > 0 && (
         <div className="mt-3 flex flex-wrap gap-2">
-          {signal.suggestedActions.map((action, index) => (
+          {offeredActions(signal.suggestedActions).map((action, index) => (
             <button
               key={action}
               type="button"

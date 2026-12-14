@@ -9,7 +9,7 @@ import { emergencyNumber } from './emergency'
 const SENT = [
   'What you type, and the last ten messages of the chat',
   'If you allow it: the first 150 to 200 characters of your five latest journal entries and step answers',
-  'If you allow it: your active recovery scenes, and your average mood and cravings from the last week of check-ins',
+  'If you allow it: your average mood and cravings from the last week of check-ins',
   'How many days in a row you have journaled, checked in, gone to meetings and worked on steps',
   'Your region, so it suggests crisis numbers that work where you are',
 ]
@@ -62,11 +62,7 @@ export function AIConsentGate({ children }: { children: ReactNode }) {
           Not a person, not your sponsor and not a counsellor. In an emergency call{' '}
           <a href={`tel:${emergency}`} className="font-semibold underline underline-offset-2">
             {emergency}
-          </a>{' '}
-          or open{' '}
-          <Link href="/emergency" className="font-semibold underline underline-offset-2">
-            Emergency
-          </Link>
+          </a>
           .
         </p>
       </section>

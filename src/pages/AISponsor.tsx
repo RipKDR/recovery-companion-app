@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import { AnimatePresence } from 'framer-motion'
 import { format } from 'date-fns'
 import { ArrowUp, CalendarDays, ChevronLeft, Eye, Quote, Repeat, SlidersHorizontal, Trash2 } from 'lucide-react'
-import { Link, useLocation } from 'wouter'
+import { useLocation } from 'wouter'
 import { AIConsentGate } from '@/components/ai-sponsor/AIConsentGate'
 import { postChat } from '@/components/ai-sponsor/api'
 import { ChatMessage, TypingIndicator, type Feedback } from '@/components/ai-sponsor/ChatMessage'
@@ -420,11 +420,7 @@ function AISponsorScreen() {
           Not for emergencies. Call{' '}
           <a href={`tel:${emergency}`} className="font-semibold text-foreground underline underline-offset-2">
             {emergency}
-          </a>{' '}
-          or open{' '}
-          <Link href="/emergency" className="font-semibold text-foreground underline underline-offset-2">
-            Emergency
-          </Link>
+          </a>
           .
         </p>
       </form>

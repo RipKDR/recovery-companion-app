@@ -5,7 +5,7 @@ import { KeyringHero } from '@/components/home/KeyringHero'
 import { MeetingsSection } from '@/components/home/MeetingsSection'
 import { getMeetingsStartingSoon, getNextReminder } from '@/components/home/meetings'
 import { NoticedNote } from '@/components/home/NoticedNote'
-import { PeopleSection, type SponsorLine } from '@/components/home/PeopleSection'
+import { PeopleSection } from '@/components/home/PeopleSection'
 import { PullToRefresh } from '@/components/home/PullToRefresh'
 import { RiskSuggestionsSheet } from '@/components/home/RiskSuggestionsSheet'
 import { StepTrack } from '@/components/home/StepTrack'
@@ -119,9 +119,7 @@ export default function Home() {
   )
 
   const actOnNotice = (action: InterventionActionType) => {
-    if (action === 'show-safety-plan') navigate('/emergency')
-    else if (action === 'suggest-meeting') navigate('/meetings?tab=finder')
-    else setIsRiskSheetOpen(true)
+    navigate(action === 'suggest-meeting' ? '/meetings?tab=finder' : '/contacts')
   }
 
   const meetingsSoon = useMemo(
@@ -131,12 +129,6 @@ export default function Home() {
   const nextReminder = useMemo(() => getNextReminder(getMeetingsWithReminders()), [getMeetingsWithReminders, meetings])
 
   const contacts = useMemo(() => Object.values(fellowshipContacts || {}), [fellowshipContacts])
-  const sponsor = useMemo((): SponsorLine | null => {
-    const saved = contacts.find((contact) => contact.relationshipType === 'sponsor' && contact.phone?.trim())
-    if (saved?.phone) return { name: saved.name.trim() || undefined, phone: saved.phone.trim() }
-    const phone = profile?.sponsorPhone?.trim()
-    return phone ? { name: profile?.sponsorName?.trim() || undefined, phone } : null
-  }, [contacts, profile?.sponsorPhone, profile?.sponsorName])
 
   return (
     <div className="min-h-screen pb-[calc(6rem+env(safe-area-inset-bottom))]">
@@ -189,7 +181,7 @@ export default function Home() {
 
             <MeetingsSection soon={meetingsSoon} nextReminder={nextReminder} discreet={discreet} />
 
-            <PeopleSection sponsor={sponsor} contactCount={contacts.length} discreet={discreet} />
+            <PeopleSection contactCount={contacts.length} />
 
             <StepTrack
               currentStep={stepProgress.currentStep}

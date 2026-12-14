@@ -11,7 +11,7 @@ const NAV_ITEMS = [
 ]
 
 /**
- * Four tabs plus SOS, which sits apart as a round button so it is never one tab among many. Insights lives in More
+ * Four tabs. Insights lives in More
  * (PRODUCT.md: progress features are demoted, not deleted). Always visible. The original hid it on touch devices behind a swipe-up from the bottom edge; removed for the
  * native app because that edge belongs to the iOS home gesture and Android gesture navigation.
  */
@@ -68,16 +68,6 @@ export function BottomNav() {
               })}
             </div>
           </div>
-          <Link
-            href="/emergency"
-            className="flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-full bg-destructive text-destructive-foreground shadow-lg transition-transform duration-150 active:scale-95"
-            data-testid="nav-emergency"
-            aria-label="SOS, emergency help"
-            aria-current={location === '/emergency' ? 'page' : undefined}
-            onClick={() => haptics.medium()}
-          >
-            <span className="text-[0.95rem] font-extrabold tracking-[0.02em]">SOS</span>
-          </Link>
         </div>
       </nav>
     </>

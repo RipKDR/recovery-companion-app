@@ -177,9 +177,8 @@ export function detectRiskSignals(input: RiskDetectionInput): RiskSignal[] {
     if (high.length >= 3) {
       const averageCraving = average(high)
       push('high-cravings', cravingSeverity(averageCraving), { days: high.length, avgCraving: averageCraving }, [
-        'show-safety-plan',
         'suggest-meeting',
-        'suggest-tool',
+        'send-message',
       ])
     }
   }
@@ -190,9 +189,8 @@ export function detectRiskSignals(input: RiskDetectionInput): RiskSignal[] {
     if (low.length >= 3) {
       const averageMood = average(low)
       push('low-mood', calculateSeverity([], [averageMood], 0, 0), { days: low.length, avgMood: averageMood }, [
-        'show-safety-plan',
         'suggest-meeting',
-        'suggest-tool',
+        'send-message',
       ])
     }
   }
@@ -208,15 +206,8 @@ export function detectRiskSignals(input: RiskDetectionInput): RiskSignal[] {
       'isolation',
       Math.min(calculateSeverity([], [], 0, 0) + 20, 100),
       { days: Math.floor((new Date().getTime() - threeDaysAgo.getTime()) / DAY_MS) },
-      ['suggest-tool'],
+      ['send-message'],
     )
-  }
-
-  const recentScenes = Object.values(input.sceneUsages).filter((usage) => new Date(usage.activatedAtISO) >= sevenDaysAgo)
-  if (recentScenes.length >= 3) {
-    push('trigger-scene', calculateSeverity([], [], 0, recentScenes.length), { activationCount: recentScenes.length }, [
-      'open-scene',
-    ])
   }
 
   for (const rule of Object.values(input.jitaiRules).filter((candidate) => candidate.enabled)) {
@@ -245,5 +236,5 @@ export function getPersonalizedSuggestions(_context: SuggestionContext, rules: J
       seen.add(rule.action.type)
     }
   }
-  return actions.length === 0 ? ['show-safety-plan', 'suggest-meeting'] : actions
+  return actions.length === 0 ? ['suggest-meeting', 'send-message'] : actions
 }

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { ArrowUpRight, BookOpen, Briefcase, FileText, HeartHandshake, LifeBuoy, Map as MapIcon, MessageSquare, Phone, Presentation, Users } from 'lucide-react'
+import { ArrowUpRight, BookOpen, Briefcase, FileText, HeartHandshake, Map as MapIcon, MessageSquare, Phone, Presentation, Users } from 'lucide-react'
 import { RowAnchor, RowGlyph, RowLink, Section } from '@/components/ui/section'
 
 const GLYPH = 'h-[1.125rem] w-[1.125rem]'
@@ -164,19 +164,6 @@ export default function Resources() {
                 }
                 title="Text for meetings"
                 detail="Send your postcode and state; the app writes the message"
-              />
-            </li>
-            <li>
-              <RowLink
-                href="/emergency"
-                testId="link-crisis"
-                leading={
-                  <RowGlyph>
-                    <LifeBuoy className={GLYPH} strokeWidth={1.75} aria-hidden="true" />
-                  </RowGlyph>
-                }
-                title="In crisis right now"
-                detail="Your people, crisis lines and your safety plan"
               />
             </li>
           </ul>

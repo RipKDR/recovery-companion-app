@@ -92,26 +92,6 @@ function recentJournals(journalEntries: Record<string, JournalEntry>, limit = 5)
     })
 }
 
-function sceneLabel(scene: RecoveryScene): string {
-  if ('label' in scene && typeof scene.label === 'string') return scene.label
-  return scene.name ?? ''
-}
-
-function sceneActionLabels(scene: RecoveryScene): string {
-  if (!('actions' in scene) || !Array.isArray(scene.actions)) return ''
-  return scene.actions
-    .map((action: unknown) =>
-      typeof action === 'object' && action !== null && 'label' in action && typeof action.label === 'string' ? action.label : '',
-    )
-    .join(', ')
-}
-
-function activeScenes(recoveryScenes: Record<string, RecoveryScene>) {
-  return Object.values(recoveryScenes)
-    .filter((scene) => scene.active)
-    .map((scene) => `${sceneLabel(scene)}: Triggers (${scene.triggers.join(', ')}), Actions (${sceneActionLabels(scene)})`)
-}
-
 function currentStreaks(streaks: Streaks) {
   return {
     journaling: streaks.journaling.current,
@@ -140,7 +120,7 @@ export function buildContextWindow(settings: CopilotSettings, sources: ContextSo
   const context: ContextWindow = {}
   if (settings.includeStepWork) context.recentStepWork = recentStepWork(sources.stepAnswers)
   if (settings.includeJournals) context.recentJournals = recentJournals(sources.journalEntries)
-  if (settings.includeScenes) context.activeScenes = activeScenes(sources.recoveryScenes)
+  // Scenes were taken out of the app; saved ones stay in backups but are no longer sent.
   if (settings.includeDailyCards) {
     // Mood 0 is skipped (truthiness check) while craving 0 counts, as in the original.
     context.recentMoodTrend = pulseTrend(sources.dailyCards, (card) => card.middayPulseCheck?.mood || undefined)

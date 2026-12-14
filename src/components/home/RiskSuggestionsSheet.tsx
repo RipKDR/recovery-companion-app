@@ -1,7 +1,6 @@
-import { useState, type ReactNode } from 'react'
-import { MapPin, MessageCircle, Shield, Sparkles, Wind } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { MapPin, MessageCircle } from 'lucide-react'
 import { useLocation } from 'wouter'
-import SafetyPlanSheet from '@/components/safety-plan/SafetyPlanSheet'
 import { RowButton, RowGlyph } from '@/components/ui/section'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { formatDistance } from '@/lib/location'
@@ -9,45 +8,21 @@ import { getRiskSignalExplanation } from '@/lib/risk-signals'
 import { useRecoveryStore } from '@/store'
 import type { InterventionActionType, RiskSignal } from '@/store/types'
 import { formatMeetingTime, getMeetingsStartingSoon, minutesUntilStart } from './meetings'
-import { riskActionLabel } from './risk-actions'
+import { offeredActions, riskActionLabel } from './risk-actions'
 
 const LABEL = 'font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground'
 const ICON = 'h-[1.125rem] w-[1.125rem]'
 
-function actionLabel(action: InterventionActionType) {
-  return action === 'send-message' ? 'Message someone' : riskActionLabel(action)
-}
-
 function actionDetail(action: InterventionActionType) {
-  switch (action) {
-    case 'show-safety-plan':
-      return 'The plan you made for a moment like this'
-    case 'suggest-meeting':
-      return 'Being in the room helps'
-    case 'open-scene':
-      return 'The steps you set up for this situation'
-    case 'suggest-tool':
-      return 'Breathing, a five-minute wait, grounding'
-    case 'send-message':
-      return 'Your sponsor or someone from the fellowship'
-    default:
-      return undefined
-  }
+  return action === 'suggest-meeting' ? 'Being in the room helps' : 'Your sponsor or someone from the fellowship'
 }
 
 function actionIcon(action: InterventionActionType): ReactNode {
-  switch (action) {
-    case 'show-safety-plan':
-      return <Shield className={ICON} aria-hidden="true" />
-    case 'suggest-meeting':
-      return <MapPin className={ICON} aria-hidden="true" />
-    case 'open-scene':
-      return <Sparkles className={ICON} aria-hidden="true" />
-    case 'send-message':
-      return <MessageCircle className={ICON} aria-hidden="true" />
-    default:
-      return <Wind className={ICON} aria-hidden="true" />
-  }
+  return action === 'suggest-meeting' ? (
+    <MapPin className={ICON} aria-hidden="true" />
+  ) : (
+    <MessageCircle className={ICON} aria-hidden="true" />
+  )
 }
 
 interface RiskSuggestionsSheetProps {
@@ -62,7 +37,6 @@ interface RiskSuggestionsSheetProps {
  */
 export function RiskSuggestionsSheet({ signals, open, onOpenChange }: RiskSuggestionsSheetProps) {
   const [, navigate] = useLocation()
-  const [isSafetyPlanOpen, setIsSafetyPlanOpen] = useState(false)
   const actOnRiskSignal = useRecoveryStore((state) => state.actOnRiskSignal)
   const recordInterventionFeedback = useRecoveryStore((state) => state.recordInterventionFeedback)
   const dismissRiskSignal = useRecoveryStore((state) => state.dismissRiskSignal)
@@ -78,27 +52,7 @@ export function RiskSuggestionsSheet({ signals, open, onOpenChange }: RiskSugges
 
   const act = (signalId: string, action: InterventionActionType) => {
     actOnRiskSignal(signalId, action)
-    switch (action) {
-      case 'show-safety-plan':
-        // The plan sheet records the opening itself, as "jitai"; with no plan yet it starts on making one.
-        setIsSafetyPlanOpen(true)
-        onOpenChange(false)
-        break
-      case 'suggest-meeting':
-        goTo('/meetings')
-        break
-      // Fix: these went to /scenes, which is not a route, so the member landed on "not found". Scenes are on Emergency.
-      case 'open-scene':
-        goTo('/emergency')
-        break
-      case 'suggest-tool':
-        goTo('/emergency')
-        break
-      // Fix: this did nothing but log the tap.
-      case 'send-message':
-        goTo('/contacts')
-        break
-    }
+    goTo(action === 'suggest-meeting' ? '/meetings' : '/contacts')
   }
 
   const giveFeedback = (signalId: string, helpful: boolean) => {
@@ -132,15 +86,15 @@ export function RiskSuggestionsSheet({ signals, open, onOpenChange }: RiskSugges
                     {getRiskSignalExplanation(signal.type, signal.inputs)}
                   </p>
 
-                  {signal.suggestedActions.length > 0 && (
+                  {offeredActions(signal.suggestedActions).length > 0 && (
                     <ul className="mt-2">
-                      {signal.suggestedActions.map((action) => (
+                      {offeredActions(signal.suggestedActions).map((action) => (
                         <li key={action}>
                           <RowButton
                             onClick={() => act(signal.id, action)}
                             testId={`risk-action-${action}`}
                             leading={<RowGlyph>{actionIcon(action)}</RowGlyph>}
-                            title={actionLabel(action)}
+                            title={riskActionLabel(action)}
                             detail={actionDetail(action)}
                           />
                           {action === 'suggest-meeting' && meetingsSoon.length > 0 && (
@@ -199,7 +153,6 @@ export function RiskSuggestionsSheet({ signals, open, onOpenChange }: RiskSugges
           </button>
         </div>
       </SheetContent>
-      <SafetyPlanSheet open={isSafetyPlanOpen} onOpenChange={setIsSafetyPlanOpen} activationType="jitai" />
     </Sheet>
   )
 }
