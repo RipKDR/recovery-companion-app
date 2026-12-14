@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Check } from 'lucide-react'
+import { ArrowRight, Check } from 'lucide-react'
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
 import { cn } from '@/lib/utils'
 import type { DailyCard } from '@/store/types'
@@ -100,19 +100,44 @@ export function TodayRhythm({ dailyCard, dateLabel, hour, discreet, onMorning, o
   const active = PARTS.find((part) => part.key === open)
 
   return (
-    <Section id="today-heading" label="Today" meta={`${dateLabel} · ${doneCount} of 3`} testId="today-rhythm">
+    <Section
+      id="today-heading"
+      label="Today"
+      meta={
+        <span className="flex items-center gap-2.5">
+          <span>{dateLabel}</span>
+          <span aria-hidden="true" className="flex gap-1">
+            {PARTS.map((part) => (
+              <span
+                key={part.key}
+                className={cn('h-1.5 w-3.5 rounded-full', summaries[part.key] !== undefined ? 'bg-foreground' : 'bg-foreground/15')}
+              />
+            ))}
+          </span>
+          <span>{doneCount} of 3</span>
+        </span>
+      }
+      testId="today-rhythm"
+    >
       <ol className="relative">
         {/* the rail through the marks */}
         <span aria-hidden="true" className="absolute bottom-7 left-[13px] top-7 w-0.5 bg-border" />
         {PARTS.map((part) => {
           const summary = summaries[part.key]
           const state: MarkState = summary !== undefined ? 'done' : part.key === now ? 'now' : 'later'
+          // The part of the day it is now, still to do, stands out as a card: the one thing Home asks for.
+          const featured = state === 'now'
           return (
-            <li key={part.key}>
+            <li key={part.key} className={cn(featured && 'my-1.5')}>
               <button
                 type="button"
                 onClick={() => setOpen(part.key)}
-                className="group -mx-3 flex min-h-16 w-[calc(100%+1.5rem)] items-center gap-3.5 rounded-2xl px-3 py-3 text-left transition-colors duration-150 hover:bg-foreground/[0.04] active:bg-foreground/[0.07] focus-visible:outline-2 focus-visible:outline-offset-[-2px]"
+                className={cn(
+                  'group relative -mx-3 flex min-h-16 w-[calc(100%+1.5rem)] items-center gap-3.5 rounded-2xl px-3 py-3 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px]',
+                  featured
+                    ? 'rounded-3xl border border-border/80 bg-card py-4 shadow-[0_1px_2px_hsl(0_0%_0%/0.06)] hover:bg-card/80 active:bg-foreground/[0.05]'
+                    : 'hover:bg-foreground/[0.04] active:bg-foreground/[0.07]',
+                )}
                 data-testid={`rhythm-${part.key}`}
               >
                 <span className="flex w-12 shrink-0 items-center">
@@ -120,7 +145,16 @@ export function TodayRhythm({ dailyCard, dateLabel, hour, discreet, onMorning, o
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-baseline gap-2">
-                    <span className="text-[0.9375rem] font-semibold text-foreground">{part.title}</span>
+                    <span
+                      className={cn(
+                        'text-foreground',
+                        featured
+                          ? 'font-serif text-[1.375rem] font-medium leading-tight tracking-[-0.015em] [font-optical-sizing:auto]'
+                          : 'text-[0.9375rem] font-semibold',
+                      )}
+                    >
+                      {part.title}
+                    </span>
                     <span className="text-[0.75rem] font-medium text-muted-foreground">
                       {state === 'now' ? `${part.when}, now` : part.when}
                     </span>
@@ -129,6 +163,14 @@ export function TodayRhythm({ dailyCard, dateLabel, hour, discreet, onMorning, o
                     {summary === undefined ? part.prompt : discreet ? 'Done' : summary}
                   </span>
                 </span>
+                {featured && (
+                  <span
+                    aria-hidden="true"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-foreground text-background transition-transform duration-150 group-active:scale-95 motion-reduce:transition-none"
+                  >
+                    <ArrowRight className="h-4 w-4" />
+                  </span>
+                )}
                 {/* Discreet mode already shows "Done" as the visible line; don't say it twice. */}
                 {!(discreet && summary !== undefined) && (
                   <span className="sr-only">{state === 'done' ? 'Done.' : 'Not done yet.'}</span>
