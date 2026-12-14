@@ -1,7 +1,6 @@
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import { CalendarPlus, ExternalLink, MapPin, Phone, Star, Video } from 'lucide-react'
 import { useRecoveryStore } from '@/store'
-import { useToast } from '@/hooks/use-toast'
 import { haptics } from '@/lib/haptics'
 import { formatDistance } from '@/lib/location'
 import { cn } from '@/lib/utils'
@@ -51,7 +50,8 @@ function whenLine(meeting: MeetingRecord): string {
 /** One meeting: when and where, a star to keep it, a reminder, and the ways to get there or log it. */
 export function MeetingDetailDialog({ meeting: passed, open, onOpenChange, onLog }: MeetingDetailDialogProps) {
   const meeting = useLiveMeeting(passed)
-  const { toast } = useToast()
+  // Which meeting's calendar file was just saved, so the row can say so until another meeting opens.
+  const [calendarSavedFor, setCalendarSavedFor] = useState<string | null>(null)
   const addFavoriteMeeting = useRecoveryStore((s) => s.addFavoriteMeeting)
   const removeFavoriteMeeting = useRecoveryStore((s) => s.removeFavoriteMeeting)
   const setMeetingReminder = useRecoveryStore((s) => s.setMeetingReminder)
@@ -83,7 +83,7 @@ export function MeetingDetailDialog({ meeting: passed, open, onOpenChange, onLog
 
   const exportCalendar = () => {
     downloadICS(meetingToICS(meeting), `${meeting.name.replace(/[^a-z0-9]/gi, '_') || 'meeting'}.ics`)
-    toast({ title: 'Calendar file saved', description: 'Open it to add the meeting to your calendar.' })
+    setCalendarSavedFor(meeting.id)
   }
 
   return (
@@ -213,9 +213,14 @@ export function MeetingDetailDialog({ meeting: passed, open, onOpenChange, onLog
                 </RowGlyph>
               }
               title="Add to calendar"
-              detail="Saves a weekly event file"
+              detail={
+                calendarSavedFor === meeting.id ? 'Saved. Open the file to add it to your calendar.' : 'Saves a weekly event file'
+              }
               testId="button-export-calendar"
             />
+            <p className="sr-only" role="status" data-testid="text-calendar-status">
+              {calendarSavedFor === meeting.id ? 'Calendar file saved. Open it to add the meeting to your calendar.' : ''}
+            </p>
             {meeting.program === 'AA' && (
               <RowButton
                 onClick={() => openMeetingGuide(meeting.sourceId, timeZone)}

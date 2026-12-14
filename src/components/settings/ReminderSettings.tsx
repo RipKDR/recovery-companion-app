@@ -1,6 +1,5 @@
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import { useRecoveryStore } from '@/store'
-import { useToast } from '@/hooks/use-toast'
 import type { NotificationSettings } from '@/store/types'
 import { Section } from '@/components/ui/section'
 import { clearNotifications, requestNotificationPermission, scheduleNotifications } from './notification-manager'
@@ -47,7 +46,7 @@ export function RemindersSection() {
   const enableNotifications = useRecoveryStore((s) => s.enableNotifications)
   const disableNotifications = useRecoveryStore((s) => s.disableNotifications)
   const updateNotificationPermission = useRecoveryStore((s) => s.updateNotificationPermission)
-  const { toast } = useToast()
+  const [status, setStatus] = useState('')
 
   // Every change reschedules, so what is set here is what the phone will do.
   const apply = async (changes: Partial<NotificationSettings>) => {
@@ -63,19 +62,19 @@ export function RemindersSection() {
         enableNotifications()
         // The original passed the pre-enable settings (enabled: false), so nothing was ever scheduled.
         await scheduleNotifications({ ...notifications, enabled: true, permission })
-        toast({ title: 'Reminders on', description: 'They follow the times below.' })
+        setStatus('Reminders on. They follow the times below.')
       } else {
-        toast({ title: "Notifications aren't allowed", description: 'Turn them on for this app in your phone settings.' })
+        setStatus("Notifications aren't allowed. Turn them on for this app in your phone settings.")
       }
     } catch {
-      toast({ title: "Couldn't turn reminders on", description: 'Try again in a moment.' })
+      setStatus("Couldn't turn reminders on. Try again in a moment.")
     }
   }
 
   const turnOff = async () => {
     disableNotifications()
     await clearNotifications()
-    toast({ title: 'Reminders off' })
+    setStatus('Reminders off.')
   }
 
   const timed = (reminder: TimedReminder, id: string, label: string, description: string, testId: string) => (
@@ -110,6 +109,10 @@ export function RemindersSection() {
         disabled={notifications.permission === 'denied'}
         testId="switch-notifications-enabled"
       />
+      {/* Always mounted so screen readers announce each change. */}
+      <p className={status ? 'pb-2.5 text-sm text-muted-foreground' : 'sr-only'} role="status" data-testid="text-reminders-status">
+        {status}
+      </p>
       {notifications.enabled && (
         <div className="ml-4 border-l border-border/80 pl-4">
           {timed('morningCheckIn', 'morning-checkin', 'Morning check-in', 'Set the tone for the day', 'input-morning-time')}
