@@ -1,40 +1,77 @@
-export const CRISIS_LINES = [
-  {
-    name: 'Lifeline Australia',
-    number: '13 11 14',
-    tel: '131114',
-    description: '24/7 crisis support and suicide prevention',
-    testId: 'link-lifeline',
-  },
-  {
-    name: 'Alcohol & Drug Info Service',
-    number: '1800 250 015',
-    tel: '1800250015',
-    description: '24/7 information and support',
-    testId: 'link-drug-support',
-  },
-  {
-    name: 'Beyond Blue',
-    number: '1300 22 4636',
-    tel: '1300224636',
-    description: 'Depression, anxiety and mental health support',
-    testId: 'link-beyond-blue',
-  },
-  {
-    name: 'Suicide Call Back Service',
-    number: '1300 659 467',
-    tel: '1300659467',
-    description: '24/7 suicide prevention counselling',
-    testId: 'link-suicide-callback',
-  },
-]
+import { formatLineNumber } from '@/components/safety-plan/plan-fields'
+import {
+  EMERGENCY_NUMBERS,
+  getCrisisResources,
+  getNaHelpline,
+  type CrisisResource,
+  type Region,
+} from '@/components/safety-plan/crisis-resources'
 
-/** Narcotics Anonymous Australia's helpline: a member of the fellowship answers, any hour. */
-export const NA_HELPLINE = {
-  name: 'NA Helpline',
-  description: 'Recovery support and information, 24/7',
-  tel: '1300652820',
-  number: '1300 652 820',
+/** A crisis line as a row shows it: a phone link where it takes calls, a text link where it only takes texts. */
+export interface CrisisLine {
+  name: string
+  number: string
+  href: string
+  description: string
+  testId: string
+  /** How the row's label starts: "Call" or "Text". */
+  verb: 'Call' | 'Text'
+  /** What a screen reader says: "Call Samaritans, 116 123", without "Text Text About It". */
+  ariaLabel: string
+}
+
+// The Australian rows keep the test ids they had before the lines became regional.
+const TEST_IDS: Record<string, string> = {
+  lifeline: 'link-lifeline',
+  adf: 'link-drug-support',
+  'beyond-blue': 'link-beyond-blue',
+  'suicide-callback': 'link-suicide-callback',
+}
+
+function label(verb: CrisisLine['verb'], name: string, number: string): string {
+  return `${name.startsWith(verb) ? name : `${verb} ${name}`}, ${number}`
+}
+
+function toLine(resource: CrisisResource, testId: string): CrisisLine | null {
+  const name = resource.name
+  const description = resource.description ?? ''
+  if (resource.phone) {
+    const number = formatLineNumber(resource.phone, resource.region)
+    return { name, description, testId, number, verb: 'Call', href: `tel:${resource.phone}`, ariaLabel: label('Call', name, number) }
+  }
+  if (resource.text) {
+    const number = resource.text
+    return { name, description, testId, number, verb: 'Text', href: `sms:${resource.text}`, ariaLabel: label('Text', name, number) }
+  }
+  return null
+}
+
+/** Police, ambulance and fire for the region, last in the list: the lines above are for talking, this is for danger. */
+export function emergencyLineFor(region: Region): CrisisLine {
+  const number = EMERGENCY_NUMBERS[region]
+  return {
+    name: 'Emergency services',
+    description: 'If you or someone else is in danger now',
+    testId: 'link-emergency-services',
+    number,
+    verb: 'Call',
+    href: `tel:${number}`,
+    ariaLabel: label('Call', 'emergency services', number),
+  }
+}
+
+/** The region's crisis lines, in the order Emergency lists them. */
+export function crisisLinesFor(region: Region): CrisisLine[] {
+  return getCrisisResources(region).flatMap((resource) => {
+    const line = toLine(resource, TEST_IDS[resource.id] ?? `link-crisis-${resource.id}`)
+    return line ? [line] : []
+  })
+}
+
+/** Narcotics Anonymous's own helpline for the region, where it runs one. */
+export function naHelplineFor(region: Region): CrisisLine | null {
+  const helpline = getNaHelpline(region)
+  return helpline ? toLine(helpline, 'link-na-helpline') : null
 }
 
 export const GROUNDING_TECHNIQUES = [

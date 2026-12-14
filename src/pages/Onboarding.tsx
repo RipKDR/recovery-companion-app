@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowLeft, BookMarked, BookOpen, CloudOff, House, Lock, Phone } from 'lucide-react'
+import { ArrowLeft, BookMarked, BookOpen, CloudOff, House, Lock, MessageCircle, Phone } from 'lucide-react'
 import { useLocation } from 'wouter'
-import { CRISIS_LINES, NA_HELPLINE } from '@/components/emergency/emergency-content'
+import { crisisLinesFor, emergencyLineFor, naHelplineFor } from '@/components/emergency/emergency-content'
+import { deviceRegion } from '@/components/safety-plan/crisis-resources'
 import { Choice, Question } from '@/components/home/check-in-kit'
 import SafetyPlanSheet from '@/components/safety-plan/SafetyPlanSheet'
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
@@ -81,6 +82,12 @@ function InfoRow({ glyph, title, detail }: { glyph: ReactNode; title: string; de
  */
 function HelpSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const contentRef = useRef<HTMLDivElement>(null)
+  // No profile yet, so the phone's zone picks the country.
+  const [lines] = useState(() => {
+    const region = deviceRegion()
+    const na = naHelplineFor(region)
+    return [...crisisLinesFor(region), ...(na ? [na] : []), emergencyLineFor(region)]
+  })
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
       <DrawerContent
@@ -107,15 +114,19 @@ function HelpSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open:
             These lines answer at any hour. Setting up can wait.
           </DrawerDescription>
           <ul className="mt-4">
-            {[...CRISIS_LINES, { ...NA_HELPLINE, testId: 'link-na-helpline' }].map((line) => (
-              <li key={line.tel}>
+            {lines.map((line) => (
+              <li key={line.testId}>
                 <RowAnchor
-                  href={`tel:${line.tel}`}
-                  ariaLabel={`Call ${line.name}, ${line.number}`}
+                  href={line.href}
+                  ariaLabel={line.ariaLabel}
                   testId={line.testId}
                   leading={
                     <RowGlyph>
-                      <Phone className={ICON} aria-hidden="true" />
+                      {line.verb === 'Call' ? (
+                        <Phone className={ICON} aria-hidden="true" />
+                      ) : (
+                        <MessageCircle className={ICON} aria-hidden="true" />
+                      )}
                     </RowGlyph>
                   }
                   title={line.name}

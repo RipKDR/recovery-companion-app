@@ -1,5 +1,5 @@
 import type { SafetyPlan } from '@/store/types'
-import type { CrisisResource, Region } from './crisis-resources'
+import { isRegion, type CrisisResource, type Region } from './crisis-resources'
 
 // ponytail: store/types.ts types these SafetyPlan fields loosely (index signatures, `unknown`),
 // so the viewer narrows them here instead of casting. Drop once the store types are tightened.
@@ -50,9 +50,12 @@ export function formatLineNumber(number: string, region: Region): string {
     return `1-${n.slice(0, 3)}-${n.slice(3, 6)}-${n.slice(6)}`
   }
   if (region === 'UK') {
-    if (/^116\d{3}$/.test(d)) return `${d.slice(0, 3)} ${d.slice(3)}`
     if (/^0\d{10}$/.test(d)) return `${d.slice(0, 4)} ${d.slice(4, 7)} ${d.slice(7)}`
   }
+  if (region === 'NZ' && /^0800\d{6}$/.test(d)) return `${d.slice(0, 4)} ${d.slice(4, 7)} ${d.slice(7)}`
+  if (region === 'IE' && /^1800\d{6}$/.test(d)) return `${d.slice(0, 4)} ${d.slice(4, 7)} ${d.slice(7)}`
+  // The EU-wide emotional support number, used in the UK and Ireland too.
+  if (/^116\d{3}$/.test(d)) return `${d.slice(0, 3)} ${d.slice(3)}`
   return number
 }
 
@@ -71,10 +74,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function optionalString(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined
-}
-
-function isRegion(value: unknown): value is Region {
-  return value === 'US' || value === 'AU' || value === 'UK'
 }
 
 export function readContacts(plan: SafetyPlan): PlanContact[] {

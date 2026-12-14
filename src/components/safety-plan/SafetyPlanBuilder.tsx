@@ -36,7 +36,10 @@ const REMOVE =
 
 const REGION_NAMES: Record<Region, string> = {
   AU: 'Australia',
+  NZ: 'New Zealand',
   UK: 'the UK',
+  IE: 'Ireland',
+  EU: 'Europe',
   US: 'the US',
 }
 

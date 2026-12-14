@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { Phone } from 'lucide-react'
-import { CRISIS_LINES, NA_HELPLINE } from '@/components/emergency/emergency-content'
+import { crisisLinesFor, emergencyLineFor, naHelplineFor, type CrisisLine } from '@/components/emergency/emergency-content'
+import { deviceRegion } from '@/components/safety-plan/crisis-resources'
 import { RowAnchor, RowGlyph } from '@/components/ui/section'
 
 const LABEL = 'font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground'
@@ -9,8 +10,16 @@ const PRIMARY =
 const QUIET =
   'flex min-h-12 w-full items-center justify-center rounded-full bg-foreground/[0.07] px-5 text-[0.9375rem] font-semibold text-foreground transition-[background-color,transform] duration-150 hover:bg-foreground/[0.11] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
-/** When the app breaks, SOS breaks with it, so the first lines are here too: a phone link needs no app to work. */
-const LINES = [CRISIS_LINES[0], { ...NA_HELPLINE, testId: 'link-na-helpline' }]
+/**
+ * When the app breaks, SOS breaks with it, so the first lines are here too: a phone link needs no app to work. The
+ * store may be what broke, so the phone's own zone picks the country.
+ */
+function firstLines(): CrisisLine[] {
+  const region = deviceRegion()
+  const first = crisisLinesFor(region)[0]
+  const na = naHelplineFor(region)
+  return [first, na, emergencyLineFor(region)].filter((line): line is CrisisLine => line !== undefined && line !== null)
+}
 
 interface ErrorBoundaryProps {
   children: ReactNode
@@ -69,11 +78,11 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             If you need someone now
           </h2>
           <ul className="mt-1">
-            {LINES.map((line) => (
-              <li key={line.tel}>
+            {firstLines().map((line) => (
+              <li key={line.testId}>
                 <RowAnchor
-                  href={`tel:${line.tel}`}
-                  ariaLabel={`Call ${line.name}, ${line.number}`}
+                  href={line.href}
+                  ariaLabel={line.ariaLabel}
                   testId={line.testId}
                   leading={
                     <RowGlyph>

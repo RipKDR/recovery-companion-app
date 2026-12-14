@@ -11,13 +11,15 @@ import { ToolFeedbackSheet } from '@/components/emergency/ToolFeedbackSheet'
 import SafetyPlanSheet from '@/components/safety-plan/SafetyPlanSheet'
 import { SceneQuickAccess } from '@/components/scenes/SceneQuickAccess'
 import { readTodayPulse } from '@/components/emergency/use-today-pulse'
+import { deviceRegion, regionFromTimezone } from '@/components/safety-plan/crisis-resources'
 import {
   BREATHING_CYCLE,
   BREATHING_INSTRUCTION,
   COPING_STRATEGIES,
-  CRISIS_LINES,
+  crisisLinesFor,
+  emergencyLineFor,
   GROUNDING_TECHNIQUES,
-  NA_HELPLINE,
+  naHelplineFor,
   type BreathingPhase,
 } from '@/components/emergency/emergency-content'
 
@@ -66,6 +68,11 @@ const isToolKey = (value: string): value is ToolKey =>
 
 export default function Emergency() {
   const profile = useRecoveryStore((s) => s.profile)
+  // The profile's zone where there is one, else the phone's: lines for where the member is, not one country for all.
+  const region = profile?.timezone ? regionFromTimezone(profile.timezone) : deviceRegion()
+  const naHelpline = naHelplineFor(region)
+  // Talking lines first, the fellowship's own line next, emergency services last.
+  const crisisLines = [...crisisLinesFor(region), ...(naHelpline ? [naHelpline] : []), emergencyLineFor(region)]
   const recordToolUsage = useRecoveryStore((s) => s.recordToolUsage)
   const hasSafetyPlan = useRecoveryStore((s) => !!s.safetyPlan)
 
@@ -231,30 +238,25 @@ export default function Emergency() {
             testId="sponsor-card"
           />
           <ul className="mt-1">
-            {CRISIS_LINES.map((line) => (
-              <li key={line.tel}>
+            {crisisLines.map((line) => (
+              <li key={line.testId}>
                 <RowAnchor
-                  href={`tel:${line.tel}`}
-                  ariaLabel={`Call ${line.name}, ${line.number}`}
+                  href={line.href}
+                  ariaLabel={line.ariaLabel}
                   testId={line.testId}
-                  leading={glyph(<Phone className={ICON} aria-hidden="true" />)}
+                  leading={glyph(
+                    line.verb === 'Call' ? (
+                      <Phone className={ICON} aria-hidden="true" />
+                    ) : (
+                      <MessageCircle className={ICON} aria-hidden="true" />
+                    ),
+                  )}
                   title={line.name}
                   detail={line.description}
                   trailing={<PhoneNumber>{line.number}</PhoneNumber>}
                 />
               </li>
             ))}
-            <li>
-              <RowAnchor
-                href={`tel:${NA_HELPLINE.tel}`}
-                ariaLabel={`Call the ${NA_HELPLINE.name}, ${NA_HELPLINE.number}`}
-                testId="link-na-helpline"
-                leading={glyph(<Phone className={ICON} aria-hidden="true" />)}
-                title={NA_HELPLINE.name}
-                detail={NA_HELPLINE.description}
-                trailing={<PhoneNumber>{NA_HELPLINE.number}</PhoneNumber>}
-              />
-            </li>
           </ul>
         </Section>
 
@@ -380,35 +382,40 @@ export default function Emergency() {
             )}
             <li>
               <RowAnchor
-                href="https://www.na.org.au/multi/meeting-search/"
+                href={region === 'AU' ? 'https://www.na.org.au/multi/meeting-search/' : 'https://www.na.org/meetingsearch/'}
                 external
                 testId="button-find-meeting"
                 leading={glyph(<MapPin className={ICON} aria-hidden="true" />)}
                 title="Find a meeting near me"
-                detail="NA Australia's meeting map, in your browser"
+                detail={region === 'AU' ? "NA Australia's meeting map, in your browser" : "NA's worldwide meeting search, in your browser"}
               />
             </li>
-            <li>
-              <RowAnchor
-                href={`tel:${NA_MEETING_LINE.tel}`}
-                ariaLabel={`Call the meeting info line, ${NA_MEETING_LINE.number}`}
-                testId="link-na-meeting-voice"
-                leading={glyph(<Phone className={ICON} aria-hidden="true" />)}
-                title="Meeting info line"
-                detail="Call for meetings near you"
-                trailing={<PhoneNumber>{NA_MEETING_LINE.number}</PhoneNumber>}
-              />
-            </li>
-            <li>
-              <RowAnchor
-                href={`sms:${NA_MEETING_LINE.tel}`}
-                ariaLabel={`Text the meeting info line, ${NA_MEETING_LINE.number}`}
-                testId="button-sms-meeting"
-                leading={glyph(<MessageCircle className={ICON} aria-hidden="true" />)}
-                title="Text for meetings"
-                detail={'Send your postcode and state, like "2000 NSW", for meetings in the next 24 hours'}
-              />
-            </li>
+            {/* The meeting info line and its text service are NA Australia's, so they show only there. */}
+            {region === 'AU' && (
+              <>
+                <li>
+                  <RowAnchor
+                    href={`tel:${NA_MEETING_LINE.tel}`}
+                    ariaLabel={`Call the meeting info line, ${NA_MEETING_LINE.number}`}
+                    testId="link-na-meeting-voice"
+                    leading={glyph(<Phone className={ICON} aria-hidden="true" />)}
+                    title="Meeting info line"
+                    detail="Call for meetings near you"
+                    trailing={<PhoneNumber>{NA_MEETING_LINE.number}</PhoneNumber>}
+                  />
+                </li>
+                <li>
+                  <RowAnchor
+                    href={`sms:${NA_MEETING_LINE.tel}`}
+                    ariaLabel={`Text the meeting info line, ${NA_MEETING_LINE.number}`}
+                    testId="button-sms-meeting"
+                    leading={glyph(<MessageCircle className={ICON} aria-hidden="true" />)}
+                    title="Text for meetings"
+                    detail={'Send your postcode and state, like "2000 NSW", for meetings in the next 24 hours'}
+                  />
+                </li>
+              </>
+            )}
           </ul>
         </Section>
 

@@ -10,22 +10,28 @@ const MAX_JOURNALS = 3
 const MAX_MESSAGE_LENGTH = 20000 // digest and pattern prompts embed user data and run past 5k
 const MAX_HISTORY = 10
 
-import { getCrisisResources, type Region } from '../../src/components/safety-plan/crisis-resources.ts'
+import {
+  EMERGENCY_NUMBERS,
+  getCrisisResources,
+  getNaHelpline,
+  isRegion,
+  type Region,
+} from '../../src/components/safety-plan/crisis-resources.ts'
 
 // Same lists the Emergency screen shows, so the AI never gives numbers that don't work where the user is.
 // The original prompt hard-coded US numbers (988, 911, SAMHSA labelled as an NA/AA hotline).
-const EMERGENCY_NUMBER: Record<Region, string> = { AU: '000', US: '911', UK: '999' }
-const isRegion = (v: unknown): v is Region => v === 'AU' || v === 'US' || v === 'UK'
 
 function crisisBlock(region: Region): string {
-  const lines = getCrisisResources(region).map((r) => {
+  const naHelpline = getNaHelpline(region)
+  const resources = naHelpline ? [...getCrisisResources(region), naHelpline] : getCrisisResources(region)
+  const lines = resources.map((r) => {
     const how = [r.phone && `call ${r.phone}`, r.text && `text ${r.text}`].filter(Boolean).join(' or ')
     return `- ${r.name}${how ? `: ${how}` : ''}${r.description ? ` (${r.description})` : ''}`
   })
   return `
 
 EMERGENCY RESOURCES TO SHARE IN CRISIS (user's region: ${region}):
-- ${EMERGENCY_NUMBER[region]} - Immediate emergency
+- ${EMERGENCY_NUMBERS[region]} - Immediate emergency
 ${lines.join('\n')}
 - Their sponsor (encourage them to call NOW)
 - Go to a meeting immediately
