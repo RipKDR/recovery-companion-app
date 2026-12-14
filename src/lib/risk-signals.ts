@@ -46,6 +46,15 @@ export function calculateSeverity(
   return Math.round(Math.min(100, Math.max(0, score)))
 }
 
+/**
+ * Severity of the high-cravings signal on its own scale: three or more strong cravings (7 and up) in three days is
+ * serious by itself, so it starts at 70, the line where Home opens the suggestions, and reaches 100 at 10 out of 10.
+ */
+export function cravingSeverity(averageCraving: number): number {
+  const clamped = Math.min(10, Math.max(7, averageCraving))
+  return Math.round(70 + ((clamped - 7) / 3) * 30)
+}
+
 function plural(count: number, singular: string, pluralForm: string): string {
   return count === 1 ? singular : pluralForm
 }
@@ -54,7 +63,7 @@ export function getRiskSignalExplanation(type: RiskSignalType | string, inputs: 
   switch (type) {
     case 'high-cravings': {
       const days = inputs.days || 0
-      return `Cravings have been high (${(inputs.avgCraving || 0).toFixed(1)} out of 10) ${days} ${plural(days, 'night', 'nights')} running.`
+      return `Cravings have been high (${(inputs.avgCraving || 0).toFixed(1)} out of 10) in ${days} ${plural(days, 'check-in', 'check-ins')} over the last three days.`
     }
     case 'low-mood': {
       const days = inputs.days || 0
@@ -167,7 +176,7 @@ export function detectRiskSignals(input: RiskDetectionInput): RiskSignal[] {
     const high = recentCravings.filter((craving) => craving >= 7)
     if (high.length >= 3) {
       const averageCraving = average(high)
-      push('high-cravings', calculateSeverity([averageCraving], [], 0, 0), { days: high.length, avgCraving: averageCraving }, [
+      push('high-cravings', cravingSeverity(averageCraving), { days: high.length, avgCraving: averageCraving }, [
         'show-safety-plan',
         'suggest-meeting',
         'suggest-tool',
