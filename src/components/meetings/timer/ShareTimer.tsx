@@ -151,6 +151,10 @@ export function ShareTimer() {
   const progress = phase === 'idle' ? 1 : Math.max(0, Math.min(1, remaining / (length * 1000)))
   const lastMinute = phase === 'running' && remaining <= WARN_AT_MS
   const unlockedCount = BUZZERS.filter((item) => isUnlocked(item, meetingsLogged)).length
+  // The next buzzer still locked, and how far the log is towards it from the one before.
+  const nextLocked = BUZZERS.find((item) => !isUnlocked(item, meetingsLogged))
+  const previousAt = nextLocked ? Math.max(0, ...BUZZERS.filter((item) => item.unlockAt < nextLocked.unlockAt).map((item) => item.unlockAt)) : 0
+  const towardsNext = nextLocked ? (meetingsLogged - previousAt) / (nextLocked.unlockAt - previousAt) : 1
 
   return (
     <Section
@@ -164,7 +168,7 @@ export function ShareTimer() {
         {announce}
       </p>
 
-      <div className="flex flex-col items-center pt-4">
+      <div className="mt-2 flex flex-col items-center rounded-[2rem] border border-border/80 bg-card px-4 pb-4 pt-7">
         <div className="relative h-60 w-60" data-testid="timer-dial">
           <svg viewBox="0 0 240 240" className="h-full w-full -rotate-90" aria-hidden="true">
             <circle cx="120" cy="120" r="108" className="fill-none stroke-foreground/[0.08]" strokeWidth="6" />
@@ -184,12 +188,15 @@ export function ShareTimer() {
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center">
             {phase === 'done' ? (
-              <p className="text-[3.25rem] font-extrabold leading-none tracking-[-0.035em] text-foreground" data-testid="text-timer-time">
+              <p
+                className="font-serif text-[3.75rem] font-medium leading-none tracking-[-0.03em] text-foreground [font-optical-sizing:auto]"
+                data-testid="text-timer-time"
+              >
                 Time
               </p>
             ) : (
               <p
-                className="font-mono text-[3.5rem] font-semibold leading-none tabular-nums tracking-[-0.04em] text-foreground"
+                className="font-serif text-[4.25rem] font-medium leading-none tabular-nums tracking-[-0.03em] text-foreground [font-optical-sizing:auto]"
                 data-testid="text-timer-time"
                 aria-label={spoken(total)}
               >
@@ -279,9 +286,23 @@ export function ShareTimer() {
       </div>
 
       <div className="mt-7">
-        <h3 id="timer-buzzers" className="text-[0.8125rem] font-semibold text-muted-foreground">
-          Buzzer
+        <h3 id="timer-buzzers" className="text-[0.9375rem] font-semibold text-foreground">
+          Buzzers
         </h3>
+        {nextLocked && (
+          <div className="mt-2" data-testid="text-timer-next-buzzer">
+            <p className="text-sm text-muted-foreground">
+              {nextLocked.unlockAt - meetingsLogged} more {nextLocked.unlockAt - meetingsLogged === 1 ? 'meeting' : 'meetings'} logged
+              opens the {nextLocked.name.toLowerCase()}.
+            </p>
+            <span aria-hidden="true" className="mt-2 block h-1.5 overflow-hidden rounded-full bg-foreground/[0.08]">
+              <span
+                className="block h-full rounded-full bg-foreground transition-[width] duration-500 motion-reduce:transition-none"
+                style={{ width: `${Math.max(4, towardsNext * 100)}%` }}
+              />
+            </span>
+          </div>
+        )}
         <ul className="mt-1" role="radiogroup" aria-labelledby="timer-buzzers">
           {BUZZERS.map((item) => {
             const open = isUnlocked(item, meetingsLogged)
@@ -327,7 +348,9 @@ export function ShareTimer() {
                     </span>
                   </span>
                   {selected && (
-                    <span className="shrink-0 text-[0.8125rem] text-muted-foreground">in use</span>
+                    <span className="shrink-0 rounded-full bg-foreground/[0.07] px-2.5 py-1 text-[0.75rem] font-semibold text-foreground">
+                      In use
+                    </span>
                   )}
                 </button>
               </li>
