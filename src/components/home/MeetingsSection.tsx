@@ -9,14 +9,19 @@ const SHOWN = 3
 interface MeetingsSectionProps {
   soon: MeetingView[]
   nextReminder: { meeting: MeetingView; minutesUntil: number } | null
+  /** On a shared phone: no meeting names, programs or the word "meeting" on Home. */
+  discreet?: boolean
 }
 
-/** Meetings in the next hour lead with their start time; otherwise one quiet way into the finder. */
-export function MeetingsSection({ soon, nextReminder }: MeetingsSectionProps) {
+/**
+ * Meetings in the next hour lead with their start time; otherwise one quiet way into the finder.
+ * Discreet mode keeps the times and drops what would name the fellowship.
+ */
+export function MeetingsSection({ soon, nextReminder, discreet = false }: MeetingsSectionProps) {
   const meta = soon.length > 0 ? `${soon.length} in the next hour` : undefined
 
   return (
-    <Section id="meetings-heading" label="Meetings" meta={meta} testId="home-meetings">
+    <Section id="meetings-heading" label={discreet ? 'Coming up' : 'Meetings'} meta={meta} testId="home-meetings">
       {soon.slice(0, SHOWN).map((meeting) => {
         const minutes = minutesUntilStart(meeting)
         const when = minutes === 0 ? 'Starting now' : `In ${minutes} min`
@@ -26,8 +31,8 @@ export function MeetingsSection({ soon, nextReminder }: MeetingsSectionProps) {
             key={meeting.id}
             href="/meetings?tab=finder"
             leading={<StartTime time={meeting.time} />}
-            title={meeting.name || 'Meeting'}
-            detail={[when, meeting.program, where].filter(Boolean).join(' · ')}
+            title={discreet ? when : meeting.name || 'Meeting'}
+            detail={(discreet ? [where] : [when, meeting.program, where]).filter(Boolean).join(' · ') || undefined}
             testId={`home-meeting-${meeting.id}`}
           />
         )
@@ -45,7 +50,7 @@ export function MeetingsSection({ soon, nextReminder }: MeetingsSectionProps) {
               <Bell className="h-[1.125rem] w-[1.125rem]" strokeWidth={1.75} aria-hidden="true" />
             </RowGlyph>
           }
-          title={nextReminder.meeting.name || 'Meeting'}
+          title={discreet ? 'Your next reminder' : nextReminder.meeting.name || 'Meeting'}
           detail={untilReminder(nextReminder.minutesUntil)}
           testId="home-next-reminder"
         />
@@ -59,7 +64,7 @@ export function MeetingsSection({ soon, nextReminder }: MeetingsSectionProps) {
               <MapPin className="h-[1.125rem] w-[1.125rem]" strokeWidth={1.75} aria-hidden="true" />
             </RowGlyph>
           }
-          title="Find a meeting"
+          title={discreet ? 'Find a group' : 'Find a meeting'}
           detail="Near you, or online"
           testId="home-find-meeting"
         />

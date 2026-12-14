@@ -72,9 +72,11 @@ export default function Home() {
     }
   }, [])
 
+  // On a shared phone the sheet would show what was noticed to whoever holds it, so it waits for the member to open it.
   useEffect(() => {
-    if (detectRiskSignals().filter((signal) => signal.severity >= 70).length > 0) setIsRiskSheetOpen(true)
-  }, [detectRiskSignals, dailyCard?.updatedAtISO])
+    const serious = detectRiskSignals().filter((signal) => signal.severity >= 70).length > 0
+    if (serious && !discreet) setIsRiskSheetOpen(true)
+  }, [detectRiskSignals, dailyCard?.updatedAtISO, discreet])
 
   useEffect(() => {
     checkAllStreaks()
@@ -169,6 +171,7 @@ export default function Home() {
                     signal={signal}
                     onDismiss={() => dismissRiskSignal(signal.id)}
                     onAction={actOnNotice}
+                    discreet={discreet}
                   />
                 ))}
               </div>
@@ -184,7 +187,7 @@ export default function Home() {
               onEvening={completeEvening}
             />
 
-            <MeetingsSection soon={meetingsSoon} nextReminder={nextReminder} />
+            <MeetingsSection soon={meetingsSoon} nextReminder={nextReminder} discreet={discreet} />
 
             <PeopleSection sponsor={sponsor} contactCount={contacts.length} discreet={discreet} />
 

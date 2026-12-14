@@ -1,4 +1,5 @@
 import { X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { getRiskSignalExplanation } from '@/lib/risk-signals'
 import { cn } from '@/lib/utils'
 import { useRecoveryStore } from '@/store'
@@ -9,16 +10,27 @@ interface NoticedNoteProps {
   signal: RiskSignal
   onDismiss: () => void
   onAction: (action: InterventionActionType) => void
+  /** On a shared phone: say only that something was noticed until the member asks to see it. */
+  discreet?: boolean
 }
 
 /**
  * A pattern from the member's own check-ins, said plainly in the flow of Home: what was noticed, what might help,
  * and whether it did. A rule down the side instead of an alarm box; red only when it is serious, and said in words.
+ * In discreet mode it stays closed and neutral until the member taps Show.
  */
-export function NoticedNote({ signal, onDismiss, onAction }: NoticedNoteProps) {
+export function NoticedNote({ signal, onDismiss, onAction, discreet = false }: NoticedNoteProps) {
+  const [revealed, setRevealed] = useState(false)
+  const hidden = discreet && !revealed
+  const headingRef = useRef<HTMLHeadingElement>(null)
+
+  // Show disappears once pressed, so focus moves to what it opened rather than falling back to the page.
+  useEffect(() => {
+    if (revealed) headingRef.current?.focus()
+  }, [revealed])
   const recordInterventionFeedback = useRecoveryStore((state) => state.recordInterventionFeedback)
   const actOnRiskSignal = useRecoveryStore((state) => state.actOnRiskSignal)
-  const serious = signal.severity >= 70
+  const serious = signal.severity >= 70 && !hidden
   const headingId = `noticed-${signal.id}`
 
   const act = (action: InterventionActionType) => {
@@ -45,8 +57,8 @@ export function NoticedNote({ signal, onDismiss, onAction }: NoticedNoteProps) {
       >
         {serious ? 'Noticed, and it matters' : 'Noticed'}
       </p>
-      <h3 id={headingId} className="mt-1.5 text-base font-semibold leading-snug text-foreground">
-        {getRiskSignalExplanation(signal.type, signal.inputs)}
+      <h3 id={headingId} ref={headingRef} tabIndex={-1} className="mt-1.5 text-base font-semibold leading-snug text-foreground focus:outline-none">
+        {hidden ? 'Something from your check-ins' : getRiskSignalExplanation(signal.type, signal.inputs)}
       </h3>
       <button
         type="button"
@@ -56,7 +68,17 @@ export function NoticedNote({ signal, onDismiss, onAction }: NoticedNoteProps) {
       >
         <X className="h-4 w-4" aria-hidden="true" />
       </button>
-      {signal.suggestedActions.length > 0 && (
+      {hidden && (
+        <button
+          type="button"
+          onClick={() => setRevealed(true)}
+          className="mt-2 min-h-11 rounded-full bg-foreground/[0.07] px-4 text-sm font-semibold text-foreground transition-[background-color,transform] duration-150 hover:bg-foreground/[0.11] active:scale-[0.97]"
+          data-testid="button-noticed-show"
+        >
+          Show
+        </button>
+      )}
+      {!hidden && signal.suggestedActions.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-2">
           {signal.suggestedActions.map((action, index) => (
             <button
@@ -75,6 +97,7 @@ export function NoticedNote({ signal, onDismiss, onAction }: NoticedNoteProps) {
           ))}
         </div>
       )}
+      {!hidden && (
       <div className="mt-2 flex items-center gap-1 text-sm text-muted-foreground">
         <span>Was this useful?</span>
         <button
@@ -92,6 +115,7 @@ export function NoticedNote({ signal, onDismiss, onAction }: NoticedNoteProps) {
           Not really
         </button>
       </div>
+      )}
     </article>
   )
 }

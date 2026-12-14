@@ -20,7 +20,7 @@ export function DiscreetSection() {
       <SwitchRow
         id="discreet-mode"
         label="Discreet mode"
-        description="Plain shapes instead of keytags, and neutral words under them on Home."
+        description="Plain shapes instead of keytags. Home uses neutral words, leaves out meeting names, and keeps noticed notes closed until you tap Show."
         checked={discreetMode}
         onCheckedChange={(checked) => updateSettings({ discreetMode: checked })}
         testId="switch-discreet-mode"
