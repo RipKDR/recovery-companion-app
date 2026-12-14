@@ -1,9 +1,8 @@
 import { useMemo, useState } from 'react'
-import { Plus, Search, TriangleAlert, X } from 'lucide-react'
+import { Search, TriangleAlert, X } from 'lucide-react'
 import { useRecoveryStore } from '@/store'
 import type { JournalEntry } from '@/store/types'
 import { haptics } from '@/lib/haptics'
-import { Section } from '@/components/ui/section'
 import { UndoBar } from '@/components/ui/undo-bar'
 import { useDeferredRemoval } from '@/hooks/use-deferred-removal'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -12,7 +11,9 @@ import { JournalEntryCard } from '@/components/journal/JournalEntryCard'
 import { JournalEntryEditor, type JournalEntryChanges } from '@/components/journal/JournalEntryEditor'
 import { NewEntryDialog } from '@/components/journal/NewEntryDialog'
 import { ToggleChip } from '@/components/journal/ToggleChip'
-import { monthOf } from '@/components/journal/mood'
+import { TodayPage } from '@/components/journal/TodayPage'
+import { WeekStrip } from '@/components/journal/WeekStrip'
+import { dayKey, monthOf, promptFor } from '@/components/journal/mood'
 
 type SortOrder = 'newest' | 'oldest' | 'mood-high' | 'mood-low'
 
@@ -31,7 +32,9 @@ const plural = (count: number, one: string, many: string) => `${count} ${count =
 
 interface EntryGroup {
   key: string
-  label: string
+  /** The heading in two parts, "December" and "2026". By mood there is no second part. */
+  title: string
+  aside?: string
   entries: JournalEntry[]
 }
 
@@ -63,17 +66,12 @@ export default function Journal() {
 
   const allTags = useMemo(() => Array.from(new Set(entries.flatMap((entry) => entry.tags))).sort(), [entries])
 
-  const summary = useMemo(() => {
-    if (entries.length === 0) return null
-    const weekAgo = openedAt - 7 * 24 * 60 * 60 * 1000
-    const moods = entries.flatMap((entry) => (typeof entry.mood === 'number' ? [entry.mood] : []))
-    return {
-      total: entries.length,
-      thisWeek: entries.filter((entry) => time(entry.date) >= weekAgo).length,
-      triggers: entries.filter((entry) => entry.isTrigger).length,
-      averageMood: moods.length > 0 ? moods.reduce((sum, mood) => sum + mood, 0) / moods.length : null,
-    }
-  }, [entries, openedAt])
+  const today = useMemo(() => new Date(openedAt), [openedAt])
+  const prompt = promptFor(today)
+  const writtenToday = useMemo(() => {
+    const key = dayKey(today)
+    return entries.filter((entry) => dayKey(new Date(entry.date)) === key).length
+  }, [entries, today])
 
   const visibleEntries = useMemo(() => {
     const query = search.trim().toLowerCase()
@@ -102,14 +100,14 @@ export default function Journal() {
   const groups = useMemo<EntryGroup[]>(() => {
     if (sortOrder === 'mood-high' || sortOrder === 'mood-low') {
       const label = sortOrder === 'mood-high' ? 'Best mood first' : 'Lowest mood first'
-      return [{ key: sortOrder, label, entries: visibleEntries }]
+      return [{ key: sortOrder, title: label, entries: visibleEntries }]
     }
     const byMonth: EntryGroup[] = []
     for (const entry of visibleEntries) {
       const month = monthOf(entry.date)
       const last = byMonth[byMonth.length - 1]
       if (last && last.key === month.key) last.entries.push(entry)
-      else byMonth.push({ key: month.key, label: month.label, entries: [entry] })
+      else byMonth.push({ key: month.key, title: month.month, aside: month.year, entries: [entry] })
     }
     return byMonth
   }, [visibleEntries, sortOrder])
@@ -149,54 +147,31 @@ export default function Journal() {
 
   return (
     <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8">
-      <header className="mb-5 flex items-baseline justify-between gap-4">
-        <h1 className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+      <header className="mb-6 flex items-end justify-between gap-4">
+        <h1 className="font-serif text-[2.5rem] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]">
           Journal
         </h1>
-        {summary && (
-          <p className="font-mono text-[0.6875rem] tracking-[0.06em] text-muted-foreground" data-testid="journal-count">
-            {plural(summary.total, 'entry', 'entries')}
+        {entries.length > 0 && (
+          <p className="pb-1 text-[0.8125rem] text-muted-foreground" data-testid="journal-count">
+            {plural(entries.length, 'entry', 'entries')}
           </p>
         )}
       </header>
 
-      <button
-        type="button"
-        onClick={() => {
+      <TodayPage
+        today={today}
+        prompt={prompt}
+        writtenToday={writtenToday}
+        onWrite={() => {
           setNewEntryOpen(true)
           haptics.light()
         }}
-        className="group flex min-h-[5.5rem] w-full items-center justify-between gap-4 rounded-3xl border border-border/80 bg-foreground/[0.03] px-5 text-left transition-colors duration-150 hover:bg-foreground/[0.05] active:bg-foreground/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        data-testid="button-new-entry"
-      >
-        <span>
-          <span className="block text-[1.0625rem] font-semibold tracking-[-0.01em] text-foreground">Write it down</span>
-          <span className="mt-0.5 block text-[0.875rem] text-muted-foreground">What actually happened today?</span>
-        </span>
-        <span
-          aria-hidden="true"
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-foreground text-background transition-transform duration-150 group-active:scale-95"
-        >
-          <Plus className="h-5 w-5" />
-        </span>
-      </button>
+      />
 
-      {summary && (
-        <p className="mt-3 flex flex-wrap gap-x-2 font-mono text-[0.6875rem] tracking-[0.06em] text-muted-foreground" data-testid="journal-summary">
-          <span>{summary.thisWeek} this week</span>
-          <span aria-hidden="true">·</span>
-          <span>{plural(summary.triggers, 'trigger', 'triggers')}</span>
-          {summary.averageMood !== null && (
-            <>
-              <span aria-hidden="true">·</span>
-              <span>avg mood {summary.averageMood.toFixed(1)}/10</span>
-            </>
-          )}
-        </p>
-      )}
+      {entries.length > 0 && <WeekStrip entries={entries} today={today} />}
 
-      {summary && (
-        <div className="mt-7 space-y-3">
+      {entries.length > 0 && (
+        <div className="mt-8 space-y-3">
           <div className="relative">
             <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <input
@@ -277,49 +252,72 @@ export default function Journal() {
         </div>
       )}
 
-      <div className="mt-8 space-y-8" aria-label="Journal entries" role="region">
+      <div className="mt-9 space-y-10" aria-label="Journal entries" role="region">
         {entries.length === 0 ? (
           <JournalEmptyState variant="empty" />
         ) : visibleEntries.length === 0 ? (
           <JournalEmptyState variant="no-match" onClear={clearAll} />
         ) : (
-          groups.map((group) => (
-            <Section
-              key={group.key}
-              id={`journal-${group.key}`}
-              label={group.label}
-              meta={filtering ? plural(group.entries.length, 'match', 'matches') : group.entries.length}
-            >
-              <ul className="divide-y divide-border/60">
-                {group.entries.map((entry) => (
-                  <li key={entry.id}>
-                    {editingId === entry.id ? (
-                      <div className="py-2">
-                        <JournalEntryEditor
-                          entry={entry}
-                          onSave={(changes) => saveEdit(entry.id, changes)}
-                          onCancel={() => closeEditor(entry.id)}
-                        />
-                      </div>
-                    ) : (
-                      <JournalEntryCard
-                        entry={entry}
-                        onClick={() => startEditing(entry.id)}
-                        onDelete={() => requestDelete(entry.id)}
-                        onEdit={() => startEditing(entry.id)}
-                      />
+          groups.map((group) => {
+            const headingId = `journal-${group.key}`
+            const byMood = sortOrder === 'mood-high' || sortOrder === 'mood-low'
+            return (
+              <section key={group.key} aria-labelledby={headingId}>
+                <div className="flex items-baseline justify-between gap-4 border-b border-border/80 pb-2">
+                  <h2
+                    id={headingId}
+                    className="font-serif text-[1.5rem] font-medium leading-tight tracking-[-0.015em] text-foreground [font-optical-sizing:auto]"
+                  >
+                    {group.title}
+                    {group.aside && (
+                      <>
+                        {' '}
+                        <span className="ml-0.5 text-muted-foreground">{group.aside}</span>
+                      </>
                     )}
-                  </li>
-                ))}
-              </ul>
-            </Section>
-          ))
+                  </h2>
+                  <p className="text-[0.8125rem] text-muted-foreground">
+                    {filtering ? plural(group.entries.length, 'match', 'matches') : plural(group.entries.length, 'entry', 'entries')}
+                  </p>
+                </div>
+                <ul className="divide-y divide-border/50">
+                  {group.entries.map((entry, index) => {
+                    // An entry from the same day as the one above it leaves the date column empty, so a day reads as one.
+                    const previous = group.entries[index - 1]
+                    const sameDay =
+                      !byMood && previous !== undefined && dayKey(new Date(previous.date)) === dayKey(new Date(entry.date))
+                    return (
+                      <li key={entry.id}>
+                        {editingId === entry.id ? (
+                          <div className="py-2">
+                            <JournalEntryEditor
+                              entry={entry}
+                              onSave={(changes) => saveEdit(entry.id, changes)}
+                              onCancel={() => closeEditor(entry.id)}
+                            />
+                          </div>
+                        ) : (
+                          <JournalEntryCard
+                            entry={entry}
+                            dateColumn={byMood ? 'month' : sameDay ? 'none' : 'day'}
+                            onClick={() => startEditing(entry.id)}
+                            onDelete={() => requestDelete(entry.id)}
+                            onEdit={() => startEditing(entry.id)}
+                          />
+                        )}
+                      </li>
+                    )
+                  })}
+                </ul>
+              </section>
+            )
+          })
         )}
       </div>
 
       <UndoBar removal={removal} message="Entry deleted" testId="journal-undo" undoTestId="button-undo-delete" />
 
-      <NewEntryDialog open={newEntryOpen} onOpenChange={setNewEntryOpen} />
+      <NewEntryDialog open={newEntryOpen} onOpenChange={setNewEntryOpen} today={today} prompt={prompt} />
     </div>
   )
 }

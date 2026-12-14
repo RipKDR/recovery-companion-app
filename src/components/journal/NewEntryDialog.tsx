@@ -12,7 +12,7 @@ import {
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
 import { Slider } from '@/components/ui/slider'
 import { Choice, Question, Submit } from '@/components/home/check-in-kit'
-import { moodWord } from './mood'
+import { formatLongDay, moodWord } from './mood'
 
 const PRESET_TAGS = ['gratitude', 'meeting', 'struggle', 'victory', 'reflection', 'prayer']
 
@@ -34,13 +34,17 @@ const PILL =
 interface NewEntryDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** The day the journal page was opened on, for the heading. */
+  today: Date
+  /** Today's question from the journal page, shown in the empty page. */
+  prompt?: string
 }
 
 /**
  * The new-entry sheet. The draft survives closing the sheet (a swipe down is easy to do by accident) and is cleared
  * only on save.
  */
-export function NewEntryDialog({ open, onOpenChange }: NewEntryDialogProps) {
+export function NewEntryDialog({ open, onOpenChange, today, prompt = 'What actually happened today?' }: NewEntryDialogProps) {
   const addJournalEntry = useRecoveryStore((s) => s.addJournalEntry)
   const voiceRecordingEnabled = useRecoveryStore((s) => s.settings.enableVoiceRecording)
   const trackAnalyticsEvent = useRecoveryStore((s) => s.trackAnalyticsEvent)
@@ -155,10 +159,17 @@ export function NewEntryDialog({ open, onOpenChange }: NewEntryDialogProps) {
     <Drawer open={open} onOpenChange={onOpenChange}>
       <DrawerContent className="max-h-[94dvh] rounded-t-[1.75rem] border-border/80 bg-background">
         <div className="overflow-y-auto px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5">
-          <p className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-            {isTrigger ? 'New entry · trigger' : 'New entry'}
+          <p className="flex items-center gap-2 text-[0.8125rem] font-medium text-muted-foreground">
+            <span>{formatLongDay(today)}</span>
+            {isTrigger && (
+              <span className="rounded-full border border-foreground/25 px-2 py-0.5 text-[0.6875rem] font-semibold text-foreground">
+                Trigger
+              </span>
+            )}
           </p>
-          <DrawerTitle className="mt-1 text-2xl font-bold tracking-[-0.02em] text-foreground">Write it down</DrawerTitle>
+          <DrawerTitle className="mt-1.5 font-serif text-[2rem] font-medium leading-tight tracking-[-0.02em] text-foreground [font-optical-sizing:auto]">
+            Write it down
+          </DrawerTitle>
           <DrawerDescription className="mt-1 text-base text-muted-foreground">
             What happened, how it felt, what you did about it.
           </DrawerDescription>
@@ -172,9 +183,9 @@ export function NewEntryDialog({ open, onOpenChange }: NewEntryDialogProps) {
                 id={contentId}
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
-                placeholder={isTrigger ? 'What was the situation?' : 'What actually happened today?'}
+                placeholder={isTrigger ? 'What was the situation?' : prompt}
                 rows={5}
-                className="block min-h-36 w-full resize-none rounded-2xl border-0 bg-foreground/[0.06] px-4 py-3 text-base leading-relaxed text-foreground [field-sizing:content] placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring"
+                className="block min-h-40 w-full resize-none rounded-2xl border border-border/80 bg-foreground/[0.035] bg-[repeating-linear-gradient(to_bottom,transparent_0,transparent_1.6875rem,hsl(var(--border)/0.7)_1.6875rem,hsl(var(--border)/0.7)_1.75rem)] bg-[length:100%_1.75rem] bg-local px-4 pb-3 pt-[0.4rem] font-serif text-[1.125rem] leading-[1.75rem] text-foreground [field-sizing:content] [font-optical-sizing:auto] placeholder:text-muted-foreground focus-visible:border-foreground/40 focus-visible:outline-none"
                 data-testid="input-content"
               />
               {(canDictate || canRecord) && (
@@ -202,8 +213,8 @@ export function NewEntryDialog({ open, onOpenChange }: NewEntryDialogProps) {
                     </button>
                   )}
                   {audioData && (
-                    <span className="font-mono text-[0.6875rem] tracking-[0.06em] text-muted-foreground" role="status">
-                      Recording attached · {audioDuration?.toFixed(0)}s
+                    <span className="text-[0.8125rem] text-muted-foreground" role="status">
+                      Recording attached, {audioDuration?.toFixed(0)} seconds
                     </span>
                   )}
                 </div>
@@ -237,7 +248,7 @@ export function NewEntryDialog({ open, onOpenChange }: NewEntryDialogProps) {
                 <div className="space-y-4">
                   <div className="flex items-baseline justify-between gap-3">
                     <Question>How strong was it?</Question>
-                    <span className="font-mono text-[0.8125rem] tracking-[0.04em] text-foreground" aria-hidden="true">
+                    <span className="text-[0.875rem] font-semibold tabular-nums text-foreground" aria-hidden="true">
                       {triggerIntensity}/10
                     </span>
                   </div>
@@ -270,8 +281,8 @@ export function NewEntryDialog({ open, onOpenChange }: NewEntryDialogProps) {
             <div className="space-y-4">
               <div className="flex items-baseline justify-between gap-3">
                 <Question>Mood</Question>
-                <span className="font-mono text-[0.8125rem] tracking-[0.04em] text-foreground" aria-hidden="true">
-                  {moodWord(mood)} · {mood}/10
+                <span className="text-[0.875rem] font-semibold tabular-nums text-foreground" aria-hidden="true">
+                  {moodWord(mood)}, {mood}/10
                 </span>
               </div>
               <Slider
@@ -322,7 +333,7 @@ export function NewEntryDialog({ open, onOpenChange }: NewEntryDialogProps) {
                 className="flex min-h-11 w-full items-center justify-center rounded-full text-[0.9375rem] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 data-testid="button-cancel"
               >
-                Not now — keep the draft
+                Close and keep the draft
               </button>
             </div>
           </div>

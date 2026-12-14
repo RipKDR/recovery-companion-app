@@ -78,7 +78,7 @@ export function JournalEntryEditor({ entry, onSave, onCancel, className }: Journ
       data-testid="journal-entry-editor"
     >
       <div className="flex min-h-9 items-center justify-between gap-3">
-        <time dateTime={entry.date} className="font-mono text-[0.6875rem] tracking-[0.06em] text-muted-foreground">
+        <time dateTime={entry.date} className="text-[0.8125rem] font-medium text-muted-foreground">
           {formatEntryStamp(entry.date)}
         </time>
         <button
@@ -100,13 +100,13 @@ export function JournalEntryEditor({ entry, onSave, onCancel, className }: Journ
         onChange={(event) => setContent(event.target.value)}
         rows={4}
         placeholder="What happened?"
-        className="mt-2 block min-h-32 w-full resize-none border-0 border-t border-border bg-transparent px-0 pt-3 text-[1rem] leading-[1.7] text-foreground [field-sizing:content] placeholder:text-muted-foreground/70 focus:border-foreground/60 focus:outline-none"
+        className="mt-2 block min-h-32 w-full resize-none border-0 border-t border-border bg-transparent px-0 pt-3 font-serif text-[1.0625rem] leading-[1.7] text-foreground [field-sizing:content] [font-optical-sizing:auto] placeholder:text-muted-foreground/70 focus:border-foreground/60 focus:outline-none"
         data-testid="input-entry-content"
       />
 
       <label
         htmlFor={tagsId}
-        className="mt-4 block font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground"
+        className="mt-4 block text-[0.8125rem] font-semibold text-foreground"
       >
         Tags
       </label>
