@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { Plus } from 'lucide-react'
 import { useRecoveryStore } from '@/store'
 import { RowButton, RowGlyph, Section } from '@/components/ui/section'
-import { ContactCard } from '@/components/contacts/ContactCard'
+import { ContactCard, FeaturedContactCard } from '@/components/contacts/ContactCard'
 import { ContactFormDialog, emptyContactForm, type ContactFormState } from '@/components/contacts/ContactFormDialog'
 import type { FellowshipContact } from '@/store/types'
 
@@ -21,8 +21,11 @@ export default function Contacts() {
 
   // fellowshipContacts is the dependency so the list refreshes when the store changes.
   const contacts = useMemo(() => getContacts(), [getContacts, fellowshipContacts])
-  const emergencyContacts = contacts.filter((c) => c.isEmergencyContact)
-  const otherContacts = contacts.filter((c) => !c.isEmergencyContact)
+  // The first sponsor gets the card at the top; everyone else, any other sponsor included, stays in the lists.
+  const sponsor = contacts.find((c) => c.relationshipType === 'sponsor')
+  const listed = contacts.filter((c) => c.id !== sponsor?.id)
+  const emergencyContacts = listed.filter((c) => c.isEmergencyContact)
+  const otherContacts = listed.filter((c) => !c.isEmergencyContact)
 
   const openForm = (contact?: FellowshipContact) => {
     if (contact) {
@@ -97,6 +100,12 @@ export default function Contacts() {
           </p>
         )}
       </header>
+
+      {sponsor && (
+        <section aria-label="Your sponsor" className="mb-4">
+          <FeaturedContactCard contact={sponsor} onEdit={openForm} />
+        </section>
+      )}
 
       {/* The empty list's own test id wraps the same row, so both ids keep working. */}
       <div ref={addRowRef} data-testid={contacts.length === 0 ? 'button-add-first-contact' : undefined}>
