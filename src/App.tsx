@@ -12,6 +12,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { activateWaitingServiceWorker, registerServiceWorker } from '@/lib/service-worker'
 import { startSponsorLinkPublisher } from '@/lib/sponsor-link/publisher'
 import { useRecoveryStore } from '@/store'
+import { useNotificationSync } from '@/components/settings/use-notification-sync'
 
 const Home = lazy(() => import('@/pages/Home'))
 const Steps = lazy(() => import('@/pages/Steps'))
@@ -112,6 +113,9 @@ function MemberShell() {
   }, [])
 
   useEffect(() => startSponsorLinkPublisher(), [])
+
+  // Reminders the phone fires: daily ones from Settings and one per meeting that has a reminder set.
+  useNotificationSync()
 
   // High contrast, from Settings: a class on <html> that strengthens the muted text and hairline tokens.
   const highContrast = useRecoveryStore((s) => s.settings.highContrast)

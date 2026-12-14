@@ -7,6 +7,7 @@ import { Section } from '@/components/ui/section'
 import { getNextReminder, untilReminder } from '@/components/home/meetings'
 import { DAY_NAMES, formatLabel, nextOccurrence } from './meeting-utils'
 import { StartTime } from './StartTime'
+import { canScheduleReminders, ensureNotificationPermission } from '@/components/settings/notification-manager'
 import type { MeetingRecord } from './types'
 
 const DEFAULT_REMINDER = 30
@@ -17,11 +18,12 @@ interface SavedMeetingsProps {
 }
 
 /**
- * The meetings a member keeps: their home group, the ones they go to. Soonest first. The bell turns the reminder on
- * Home on or off; how long before is set on the meeting itself.
+ * The meetings a member keeps: their home group, the ones they go to. Soonest first. The bell turns the meeting's
+ * reminder on or off, on the phone and on Home; how long before is set on the meeting itself.
  */
 export function SavedMeetings({ meetings, onOpen }: SavedMeetingsProps) {
   const setMeetingReminder = useRecoveryStore((s) => s.setMeetingReminder)
+  const updateNotificationPermission = useRecoveryStore((s) => s.updateNotificationPermission)
   // Read once when the screen opens, so a render never reads the clock.
   const [now] = useState(() => new Date())
 
@@ -34,8 +36,11 @@ export function SavedMeetings({ meetings, onOpen }: SavedMeetingsProps) {
   const toggleReminder = (meeting: MeetingRecord) => {
     const on = !meeting.reminderEnabled
     setMeetingReminder(meeting.id, on, on ? meeting.reminderMinutesBefore || DEFAULT_REMINDER : 0)
-    if (on) haptics.success()
-    else haptics.light()
+    if (on) {
+      haptics.success()
+      // The phone asks once; if it says no, the reminder still shows on Home.
+      if (canScheduleReminders()) void ensureNotificationPermission().then(updateNotificationPermission)
+    } else haptics.light()
   }
 
   return (

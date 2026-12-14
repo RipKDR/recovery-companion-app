@@ -19,6 +19,7 @@ import {
 } from './meeting-utils'
 import type { MeetingRecord } from './types'
 import { useLiveMeeting } from './use-favorite-meetings'
+import { canScheduleReminders, ensureNotificationPermission } from '@/components/settings/notification-manager'
 
 const REMINDERS = [
   { minutes: 0, label: 'Off' },
@@ -55,6 +56,9 @@ export function MeetingDetailDialog({ meeting: passed, open, onOpenChange, onLog
   const addFavoriteMeeting = useRecoveryStore((s) => s.addFavoriteMeeting)
   const removeFavoriteMeeting = useRecoveryStore((s) => s.removeFavoriteMeeting)
   const setMeetingReminder = useRecoveryStore((s) => s.setMeetingReminder)
+  const updateNotificationPermission = useRecoveryStore((s) => s.updateNotificationPermission)
+  // Whether the phone may notify, learned when a reminder is chosen, for the meeting it was chosen on.
+  const [notifyFor, setNotifyFor] = useState<{ id: string; allowed: boolean } | null>(null)
   const timeZone = useRecoveryStore((s) => s.profile?.timezone)
   const reminderLabelId = useId()
 
@@ -79,7 +83,24 @@ export function MeetingDetailDialog({ meeting: passed, open, onOpenChange, onLog
     }
   }
 
-  const chooseReminder = (minutes: number) => setMeetingReminder(meeting.id, minutes > 0, minutes)
+  const chooseReminder = async (minutes: number) => {
+    setMeetingReminder(meeting.id, minutes > 0, minutes)
+    if (minutes === 0) {
+      setNotifyFor(null)
+      return
+    }
+    if (!canScheduleReminders()) return
+    const permission = await ensureNotificationPermission()
+    updateNotificationPermission(permission)
+    setNotifyFor({ id: meeting.id, allowed: permission === 'granted' })
+  }
+  const notifyNote = !canScheduleReminders()
+    ? 'Shows on Home before it starts. Reminders on your phone come with the Android and iPhone app.'
+    : reminder === 0
+      ? 'Pick a time and your phone reminds you before it starts.'
+      : notifyFor?.id === meeting.id && !notifyFor.allowed
+        ? 'Notifications are off for this app, so the reminder shows on Home only. Turn them on in your phone settings.'
+        : `Your phone reminds you ${reminder === 60 ? 'an hour' : `${reminder} minutes`} before, and it shows on Home.`
 
   const exportCalendar = () => {
     downloadICS(meetingToICS(meeting), `${meeting.name.replace(/[^a-z0-9]/gi, '_') || 'meeting'}.ics`)
@@ -182,14 +203,16 @@ export function MeetingDetailDialog({ meeting: passed, open, onOpenChange, onLog
 
           <div className="mt-6 space-y-2.5">
             <Question id={reminderLabelId}>Reminder</Question>
-            <p className="-mt-1 text-sm text-muted-foreground">Shows on Home before it starts.</p>
+            <p className="-mt-1 text-sm text-muted-foreground" role="status" data-testid="text-reminder-note">
+              {notifyNote}
+            </p>
             <div className="flex flex-wrap gap-2" role="group" aria-labelledby={reminderLabelId}>
               {REMINDERS.map((option) => (
                 <Choice
                   key={option.minutes}
                   shape="chip"
                   pressed={reminder === option.minutes}
-                  onPress={() => chooseReminder(option.minutes)}
+                  onPress={() => void chooseReminder(option.minutes)}
                   testId={option.minutes === 0 ? 'reminder-off' : `reminder-${option.minutes}`}
                 >
                   {option.label}

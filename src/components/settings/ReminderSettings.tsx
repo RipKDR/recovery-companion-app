@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 import { useRecoveryStore } from '@/store'
 import type { NotificationSettings } from '@/store/types'
 import { Section } from '@/components/ui/section'
-import { clearNotifications, requestNotificationPermission, scheduleNotifications } from './notification-manager'
+import { canScheduleReminders, requestNotificationPermission } from './notification-manager'
 import { SwitchRow } from './SettingRow'
 
 type TimedReminder = 'morningCheckIn' | 'eveningReflection'
@@ -11,6 +11,7 @@ const TIME_FIELD =
   'h-11 w-32 rounded-xl border-0 bg-foreground/[0.06] px-3 font-mono text-[0.9375rem] tabular-nums text-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring'
 
 function permissionHint(permission: NotificationPermission): string {
+  if (!canScheduleReminders()) return 'They come with the Android and iPhone app. A browser cannot schedule them.'
   if (permission === 'granted') return 'A nudge for your check-in and your evening reflection'
   if (permission === 'denied') return 'Blocked for this app. Turn notifications on in your phone settings.'
   return 'The phone will ask once'
@@ -48,11 +49,8 @@ export function RemindersSection() {
   const updateNotificationPermission = useRecoveryStore((s) => s.updateNotificationPermission)
   const [status, setStatus] = useState('')
 
-  // Every change reschedules, so what is set here is what the phone will do.
-  const apply = async (changes: Partial<NotificationSettings>) => {
-    updateNotificationSettings(changes)
-    if (notifications.enabled) await scheduleNotifications({ ...notifications, ...changes })
-  }
+  // Every change reschedules (useNotificationSync, in the app shell), so what is set here is what the phone will do.
+  const apply = (changes: Partial<NotificationSettings>) => updateNotificationSettings(changes)
 
   const turnOn = async () => {
     try {
@@ -60,8 +58,6 @@ export function RemindersSection() {
       updateNotificationPermission(permission)
       if (permission === 'granted') {
         enableNotifications()
-        // The original passed the pre-enable settings (enabled: false), so nothing was ever scheduled.
-        await scheduleNotifications({ ...notifications, enabled: true, permission })
         setStatus('Reminders on. They follow the times below.')
       } else {
         setStatus("Notifications aren't allowed. Turn them on for this app in your phone settings.")
@@ -71,9 +67,8 @@ export function RemindersSection() {
     }
   }
 
-  const turnOff = async () => {
+  const turnOff = () => {
     disableNotifications()
-    await clearNotifications()
     setStatus('Reminders off.')
   }
 
@@ -84,14 +79,14 @@ export function RemindersSection() {
         label={label}
         description={description}
         checked={notifications[reminder].enabled}
-        onCheckedChange={(enabled) => void apply({ [reminder]: { ...notifications[reminder], enabled } })}
+        onCheckedChange={(enabled) => apply({ [reminder]: { ...notifications[reminder], enabled } })}
         testId={`switch-${id}`}
       />
       {notifications[reminder].enabled && (
         <TimeField
           label="At"
           value={notifications[reminder].time}
-          onChange={(time) => void apply({ [reminder]: { ...notifications[reminder], time } })}
+          onChange={(time) => apply({ [reminder]: { ...notifications[reminder], time } })}
           testId={testId}
         />
       )}
@@ -106,7 +101,7 @@ export function RemindersSection() {
         description={permissionHint(notifications.permission)}
         checked={notifications.enabled}
         onCheckedChange={(checked) => void (checked ? turnOn() : turnOff())}
-        disabled={notifications.permission === 'denied'}
+        disabled={notifications.permission === 'denied' || (!canScheduleReminders() && !notifications.enabled)}
         testId="switch-notifications-enabled"
       />
       {/* Always mounted so screen readers announce each change. */}
@@ -122,7 +117,7 @@ export function RemindersSection() {
             label="Quiet hours"
             description="No reminders in this window"
             checked={notifications.quietHours.enabled}
-            onCheckedChange={(enabled) => void apply({ quietHours: { ...notifications.quietHours, enabled } })}
+            onCheckedChange={(enabled) => apply({ quietHours: { ...notifications.quietHours, enabled } })}
             testId="switch-quiet-hours"
           />
           {notifications.quietHours.enabled && (
@@ -130,13 +125,13 @@ export function RemindersSection() {
               <TimeField
                 label="From"
                 value={notifications.quietHours.start}
-                onChange={(start) => void apply({ quietHours: { ...notifications.quietHours, start } })}
+                onChange={(start) => apply({ quietHours: { ...notifications.quietHours, start } })}
                 testId="input-quiet-start"
               />
               <TimeField
                 label="To"
                 value={notifications.quietHours.end}
-                onChange={(end) => void apply({ quietHours: { ...notifications.quietHours, end } })}
+                onChange={(end) => apply({ quietHours: { ...notifications.quietHours, end } })}
                 testId="input-quiet-end"
               />
             </>

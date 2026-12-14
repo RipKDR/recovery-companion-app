@@ -1,12 +1,48 @@
-import { LocalNotifications } from '@capacitor/local-notifications'
-import type { NotificationSettings } from '@/store/types'
+import { Capacitor } from '@capacitor/core'
+import { LocalNotifications, Weekday, type LocalNotificationSchema } from '@capacitor/local-notifications'
+import { formatMeetingTime, toMeetingView } from '@/components/home/meetings'
+import type { Meeting, NotificationSettings } from '@/store/types'
 
-// Native daily reminders. The original posted settings to a service worker that used setTimeout, which never fires
-// once the app is closed; LocalNotifications schedules them with the OS instead (also works on web, best effort).
-const REMINDERS = [
-  { id: 1, key: 'morningCheckIn', title: 'Good morning! ☀️', body: 'Set your intention for today', route: '/' },
-  { id: 2, key: 'eveningReflection', title: 'How was your day? 🌙', body: 'Take a moment to reflect', route: '/journal' },
-] as const
+// Reminders the phone itself fires, scheduled with the OS through LocalNotifications so they arrive with the app closed.
+// The original posted settings to a service worker that used setTimeout, which never fired once the app was closed,
+// and meeting reminders were never sent at all: they only showed on Home.
+//
+// Only the Android and iPhone apps can schedule them. The plugin's web version sends a repeating notification at once
+// instead of on its day and time, so in a browser nothing is scheduled; Home still shows the next meeting reminder.
+export const canScheduleReminders = () => Capacitor.isNativePlatform()
+
+interface DailyReminder {
+  id: number
+  key: 'morningCheckIn' | 'eveningReflection'
+  title: string
+  body: string
+  route: string
+}
+
+const DAILY: DailyReminder[] = [
+  { id: 1, key: 'morningCheckIn', title: 'Morning check-in', body: 'A minute to set your intention for today', route: '/' },
+  { id: 2, key: 'eveningReflection', title: 'Evening reflection', body: 'A few minutes to look back on the day', route: '/journal' },
+]
+
+// Meeting reminders take ids from here up, one per meeting, so rescheduling can find and replace its own.
+const MEETING_ID_BASE = 1000
+const MEETING_ID_SPAN = 1_000_000
+
+// What the lock screen shows in discreet mode: nothing about recovery, meetings or the app's purpose.
+const DISCREET_TITLE = 'Reminder'
+const DISCREET_BODY = 'Something you set for yourself'
+
+const WEEKDAYS: Weekday[] = [
+  Weekday.Sunday,
+  Weekday.Monday,
+  Weekday.Tuesday,
+  Weekday.Wednesday,
+  Weekday.Thursday,
+  Weekday.Friday,
+  Weekday.Saturday,
+]
+
+const DAY_MINUTES = 24 * 60
 
 const toMinutes = (time: string) => {
   const [hours, minutes] = time.split(':').map(Number)
@@ -22,6 +58,82 @@ function inQuietHours(time: string, quiet: NotificationSettings['quietHours']) {
   return start <= end ? at >= start && at < end : at >= start || at < end
 }
 
+/** A stable notification id for a meeting, so the same meeting always replaces its own reminder. */
+export function meetingNotificationId(meetingId: string): number {
+  let hash = 5381
+  for (let i = 0; i < meetingId.length; i++) hash = ((hash * 33) ^ meetingId.charCodeAt(i)) >>> 0
+  return MEETING_ID_BASE + (hash % MEETING_ID_SPAN)
+}
+
+const ownsId = (id: number) => DAILY.some((reminder) => reminder.id === id) || id >= MEETING_ID_BASE
+
+function beforeLabel(minutes: number): string {
+  if (minutes >= 60 && minutes % 60 === 0) return minutes === 60 ? 'in an hour' : `in ${minutes / 60} hours`
+  return `in ${minutes} min`
+}
+
+export interface ReminderPlan {
+  settings: NotificationSettings
+  /** Meetings with a reminder set, listings only (not logged attendance). */
+  meetings: Meeting[]
+  discreet: boolean
+}
+
+/** Every notification the settings and saved meetings call for. Pure, so it can be checked without a phone. */
+export function buildNotifications({ settings, meetings, discreet }: ReminderPlan): LocalNotificationSchema[] {
+  const daily = settings.enabled
+    ? DAILY.flatMap((reminder): LocalNotificationSchema[] => {
+        const setting = settings[reminder.key]
+        if (!setting.enabled || inQuietHours(setting.time, settings.quietHours)) return []
+        const [hour, minute] = setting.time.split(':').map(Number)
+        return [
+          {
+            id: reminder.id,
+            title: discreet ? DISCREET_TITLE : reminder.title,
+            body: discreet ? DISCREET_BODY : reminder.body,
+            schedule: { on: { hour, minute }, allowWhileIdle: true },
+            extra: { route: reminder.route },
+          },
+        ]
+      })
+    : []
+
+  // A meeting reminder is one the member set on that meeting, so it fires whatever the daily switch and quiet hours say.
+  const weekly = meetings.flatMap((meeting): LocalNotificationSchema[] => {
+    const view = toMeetingView(meeting)
+    if (!view.reminderEnabled || view.dayOfWeek < 0 || view.dayOfWeek > 6) return []
+    const before = Math.max(0, view.reminderMinutesBefore)
+    let at = toMinutes(view.time) - before
+    let day = view.dayOfWeek
+    // A reminder an hour before a 12:30am meeting fires the evening before.
+    while (at < 0) {
+      at += DAY_MINUTES
+      day = (day + 6) % 7
+    }
+    const name = view.name.trim() || 'Your meeting'
+    return [
+      {
+        id: meetingNotificationId(view.id),
+        title: discreet ? DISCREET_TITLE : `Meeting ${beforeLabel(before)}`,
+        body: discreet ? DISCREET_BODY : `${name}, ${formatMeetingTime(view)}`,
+        schedule: { on: { weekday: WEEKDAYS[day], hour: Math.floor(at / 60), minute: at % 60 }, allowWhileIdle: true },
+        extra: { route: '/meetings' },
+      },
+    ]
+  })
+
+  return [...daily, ...weekly]
+}
+
+async function canNotify(): Promise<boolean> {
+  try {
+    const { display } = await LocalNotifications.checkPermissions()
+    return display === 'granted'
+  } catch {
+    return false
+  }
+}
+
 export async function requestNotificationPermission(): Promise<NotificationPermission> {
   try {
     const { display } = await LocalNotifications.requestPermissions()
@@ -31,23 +143,29 @@ export async function requestNotificationPermission(): Promise<NotificationPermi
   }
 }
 
-export async function clearNotifications() {
-  await LocalNotifications.cancel({ notifications: REMINDERS.map(({ id }) => ({ id })) }).catch(() => {})
+/** Asks once if the phone has not been asked; says whether notifications can be sent. */
+export async function ensureNotificationPermission(): Promise<NotificationPermission> {
+  if (await canNotify()) return 'granted'
+  return requestNotificationPermission()
 }
 
-export async function scheduleNotifications(settings: NotificationSettings) {
-  await clearNotifications()
-  if (!settings.enabled || settings.permission !== 'granted') return
-  const notifications = REMINDERS.flatMap((reminder) => {
-    const setting = settings[reminder.key]
-    if (!setting.enabled || inQuietHours(setting.time, settings.quietHours)) return []
-    const [hour, minute] = setting.time.split(':').map(Number)
-    return [{ id: reminder.id, title: reminder.title, body: reminder.body, schedule: { on: { hour, minute }, allowWhileIdle: true }, extra: { route: reminder.route } }]
-  })
-  if (notifications.length) await LocalNotifications.schedule({ notifications }).catch((error) => console.error('Scheduling reminders failed:', error))
+/** Replaces what this app has scheduled with what the plan calls for. */
+export async function syncNotifications(plan: ReminderPlan): Promise<void> {
+  if (!canScheduleReminders()) return
+  try {
+    const { notifications: pending } = await LocalNotifications.getPending()
+    const ours = pending.filter((notification) => ownsId(notification.id))
+    if (ours.length) await LocalNotifications.cancel({ notifications: ours.map(({ id }) => ({ id })) })
+    if (!canScheduleReminders() || !(await canNotify())) return
+    const notifications = buildNotifications(plan)
+    if (notifications.length) await LocalNotifications.schedule({ notifications })
+  } catch (error) {
+    // Reminder contents can name a meeting, so only the failure itself is logged.
+    console.error('Scheduling reminders failed:', error instanceof Error ? error.name : 'unknown')
+  }
 }
 
-/** Tapping a reminder opens its screen (original: morning opens Home, evening opens Journal). */
+/** Tapping a reminder opens its screen: morning opens Home, evening the Journal, a meeting the Meetings tab. */
 export function listenForNotificationTaps(navigate: (path: string) => void) {
   void LocalNotifications.addListener('localNotificationActionPerformed', ({ notification }) => {
     const route: unknown = notification.extra?.route
