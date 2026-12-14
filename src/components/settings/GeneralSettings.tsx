@@ -24,7 +24,7 @@ export function ProfileSection() {
     : ''
 
   return (
-    <Section id="settings-you" label="You" testId="settings-you">
+    <Section card id="settings-you" label="You" testId="settings-you">
       <RowButton
         onClick={() => {
           setEditKey((key) => key + 1)
@@ -32,7 +32,7 @@ export function ProfileSection() {
         }}
         leading={
           <span className="flex w-12 items-center" aria-hidden="true">
-            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-foreground text-[0.9375rem] font-semibold text-background">
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-foreground font-serif text-[1.25rem] font-medium text-background [font-optical-sizing:auto]">
               {name.charAt(0).toUpperCase() || '?'}
             </span>
           </span>
@@ -51,7 +51,7 @@ export function AppearanceSection() {
   const updateSettings = useRecoveryStore((s) => s.updateSettings)
 
   return (
-    <Section id="settings-look" label="Look and feel" testId="tab-general">
+    <Section card id="settings-look" label="Look and feel" testId="tab-general">
       <ThemeChoice />
       <SwitchRow
         id="high-contrast"
@@ -86,7 +86,7 @@ export function KeyringSection() {
   const updateSettings = useRecoveryStore((s) => s.updateSettings)
 
   return (
-    <Section id="settings-keyring" label="Keyring" testId="settings-keyring">
+    <Section card id="settings-keyring" label="Keyring" testId="settings-keyring">
       <ChoiceRow
         id="keyring-feedback"
         label="Sound and touch"

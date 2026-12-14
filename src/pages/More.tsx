@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react'
 import { Bot, ChartColumn, FileText, Library, Phone, Settings, Timer, Trophy, UserCheck, Users } from 'lucide-react'
 import { useRecoveryStore } from '@/store'
-import { RowGlyph, RowLink, Section } from '@/components/ui/section'
+import { RowGlyph, RowGroup, RowLink } from '@/components/ui/section'
 
 interface MoreItem {
   title: string
@@ -99,13 +99,16 @@ export default function More() {
 
   return (
     <div className="mx-auto max-w-2xl px-6 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-8">
-      <header className="mb-6">
+      <header className="mb-8">
         <h1 className="font-serif text-[2.5rem] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]">More</h1>
       </header>
-      <div className="space-y-7">
+      <div className="space-y-8">
         {groups.map((group) => (
-          <Section key={group.id} id={group.id} label={group.label}>
-            <ul>
+          <section key={group.id} aria-labelledby={group.id}>
+            <h2 id={group.id} className="mb-2.5 px-1 text-[0.8125rem] font-semibold text-muted-foreground">
+              {group.label}
+            </h2>
+            <RowGroup>
               {group.items.map((item) => {
                 const Icon = item.icon
                 return (
@@ -124,8 +127,8 @@ export default function More() {
                   </li>
                 )
               })}
-            </ul>
-          </Section>
+            </RowGroup>
+          </section>
         ))}
       </div>
     </div>

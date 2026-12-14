@@ -16,7 +16,7 @@ export function DiscreetSection() {
   const updateSettings = useRecoveryStore((s) => s.updateSettings)
 
   return (
-    <Section id="settings-shared-phone" label="On a shared phone" testId="tab-privacy">
+    <Section card id="settings-shared-phone" label="On a shared phone" testId="tab-privacy">
       <SwitchRow
         id="discreet-mode"
         label="Discreet mode"
@@ -46,7 +46,7 @@ export function DataSection() {
   }
 
   return (
-    <Section id="settings-data" label="Your data" testId="settings-data">
+    <Section card id="settings-data" label="Your data" testId="settings-data">
       <RowButton
         onClick={() => setIsBackupOpen(true)}
         leading={
@@ -89,7 +89,7 @@ export function DataSection() {
         testId="switch-cloud-sync"
       />
 
-      <p className="min-h-5 py-1 text-sm text-muted-foreground" role="status" data-testid="text-settings-data-status">
+      <p className={status ? 'py-2.5 text-sm text-muted-foreground' : 'sr-only'} role="status" data-testid="text-settings-data-status">
         {status}
       </p>
 
@@ -104,7 +104,6 @@ export function DataSection() {
         }
         title={<span className="text-destructive">Delete everything</span>}
         detail="Your profile, journal, step work, meetings and settings"
-        className="mt-1"
         testId="button-reset-data"
       />
       <ConfirmSheet

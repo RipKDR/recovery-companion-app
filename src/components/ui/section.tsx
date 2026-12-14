@@ -12,10 +12,28 @@ interface SectionProps {
   children: ReactNode
   className?: string
   testId?: string
+  /**
+   * Rows on one card under a small label, with a hairline between them, as in a settings list. Without it the section
+   * is a hairline and a plain heading, with no card.
+   */
+  card?: boolean
 }
 
-/** A part of a screen: a hairline, a plain heading, then content. No card around it. */
-export function Section({ id, label, meta, children, className, testId }: SectionProps) {
+/** A part of a screen: a hairline and a plain heading then content, or a small label then a card of rows. */
+export function Section({ id, label, meta, children, className, testId, card = false }: SectionProps) {
+  if (card) {
+    return (
+      <section aria-labelledby={id} className={className} data-testid={testId}>
+        <div className="mb-2.5 flex items-baseline justify-between gap-4 px-1">
+          <h2 id={id} className="text-[0.8125rem] font-semibold text-muted-foreground">
+            {label}
+          </h2>
+          {meta !== undefined && <div className="text-[0.8125rem] text-muted-foreground">{meta}</div>}
+        </div>
+        <div className="rounded-3xl border border-border/80 bg-card px-4 py-1 [&>*+*]:border-t [&>*+*]:border-border/60">{children}</div>
+      </section>
+    )
+  }
   return (
     <section aria-labelledby={id} className={cn('border-t border-border/70 pt-5', className)} data-testid={testId}>
       <div className="mb-1.5 flex min-h-6 items-baseline justify-between gap-4">
@@ -128,5 +146,23 @@ export function RowButton({ leading, title, detail, trailing, testId, className,
     <button type={type} {...button} className={cn(ROW, className)} data-testid={testId}>
       <RowContent leading={leading} title={title} detail={detail} trailing={trailing} />
     </button>
+  )
+}
+
+/**
+ * Rows held together on one card, with a hairline between them, inset to where the row text starts. For a list of
+ * places to go, where the rows belong together more than they belong to the page.
+ */
+export function RowGroup({ children, className, label }: { children: ReactNode; className?: string; label?: string }) {
+  return (
+    <ul
+      aria-label={label}
+      className={cn(
+        'rounded-3xl border border-border/80 bg-card px-3 py-1 [&>li+li]:relative [&>li+li]:before:absolute [&>li+li]:before:left-[3.875rem] [&>li+li]:before:right-0 [&>li+li]:before:top-0 [&>li+li]:before:h-px [&>li+li]:before:bg-border/70',
+        className,
+      )}
+    >
+      {children}
+    </ul>
   )
 }

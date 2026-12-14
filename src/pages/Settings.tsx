@@ -22,11 +22,11 @@ export default function Settings() {
 
   return (
     <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8" data-testid="tabs-settings">
-      <header className="mb-5">
+      <header className="mb-8">
         <h1 className="font-serif text-[2.5rem] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]">Settings</h1>
       </header>
 
-      <div className="space-y-7">
+      <div className="space-y-8">
         <ProfileSection />
         <DiscreetSection />
         <AppearanceSection />

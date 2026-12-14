@@ -45,6 +45,7 @@ export function MeetingSearchSection() {
 
   return (
     <Section
+      card
       id="settings-meeting-search"
       label="Meeting search"
       meta={savedApiRoot ? hostOf(savedApiRoot) : 'Not set up'}

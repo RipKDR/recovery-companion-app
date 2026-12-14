@@ -94,7 +94,7 @@ export function RemindersSection() {
   )
 
   return (
-    <Section id="settings-reminders" label="Reminders" testId="tab-notifications">
+    <Section card id="settings-reminders" label="Reminders" testId="tab-notifications">
       <SwitchRow
         id="notifications-enabled"
         label="Reminders"

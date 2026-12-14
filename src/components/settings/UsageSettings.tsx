@@ -13,7 +13,7 @@ export function UsageSection() {
   const retentionId = useId()
 
   return (
-    <Section id="settings-usage" label="Usage insights" testId="tab-analytics">
+    <Section card id="settings-usage" label="Usage insights" testId="tab-analytics">
       <SwitchRow
         id="analytics-enabled"
         label="Count how I use the app"
