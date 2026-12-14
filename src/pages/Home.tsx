@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocation } from 'wouter'
-import { ChallengeCompleteDialog } from '@/components/home/ChallengeCompleteDialog'
 import type { StayedCleanAnswer, StayedConnected } from '@/components/home/check-in-data'
-import { getTodaysChallenge, type Challenge } from '@/components/home/challenges'
 import { KeyringHero } from '@/components/home/KeyringHero'
 import { MeetingsSection } from '@/components/home/MeetingsSection'
 import { getMeetingsStartingSoon, getNextReminder } from '@/components/home/meetings'
@@ -31,7 +29,6 @@ export default function Home() {
   const getStepAnswers = useRecoveryStore((state) => state.getStepAnswers)
   const stepAnswers = useRecoveryStore((state) => state.stepAnswers)
   const checkAllStreaks = useRecoveryStore((state) => state.checkAllStreaks)
-  const completeChallenge = useRecoveryStore((state) => state.completeChallenge)
   const trackAnalyticsEvent = useRecoveryStore((state) => state.trackAnalyticsEvent)
   const detectRiskSignals = useRecoveryStore((state) => state.detectRiskSignals)
   const dismissRiskSignal = useRecoveryStore((state) => state.dismissRiskSignal)
@@ -45,9 +42,7 @@ export default function Home() {
 
   const [questionCounts, setQuestionCounts] = useState<Map<number, number> | null>(null)
   const [isRiskSheetOpen, setIsRiskSheetOpen] = useState(false)
-  const [challenge, setChallenge] = useState<Challenge | null>(null)
   // The original never opens this dialog (no setter sets it true); kept wired for parity.
-  const [isChallengeDialogOpen, setIsChallengeDialogOpen] = useState(false)
 
   const timezone = profile?.timezone || DEFAULT_TIMEZONE
   const activeSignals = useMemo(
@@ -80,12 +75,6 @@ export default function Home() {
   useEffect(() => {
     if (detectRiskSignals().filter((signal) => signal.severity >= 70).length > 0) setIsRiskSheetOpen(true)
   }, [detectRiskSignals, dailyCard?.updatedAtISO])
-
-  useEffect(() => {
-    getTodaysChallenge().then((todaysChallenge) => {
-      if (todaysChallenge) setChallenge(todaysChallenge)
-    })
-  }, [])
 
   useEffect(() => {
     checkAllStreaks()
@@ -126,12 +115,6 @@ export default function Home() {
       setEveningInventory(today, stayedClean, connected, gratitude, improvement),
     [today, setEveningInventory],
   )
-
-  const saveChallenge = (notes?: string) => {
-    if (!challenge) return
-    completeChallenge(challenge.id, notes)
-    trackAnalyticsEvent('daily_challenge_completed', { theme: challenge.theme })
-  }
 
   const actOnNotice = (action: InterventionActionType) => {
     if (action === 'show-safety-plan') navigate('/emergency')
@@ -216,7 +199,6 @@ export default function Home() {
         </main>
       </PullToRefresh>
 
-      <ChallengeCompleteDialog open={isChallengeDialogOpen} onOpenChange={setIsChallengeDialogOpen} onSave={saveChallenge} />
       <RiskSuggestionsSheet signals={activeSignals} open={isRiskSheetOpen} onOpenChange={setIsRiskSheetOpen} />
     </div>
   )
