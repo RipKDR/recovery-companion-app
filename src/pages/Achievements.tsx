@@ -125,6 +125,7 @@ export default function Achievements() {
   }, [achievements, profile, stepAnswers, journalEntries, streaks, dailyCards, meetings, fellowshipContacts, unlockedAchievements])
 
   const doneCount = sections.reduce((sum, section) => sum + section.done.length, 0)
+  const totalCount = sections.reduce((sum, section) => sum + section.total, 0)
   const pointsEarned = sections.reduce(
     (sum, section) => sum + section.done.reduce((inner, { achievement }) => inner + achievementPoints(achievement), 0),
     0,
@@ -177,28 +178,47 @@ export default function Achievements() {
 
       {loadState === 'ready' && (
         <>
-          <p className="mt-4 text-[1.125rem] font-semibold tracking-[-0.01em] text-foreground" data-testid="text-achievements-done">
-            {doneCount === 0 ? 'The first ones are close' : `${doneCount} done so far`}
-          </p>
-          <p className="mt-0.5 text-[0.875rem] font-medium tabular-nums text-muted-foreground" data-testid="text-achievements-points">
-            {pointsEarned.toLocaleString()} points
-          </p>
-          <p className="mt-2 text-base text-muted-foreground">
-            {doneCount === 0
-              ? 'Write a journal entry or do a check-in, and it shows up here.'
-              : 'Once something is done here, it stays done.'}
-          </p>
+          <div className="mt-7 rounded-[2rem] border border-border/80 bg-card px-5 pb-5 pt-6" data-testid="achievements-summary">
+            <p className="flex items-baseline gap-2" data-testid="text-achievements-points">
+              <span className="font-serif text-[3.5rem] font-medium leading-none tracking-[-0.03em] tabular-nums text-foreground [font-optical-sizing:auto]">
+                {pointsEarned.toLocaleString()}
+              </span>{' '}
+              <span className="text-[0.9375rem] font-semibold text-muted-foreground">points</span>
+            </p>
+            <p className="mt-4 text-[1.0625rem] font-semibold tracking-[-0.01em] text-foreground" data-testid="text-achievements-done">
+              {doneCount === 0 ? 'The first ones are close' : `${doneCount} done so far`}
+            </p>
+            <p className="mt-1 text-sm leading-snug text-muted-foreground">
+              {doneCount === 0
+                ? 'Write a journal entry or do a check-in, and it shows up here.'
+                : 'Once something is done here, it stays done.'}
+            </p>
+            {totalCount > 0 && (
+              <div className="mt-4 flex items-center gap-3">
+                <span aria-hidden="true" className="h-1.5 flex-1 overflow-hidden rounded-full bg-foreground/[0.08]">
+                  <span
+                    className="block h-full rounded-full bg-foreground"
+                    style={{ width: `${Math.max(doneCount > 0 ? 3 : 0, (doneCount / totalCount) * 100)}%` }}
+                  />
+                </span>
+                <span className="shrink-0 text-[0.8125rem] font-medium tabular-nums text-muted-foreground">
+                  {doneCount} of {totalCount}
+                </span>
+              </div>
+            )}
+          </div>
 
-          <div className="mt-8 space-y-7">
+          <div className="mt-9 space-y-8">
             {sections.map(({ category, done, ahead, total }) => (
               <Section
+                card
                 key={category.id}
                 id={`achievements-${category.id}`}
                 label={category.label}
                 meta={<span data-testid={`count-${category.id}`}>{`${done.length} of ${total}`}</span>}
                 testId={`section-${category.id}`}
               >
-                <ul>
+                <ul className="[&>li+li]:border-t [&>li+li]:border-border/60">
                   {done.map(({ achievement, unlocked }) => {
                     const label = doneLabel(unlocked)
                     return (
@@ -228,7 +248,7 @@ export default function Achievements() {
         open={sheetOpen}
         onOpenChange={setSheetOpen}
         milestone={milestone}
-        eyebrow={opened ? `${opened.category.label} · ${opened.doneLabel}` : undefined}
+        eyebrow={opened ? `${opened.category.label}, ${opened.doneLabel}` : undefined}
       />
     </div>
   )

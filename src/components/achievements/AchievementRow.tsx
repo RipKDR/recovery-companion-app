@@ -2,12 +2,12 @@ import type { LucideIcon } from 'lucide-react'
 import { RowButton } from '@/components/ui/section'
 import { achievementPoints, achievementText, type Achievement } from '@/lib/achievements'
 
-/** The points beside a row: mono, so the numbers line up down the list. */
+/** The points beside a row, in tabular figures so the numbers line up down the list. */
 function Points({ amount, earned }: { amount: number; earned: boolean }) {
   if (amount <= 0) return null
   return (
     <span
-      className={`shrink-0 font-mono text-[0.8125rem] font-semibold tabular-nums tracking-[0.02em] ${earned ? 'text-foreground' : 'text-muted-foreground'}`}
+      className={`shrink-0 text-[0.875rem] font-semibold tabular-nums ${earned ? 'text-foreground' : 'text-muted-foreground'}`}
     >
       {earned ? `+${amount}` : amount}
       <span className="sr-only"> points</span>
@@ -35,7 +35,7 @@ export function DoneAchievementRow({ achievement, icon: Icon, doneLabel, onOpen 
       data-state="done"
       leading={
         <span className="flex w-12 items-center">
-          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-foreground/[0.08] text-foreground">
+          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-foreground text-background">
             <Icon className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" />
           </span>
         </span>
@@ -83,7 +83,7 @@ export function AheadAchievementRow({ achievement, icon: Icon, progress }: Ahead
               <span className="block h-full rounded-full bg-foreground/70" style={{ width: `${(shown / target) * 100}%` }} />
             </span>
             <span
-              className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground"
+              className="shrink-0 text-xs font-medium tabular-nums text-muted-foreground"
               data-testid={`progress-${achievement.id}`}
             >
               {shown} of {target}
