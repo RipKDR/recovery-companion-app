@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react'
 import { format } from 'date-fns'
 import { ClipboardList, FileText } from 'lucide-react'
 import { useRecoveryStore } from '@/store'
-import { useToast } from '@/hooks/use-toast'
 import { Question } from '@/components/home/check-in-kit'
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
 import { FieldProblem, FormSheet } from '@/components/ui/form-sheet'
@@ -46,7 +45,7 @@ export default function Worksheets() {
   const [readingOpen, setReadingOpen] = useState(false)
   const worksheetResponses = useRecoveryStore((s) => s.worksheetResponses)
   const saveWorksheetResponse = useRecoveryStore((s) => s.saveWorksheetResponse)
-  const { toast } = useToast()
+  const [status, setStatus] = useState('')
 
   useEffect(() => {
     let cancelled = false
@@ -83,6 +82,7 @@ export default function Worksheets() {
   const openWorksheet = (template: WorksheetTemplateData) => {
     setActiveId(template.id)
     setAttempted(false)
+    setStatus('')
     setSheetOpen(true)
   }
 
@@ -104,7 +104,7 @@ export default function Worksheets() {
       delete next[active.id]
       return next
     })
-    toast({ title: 'Saved', description: `Under “Your responses”.` })
+    setStatus(`Saved ${active.title}. It’s under “Your responses”.`)
     setSheetOpen(false)
   }
 
@@ -128,6 +128,10 @@ export default function Worksheets() {
           <p className="mt-3 text-2xl font-bold tracking-[-0.02em] text-foreground">Work it through</p>
           <p className="mt-1 text-base text-muted-foreground">Short exercises for a hard moment, or a quiet one.</p>
         </header>
+
+        <p className="-mt-4 mb-2 min-h-5 text-sm text-muted-foreground" role="status" data-testid="text-worksheets-status">
+          {status}
+        </p>
 
         <div className="space-y-7">
           <Section id="worksheets-list" label="Start one" testId="worksheets-list">

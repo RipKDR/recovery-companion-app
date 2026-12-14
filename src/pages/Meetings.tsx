@@ -3,7 +3,6 @@ import { format } from 'date-fns'
 import { Plus, Trash2 } from 'lucide-react'
 import { useSearch } from 'wouter'
 import { useRecoveryStore } from '@/store'
-import { useToast } from '@/hooks/use-toast'
 import { haptics } from '@/lib/haptics'
 import { RowButton, RowGlyph, Section } from '@/components/ui/section'
 import { UndoBar } from '@/components/ui/undo-bar'
@@ -67,7 +66,7 @@ export default function Meetings() {
   const [showAllLog, setShowAllLog] = useState(false)
   // "Last 30 days" counts back from when the screen opened, read once so a render never reads the clock.
   const [openedAt] = useState(() => Date.now())
-  const { toast } = useToast()
+  const [status, setStatus] = useState('')
   const favorites = useFavoriteMeetings()
   const rawMeetings = useRecoveryStore((s) => s.meetings)
   const removal = useDeferredRemoval(removeLoggedMeeting)
@@ -101,6 +100,7 @@ export default function Meetings() {
   }
 
   const openLog = (prefill?: MeetingRecord) => {
+    setStatus('')
     setForm(
       prefill
         ? {
@@ -144,7 +144,7 @@ export default function Meetings() {
       location: place ? { name: '', address: place, city: '', country: '' } : undefined,
     })
     haptics.success()
-    toast({ title: 'Meeting logged', description: `${name}, ${format(attended, 'EEEE d MMMM')}` })
+    setStatus(`Logged ${name}, ${format(attended, 'EEEE d MMMM')}.`)
     setLogOpen(false)
     setForm(emptyLogMeetingForm())
   }
@@ -168,6 +168,10 @@ export default function Meetings() {
           Log a meeting
         </button>
       </header>
+
+      <p className="-mt-3 mb-2 min-h-5 text-sm text-muted-foreground" role="status" data-testid="text-meetings-status">
+        {status}
+      </p>
 
       <div className="space-y-7">
         {favorites.length > 0 && <SavedMeetings meetings={favorites} onOpen={openMeeting} />}
