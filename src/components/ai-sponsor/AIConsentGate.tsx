@@ -2,25 +2,25 @@ import { useState, type ReactNode } from 'react'
 import { Link } from 'wouter'
 import { grantAIConsent, hasAIConsent } from './consent'
 
-// The app promises "your data never leaves your device", but the AI sponsor sends the message plus recent journal,
-// step and check-in context to a third-party model. App Store 5.1.2 and Play's Data Safety need explicit consent
-// first, so this asks once before any request leaves the device. The list below must match buildContextWindow.
+// The app keeps recovery data on the phone, but the AI sponsor sends text to a third-party model. App Store 5.1.2 and
+// Play's Data Safety need explicit consent first, so this asks once before any request leaves the device. The list
+// below must match what postChat and the views send.
 const SENT = [
-  'What you type, and the last ten messages of the chat',
-  'If you allow it: the first 150 to 200 characters of your five latest journal entries and step answers',
-  'If you allow it: your average mood and cravings from the last week of check-ins',
-  'How many days in a row you have journaled, checked in, gone to meetings and worked on steps',
-  'Your region, so it suggests crisis numbers that work where you are',
+  'In the chat: only the message you send. Earlier messages and your journal are not added, so it does not remember them',
+  'For a weekly summary or patterns: parts of your journal, step answers and check-ins. You see the exact text first, and it goes only if you press Send',
+  'For help with a share: the words you type and a short request for help. You see the exact text first',
+  'Like any website, our server also sees your internet address',
 ]
 
 export function AIConsentGate({ children }: { children: ReactNode }) {
   const [consented, setConsented] = useState(hasAIConsent)
+  const [saveFailed, setSaveFailed] = useState(false)
 
   if (consented) return children
 
   const accept = () => {
-    grantAIConsent()
-    setConsented(true)
+    if (grantAIConsent()) setConsented(true)
+    else setSaveFailed(true)
   }
 
   return (
@@ -30,13 +30,13 @@ export function AIConsentGate({ children }: { children: ReactNode }) {
       </h1>
       <p className="mt-3 font-serif text-[1.875rem] font-medium leading-[1.1] tracking-[-0.02em] [font-optical-sizing:auto]">This one leaves your phone</p>
       <p className="mt-2 text-base text-muted-foreground">
-        Everything else in the app stays on this phone. To answer, the AI Sponsor sends your message over the internet
-        to OpenCode, an outside AI service.
+        To answer, the AI Sponsor sends text over the internet, through our server, to OpenCode, an outside AI
+        service. OpenCode handles it under its own terms. Leave out names and addresses.
       </p>
 
       <section aria-labelledby="ai-consent-sent" className="mt-8 border-t border-border/80 pt-4">
         <h2 id="ai-consent-sent" className="text-[0.8125rem] font-semibold text-muted-foreground">
-          Sent with each message
+          What gets sent
         </h2>
         <ul className="mt-3 space-y-2.5">
           {SENT.map((item) => (
@@ -47,8 +47,7 @@ export function AIConsentGate({ children }: { children: ReactNode }) {
           ))}
         </ul>
         <p className="mt-4 text-sm text-muted-foreground">
-          Nothing is sent until you agree. You can change what it sees at any time, and the rest of the app works
-          without it.
+          Nothing is sent until you agree. You can stop at any time, and the rest of the app works without it.
         </p>
       </section>
 
@@ -57,9 +56,16 @@ export function AIConsentGate({ children }: { children: ReactNode }) {
           What it is not
         </h2>
         <p className="mt-3 text-[0.9375rem] leading-snug text-foreground">
-          Not a person, not your sponsor and not a counsellor. In an emergency call local emergency services.
+          Not a person, not your sponsor and not a counsellor. It can be wrong. In an emergency call local emergency
+          services.
         </p>
       </section>
+
+      {saveFailed && (
+        <p role="alert" className="mt-6 text-sm text-foreground" data-testid="ai-consent-failed">
+          Your phone could not save your choice, so nothing will be sent. Free some storage and try again.
+        </p>
+      )}
 
       <div className="mt-8 space-y-2">
         <button

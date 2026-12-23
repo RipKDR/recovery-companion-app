@@ -33,7 +33,7 @@ interface RiskSuggestionsSheetProps {
 }
 
 /**
- * Opens on its own when a high-severity (70+) risk signal is detected. It says what was noticed in plain words, offers
+ * Opens on request from a high-severity (70+) note, never over Talk or a check-in. It says what was noticed in plain words, offers
  * a few things to do, and asks afterwards whether it helped; answering clears the signal.
  */
 export function RiskSuggestionsSheet({ signals, open, onOpenChange }: RiskSuggestionsSheetProps) {

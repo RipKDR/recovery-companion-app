@@ -1,4 +1,4 @@
-import { del, get, set } from 'idb-keyval'
+import { del, delMany, get, set, update } from 'idb-keyval'
 import {
   ID_PATTERN,
   KEY_PATTERN,
@@ -9,11 +9,17 @@ import {
   type SponsorNotes,
 } from './format'
 
-/** Sponsor side only. Everything here lives in the sponsor's browser and is never uploaded. */
+/**
+ * Sponsor side only. Everything here lives in the sponsor's browser and is never uploaded.
+ * Copies, notes and backup dates are kept per link id, so one person's never show under another's link.
+ */
 const LINK_KEY = 'sponsor-view:link'
-const SNAPSHOT_KEY = 'sponsor-view:snapshot'
-const NOTES_KEY = 'sponsor-view:notes'
-const BACKUP_KEY = 'sponsor-view:last-backup'
+const snapshotKey = (id: string) => `sponsor-view:snapshot:${id}`
+const notesKey = (id: string) => `sponsor-view:notes:${id}`
+const backupKey = (id: string) => `sponsor-view:last-backup:${id}`
+/** Written before storage was per link. Whose they are is unknown, so they are never read into a link. */
+const LEGACY_SNAPSHOT_KEY = 'sponsor-view:snapshot'
+const LEGACY_NOTES_KEY = 'sponsor-view:notes'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -26,43 +32,53 @@ export async function loadLink(): Promise<ParsedLink | undefined> {
   return { id: value.id, key: value.key }
 }
 
+/** The id of a link that stopped working, kept without its key so its notes can still be reached. */
+export async function loadRevokedId(): Promise<string | undefined> {
+  const value: unknown = await get(LINK_KEY)
+  if (!isRecord(value) || typeof value.id !== 'string' || value.key !== undefined) return undefined
+  return ID_PATTERN.test(value.id) ? value.id : undefined
+}
+
 export function saveLink(link: ParsedLink): Promise<void> {
   return set(LINK_KEY, { id: link.id, key: link.key, addedAtISO: new Date().toISOString() })
 }
 
-/** Notes are kept: they are keyed by question, not by link. */
-export async function clearLinkAndSnapshot(): Promise<void> {
-  await del(LINK_KEY)
-  await del(SNAPSHOT_KEY)
+/** Notes are kept. The saved link loses its key only if it is still this one: another tab may have opened another. */
+export async function clearLinkAndSnapshot(id: string): Promise<void> {
+  await update<unknown>(LINK_KEY, (value) => (isRecord(value) && value.id === id ? { id } : value))
+  await delMany([snapshotKey(id), LEGACY_SNAPSHOT_KEY])
 }
 
-export function clearSnapshot(): Promise<void> {
-  return del(SNAPSHOT_KEY)
-}
-
-export async function loadSnapshot(): Promise<SnapshotV1 | undefined> {
-  const value: unknown = await get(SNAPSHOT_KEY)
+export async function loadSnapshot(id: string): Promise<SnapshotV1 | undefined> {
+  const value: unknown = await get(snapshotKey(id))
   return isSnapshotV1(value) ? value : undefined
 }
 
-export function saveSnapshot(snapshot: SnapshotV1): Promise<void> {
-  return set(SNAPSHOT_KEY, snapshot)
+export async function saveSnapshot(id: string, snapshot: SnapshotV1): Promise<void> {
+  await set(snapshotKey(id), snapshot)
+  await del(LEGACY_SNAPSHOT_KEY)
 }
 
-export async function loadNotes(): Promise<SponsorNotes> {
-  const value: unknown = await get(NOTES_KEY)
+export async function loadNotes(id: string): Promise<SponsorNotes> {
+  const value: unknown = await get(notesKey(id))
   return isSponsorNotes(value) ? value : {}
 }
 
-export function saveNotes(notes: SponsorNotes): Promise<void> {
-  return set(NOTES_KEY, notes)
+export function saveNotes(id: string, notes: SponsorNotes): Promise<void> {
+  return set(notesKey(id), notes)
 }
 
-export async function loadLastBackupISO(): Promise<string | undefined> {
-  const value: unknown = await get(BACKUP_KEY)
+/** Only for saving to a file. Never shown, never merged by itself, never deleted. */
+export async function loadLegacyNotes(): Promise<SponsorNotes> {
+  const value: unknown = await get(LEGACY_NOTES_KEY)
+  return isSponsorNotes(value) ? value : {}
+}
+
+export async function loadLastBackupISO(id: string): Promise<string | undefined> {
+  const value: unknown = await get(backupKey(id))
   return typeof value === 'string' ? value : undefined
 }
 
-export function saveLastBackupISO(iso: string): Promise<void> {
-  return set(BACKUP_KEY, iso)
+export function saveLastBackupISO(id: string, iso: string): Promise<void> {
+  return set(backupKey(id), iso)
 }

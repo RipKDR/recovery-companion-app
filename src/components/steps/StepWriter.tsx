@@ -242,7 +242,7 @@ export function StepWriter({
           data-testid="button-export"
         >
           <Download className="h-4 w-4" aria-hidden="true" />
-          Save a copy of step {stepNumber} answers
+          Save an encrypted copy of step {stepNumber}
         </button>
       )}
 
@@ -259,7 +259,7 @@ export function StepWriter({
           setDirection(next > index ? 1 : -1)
           setIndex(next)
         }}
-        onExport={onExport}
+        onExport={() => { setIsIndexOpen(false); onExport() }}
       />
     </div>
   )

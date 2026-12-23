@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Check, Copy } from 'lucide-react'
 import { postChat } from './api'
-import { buildMeetingPrepPrompt, parseMeetingPrepResponse, type ContextWindow } from './context'
-import { ActionButton, Problem } from './parts'
+import { buildMeetingPrepPrompt, parseMeetingPrepResponse } from './context'
+import { ActionButton, Problem, SendPreview } from './parts'
 
 // The draft outlives the sheet closing (on this phone only, for this session), so a half-written share is not lost.
 const DRAFT_KEY = 'ai-share-draft'
@@ -25,31 +25,23 @@ function writeDraft(text: string) {
 }
 
 /** "Prepare a share": the member writes what they want to say, the AI offers a few clearer ways to say it. */
-export function MeetingPrepView({ context }: { context: ContextWindow }) {
+export function MeetingPrepView() {
   const [share, setShare] = useState(readDraft)
+  const [preview, setPreview] = useState<string | null>(null)
   const [suggestions, setSuggestions] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   const [copied, setCopied] = useState<number | null>(null)
 
-  const ask = async () => {
-    if (!share.trim()) return
+  const ask = async (message: string) => {
     setBusy(true)
     setFailed(false)
     try {
-      const response = await postChat(
-        {
-          message: buildMeetingPrepPrompt(share, context),
-          conversationHistory: [],
-          userContext: {},
-          promptType: 'meeting-prep',
-          contextWindow: context,
-        },
-        'Failed to generate suggestions',
-      )
+      const response = await postChat(message, 'meeting-prep')
       const next = parseMeetingPrepResponse(response)
       if (next.length === 0) throw new Error('Empty response')
       setSuggestions(next)
+      setPreview(null)
     } catch {
       setFailed(true)
     } finally {
@@ -79,21 +71,26 @@ export function MeetingPrepView({ context }: { context: ContextWindow }) {
         onChange={(event) => {
           setShare(event.target.value)
           writeDraft(event.target.value)
+          setPreview(null)
         }}
+        disabled={busy}
         rows={5}
         className="mt-3 w-full resize-none rounded-2xl border border-border/80 bg-transparent px-4 py-3 text-[0.9375rem] leading-relaxed text-foreground placeholder:text-muted-foreground focus-visible:border-foreground/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         placeholder="What happened, how it felt, what you want the room to hear"
         data-testid="input-ai-share"
       />
-      <ActionButton
-        onClick={() => void ask()}
-        busy={busy}
-        disabled={!share.trim()}
-        className="mt-4"
-        testId="button-ai-share-suggestions"
-      >
-        {busy ? 'Finding words' : 'Help me say it'}
-      </ActionButton>
+      {preview !== null ? (
+        <SendPreview text={preview} busy={busy} onSend={() => void ask(preview)} onCancel={() => setPreview(null)} />
+      ) : (
+        <ActionButton
+          onClick={() => setPreview(buildMeetingPrepPrompt(share))}
+          disabled={!share.trim()}
+          className="mt-4"
+          testId="button-ai-share-suggestions"
+        >
+          Help me say it
+        </ActionButton>
+      )}
       {failed && <Problem testId="ai-share-failed">It did not answer. What you wrote is still here, so try again.</Problem>}
 
       {suggestions.length > 0 && (

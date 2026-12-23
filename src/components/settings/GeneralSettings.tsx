@@ -72,7 +72,7 @@ export function AppearanceSection() {
       <SwitchRow
         id="voice-recording"
         label="Voice notes in the journal"
-        description="Recordings stay on this phone"
+        description="Recordings stay here. Dictation is available only on devices that process it locally."
         checked={settings.enableVoiceRecording}
         onCheckedChange={(checked) => updateSettings({ enableVoiceRecording: checked })}
         testId="switch-voice-recording"

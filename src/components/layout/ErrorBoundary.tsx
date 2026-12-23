@@ -1,4 +1,4 @@
-import { Component, type ErrorInfo, type ReactNode } from 'react'
+import { Component, type ReactNode } from 'react'
 
 const LABEL = 'text-[0.8125rem] font-semibold text-muted-foreground'
 const PRIMARY =
@@ -13,22 +13,17 @@ interface ErrorBoundaryProps {
 
 interface ErrorBoundaryState {
   hasError: boolean
-  error: Error | null
 }
 
 export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
-  state: ErrorBoundaryState = { hasError: false, error: null }
+  state: ErrorBoundaryState = { hasError: false }
 
-  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
-    return { hasError: true, error }
-  }
-
-  componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    console.error('ErrorBoundary caught an error:', error, errorInfo)
+  static getDerivedStateFromError(): ErrorBoundaryState {
+    return { hasError: true }
   }
 
   handleReset = () => {
-    this.setState({ hasError: false, error: null })
+    this.setState({ hasError: false })
   }
 
   render() {
@@ -45,7 +40,8 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
           What you have saved is still on this phone. Try again, or restart the app.
         </p>
         <div className="mt-6 space-y-2">
-          <button type="button" onClick={this.handleReset} className={PRIMARY} data-testid="button-error-retry">
+          <a href="/emergency" className={PRIMARY}>Talk to someone</a>
+          <button type="button" onClick={this.handleReset} className={QUIET} data-testid="button-error-retry">
             Try again
           </button>
           <button
@@ -57,15 +53,6 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             Restart the app
           </button>
         </div>
-
-        {this.state.error && (
-          <details className="mt-auto pt-10 text-sm text-muted-foreground">
-            <summary className="flex min-h-11 cursor-pointer items-center">Details, for a bug report</summary>
-            <pre className="mt-2 overflow-auto whitespace-pre-wrap rounded-xl bg-foreground/[0.06] p-3 font-mono text-xs text-foreground">
-              {this.state.error.toString()}
-            </pre>
-          </details>
-        )}
       </main>
     )
   }

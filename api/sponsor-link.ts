@@ -1,4 +1,4 @@
-import { del, get, put } from '@vercel/blob'
+import { get, put } from '@vercel/blob'
 import {
   BLOB_FORMAT_VERSION,
   ID_PATTERN,
@@ -14,6 +14,31 @@ import {
 const RATE_LIMIT = 30
 const RATE_WINDOW_MS = 60_000
 const hits = new Map<string, number[]>()
+
+// A one-byte marker can never be an accepted snapshot. Keep it at the same
+// path so even a PUT already in flight must contend with the stop write.
+const STOPPED = Buffer.from([0])
+const WRITE_OPTIONS = {
+  access: 'private',
+  addRandomSuffix: false,
+  contentType: 'application/octet-stream',
+  cacheControlMaxAge: 60,
+} as const
+
+async function readLink(id: string) {
+  const result = await get(blobPath(id), { access: 'private', useCache: false })
+  if (!result) return null
+  if (result.statusCode !== 200) throw new Error('Unexpected Blob response')
+  if (result.blob.size === STOPPED.length) {
+    await result.stream.cancel()
+    return 'stopped'
+  }
+  if (!(result.blob.size >= MIN_BLOB_BYTES)) {
+    await result.stream.cancel()
+    throw new Error('Unknown Blob size')
+  }
+  return result
+}
 
 const ALLOWED_ORIGINS = new Set([
   'capacitor://localhost',
@@ -35,7 +60,7 @@ function cors(origin: string | null): Record<string, string> {
 function json(status: number, error: string, origin: string | null): Response {
   return new Response(JSON.stringify({ error }), {
     status,
-    headers: { 'Content-Type': 'application/json', ...cors(origin) },
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...cors(origin) },
   })
 }
 
@@ -88,8 +113,8 @@ export async function GET(request: Request): Promise<Response> {
   if (!ID_PATTERN.test(id)) return json(400, 'bad_id', origin)
   if (!listed(id)) return json(404, 'not_found', origin)
   try {
-    const result = await get(blobPath(id), { access: 'private', useCache: false })
-    if (!result) return json(404, 'not_found', origin)
+    const result = await readLink(id)
+    if (!result || result === 'stopped') return json(404, 'not_found', origin)
     return new Response(result.stream, {
       status: 200,
       headers: {
@@ -119,12 +144,15 @@ export async function PUT(request: Request): Promise<Response> {
     return json(400, 'bad_body', origin)
   }
   try {
+    const current = await readLink(id)
+    if (current === 'stopped') return json(403, 'not_allowed', origin)
+    await current?.stream.cancel()
+    if (current && !current.blob.etag) return json(503, 'store_unavailable', origin)
+    // Never overwrite unconditionally. A concurrent stop changes the ETag
+    // (or occupies a previously empty path) before this write can commit.
     await put(blobPath(id), Buffer.from(body), {
-      access: 'private',
-      allowOverwrite: true,
-      addRandomSuffix: false,
-      contentType: 'application/octet-stream',
-      cacheControlMaxAge: 60,
+      ...WRITE_OPTIONS,
+      ...(current ? { ifMatch: current.blob.etag } : { allowOverwrite: false }),
     })
     return empty(204, origin)
   } catch (error) {
@@ -141,7 +169,7 @@ export async function DELETE(request: Request): Promise<Response> {
   if (!listed(id)) return json(401, 'unauthorized', origin)
   if (!(await authorized(id, request))) return json(401, 'unauthorized', origin)
   try {
-    await del(blobPath(id))
+    await put(blobPath(id), STOPPED, { ...WRITE_OPTIONS, allowOverwrite: true })
     return empty(204, origin)
   } catch (error) {
     console.error('sponsor-link', error instanceof Error ? error.name : 'Error')

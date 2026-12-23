@@ -4,7 +4,6 @@ import Landing from '@/pages/Landing'
 import Onboarding from '@/pages/Onboarding'
 import { HumanSupport, SupportPage } from '@/components/emergency/HumanSupport'
 import { BottomNav } from '@/components/layout/BottomNav'
-import { CommandPalette, useCommandPalette } from '@/components/layout/CommandPalette'
 import { ErrorBoundary } from '@/components/layout/ErrorBoundary'
 import { NotFound } from '@/components/layout/NotFound'
 import { PageLoading } from '@/components/layout/PageLoading'
@@ -17,6 +16,7 @@ import { startSponsorLinkPublisher } from '@/lib/sponsor-link/publisher'
 import { useRecoveryStore, useStorageStatus } from '@/store'
 import { useNotificationSync } from '@/components/settings/use-notification-sync'
 
+const CommandPalette = lazy(() => import('@/components/layout/CommandPalette'))
 const Home = lazy(() => import('@/pages/Home'))
 const Steps = lazy(() => import('@/pages/Steps'))
 const Journal = lazy(() => import('@/pages/Journal'))
@@ -70,7 +70,6 @@ function AppRouter() {
     <>
       <PageTransition>
         <Suspense fallback={<PageLoading />}>
-          {/* Its own location, so a page that is animating out stays itself instead of turning into the next one. */}
           <Switch location={location}>
             <Route path="/" component={Home} />
             <Route path="/steps" component={Steps} />
@@ -106,7 +105,20 @@ function SponsorGate() {
 
 function MemberShell() {
   const [isUpdateAvailable, setIsUpdateAvailable] = useState(false)
-  const { open: isPaletteOpen, setOpen: setPaletteOpen } = useCommandPalette()
+  const [isPaletteOpen, setPaletteOpen] = useState(false)
+  const onboarded = useRecoveryStore((s) => s.onboardingComplete)
+
+  useEffect(() => {
+    if (!onboarded) return
+    const toggle = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== 'k' || !(event.metaKey || event.ctrlKey) || event.repeat) return
+      if (!isPaletteOpen && document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"]')) return
+      event.preventDefault()
+      setPaletteOpen((open) => !open)
+    }
+    document.addEventListener('keydown', toggle)
+    return () => document.removeEventListener('keydown', toggle)
+  }, [onboarded, isPaletteOpen])
 
   useEffect(() => {
     registerServiceWorker(() => setIsUpdateAvailable(true))
@@ -118,6 +130,14 @@ function MemberShell() {
   useNotificationSync()
 
   // High contrast, from Settings: a class on <html> that strengthens the muted text and hairline tokens.
+  const ink = useRecoveryStore((s) => s.settings.discreetMode ? undefined : s.settings.ink)
+  useEffect(() => {
+    const root = document.documentElement
+    if (ink === 'jade' || ink === 'berry' || ink === 'ocean') root.dataset.ink = ink
+    else delete root.dataset.ink
+    return () => { delete root.dataset.ink }
+  }, [ink])
+
   const highContrast = useRecoveryStore((s) => s.settings.highContrast)
   useEffect(() => {
     document.documentElement.classList.toggle('high-contrast', highContrast)
@@ -141,7 +161,9 @@ function MemberShell() {
         <Route path="/emergency" component={SupportPage} />
         <Route component={AppRouter} />
       </Switch>
-      <CommandPalette open={isPaletteOpen} onOpenChange={setPaletteOpen} />
+      {isPaletteOpen && onboarded && (
+        <Suspense fallback={null}><CommandPalette open onOpenChange={setPaletteOpen} /></Suspense>
+      )}
       {isUpdateAvailable && <UpdatePrompt onDismiss={() => setIsUpdateAvailable(false)} />}
     </>
   )

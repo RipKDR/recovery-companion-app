@@ -1,11 +1,14 @@
 import { Capacitor } from '@capacitor/core'
 
 /** Dialers accept spaces, but not every one: keep digits and a leading +. */
-export const dial = (phone: string) => phone.replace(/[^\d+]/g, '')
+export function dial(phone: string) {
+  const digits = typeof phone === 'string' ? phone.replace(/[ ().-]/g, '') : ''
+  return /^\+?\d{3,15}$/.test(digits) ? digits : ''
+}
 
-export const isDialable = (phone: unknown): phone is string => typeof phone === 'string' && /^\+?\d{3,15}$/.test(dial(phone))
+export const isDialable = (phone: unknown): phone is string => typeof phone === 'string' && dial(phone) !== ''
 
-export const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? ''
+export const firstName = (name: string) => typeof name === 'string' ? name.trim().split(/\s+/)[0] ?? '' : ''
 
 const isIOS = () => Capacitor.getPlatform() === 'ios' || /iPhone|iPad|iPod/.test(navigator.userAgent)
 

@@ -8,8 +8,6 @@ interface StepSelectorProps {
   onSelect: (stepNumber: number) => void
   /** The first step with questions still open. */
   currentStep: number
-  /** True until question counts have loaded. */
-  loading: boolean
 }
 
 function StepMark({ step, current }: { step: StepSummary; current: boolean }) {
@@ -32,8 +30,7 @@ function StepMark({ step, current }: { step: StepSummary; current: boolean }) {
   )
 }
 
-function stepDetail(step: StepSummary, current: boolean, loading: boolean): string {
-  if (loading) return 'Loading'
+function stepDetail(step: StepSummary, current: boolean): string {
   if (step.completed) return `Written, all ${step.total} answered`
   if (step.answered > 0) return `${current ? "You're here, " : ''}${step.answered} of ${step.total} answered`
   if (current) return step.total > 0 ? `Start here, ${step.total} questions` : 'Start here'
@@ -44,7 +41,7 @@ function stepDetail(step: StepSummary, current: boolean, loading: boolean): stri
  * All twelve steps as rows. Every step opens, in any order: members work them in order with a sponsor, and the app
  * marks where they are rather than locking what comes after.
  */
-export function StepSelector({ steps, onSelect, currentStep, loading }: StepSelectorProps) {
+export function StepSelector({ steps, onSelect, currentStep }: StepSelectorProps) {
   const written = steps.filter((step) => step.completed).length
   return (
     <Section id="all-steps-heading" label="All twelve" meta={`${written} of ${steps.length} written`} testId="step-selector">
@@ -60,7 +57,7 @@ export function StepSelector({ steps, onSelect, currentStep, loading }: StepSele
             title={step.title}
             detail={
               <>
-                {stepDetail(step, current, loading)}
+                {stepDetail(step, current)}
                 {partial && (
                   <span aria-hidden="true" className="mt-2 block h-0.5 w-full overflow-hidden rounded-full bg-foreground/[0.1]">
                     <span className="block h-full rounded-full bg-foreground/60" style={{ width: `${step.progress}%` }} />

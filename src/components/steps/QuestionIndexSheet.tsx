@@ -116,7 +116,7 @@ export function QuestionIndexSheet({
             data-testid="sheet-export"
           >
             <Download className="h-4 w-4" aria-hidden="true" />
-            Save a copy of step {stepNumber} answers
+            Save an encrypted copy of step {stepNumber}
           </button>
         </div>
       </DrawerContent>

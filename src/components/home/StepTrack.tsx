@@ -11,24 +11,20 @@ interface StepTrackProps {
   /** Answers and questions in the current step. */
   answered: number
   questions: number
-  /** True while step content is still loading, so the counts are not shown as zero. */
-  loading: boolean
 }
 
 /**
  * Where the step work stands: the step in progress, how far into it, and all twelve as a track. Steps finished out of
  * order show as finished; nothing on the track goes backwards.
  */
-export function StepTrack({ currentStep, done, answered, questions, loading }: StepTrackProps) {
+export function StepTrack({ currentStep, done, answered, questions }: StepTrackProps) {
   const stepsDone = done.filter(Boolean).length
   const allDone = done.length > 0 && stepsDone === done.length
-  const detail = loading
-    ? 'Loading your answers'
-    : allDone
-      ? 'All twelve written. Go back to any of them.'
-      : questions === 0
-        ? 'Pick up where you left off'
-        : `${answered} of ${questions} answered`
+  const detail = allDone
+    ? 'All twelve written. Go back to any of them.'
+    : questions === 0
+      ? 'Pick up where you left off'
+      : `${answered} of ${questions} answered`
 
   return (
     <Section id="steps-heading" label="Step work" meta={`${stepsDone} of ${done.length} done`} testId="home-step-track">

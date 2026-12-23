@@ -32,6 +32,45 @@ function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
+function numeric(value: unknown, min: number, max: number): boolean {
+  return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max
+}
+
+function validConnected(value: unknown): boolean {
+  return record(value) && ['meetings', 'sponsor', 'recoveryFriends'].every((key) => value[key] === undefined || typeof value[key] === 'boolean')
+}
+
+function validDraftFields(draft: Record<string, unknown>): boolean {
+  return ['morningIntention', 'morningIntentionCustom', 'morningReminder', 'eveningGratitude', 'eveningImprovement'].every((key) => draft[key] === undefined || typeof draft[key] === 'string')
+    && (draft.eveningStayedClean === undefined || ['yes', 'no', 'close-call'].includes(String(draft.eveningStayedClean)))
+    && (draft.middayMood === undefined || numeric(draft.middayMood, 1, 5))
+    && (draft.middayCraving === undefined || numeric(draft.middayCraving, 0, 10))
+    && (draft.middayContext === undefined || (Array.isArray(draft.middayContext) && draft.middayContext.length <= 25 && draft.middayContext.every((v) => typeof v === 'string')))
+    && (draft.eveningStayedConnected === undefined || validConnected(draft.eveningStayedConnected))
+}
+
+function validDailyCard(card: unknown): boolean {
+  if (!record(card) || typeof card.id !== 'string' || typeof card.date !== 'string' || typeof card.updatedAtISO !== 'string') return false
+  if (!['morningCompleted', 'middayCompleted', 'eveningCompleted'].every((key) => card[key] === undefined || typeof card[key] === 'boolean')) return false
+  if (!['morningIntention', 'morningIntentionCustom', 'morningReminder', 'eveningGratitude', 'eveningImprovement'].every((key) => card[key] === undefined || typeof card[key] === 'string')) return false
+  if (card.morningReminder !== undefined && typeof card.morningReminder !== 'string') return false
+  if (card.gratitudeItems !== undefined && (!Array.isArray(card.gratitudeItems) || !card.gratitudeItems.every((v) => typeof v === 'string'))) return false
+  if (card.eveningStayedClean !== undefined && !['yes', 'no', 'close-call'].includes(String(card.eveningStayedClean))) return false
+  if (card.eveningStayedConnected !== undefined && !validConnected(card.eveningStayedConnected)) return false
+  if (card.middayPulseCheck !== undefined) {
+    const pulse = card.middayPulseCheck
+    if (!record(pulse) || !numeric(pulse.mood, 1, 5) || !numeric(pulse.craving, 0, 10)
+      || !Array.isArray(pulse.context) || pulse.context.length > 25 || !pulse.context.every((v) => typeof v === 'string')
+      || typeof pulse.timestampISO !== 'string') return false
+  }
+  if (card.checkInDrafts !== undefined) {
+    if (!record(card.checkInDrafts)) return false
+    const allowed = ['morning', 'midday', 'evening']
+    if (!Object.entries(card.checkInDrafts).every(([part, draft]) => allowed.includes(part) && record(draft) && validDraftFields(draft))) return false
+  }
+  return true
+}
+
 function validDraft(value: unknown) {
   if (!record(value) || typeof value.content !== 'string' || typeof value.tagsText !== 'string') return false
   return (value.isTrigger === undefined || typeof value.isTrigger === 'boolean') &&
@@ -43,6 +82,7 @@ function validDraft(value: unknown) {
 export function isImportableBackup(data: unknown): data is Partial<RecoveryData> {
   if (!record(data) || !['profile', 'stepAnswers', 'journalEntries', 'journalDrafts', 'dailyCards', 'settings'].some((key) => key in data)) return false
   if ('version' in data && (typeof data.version !== 'number' || !Number.isInteger(data.version) || data.version > STORE_VERSION || data.version < 0)) return false
+  if ('dailyCards' in data && (!record(data.dailyCards) || !Object.values(data.dailyCards).every(validDailyCard))) return false
   if ('journalDrafts' in data && (!record(data.journalDrafts) || !Object.entries(data.journalDrafts).every(([key, draft]) =>
     (key === 'new' || key.startsWith('edit:')) && validDraft(draft)))) return false
   if ('journalEntries' in data && (!record(data.journalEntries) || !Object.values(data.journalEntries).every((entry) =>
@@ -53,9 +93,33 @@ export function isImportableBackup(data: unknown): data is Partial<RecoveryData>
   if ('fellowshipContacts' in data && (!record(data.fellowshipContacts) || !Object.values(data.fellowshipContacts).every((contact) =>
     record(contact) && typeof contact.id === 'string' && typeof contact.name === 'string' &&
     ['phone', 'email', 'notes'].every((key) => contact[key] === undefined || contact[key] === null || typeof contact[key] === 'string')))) return false
+  if ('meetings' in data && (!Array.isArray(data.meetings) || !data.meetings.every((meeting) =>
+    record(meeting) && typeof meeting.id === 'string' && meeting.id.length > 0 && meeting.id.length < 180
+    && (meeting.name === undefined || typeof meeting.name === 'string')
+    && (meeting.notes === undefined || typeof meeting.notes === 'string')
+    && (meeting.isFavorite === undefined || typeof meeting.isFavorite === 'boolean')
+    && (meeting.reminderEnabled === undefined || typeof meeting.reminderEnabled === 'boolean')
+    && (meeting.time === undefined || typeof meeting.time === 'string')
+    && (meeting.dayOfWeek === undefined || (typeof meeting.dayOfWeek === 'number' && Number.isInteger(meeting.dayOfWeek) && meeting.dayOfWeek >= 0 && meeting.dayOfWeek <= 6))
+    && (meeting.reminderMinutesBefore === undefined || (typeof meeting.reminderMinutesBefore === 'number' && Number.isFinite(meeting.reminderMinutesBefore) && meeting.reminderMinutesBefore >= 0 && meeting.reminderMinutesBefore < 10080))
+    && (typeof meeting.updatedAtISO === 'string' || typeof meeting.date === 'string')))) return false
+  if ('settings' in data) {
+    const settings = data.settings
+    if (!record(settings)) return false
+    if (settings.talkWords !== undefined && (typeof settings.talkWords !== 'string' || settings.talkWords.length > 160)) return false
+    if (settings.talkContactId !== undefined && typeof settings.talkContactId !== 'string') return false
+    if (settings.talkRegion !== undefined && typeof settings.talkRegion !== 'string') return false
+    if (settings.discreetMode !== undefined && typeof settings.discreetMode !== 'boolean') return false
+    if (settings.notifications !== undefined && !record(settings.notifications)) return false
+  }
   if ('profile' in data && data.profile !== undefined) {
     const profile = data.profile
-    if (typeof profile !== 'object' || profile === null || !('cleanDate' in profile) || !profile.cleanDate) return false
+    if (!record(profile) || typeof profile.cleanDate !== 'string' || !profile.cleanDate) return false
+    if (profile.name !== undefined && typeof profile.name !== 'string') return false
+    if (profile.timezone !== undefined) {
+      if (typeof profile.timezone !== 'string') return false
+      try { new Intl.DateTimeFormat('en', { timeZone: profile.timezone }) } catch { return false }
+    }
   }
   return true
 }

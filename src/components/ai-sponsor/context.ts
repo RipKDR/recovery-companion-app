@@ -1,22 +1,18 @@
 // Pure helpers for the AI sponsor: context window, prompts and response parsers.
 // No runtime imports, so this file can be checked directly with `node --experimental-strip-types`.
-import type { CopilotSettings, DailyCard, JournalEntry, RecoveryScene, StepAnswer, Streaks } from '@/store/types'
+import type { CopilotSettings, DailyCard, JournalEntry, StepAnswer } from '@/store/types'
 
 export interface ContextWindow {
   recentStepWork?: string[]
   recentJournals?: string[]
-  activeScenes?: string[]
   recentMoodTrend?: number[]
   recentCravingsTrend?: number[]
-  currentStreaks?: Record<string, number>
 }
 
 export interface ContextSources {
   stepAnswers: Record<string, StepAnswer>
   journalEntries: Record<string, JournalEntry>
-  recoveryScenes: Record<string, RecoveryScene>
   dailyCards: Record<string, DailyCard>
-  streaks: Streaks
 }
 
 export interface WeeklyDigest {
@@ -92,16 +88,6 @@ function recentJournals(journalEntries: Record<string, JournalEntry>, limit = 5)
     })
 }
 
-function currentStreaks(streaks: Streaks) {
-  return {
-    journaling: streaks.journaling.current,
-    dailyCards: streaks.dailyCards.current,
-    meetings: streaks.meetings.current,
-    stepWork: streaks.stepWork.current,
-    recoveryRhythm: streaks.recoveryRhythm.current,
-  }
-}
-
 /** Pulse-check values for the last `days` days, oldest first. Cards are looked up by UTC date, as in the original. */
 function pulseTrend(dailyCards: Record<string, DailyCard>, pick: (card: DailyCard) => number | undefined, days = 7) {
   const values: number[] = []
@@ -120,13 +106,11 @@ export function buildContextWindow(settings: CopilotSettings, sources: ContextSo
   const context: ContextWindow = {}
   if (settings.includeStepWork) context.recentStepWork = recentStepWork(sources.stepAnswers)
   if (settings.includeJournals) context.recentJournals = recentJournals(sources.journalEntries)
-  // Scenes were taken out of the app; saved ones stay in backups but are no longer sent.
   if (settings.includeDailyCards) {
     // Mood 0 is skipped (truthiness check) while craving 0 counts, as in the original.
     context.recentMoodTrend = pulseTrend(sources.dailyCards, (card) => card.middayPulseCheck?.mood || undefined)
     context.recentCravingsTrend = pulseTrend(sources.dailyCards, (card) => card.middayPulseCheck?.craving)
   }
-  context.currentStreaks = currentStreaks(sources.streaks)
   return context
 }
 
@@ -143,13 +127,6 @@ export function formatContext(context: ContextWindow): string {
   }
   numbered('## Recent Step Work', context.recentStepWork)
   numbered('\n## Recent Journal Entries', context.recentJournals)
-  numbered('\n## Active Recovery Scenes', context.activeScenes)
-  if (context.currentStreaks) {
-    lines.push('\n## Current Streaks')
-    for (const [name, days] of Object.entries(context.currentStreaks)) {
-      if (days > 0) lines.push(`- ${name}: ${days} days`)
-    }
-  }
   if (context.recentMoodTrend && context.recentMoodTrend.length > 0) {
     lines.push('\n## Mood Trend (Last 7 Days)')
     lines.push(`Average mood: ${average(context.recentMoodTrend).toFixed(1)}/5`)
@@ -162,15 +139,14 @@ export function formatContext(context: ContextWindow): string {
 }
 
 // ---------- prompts ----------
-// The server puts its own system prompt first, with the crisis numbers for the member's region and the context window
-// above. These only describe the task. (They used to repeat an older system prompt with US-only numbers: 988, 911 and a
-// US helpline labelled as an NA/AA hotline, which then reached members in Australia and the UK alongside the right ones.)
+// The server puts its own system prompt first. These describe the task and carry any data, so the member can be shown
+// exactly what goes. Keep crisis numbers out of them.
 
 export function buildDigestPrompt(context: ContextWindow, start: string, end: string): string {
   const formatted = formatContext(context)
   let prompt = '## TASK: Generate Weekly Recovery Digest\n'
   prompt += `Period: ${start} to ${end}\n\n`
-  if (formatted.trim()) prompt += `## USER'S WEEKLY DATA\n${formatted}\n\n`
+  if (formatted.trim()) prompt += `## USER'S RECENT DATA\n${formatted}\n\n`
   prompt += "Please analyze this week's recovery data and generate a digest that includes:\n"
   prompt += '1. 2-3 key themes you notice in their recovery journey this week\n'
   prompt += '2. A brief summary (2-3 paragraphs) of their week\n'
@@ -180,13 +156,9 @@ export function buildDigestPrompt(context: ContextWindow, start: string, end: st
   return prompt
 }
 
-export function buildMeetingPrepPrompt(share: string, context?: ContextWindow): string {
+export function buildMeetingPrepPrompt(share: string): string {
   let prompt = '## TASK: Help Prepare Share for Meeting\n\n'
   prompt += `The user wants to share this at a meeting:\n"${share}"\n\n`
-  if (context) {
-    const formatted = formatContext(context)
-    if (formatted.trim()) prompt += `## CONTEXT\n${formatted}\n\n`
-  }
   prompt += 'Please help them:\n'
   prompt += '1. Phrase their share in a clear, honest way\n'
   prompt += '2. Identify 2-3 key points they might want to emphasize\n'

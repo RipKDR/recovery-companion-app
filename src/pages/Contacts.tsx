@@ -1,16 +1,18 @@
 import { lazy, Suspense, useMemo, useRef, useState } from 'react'
-import { Plus, QrCode } from 'lucide-react'
+import { Phone, Plus, QrCode } from 'lucide-react'
 import { useRecoveryStore } from '@/store'
 import { RowButton, RowGlyph, Section } from '@/components/ui/section'
 import { ContactCard, FeaturedContactCard } from '@/components/contacts/ContactCard'
 import { ContactFormDialog, emptyContactForm, type ContactFormState } from '@/components/contacts/ContactFormDialog'
+import { TalkCard } from '@/components/contacts/TalkCard'
 import { OpenerSheet } from '@/components/contacts/OpenerSheet'
 import type { FellowshipContact } from '@/store/types'
 
 const SwapNumbersSheet = lazy(() => import('@/components/contacts/SwapNumbersSheet'))
 
 export default function Contacts() {
-  const getContacts = useRecoveryStore((s) => s.getContacts)
+  const discreet = useRecoveryStore((s) => s.settings.discreetMode)
+  const [arrangingTalk, setArrangingTalk] = useState(false)
   const fellowshipContacts = useRecoveryStore((s) => s.fellowshipContacts)
   const addContact = useRecoveryStore((s) => s.addContact)
   const updateContact = useRecoveryStore((s) => s.updateContact)
@@ -25,8 +27,9 @@ export default function Contacts() {
   const addRowRef = useRef<HTMLDivElement>(null)
   const removedRef = useRef(false)
 
-  // fellowshipContacts is the dependency so the list refreshes when the store changes.
-  const contacts = useMemo(() => getContacts(), [getContacts, fellowshipContacts])
+  const contacts = useMemo(() => Object.values(fellowshipContacts)
+    .filter((person) => typeof person?.id === 'string' && typeof person.name === 'string')
+    .sort((a, b) => Date.parse(b.createdAtISO) - Date.parse(a.createdAtISO)), [fellowshipContacts])
   // The first sponsor gets the card at the top; everyone else, any other sponsor included, stays in the lists.
   const sponsor = contacts.find((c) => c.relationshipType === 'sponsor')
   const listed = contacts.filter((c) => c.id !== sponsor?.id)
@@ -98,8 +101,8 @@ export default function Contacts() {
 
   return (
     <div className="mx-auto max-w-2xl px-6 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-8">
-      <header className="mb-5 flex items-baseline justify-between gap-4">
-        <h1 className="font-serif text-[2.5rem] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]">Contacts</h1>
+      <header className="mb-5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h1 className="font-serif text-[min(2.5rem,14vw)] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]">Contacts</h1>
         {contacts.length > 0 && (
           <p className="text-[0.8125rem] text-muted-foreground">
             {contacts.length} {contacts.length === 1 ? 'person' : 'people'}
@@ -127,17 +130,29 @@ export default function Contacts() {
           detail={contacts.length === 0 ? 'Your sponsor, people from your home group, friends in the fellowship' : undefined}
         />
       </div>
-      <RowButton
-        onClick={() => setSwapping(true)}
-        testId="button-swap-numbers"
-        leading={
-          <RowGlyph>
-            <QrCode className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" />
-          </RowGlyph>
-        }
-        title="Swap numbers"
-        detail="Show a code they can scan with their camera"
-      />
+      {!discreet && (
+        <>
+          <RowButton
+            onClick={() => setArrangingTalk(true)}
+            testId="button-talk-card"
+            leading={<RowGlyph><Phone className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" /></RowGlyph>}
+            title="My Talk card"
+            detail="Choose who comes first and what to say"
+          />
+          <TalkCard contacts={contacts} open={arrangingTalk} onOpenChange={setArrangingTalk} />
+          <RowButton
+            onClick={() => setSwapping(true)}
+            testId="button-swap-numbers"
+            leading={
+              <RowGlyph>
+                <QrCode className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" />
+              </RowGlyph>
+            }
+            title="Swap numbers"
+            detail="Show a code they can scan with their camera"
+          />
+        </>
+      )}
 
       <p className="mt-1 min-h-5 text-sm text-muted-foreground" role="status" data-testid="text-contacts-status">
         {status}
@@ -157,7 +172,7 @@ export default function Contacts() {
       </div>
 
       <OpenerSheet person={texting} onClose={() => setTexting(null)} />
-      {swapping !== null && (
+      {!discreet && swapping !== null && (
         <Suspense fallback={null}>
           <SwapNumbersSheet
             open={swapping}

@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Disc, Mic, MicOff, Square } from 'lucide-react'
 import { finishJournalEntry, useRecoveryStore } from '@/store'
 import type { JournalDraft } from '@/store/state'
@@ -61,59 +61,89 @@ export function NewEntryDialog({ open, onOpenChange, today, prompt = 'What actua
     content = '', mood = 5, tagsText = '', isTrigger = false, triggerType = '',
     triggerIntensity = 5, copingActions = '', audioData, audioDuration,
   } = draft ?? {}
-  const [listening, setListening] = useState(false)
-  const [recording, setRecording] = useState(false)
-  const [stopListening, setStopListening] = useState<(() => void) | null>(null)
-  const [stopRecording, setStopRecording] = useState<(() => void) | null>(null)
+  const [phase, setPhase] = useState<'idle' | 'waiting' | 'recording' | 'listening' | 'finishing'>('idle')
+  const [micError, setMicError] = useState('')
+  const capture = useRef<AbortController | null>(null)
+  const listening = phase === 'listening'
+  const recording = phase === 'recording'
+
+  useEffect(() => {
+    if (!open) return
+    const stop = () => capture.current?.abort()
+    const hidden = () => { if (document.hidden) stop() }
+    document.addEventListener('visibilitychange', hidden)
+    window.addEventListener('pagehide', stop)
+    return () => {
+      document.removeEventListener('visibilitychange', hidden)
+      window.removeEventListener('pagehide', stop)
+      stop()
+    }
+  }, [open])
 
   const contentId = useId()
   const copingId = useId()
   const tagsId = useId()
   const triggerTypeLabelId = useId()
 
+  const finish = (session: AbortController) => {
+    if (capture.current !== session) return
+    capture.current = null
+    setPhase('idle')
+  }
+
   const toggleVoice = () => {
-    if (listening) {
-      stopListening?.()
-      setListening(false)
-      setStopListening(null)
+    if (capture.current) {
+      capture.current.abort()
       return
     }
-    const stop = startSpeechRecognition(
-      (result) => {
-        if (!result.isFinal) return
-        const previous = useRecoveryStore.getState().journalDrafts.new?.content
-        update({ content: previous ? `${previous} ${result.transcript}` : result.transcript })
-        trackAnalyticsEvent('journal_entry_voice_used')
-      },
-      () => {
-        setListening(false)
-      },
-      () => setListening(false),
-    )
-    setStopListening(() => stop)
-    setListening(true)
+    const session = new AbortController()
+    capture.current = session
+    setMicError('')
+    setPhase('listening')
+    const fail = () => {
+      setMicError('On-device dictation is unavailable. Check microphone access and your offline language pack, or type instead.')
+      finish(session)
+    }
+    try {
+      const stop = startSpeechRecognition(
+        (result) => {
+          if (!result.isFinal || capture.current !== session || session.signal.aborted) return
+          const previous = useRecoveryStore.getState().journalDrafts.new?.content
+          update({ content: previous ? `${previous} ${result.transcript}` : result.transcript })
+          trackAnalyticsEvent('journal_entry_voice_used')
+        },
+        fail,
+        () => finish(session),
+      )
+      session.signal.addEventListener('abort', () => { stop(); finish(session) }, { once: true })
+    } catch {
+      fail()
+    }
   }
 
   const toggleRecording = async () => {
-    if (recording) {
-      stopRecording?.()
-      setRecording(false)
-      setStopRecording(null)
+    if (capture.current) {
+      const session = capture.current
+      session.abort()
+      if (phase === 'waiting') finish(session)
+      else setPhase('finishing')
       return
     }
-    const stop = await startAudioRecording(
-      (result) => {
-        update({ audioData: result.audioData, audioDuration: result.duration })
-        setRecording(false)
-        trackAnalyticsEvent('journal_entry_audio_recorded', { duration: Math.floor(result.duration) })
-      },
-      () => {
-        setRecording(false)
-      },
-      300,
-    )
-    setStopRecording(() => stop)
-    setRecording(true)
+    const session = new AbortController()
+    const profileId = useRecoveryStore.getState().profile?.id
+    capture.current = session
+    setMicError('')
+    setPhase('waiting')
+    try {
+      const result = await startAudioRecording(session.signal, () => setPhase('recording'))
+      if (!result || capture.current !== session || useRecoveryStore.getState().profile?.id !== profileId) return
+      update({ audioData: result.audioData, audioDuration: result.duration })
+      trackAnalyticsEvent('journal_entry_audio_recorded', { duration: Math.floor(result.duration) })
+    } catch {
+      if (capture.current === session) setMicError('No recording attached. Check microphone access or type instead. Your text is still here.')
+    } finally {
+      finish(session)
+    }
   }
 
   const togglePresetTag = (tag: string) => {
@@ -122,7 +152,7 @@ export function NewEntryDialog({ open, onOpenChange, today, prompt = 'What actua
   }
 
   const save = async () => {
-    if (!content.trim() || submitting || recording || listening) return
+    if (!content.trim() || submitting || capture.current) return
     setSubmitting(true)
     setSubmitFailed(false)
     const ok = await finishJournalEntry({
@@ -151,7 +181,7 @@ export function NewEntryDialog({ open, onOpenChange, today, prompt = 'What actua
   }
 
   const selectedTags = splitTags(tagsText)
-  const canDictate = isSpeechRecognitionSupported()
+  const canDictate = voiceRecordingEnabled && isSpeechRecognitionSupported()
   const canRecord = voiceRecordingEnabled && isAudioRecordingSupported()
 
   return (
@@ -188,28 +218,32 @@ export function NewEntryDialog({ open, onOpenChange, today, prompt = 'What actua
                 data-testid="input-content"
               />
               {draft && <WritingStatus draft />}
-              {(canDictate || canRecord) && (
+              {micError && <p className="text-sm" role="alert">{micError}</p>}
+              {(canDictate || canRecord || audioData) && (
                 <div className="flex flex-wrap items-center gap-2">
                   {canDictate && (
                     <button
                       type="button"
+                      disabled={phase !== 'idle' && !listening}
                       onClick={toggleVoice}
                       aria-pressed={listening}
                       className={cn(PILL, listening ? 'bg-foreground text-background' : 'bg-foreground/[0.06] text-foreground hover:bg-foreground/[0.1]')}
                     >
                       {listening ? <MicOff className="h-4 w-4" aria-hidden="true" /> : <Mic className="h-4 w-4" aria-hidden="true" />}
-                      {listening ? 'Stop dictating' : 'Dictate'}
+                      {listening ? 'Stop dictating' : 'Dictate on device'}
                     </button>
                   )}
-                  {canRecord && (
+                  {canRecord && !audioData && (
                     <button
                       type="button"
-                      onClick={toggleRecording}
+                      disabled={listening || phase === 'finishing'}
+                      data-testid="record-note"
+                      onClick={() => void toggleRecording()}
                       aria-pressed={recording}
                       className={cn(PILL, recording ? 'bg-foreground text-background' : 'bg-foreground/[0.06] text-foreground hover:bg-foreground/[0.1]')}
                     >
                       {recording ? <Square className="h-4 w-4" aria-hidden="true" /> : <Disc className="h-4 w-4" aria-hidden="true" />}
-                      {recording ? 'Stop recording' : 'Record'}
+                      {phase === 'waiting' ? 'Cancel microphone' : phase === 'finishing' ? 'Attaching…' : recording ? 'Stop recording' : 'Record'}
                     </button>
                   )}
                   {audioData && (
@@ -325,8 +359,8 @@ export function NewEntryDialog({ open, onOpenChange, today, prompt = 'What actua
 
             <div className="space-y-2 pt-1">
               {submitFailed && <p role="alert">Entry not saved. Your draft is still here. Try Save entry again.</p>}
-              {(recording || listening) && <p>Stop recording or dictating before saving.</p>}
-              <Submit onPress={save} disabled={!content.trim() || submitting || recording || listening} testId="button-save">
+              {phase !== 'idle' && <p role="status">{phase === 'finishing' ? 'Attaching your recording…' : 'Stop the microphone before saving.'}</p>}
+              <Submit onPress={save} disabled={!content.trim() || submitting || phase !== 'idle'} testId="button-save">
                 {submitting ? 'Saving…' : 'Save entry'}
               </Submit>
               <button

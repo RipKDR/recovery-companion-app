@@ -2,6 +2,12 @@ import type { DailyCard, StayedCleanAnswer, StayedConnected } from '@/store/type
 
 export type { StayedCleanAnswer, StayedConnected }
 
+export function partOfDay(hour: number): 'morning' | 'midday' | 'evening' {
+  if (hour < 12) return 'morning'
+  if (hour < 17) return 'midday'
+  return 'evening'
+}
+
 export const NOT_CONNECTED: StayedConnected = { meetings: false, sponsor: false, recoveryFriends: false }
 
 export const INTENTIONS: readonly { value: string; label: string }[] = [

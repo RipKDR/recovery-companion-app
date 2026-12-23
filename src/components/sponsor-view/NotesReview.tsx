@@ -30,6 +30,81 @@ function notesAsText(step: SponsorStep, notes: SponsorNotes, count: number): str
   return lines.join('\n')
 }
 
+const MIN_PASSPHRASE = 8
+const INPUT =
+  'mt-1 block h-11 w-full rounded-full border-0 bg-foreground/[0.06] px-4 text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring'
+const BACKUP_SAVED = 'Backup file saved. Keep it and your passphrase somewhere safe.'
+const BACKUP_FAILED = "Couldn't make the backup file. Try again."
+
+/** 'plain': an unprotected file, not yet confirmed. 'locked': the passphrase didn't open it. */
+export type RestoreResult = 'restored' | 'plain' | 'locked' | 'invalid'
+
+const RESTORE_TEXT: Record<RestoreResult, string> = {
+  restored: 'Notes restored.',
+  plain: 'This older file has no passphrase, so anyone who has it can read it.',
+  locked: "Couldn't open that file. Type its passphrase, then choose it again.",
+  invalid: "That file isn't a notes backup.",
+}
+
+function Passphrase({
+  value,
+  onChange,
+  testId,
+}: {
+  value: string
+  onChange: (value: string) => void
+  testId: string
+}) {
+  return (
+    <label className="block text-sm font-medium text-muted-foreground">
+      Backup passphrase ({MIN_PASSPHRASE} characters or more)
+      <input
+        type="password"
+        autoComplete="off"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className={INPUT}
+        data-testid={testId}
+      />
+    </label>
+  )
+}
+
+/** Notes saved before they were kept per link. They can be saved to a file but are not shown here. */
+export function OlderNotes({ onSave }: { onSave: (passphrase: string) => Promise<void> }) {
+  const [passphrase, setPassphrase] = useState('')
+  const [status, setStatus] = useState('')
+  return (
+    <section aria-label="Older notes" className="space-y-3 border-t border-border/80 pt-4">
+      <p className="text-[0.9375rem] text-foreground">
+        Notes from before this update aren't tied to one person, so they are hidden. Save them to a locked file. Restore
+        it only under the person they are about.
+      </p>
+      <Passphrase value={passphrase} onChange={setPassphrase} testId="input-sponsor-older-passphrase" />
+      <button
+        type="button"
+        className={PILL}
+        disabled={passphrase.length < MIN_PASSPHRASE}
+        onClick={() => {
+          void onSave(passphrase).then(
+            () => {
+              setPassphrase('')
+              setStatus(BACKUP_SAVED)
+            },
+            () => setStatus(BACKUP_FAILED),
+          )
+        }}
+        data-testid="button-sponsor-older-backup"
+      >
+        Save older notes
+      </button>
+      <p className="min-h-5 text-sm text-muted-foreground" role="status">
+        {status}
+      </p>
+    </section>
+  )
+}
+
 function Answer({ text }: { text: string | undefined }) {
   const [expanded, setExpanded] = useState(false)
   if (!text) return <p className="text-sm text-muted-foreground">Not answered yet</p>
@@ -77,9 +152,9 @@ export function NotesReview({
   setNote: SetNote
   defaultStep: number
   lastBackupISO: string | undefined
-  onBackup: () => void
-  /** Resolves true when the file was a notes backup and its notes were merged in. */
-  onRestore: (file: File) => Promise<boolean>
+  onBackup: (passphrase: string) => Promise<void>
+  /** Merges a backup file's notes in. An unprotected file is merged only when allowPlain is set. */
+  onRestore: (file: File, passphrase: string, allowPlain: boolean) => Promise<RestoreResult>
   /** False when no copy of the step work is on this phone: then a missing answer means unknown, not unanswered. */
   answersShown: boolean
 }) {
@@ -88,6 +163,9 @@ export function NotesReview({
   const [picked, setPicked] = useState<number | undefined>()
   const [fileStatus, setFileStatus] = useState('')
   const [copyStatus, setCopyStatus] = useState('')
+  const [passphrase, setPassphrase] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [plainFile, setPlainFile] = useState<File | undefined>()
   const step = steps.find((candidate) => candidate.number === (picked ?? defaultStep)) ?? steps[0]
 
   const allNotes = Object.values(notes)
@@ -114,6 +192,29 @@ export function NotesReview({
     }
   }
 
+  const backUp = async () => {
+    setBusy(true)
+    setFileStatus('')
+    try {
+      await onBackup(passphrase)
+      setPassphrase('')
+      setFileStatus(BACKUP_SAVED)
+    } catch {
+      setFileStatus(BACKUP_FAILED)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const restore = async (file: File, allowPlain: boolean) => {
+    setBusy(true)
+    const result = await onRestore(file, passphrase, allowPlain)
+    setPlainFile(result === 'plain' ? file : undefined)
+    if (result === 'restored') setPassphrase('')
+    setFileStatus(RESTORE_TEXT[result])
+    setBusy(false)
+  }
+
   return (
     <div className="space-y-6" data-testid="sponsor-notes">
       <div>
@@ -130,15 +231,15 @@ export function NotesReview({
         <p className="mt-1 text-[0.8125rem] text-muted-foreground">
           Last backup: {lastBackup}
         </p>
+        <div className="mt-3">
+          <Passphrase value={passphrase} onChange={setPassphrase} testId="input-sponsor-passphrase" />
+        </div>
         <div className="mt-3 flex flex-wrap gap-2">
           <button
             type="button"
             className={PILL}
-            disabled={allNotes.length === 0}
-            onClick={() => {
-              onBackup()
-              setFileStatus('Backup file saved. Keep it somewhere safe.')
-            }}
+            disabled={busy || allNotes.length === 0 || passphrase.length < MIN_PASSPHRASE}
+            onClick={() => void backUp()}
             data-testid="button-sponsor-backup"
           >
             Back up notes
@@ -146,6 +247,7 @@ export function NotesReview({
           <button
             type="button"
             className={PILL}
+            disabled={busy}
             onClick={() => fileInput.current?.click()}
             data-testid="button-sponsor-restore"
           >
@@ -154,23 +256,31 @@ export function NotesReview({
           <input
             ref={fileInput}
             type="file"
-            accept="application/json,.json"
+            accept=".enc,application/octet-stream,application/json,.json"
             className="hidden"
             aria-label="Notes backup file"
             data-testid="input-sponsor-restore-file"
             onChange={(event) => {
               const file = event.target.files?.[0]
               event.target.value = ''
-              if (!file) return
-              void onRestore(file).then((ok) =>
-                setFileStatus(ok ? 'Notes restored.' : "That file isn't a notes backup."),
-              )
+              if (file) void restore(file, false)
             }}
           />
         </div>
         <p className="mt-2 min-h-5 text-sm text-muted-foreground" role="status" data-testid="text-sponsor-notes-status">
           {fileStatus}
         </p>
+        {plainFile && (
+          <button
+            type="button"
+            className={PILL}
+            disabled={busy}
+            onClick={() => void restore(plainFile, true)}
+            data-testid="button-sponsor-restore-plain"
+          >
+            Restore unprotected file
+          </button>
+        )}
       </div>
 
       {step && (

@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { isDialable } from '@/lib/phone'
 import { Trash2 } from 'lucide-react'
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
 import { Switch } from '@/components/ui/switch'
@@ -78,6 +79,7 @@ export function ContactFormDialog({
   }, [confirmingDelete])
   const nameId = useId()
   const phoneId = useId()
+  const invalidPhone = Boolean(form.phone.trim()) && !isDialable(form.phone)
   const emailId = useId()
   const notesId = useId()
   const emergencyId = useId()
@@ -151,12 +153,19 @@ export function ContactFormDialog({
                 id={phoneId}
                 type="tel"
                 inputMode="tel"
+                aria-invalid={invalidPhone}
+                aria-describedby={invalidPhone ? `${phoneId}-problem` : undefined}
                 value={form.phone}
                 onChange={(event) => onFormChange({ ...form, phone: event.target.value })}
                 placeholder="0400 000 000"
                 className={FIELD}
                 data-testid="input-contact-phone"
               />
+              {invalidPhone && (
+                <p id={`${phoneId}-problem`} className="text-sm text-foreground">
+                  Enter 3 to 15 digits, with an optional + at the start. Leave it blank to save without a number.
+                </p>
+              )}
             </div>
 
             <div className="space-y-2.5">
@@ -190,7 +199,7 @@ export function ContactFormDialog({
             <div className="flex items-center justify-between gap-4 rounded-2xl bg-foreground/[0.04] px-4 py-3.5">
               <label htmlFor={emergencyId} className="cursor-pointer">
                 <span className="block text-[0.9375rem] font-semibold text-foreground">First to call</span>
-                <span className="mt-0.5 block text-sm text-muted-foreground">Shown at the top of your contacts</span>
+                <span className="mt-0.5 block text-sm text-muted-foreground">Puts their number near the top of Talk</span>
               </label>
               <Switch
                 id={emergencyId}
@@ -201,7 +210,7 @@ export function ContactFormDialog({
             </div>
 
             <div className="space-y-2 pt-1">
-              <Submit onPress={onSave} disabled={!form.name.trim()} testId="button-save-contact">
+              <Submit onPress={onSave} disabled={!form.name.trim() || invalidPhone} testId="button-save-contact">
                 {isEditing ? 'Save changes' : 'Add contact'}
               </Submit>
               <button

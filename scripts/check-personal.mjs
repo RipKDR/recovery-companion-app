@@ -28,6 +28,14 @@ try {
   assert.deepEqual(planned[1].schedule.on, { weekday: 7, hour: 23, minute: 30 })
   assert.equal(planned[0].extra.route, '/?checkin=evening')
   assert.equal(toMinutes('24:00'), null)
+  const midday = { ...settings, middayPulseCheck: { enabled: true, time: '13:15' } }
+  const checkIns = buildNotifications({ settings: midday, meetings: [], discreet: true })
+  assert.deepEqual(checkIns.map((item) => item.extra.route), ['/?checkin=midday', '/?checkin=evening'])
+  assert.deepEqual(checkIns[0].schedule.on, { hour: 13, minute: 15 })
+  assert.equal(checkIns[0].title, 'Reminder')
+  const paused = { ...midday, quietHours: { enabled: true, start: '', end: '07:00' } }
+  assert.equal(buildNotifications({ settings: paused, meetings: [], discreet: false }).length, 0)
+  assert.equal(buildNotifications({ settings, meetings: [{ ...meeting, reminderMinutesBefore: Infinity }], discreet: false }).length, 1)
   assert.equal(inQuietHours('23:00', { enabled: true, start: '22:00', end: '07:00' }), true)
   const hidden = JSON.stringify(buildNotifications({ settings, meetings: [meeting], discreet: true }).map(({ title, body }) => [title, body]))
   assert.doesNotMatch(hidden, /meeting|reflection|Test/i)

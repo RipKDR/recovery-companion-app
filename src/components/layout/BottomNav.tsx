@@ -23,7 +23,7 @@ export function BottomNav() {
   return (
     <>
       <nav
-        className="fixed bottom-0 left-0 right-0 z-40 pb-3 sm:pb-4 px-3 sm:px-4 transition-transform duration-300 ease-out"
+        className="fixed inset-x-0 bottom-0 z-40 bg-background px-[min(0.75rem,3vw)] pt-1.5 sm:px-4"
         role="navigation"
         aria-label="Main navigation"
         style={{
@@ -31,8 +31,8 @@ export function BottomNav() {
         }}
       >
         <div className="flex items-center gap-2.5 max-w-2xl mx-auto">
-          <div className="flex-1 bg-card-gradient border border-card-border rounded-2xl shadow-lg glow-card">
-            <div className="flex justify-around items-center gap-0.5 p-1.5 sm:p-2">
+          <div className="min-w-0 flex-1 rounded-2xl border border-card-border bg-card shadow-sm">
+            <div className="flex items-center justify-around gap-0.5 p-[min(0.375rem,1.6vw)] sm:p-2">
               {NAV_ITEMS.map(({ path, icon: Icon, label, testId }) => {
                 const isActive = location === path
                 return (
@@ -52,7 +52,7 @@ export function BottomNav() {
                       strokeWidth={isActive ? 2.5 : 2}
                       aria-hidden="true"
                     />
-                    <span className={`text-[clamp(12px,0.75rem,16px)] [overflow-wrap:anywhere] text-center transition-all duration-200 ${isActive ? 'font-semibold' : 'font-medium'}`}>
+                    <span className={`text-[clamp(12px,min(0.75rem,3.7vw),16px)] whitespace-nowrap text-center transition-all duration-200 ${isActive ? 'font-semibold' : 'font-medium'}`}>
                       {label}
                     </span>
                   </Link>

@@ -70,6 +70,21 @@ export interface DailyCard {
   eveningImprovement?: string
   gratitudeItems?: string[]
   updatedAtISO: ISODateString
+  /** Unfinished edits, kept separate from saved check-ins and their summaries. */
+  checkInDrafts?: Partial<Record<'morning' | 'midday' | 'evening', CheckInDraft>>
+}
+
+export interface CheckInDraft {
+  morningIntention?: string
+  morningIntentionCustom?: string
+  morningReminder?: string
+  middayMood?: number
+  middayCraving?: number
+  middayContext?: string[]
+  eveningStayedClean?: StayedCleanAnswer
+  eveningStayedConnected?: StayedConnected
+  eveningGratitude?: string
+  eveningImprovement?: string
 }
 
 export interface JournalEntry {
@@ -180,6 +195,14 @@ export interface Settings {
   keyringFeedback: KeyringFeedback
   /** Absent until the member arranges Home. */
   homeSections?: HomeSectionPref[]
+  /** Keep the shared-phone arrangement independent of the member’s personal one. */
+  discreetSections?: HomeSectionPref[]
+  homeCover?: 'keyring' | 'pocket' | 'today'
+  ink?: 'graphite' | 'jade' | 'berry' | 'ocean'
+  /** References a contact rather than keeping a second copy of their details. */
+  talkContactId?: string
+  talkWords?: string
+  talkRegion?: string
   /** Absent until the member changes the keyring's look. */
   keyringMetal?: string
   keyringStrap?: string

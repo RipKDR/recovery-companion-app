@@ -4,7 +4,8 @@ import { ArrowRight, Check } from 'lucide-react'
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
 import { cn } from '@/lib/utils'
 import type { DailyCard } from '@/store/types'
-import { eveningSummary, middaySummary, morningSummary, type StayedCleanAnswer, type StayedConnected } from './check-in-data'
+import { useRecoveryStore } from '@/store'
+import { eveningSummary, middaySummary, morningSummary, partOfDay, type StayedCleanAnswer, type StayedConnected } from './check-in-data'
 import { EveningInventoryForm } from './EveningInventoryForm'
 import { Section } from '@/components/ui/section'
 import { MiddayPulseForm } from './MiddayPulseForm'
@@ -43,12 +44,6 @@ const PARTS: readonly PartSpec[] = [
     description: 'What happened, who you reached, what you would keep.',
   },
 ]
-
-function partOfDay(hour: number): Part {
-  if (hour < 12) return 'morning'
-  if (hour < 17) return 'midday'
-  return 'evening'
-}
 
 type MarkState = 'done' | 'now' | 'later'
 
@@ -95,8 +90,10 @@ interface TodayRhythmProps {
  * gets the whole screen. A finished part shows what the member said, or just "Done" in discreet mode.
  */
 export function TodayRhythm({ dailyCard, today, requested, onRequestDone, dateLabel, hour, discreet, onMorning, onMidday, onEvening }: TodayRhythmProps) {
+  const setCheckInDraft = useRecoveryStore((state) => state.setCheckInDraft)
   const [open, setOpen] = useState<Part | null>(null)
   const [openedOn, setOpenedOn] = useState(today)
+  const [queued, setQueued] = useState<Part>()
   const start = (part: Part) => {
     setOpenedOn(today)
     setOpen(part)
@@ -107,6 +104,7 @@ export function TodayRhythm({ dailyCard, today, requested, onRequestDone, dateLa
     setHandled(requested)
     // An open check-in keeps its own day and what has been typed: a reminder never replaces it.
     if (requested && open === null) start(requested)
+    else if (requested && (requested !== open || today !== openedOn)) setQueued(requested)
   }
   useEffect(() => {
     if (requested) onRequestDone?.()
@@ -125,8 +123,8 @@ export function TodayRhythm({ dailyCard, today, requested, onRequestDone, dateLa
       id="today-heading"
       label="Today"
       meta={
-        <span className="flex items-center gap-2.5">
-          <span>{dateLabel}</span>
+        <span className="flex flex-wrap items-center justify-end gap-x-2.5 gap-y-1">
+          {dateLabel && <span>{dateLabel}</span>}
           <span aria-hidden="true" className="flex gap-1">
             {PARTS.map((part) => (
               <span
@@ -161,11 +159,11 @@ export function TodayRhythm({ dailyCard, today, requested, onRequestDone, dateLa
                 )}
                 data-testid={`rhythm-${part.key}`}
               >
-                <span className="flex w-12 shrink-0 items-center">
+                <span className="flex w-[min(3rem,11vw)] shrink-0 items-center">
                   <Mark state={state} />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="flex items-baseline gap-2">
+                  <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1 [overflow-wrap:anywhere]">
                     <span
                       className={cn(
                         'text-foreground',
@@ -180,14 +178,14 @@ export function TodayRhythm({ dailyCard, today, requested, onRequestDone, dateLa
                       {state === 'now' ? `${part.when}, now` : part.when}
                     </span>
                   </span>
-                  <span className="mt-0.5 block truncate text-sm text-muted-foreground">
-                    {summary === undefined ? part.prompt : discreet ? 'Done' : summary}
+                  <span className="mt-0.5 block text-sm text-muted-foreground [overflow-wrap:anywhere]">
+                    {discreet ? (summary === undefined ? 'Check in' : 'Done') : summary ?? part.prompt}
                   </span>
                 </span>
                 {featured && (
                   <span
                     aria-hidden="true"
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-foreground text-background transition-transform duration-150 group-active:scale-95 motion-reduce:transition-none"
+                    className="flex size-[min(2.5rem,11vw)] shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-transform duration-150 group-active:scale-95 motion-reduce:transition-none"
                   >
                     <ArrowRight className="h-4 w-4" />
                   </span>
@@ -209,6 +207,15 @@ export function TodayRhythm({ dailyCard, today, requested, onRequestDone, dateLa
         </figure>
       )}
 
+      {queued && !open && (
+        <div role="status" className="mt-3 flex flex-wrap justify-between gap-2">
+          <button type="button" className="min-h-11 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground" data-testid="queued-reminder"
+            onClick={() => { start(queued); setQueued(undefined) }}>
+            Open today’s {queued} reminder
+          </button>
+          <button type="button" className="min-h-11 px-3 text-sm font-semibold" onClick={() => setQueued(undefined)}>Dismiss</button>
+        </div>
+      )}
       <Drawer open={open !== null} onOpenChange={(next) => !next && setOpen(null)}>
         <DrawerContent className="max-h-[94dvh] rounded-t-[1.75rem] border-border/80 bg-background">
           {active && (
@@ -218,10 +225,16 @@ export function TodayRhythm({ dailyCard, today, requested, onRequestDone, dateLa
               </p>
               <DrawerTitle className="mt-1 font-serif text-[1.875rem] font-medium leading-[1.1] tracking-[-0.02em] [font-optical-sizing:auto] text-foreground">{active.title}</DrawerTitle>
               <DrawerDescription className="mt-1 text-base text-muted-foreground">{active.description}</DrawerDescription>
+              {open && dailyCard?.checkInDrafts?.[open] && (
+                <p className="mt-2 text-sm text-foreground" data-testid="checkin-draft-restored">
+                  {discreet ? 'Unsaved draft restored' : 'Unsaved answers restored. Save to keep this check-in.'}
+                </p>
+              )}
               <div className="mt-6">
                 {active.key === 'morning' && (
                   <MorningIntentionForm
                     dailyCard={dailyCard}
+                    onDraft={(draft) => setCheckInDraft(openedOn, 'morning', draft)}
                     onComplete={(...args) => {
                       onMorning(openedOn, ...args)
                       setOpen(null)
@@ -231,6 +244,7 @@ export function TodayRhythm({ dailyCard, today, requested, onRequestDone, dateLa
                 {active.key === 'midday' && (
                   <MiddayPulseForm
                     dailyCard={dailyCard}
+                    onDraft={(draft) => setCheckInDraft(openedOn, 'midday', draft)}
                     onComplete={(...args) => {
                       onMidday(openedOn, ...args)
                       setOpen(null)
@@ -240,6 +254,7 @@ export function TodayRhythm({ dailyCard, today, requested, onRequestDone, dateLa
                 {active.key === 'evening' && (
                   <EveningInventoryForm
                     dailyCard={dailyCard}
+                    onDraft={(draft) => setCheckInDraft(openedOn, 'evening', draft)}
                     onComplete={(...args) => {
                       onEvening(openedOn, ...args)
                       setOpen(null)

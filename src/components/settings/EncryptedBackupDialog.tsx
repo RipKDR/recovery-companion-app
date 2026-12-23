@@ -8,12 +8,13 @@ import { FieldProblem, FormSheet } from '@/components/ui/form-sheet'
 
 interface EncryptedBackupDialogProps {
   open: boolean
+  step?: number
   onOpenChange: (open: boolean) => void
 }
 
 const MIN_LENGTH = 8
 
-export function EncryptedBackupDialog({ open, onOpenChange }: EncryptedBackupDialogProps) {
+export function EncryptedBackupDialog({ open, onOpenChange, step }: EncryptedBackupDialogProps) {
   const [passphrase, setPassphrase] = useState('')
   const [confirmPassphrase, setConfirmPassphrase] = useState('')
   // Mismatch shows once the second field has been left, not on every keystroke while it's typed.
@@ -44,16 +45,22 @@ export function EncryptedBackupDialog({ open, onOpenChange }: EncryptedBackupDia
   }
 
   const createBackup = async () => {
-    if (tooShort || mismatch) {
+    if (busy || tooShort || !confirmPassphrase || mismatch) {
       setConfirmTouched(true)
       return
     }
     setBusy(true)
     setFailed(false)
     try {
-      await exportEncrypted(exportData(), passphrase)
+      if (step !== undefined) {
+        const answers = useRecoveryStore.getState().stepAnswers
+        const stepAnswers = Object.fromEntries(Object.entries(answers).filter(([, answer]) => answer.stepNumber === step))
+        await exportEncrypted({ stepAnswers }, passphrase, `step-${step}`)
+      } else {
+        await exportEncrypted(exportData(), passphrase)
+      }
       setBusy(false)
-      toast({ title: 'Backup saved', description: 'Keep the passphrase somewhere safe.' })
+      toast({ title: 'Encrypted file prepared', description: 'Check where you saved it and keep your passphrase safe.' })
       close(false)
     } catch {
       setBusy(false)
@@ -66,8 +73,10 @@ export function EncryptedBackupDialog({ open, onOpenChange }: EncryptedBackupDia
       open={open}
       onOpenChange={close}
       eyebrow="Your data"
-      title="Encrypted backup"
-      description="Includes journal drafts and step answers, not your sponsor link. Only your passphrase opens this file. It can’t be reset."
+      title={step !== undefined ? `Back up step ${step}` : 'Encrypted backup'}
+      description={step !== undefined
+        ? 'Only this step’s answers go in the file. To restore them, use Bring data back in Settings. Keep your passphrase safe.'
+        : 'Includes journal drafts and step answers, not your sponsor link. Only your passphrase opens this file. It can’t be reset.'}
       submitLabel={busy ? 'Encrypting…' : 'Save backup'}
       onSubmit={() => void createBackup()}
       submitDisabled={busy || tooShort || !confirmPassphrase}

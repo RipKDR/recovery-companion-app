@@ -6,7 +6,6 @@ interface StepHeroProps {
   steps: StepSummary[]
   /** The first step with questions still open. */
   currentStep: number
-  loading: boolean
   onContinue: (stepNumber: number) => void
 }
 
@@ -14,21 +13,19 @@ interface StepHeroProps {
  * Where the member is in their step work, as large as the clean-days number on Home: the step, its words, how far
  * into it, and one way to carry on.
  */
-export function StepHero({ steps, currentStep, loading, onContinue }: StepHeroProps) {
+export function StepHero({ steps, currentStep, onContinue }: StepHeroProps) {
   const done = steps.map((step) => step.completed)
-  const allDone = !loading && done.length > 0 && done.every(Boolean)
+  const allDone = done.length > 0 && done.every(Boolean)
   const step = steps.find((item) => item.number === currentStep)
   const started = (step?.answered ?? 0) > 0
 
-  const detail = loading
-    ? 'Loading your answers'
-    : allDone
-      ? 'All twelve written. Go back to any of them, any time.'
-      : step && step.total > 0
-        ? started
-          ? `${step.answered} of ${step.total} answered`
-          : `${step.total} questions, at your own pace`
-        : 'Pick up where you left off'
+  const detail = allDone
+    ? 'All twelve written. Go back to any of them, any time.'
+    : step && step.total > 0
+      ? started
+        ? `${step.answered} of ${step.total} answered`
+        : `${step.total} questions, at your own pace`
+      : 'Pick up where you left off'
 
   return (
     <section aria-labelledby="current-step-heading" className="pb-8" data-testid="current-step">
@@ -57,7 +54,6 @@ export function StepHero({ steps, currentStep, loading, onContinue }: StepHeroPr
         <button
           type="button"
           onClick={() => onContinue(currentStep)}
-          disabled={loading}
           className="mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-6 text-[0.9375rem] font-semibold text-background transition-[background-color,transform] duration-150 hover:bg-foreground/90 active:scale-[0.98] disabled:opacity-50"
           data-testid="continue-step"
         >

@@ -5,19 +5,19 @@ import { ActionButton } from './parts'
 
 type SourceKey = 'includeJournals' | 'includeStepWork' | 'includeDailyCards'
 
-// These must match buildContextWindow (context.ts) and the consent gate's list.
+// These must match buildContextWindow (context.ts).
 const SOURCES: { key: SourceKey; id: string; label: string; description: string }[] = [
   {
     key: 'includeJournals',
     id: 'ai-include-journals',
     label: 'Journal entries',
-    description: 'The first 200 characters of your five latest entries, with their mood',
+    description: 'The first 200 characters of your five latest entries, with date, mood and trigger mark',
   },
   {
     key: 'includeStepWork',
     id: 'ai-include-steps',
     label: 'Step answers',
-    description: 'The first 150 characters of your five latest answers',
+    description: 'The first 150 characters of your five latest answers, with step number',
   },
   {
     key: 'includeDailyCards',
@@ -27,27 +27,21 @@ const SOURCES: { key: SourceKey; id: string; label: string; description: string 
   },
 ]
 
-const ALWAYS = [
-  'What you type, and the last ten messages of the chat',
-  'How many days in a row you have journaled, checked in, gone to meetings and worked on steps',
-  'Your region, so it suggests crisis numbers that work where you are',
-]
-
 interface SourcesViewProps {
   /** The stored settings merged onto the defaults (the page does the merge). */
   settings: CopilotSettings
   onWithdraw: () => void
 }
 
-/** "What it can see": the switches for what goes with each message, and what always goes. */
+/** "What gets sent": the switches for what a summary or pattern search may include. */
 export function SourcesView({ settings, onWithdraw }: SourcesViewProps) {
   const updateCopilotSettings = useRecoveryStore((s) => s.updateCopilotSettings)
 
   return (
     <div data-testid="ai-sources">
       <p className="text-base text-muted-foreground">
-        Sent with each message, so its answers fit your days. Turn off any of them and it still answers, from what you
-        type.
+        A chat message is sent on its own, with nothing added. These switches choose what a weekly summary or pattern
+        search may include. You see the exact text before it is sent.
       </p>
       <div className="mt-4 divide-y divide-border/60">
         {SOURCES.map((source) => (
@@ -63,20 +57,10 @@ export function SourcesView({ settings, onWithdraw }: SourcesViewProps) {
         ))}
       </div>
 
-      <section aria-labelledby="ai-always-sent" className="mt-6 border-t border-border/80 pt-4">
-        <h3 id="ai-always-sent" className="text-[0.8125rem] font-semibold text-muted-foreground">
-          Always sent
-        </h3>
-        <ul className="mt-3 space-y-2.5">
-          {ALWAYS.map((item) => (
-            <li key={item} className="flex gap-3 text-[0.9375rem] leading-snug text-foreground">
-              <span aria-hidden="true" className="mt-[0.55rem] h-1 w-1 shrink-0 rounded-full bg-foreground/60" />
-              <span>{item}</span>
-            </li>
-          ))}
-        </ul>
-        <p className="mt-4 text-sm text-muted-foreground">Nothing else leaves this phone. The chat itself is kept only here.</p>
-      </section>
+      <p className="mt-6 border-t border-border/80 pt-4 text-sm text-muted-foreground">
+        Our server also sees your internet address, like any website. Your chat history is saved on this phone, not on
+        our server. OpenCode handles what you send under its own terms.
+      </p>
 
       <section aria-labelledby="ai-stop" className="mt-6 border-t border-border/80 pt-4">
         <h3 id="ai-stop" className="text-[0.8125rem] font-semibold text-muted-foreground">

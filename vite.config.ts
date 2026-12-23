@@ -1,11 +1,22 @@
 import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import react from '@vitejs/plugin-react'
+import { isStepData } from './src/components/steps/types.ts'
 import { defineConfig } from 'vite'
 import path from 'node:path'
 import { danger, firstWords, lines, nextPerson } from './src/components/emergency/support-lines.ts'
 
+// Only question IDs are needed for progress. Don't fetch and parse all twelve books to show Home.
+const questions = Array.from({ length: 12 }, (_, i) => {
+  const step: unknown = JSON.parse(readFileSync(new URL(`./public/content/steps/${i + 1}.json`, import.meta.url), 'utf8'))
+  if (!isStepData(step) || !step.questions.length) throw new Error(`Invalid step ${i + 1}`)
+  const ids = step.questions.map((question) => question.id)
+  if (new Set(ids).size !== ids.length) throw new Error(`Duplicate question in step ${i + 1}`)
+  return ids
+})
+
 export default defineConfig({
+  define: { __STEP_QUESTIONS__: JSON.stringify(questions) },
   plugins: [
     react(),
     {
@@ -35,7 +46,7 @@ export default defineConfig({
         if (!dir) throw new Error('Missing output directory')
         const files = readdirSync(dir, { recursive: true, encoding: 'utf8' })
           .map((file) => file.replaceAll('\\', '/'))
-          .filter((file) => /^(index\.html|assets\/[^/]+\.(js|css|woff2)|content\/.+\.json|manifest\.webmanifest|favicon\.png)$/.test(file))
+          .filter((file) => /^(index\.html|assets\/[^/]+\.(js|css|woff2)|content\/.+\.json|manifest\.webmanifest|(?:favicon|companion-(?:180|192|512))\.png|privacy\.html)$/.test(file))
           .sort()
         const worker = readFileSync(new URL('./scripts/offline-worker.js', import.meta.url), 'utf8')
         const hash = createHash('sha256').update(worker)

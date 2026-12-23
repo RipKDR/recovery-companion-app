@@ -13,12 +13,20 @@ function emptyDailyCard(date: string): Omit<DailyCard, 'updatedAtISO'> {
   return { id: date, date, morningCompleted: false, eveningCompleted: false, middayCompleted: false }
 }
 
+function draftsWithout(card: DailyCard, part: 'morning' | 'midday' | 'evening') {
+  if (!card.checkInDrafts) return undefined
+  const drafts = { ...card.checkInDrafts }
+  delete drafts[part]
+  return Object.keys(drafts).length ? drafts : undefined
+}
+
 export const createDailyPracticeSlice: Slice<
   | 'setProfile'
   | 'updateProfile'
   | 'completeOnboarding'
   | 'saveStepAnswer'
   | 'getStepAnswers'
+  | 'setCheckInDraft'
   | 'getDailyCard'
   | 'updateDailyCard'
   | 'setMorningIntention'
@@ -32,6 +40,16 @@ export const createDailyPracticeSlice: Slice<
   | 'updateWorksheetResponse'
   | 'getWorksheetResponses'
 > = (set, get) => ({
+  setCheckInDraft: (date, part, draft) =>
+    set((state) => {
+      const existing = state.dailyCards[date] ?? emptyDailyCard(date)
+      const drafts = { ...existing.checkInDrafts }
+      if (draft) drafts[part] = draft
+      else delete drafts[part]
+      const card: DailyCard = { ...existing, checkInDrafts: Object.keys(drafts).length ? drafts : undefined }
+      return { dailyCards: { ...state.dailyCards, [date]: card } }
+    }),
+
   setProfile: (profile) => set({ profile: { ...profile, cleanDate: sanitizeCleanDateISO(profile.cleanDate) } }),
 
   updateProfile: (updates) =>
@@ -96,7 +114,7 @@ export const createDailyPracticeSlice: Slice<
         morningCompleted: true,
         updatedAtISO: nowISO,
       }
-      const card: DailyCard = existing ? { ...existing, ...morning } : { ...emptyDailyCard(date), ...morning }
+      const card: DailyCard = existing ? { ...existing, ...morning, checkInDrafts: draftsWithout(existing, 'morning') } : { ...emptyDailyCard(date), ...morning }
       const rhythmCompleted = allPartsComplete(card) && !allPartsComplete(existing)
       return {
         dailyCards: { ...state.dailyCards, [date]: card },
@@ -117,7 +135,7 @@ export const createDailyPracticeSlice: Slice<
         middayCompleted: true,
         updatedAtISO: nowISO,
       }
-      const card: DailyCard = existing ? { ...existing, ...midday } : { ...emptyDailyCard(date), ...midday }
+      const card: DailyCard = existing ? { ...existing, ...midday, checkInDrafts: draftsWithout(existing, 'midday') } : { ...emptyDailyCard(date), ...midday }
       const rhythmCompleted = allPartsComplete(card) && !allPartsComplete(existing)
       return {
         dailyCards: { ...state.dailyCards, [date]: card },
@@ -141,7 +159,7 @@ export const createDailyPracticeSlice: Slice<
         eveningCompleted: true,
         updatedAtISO: nowISO,
       }
-      const card: DailyCard = existing ? { ...existing, ...evening } : { ...emptyDailyCard(date), ...evening }
+      const card: DailyCard = existing ? { ...existing, ...evening, checkInDrafts: draftsWithout(existing, 'evening') } : { ...emptyDailyCard(date), ...evening }
       const rhythmCompleted = allPartsComplete(card) && !allPartsComplete(existing)
       return {
         dailyCards: { ...state.dailyCards, [date]: card },

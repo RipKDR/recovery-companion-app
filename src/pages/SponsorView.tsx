@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { format } from 'date-fns'
-import { NotesReview } from '@/components/sponsor-view/NotesReview'
+import { NotesReview, OlderNotes, type RestoreResult } from '@/components/sponsor-view/NotesReview'
 import { StepWork } from '@/components/sponsor-view/StepWork'
 import {
   LABEL,
@@ -14,7 +14,7 @@ import {
 import { STEP_SHORT_TITLES, isStepData } from '@/components/steps/types'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { loadAllSteps } from '@/lib/content-loader'
-import { downloadBlob } from '@/lib/export'
+import { decryptData, downloadBlob, encryptData } from '@/lib/export'
 import { open } from '@/lib/sponsor-link/crypto'
 import {
   base64UrlToBytes,
@@ -30,10 +30,11 @@ import {
 } from '@/lib/sponsor-link/format'
 import {
   clearLinkAndSnapshot,
-  clearSnapshot,
   loadLastBackupISO,
+  loadLegacyNotes,
   loadLink,
   loadNotes,
+  loadRevokedId,
   loadSnapshot,
   saveLastBackupISO,
   saveLink,
@@ -47,7 +48,7 @@ type SponsorViewState =
   | { kind: 'loading' }
   | { kind: 'unsupported' }
   | { kind: 'in-app-browser' }
-  | { kind: 'no-link' }
+  | { kind: 'no-link'; hasNotes: boolean }
   | { kind: 'bad-link' }
   | { kind: 'revoked' }
   | { kind: 'undecryptable' }
@@ -131,29 +132,40 @@ export default function SponsorView() {
   const [steps, setSteps] = useState<SponsorStep[]>([])
   const [notes, setNotes] = useState<SponsorNotes>({})
   const [lastBackupISO, setLastBackupISO] = useState<string | undefined>()
+  const [legacyNotes, setLegacyNotes] = useState<SponsorNotes>({})
   const [tab, setTab] = useState('work')
   const [hintDismissed, setHintDismissed] = useState(false)
 
   const linkRef = useRef<ParsedLink | undefined>(undefined)
   const lastFetchRef = useRef(0)
+  /** Counts link openings, and fetches. Work that finishes after a newer one started is dropped. */
+  const sessionRef = useRef(0)
+  const fetchRef = useRef(0)
+  /** The link the notes in memory belong to. Unset until they have loaded, so nothing is saved under the wrong one. */
+  const notesIdRef = useRef<string | undefined>(undefined)
   const notesRef = useRef<SponsorNotes>({})
   const notesDirtyRef = useRef(false)
   const noteTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const askedPersistRef = useRef(false)
 
   const fetchUpdate = useCallback(async (link: ParsedLink) => {
+    const request = ++fetchRef.current
+    const superseded = () => request !== fetchRef.current
     lastFetchRef.current = Date.now()
     setRefreshing(true)
-    const cached = await loadSnapshot().catch(() => undefined)
+    const cached = await loadSnapshot(link.id).catch(() => undefined)
     const fallback = (reason: StaleReason): SponsorViewState => {
       if (cached) return { kind: 'ready', snapshot: cached, stale: reason }
       return reason === 'undecryptable' ? { kind: 'undecryptable' } : { kind: 'unavailable', reason }
     }
     try {
+      if (superseded()) return
       const res = await fetch(`/api/sponsor-link?id=${encodeURIComponent(link.id)}`, { cache: 'no-store' })
+      if (superseded()) return
       if (res.status === 404) {
-        // Revoked or replaced. Drop the dead link and its copy. Notes stay.
-        await clearLinkAndSnapshot().catch(() => {})
+        // Revoked or replaced. Drop the dead key and its copy. Notes stay.
+        await clearLinkAndSnapshot(link.id).catch(() => {})
+        if (superseded()) return
         linkRef.current = undefined
         setView({ kind: 'revoked' })
         return
@@ -164,6 +176,7 @@ export default function SponsorView() {
       }
       const key = base64UrlToBytes(link.key)
       const opened = key ? await open(key, link.id, new Uint8Array(await res.arrayBuffer())) : null
+      if (superseded()) return
       if (!opened?.ok) {
         setView(opened?.reason === 'version' ? { kind: 'outdated-page' } : fallback('undecryptable'))
         return
@@ -171,18 +184,35 @@ export default function SponsorView() {
       // A host could serve an old blob. Keep the newest copy seen and say so.
       const olderThanISO =
         cached && opened.snapshot.publishedAtISO < cached.publishedAtISO ? cached.publishedAtISO : undefined
-      if (!olderThanISO) await saveSnapshot(opened.snapshot).catch(() => setStorageBlocked(true))
+      if (!olderThanISO) await saveSnapshot(link.id, opened.snapshot).catch(() => setStorageBlocked(true))
+      if (superseded()) return
       setView({ kind: 'ready', snapshot: opened.snapshot, stale: null, olderThanISO })
     } catch {
-      setView(fallback(navigator.onLine ? 'server' : 'offline'))
+      if (!superseded()) setView(fallback(navigator.onLine ? 'server' : 'offline'))
     } finally {
-      setRefreshing(false)
+      if (!superseded()) setRefreshing(false)
+    }
+  }, [])
+
+  const openNotes = useCallback(async (id: string, session: number) => {
+    try {
+      const [loaded, backupISO] = await Promise.all([loadNotes(id), loadLastBackupISO(id).catch(() => undefined)])
+      if (session !== sessionRef.current) return
+      notesIdRef.current = id
+      notesRef.current = loaded
+      setNotes(loaded)
+      setLastBackupISO(backupISO)
+    } catch {
+      setStorageBlocked(true)
     }
   }, [])
 
   const start = useCallback(
     async (allowInAppBrowser: boolean) => {
       if (!globalThis.crypto?.subtle) return
+      const session = ++sessionRef.current
+      const superseded = () => session !== sessionRef.current
+      fetchRef.current++
       const hash = window.location.hash
       const parsed = parseLinkFragment(hash)
       let stored: ParsedLink | undefined
@@ -191,14 +221,20 @@ export default function SponsorView() {
       } catch {
         setStorageBlocked(true)
       }
+      if (superseded()) return
+      // A broken link never falls back to the saved one: it may have been meant for someone else's.
+      if (!parsed && hash.length > 1) {
+        setView({ kind: 'bad-link' })
+        return
+      }
       if (parsed && !allowInAppBrowser && isInAppBrowser(navigator.userAgent)) {
         setView({ kind: 'in-app-browser' })
         return
       }
       if (parsed) {
         try {
-          if (stored && stored.id !== parsed.id) await clearSnapshot()
           await saveLink(parsed)
+          if (superseded()) return
           // Key leaves the address bar and history only once it is safely stored.
           window.history.replaceState(null, '', window.location.pathname)
         } catch {
@@ -206,25 +242,44 @@ export default function SponsorView() {
         }
       }
       const link = parsed ?? stored
+      const notesId = link?.id ?? (await loadRevokedId().catch(() => undefined))
+      if (notesId) await openNotes(notesId, session)
+      if (superseded()) return
       if (!link) {
-        setView({ kind: hash.length > 1 ? 'bad-link' : 'no-link' })
+        setView({ kind: 'no-link', hasNotes: Boolean(notesId) })
         return
       }
       linkRef.current = link
       await fetchUpdate(link)
     },
-    [fetchUpdate],
+    [fetchUpdate, openNotes],
   )
 
   const flushNotes = useCallback(() => {
     clearTimeout(noteTimerRef.current)
-    if (!notesDirtyRef.current) return
+    const id = notesIdRef.current
+    if (!notesDirtyRef.current || !id) return
     notesDirtyRef.current = false
-    saveNotes(notesRef.current).then(
+    saveNotes(id, notesRef.current).then(
       () => setNoteSaveFailed(false),
       () => setNoteSaveFailed(true),
     )
   }, [])
+
+  /** Saves what was typed under the old link, then takes everything of its off the screen. */
+  const reset = useCallback(() => {
+    flushNotes()
+    linkRef.current = undefined
+    notesIdRef.current = undefined
+    notesRef.current = {}
+    notesDirtyRef.current = false
+    setNotes({})
+    setLastBackupISO(undefined)
+    setNoteSaveFailed(false)
+    setRefreshing(false)
+    setTab('work')
+    setView({ kind: 'loading' })
+  }, [flushNotes])
 
   const replaceNotes = useCallback(
     (next: SponsorNotes, saveNow: boolean) => {
@@ -255,15 +310,8 @@ export default function SponsorView() {
 
   useEffect(() => {
     void start(false)
-    void loadNotes()
-      .then((loaded) => {
-        // Notes typed before the load finished win.
-        notesRef.current = mergeNotes(loaded, notesRef.current)
-        setNotes(notesRef.current)
-      })
-      .catch(() => setStorageBlocked(true))
-    void loadLastBackupISO()
-      .then(setLastBackupISO)
+    void loadLegacyNotes()
+      .then(setLegacyNotes)
       .catch(() => {})
     void loadAllSteps().then((loaded) => {
       setSteps(
@@ -277,7 +325,9 @@ export default function SponsorView() {
     })
 
     const onHashChange = () => {
-      if (window.location.hash.length > 1) void start(false)
+      if (window.location.hash.length <= 1) return
+      reset()
+      void start(false)
     }
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') return flushNotes()
@@ -293,7 +343,7 @@ export default function SponsorView() {
       window.removeEventListener('pagehide', flushNotes)
       document.removeEventListener('visibilitychange', onVisibility)
     }
-  }, [start, fetchUpdate, flushNotes])
+  }, [start, reset, fetchUpdate, flushNotes])
 
   const snapshot = view.kind === 'ready' ? view.snapshot : undefined
   const answers = useMemo(
@@ -310,25 +360,50 @@ export default function SponsorView() {
     else void start(false)
   }
 
-  const backUp = () => {
+  /** Resolves with the file's date, or undefined if another link was opened before it could be saved. */
+  const saveNotesFile = async (source: SponsorNotes, passphrase: string): Promise<string | undefined> => {
+    const session = sessionRef.current
     const nowISO = new Date().toISOString()
-    const backup: NotesBackupV1 = { v: 1, kind: 'sponsor-notes', exportedAtISO: nowISO, notes: notesRef.current }
-    downloadBlob(
-      new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }),
-      `sponsor-notes-${nowISO.slice(0, 10)}.json`,
+    const backup: NotesBackupV1 = { v: 1, kind: 'sponsor-notes', exportedAtISO: nowISO, notes: source }
+    const encrypted = await encryptData(JSON.stringify(backup), passphrase)
+    if (session !== sessionRef.current) return undefined
+    await downloadBlob(
+      new Blob([encrypted], { type: 'application/octet-stream' }),
+      `sponsor-notes-${nowISO.slice(0, 10)}.enc`,
     )
-    setLastBackupISO(nowISO)
-    void saveLastBackupISO(nowISO).catch(() => {})
+    return session === sessionRef.current ? nowISO : undefined
   }
 
-  const restore = async (file: File): Promise<boolean> => {
+  const backUp = async (passphrase: string) => {
+    const id = notesIdRef.current
+    const nowISO = await saveNotesFile(notesRef.current, passphrase)
+    if (!nowISO) return
+    setLastBackupISO(nowISO)
+    if (id) void saveLastBackupISO(id, nowISO).catch(() => {})
+  }
+
+  const restore = async (file: File, passphrase: string, allowPlain: boolean): Promise<RestoreResult> => {
+    const session = sessionRef.current
     try {
-      const parsed: unknown = JSON.parse(await file.text())
-      if (!isNotesBackupV1(parsed)) return false
+      const text = await file.text()
+      let parsed: unknown = JSON.parse(text)
+      if (isNotesBackupV1(parsed)) {
+        if (!allowPlain) return 'plain'
+      } else {
+        if (!passphrase) return 'locked'
+        try {
+          parsed = JSON.parse(await decryptData(text, passphrase))
+        } catch {
+          return 'locked'
+        }
+        if (!isNotesBackupV1(parsed)) return 'invalid'
+      }
+      // Never merge a file into a link that was opened after it was chosen.
+      if (session !== sessionRef.current) return 'invalid'
       replaceNotes(mergeNotes(notesRef.current, parsed.notes), true)
-      return true
+      return 'restored'
     } catch {
-      return false
+      return 'invalid'
     }
   }
 
@@ -347,18 +422,24 @@ export default function SponsorView() {
     steps.find((step) => step.questions.length === 0 || answeredCount(step, answers) < step.questions.length)?.number ??
     1
 
+  const olderNotes = Object.keys(legacyNotes).length > 0 && (
+    <OlderNotes onSave={async (passphrase) => void (await saveNotesFile(legacyNotes, passphrase))} />
+  )
   const notesPanel = (
-    <NotesReview
-      steps={steps}
-      answers={answers}
-      notes={notes}
-      setNote={setNote}
-      defaultStep={stepOneDone ? 1 : currentStep}
-      lastBackupISO={lastBackupISO}
-      onBackup={backUp}
-      onRestore={restore}
-      answersShown={Boolean(snapshot)}
-    />
+    <div className="space-y-6">
+      <NotesReview
+        steps={steps}
+        answers={answers}
+        notes={notes}
+        setNote={setNote}
+        defaultStep={stepOneDone ? 1 : currentStep}
+        lastBackupISO={lastBackupISO}
+        onBackup={backUp}
+        onRestore={restore}
+        answersShown={Boolean(snapshot)}
+      />
+      {olderNotes}
+    </div>
   )
   const tryAgain = (
     <button type="button" className={PRIMARY} disabled={refreshing} onClick={retry} data-testid="button-sponsor-retry">
@@ -410,7 +491,7 @@ export default function SponsorView() {
             title="No step work linked yet"
             body="Ask your sponsee to send you their link, or to show you their code so you can scan it with your camera."
           >
-            <SavedNotes>{notesPanel}</SavedNotes>
+            {view.hasNotes ? <SavedNotes>{notesPanel}</SavedNotes> : olderNotes}
           </Message>
         )
       case 'bad-link':
@@ -424,7 +505,7 @@ export default function SponsorView() {
         return (
           <Message
             title="This link has stopped working"
-            body="Your sponsee has stopped sharing or made a new link. Ask them to send the new one, or show you the new code. Your notes are still here."
+            body="Your sponsee has stopped sharing or made a new link. Ask them to send the new one, or show you the new code. Your notes are still here: back them up, then restore them under the new link."
           >
             <SavedNotes>{notesPanel}</SavedNotes>
           </Message>

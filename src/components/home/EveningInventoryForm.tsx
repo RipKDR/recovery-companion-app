@@ -2,7 +2,7 @@ import { useState } from 'react'
 import * as RadioGroupPrimitive from '@radix-ui/react-radio-group'
 import { useLocation } from 'wouter'
 import { haptics } from '@/lib/haptics'
-import type { DailyCard } from '@/store/types'
+import type { CheckInDraft, DailyCard } from '@/store/types'
 import { readStayedClean, readStayedConnected, type StayedCleanAnswer, type StayedConnected } from './check-in-data'
 import { HardMoment } from './HardMoment'
 import { Choice, Field, Question, Submit } from './check-in-kit'
@@ -22,15 +22,21 @@ const CONNECTION_ROWS: readonly { key: keyof StayedConnected; id: string; label:
 interface EveningInventoryFormProps {
   dailyCard?: DailyCard
   onComplete: (stayedClean: StayedCleanAnswer, connected: StayedConnected, gratitude?: string, improvement?: string) => void
+  onDraft?: (draft: CheckInDraft | undefined) => void
 }
 
 /** Tiny inventory: the day looked at once, honestly, without a score. */
-export function EveningInventoryForm({ dailyCard, onComplete }: EveningInventoryFormProps) {
+export function EveningInventoryForm({ dailyCard, onComplete, onDraft }: EveningInventoryFormProps) {
   const [, navigate] = useLocation()
-  const [stayedClean, setStayedClean] = useState(() => readStayedClean(dailyCard))
-  const [connected, setConnected] = useState(() => readStayedConnected(dailyCard))
-  const [gratitude, setGratitude] = useState(dailyCard?.eveningGratitude || '')
-  const [improvement, setImprovement] = useState(dailyCard?.eveningImprovement || '')
+  const draft = dailyCard?.checkInDrafts?.evening
+  const [stayedClean, setStayedClean] = useState(() => draft?.eveningStayedClean ?? readStayedClean(dailyCard))
+  const [connected, setConnected] = useState(() => draft?.eveningStayedConnected ?? readStayedConnected(dailyCard))
+  const [gratitude, setGratitude] = useState(draft?.eveningGratitude ?? dailyCard?.eveningGratitude ?? '')
+  const [improvement, setImprovement] = useState(draft?.eveningImprovement ?? dailyCard?.eveningImprovement ?? '')
+  // Keep raw words (including trailing spaces) while typing. Only Save commits a completed inventory.
+  const keep = (next: Partial<CheckInDraft>) => onDraft?.({
+    eveningStayedClean: stayedClean, eveningStayedConnected: connected, eveningGratitude: gratitude, eveningImprovement: improvement, ...next,
+  })
 
   const complete = () => {
     if (!stayedClean) return
@@ -57,6 +63,7 @@ export function EveningInventoryForm({ dailyCard, onComplete }: EveningInventory
             if (!option) return
             haptics.light()
             setStayedClean(option.value)
+            keep({ eveningStayedClean: option.value })
           }}
           className="grid grid-cols-3 gap-1 rounded-full bg-foreground/[0.06] p-1"
           data-testid="stayed-clean-radio"
@@ -89,7 +96,11 @@ export function EveningInventoryForm({ dailyCard, onComplete }: EveningInventory
               shape="chip"
               id={id}
               pressed={connected[key]}
-              onPress={() => setConnected((previous) => ({ ...previous, [key]: !previous[key] }))}
+              onPress={() => {
+                const next = { ...connected, [key]: !connected[key] }
+                setConnected(next)
+                keep({ eveningStayedConnected: next })
+              }}
               testId={id}
             >
               {label}
@@ -102,7 +113,7 @@ export function EveningInventoryForm({ dailyCard, onComplete }: EveningInventory
         <Field
           id="evening-gratitude"
           value={gratitude}
-          onChange={setGratitude}
+          onChange={(value) => { setGratitude(value); keep({ eveningGratitude: value }) }}
           placeholder="Optional"
           testId="evening-gratitude-input"
         />
@@ -112,7 +123,7 @@ export function EveningInventoryForm({ dailyCard, onComplete }: EveningInventory
         <Field
           id="evening-improvement"
           value={improvement}
-          onChange={setImprovement}
+          onChange={(value) => { setImprovement(value); keep({ eveningImprovement: value }) }}
           placeholder="Optional"
           testId="evening-improvement-input"
         />

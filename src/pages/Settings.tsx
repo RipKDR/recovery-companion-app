@@ -3,6 +3,7 @@ import { useSearch } from 'wouter'
 import { AppearanceSection, KeyringSection, ProfileSection } from '@/components/settings/GeneralSettings'
 import { MeetingSearchSection } from '@/components/settings/MeetingSearchSettings'
 import { DataSection, DiscreetSection } from '@/components/settings/PrivacySettings'
+import { OfflineSection } from '@/components/settings/OfflineSection'
 import { RemindersSection } from '@/components/settings/ReminderSettings'
 import { UsageSection } from '@/components/settings/UsageSettings'
 
@@ -34,11 +35,12 @@ export default function Settings() {
         <RemindersSection />
         <MeetingSearchSection />
         <DataSection />
+        <OfflineSection />
         <UsageSection />
       </div>
 
       <p className="mt-10 text-center text-[0.8125rem] text-muted-foreground">
-        Recovery Companion 1.0.0, works offline
+        Recovery Companion
       </p>
     </div>
   )

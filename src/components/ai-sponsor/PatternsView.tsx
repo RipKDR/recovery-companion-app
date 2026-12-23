@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useRecoveryStore } from '@/store'
 import { postChat } from './api'
-import { buildPatternPrompt, parsePatternResponse, toDetectedPatterns, type ContextWindow, type DetectedPattern, type PatternType } from './context'
-import { ActionButton, Problem } from './parts'
+import { buildPatternPrompt, formatContext, parsePatternResponse, toDetectedPatterns, type ContextWindow, type DetectedPattern, type PatternType } from './context'
+import { ActionButton, Problem, SendPreview } from './parts'
 
 const PATTERN_LABELS: Record<PatternType, string> = {
   phrase: 'Something you keep saying',
@@ -29,23 +29,23 @@ export function PatternsView({ context, onTalk }: PatternsViewProps) {
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   const [foundNone, setFoundNone] = useState(false)
+  const [preview, setPreview] = useState<string | null>(null)
+  const [nothing, setNothing] = useState(false)
   const patterns = toDetectedPatterns(storedPatterns) ?? []
 
-  const look = async () => {
-    setBusy(true)
+  const review = () => {
     setFailed(false)
     setFoundNone(false)
+    const empty = !formatContext(context).trim()
+    setNothing(empty)
+    if (!empty) setPreview(buildPatternPrompt(context))
+  }
+
+  const look = async (message: string) => {
+    setBusy(true)
+    setFailed(false)
     try {
-      const response = await postChat(
-        {
-          message: buildPatternPrompt(context),
-          conversationHistory: [],
-          userContext: {},
-          promptType: 'pattern-detection',
-          contextWindow: context,
-        },
-        'Failed to detect patterns',
-      )
+      const response = await postChat(message, 'pattern-detection')
       const found = parsePatternResponse(response)
       if (found.length === 0) {
         setFoundNone(true)
@@ -53,6 +53,7 @@ export function PatternsView({ context, onTalk }: PatternsViewProps) {
       } else {
         setDetectedPatterns(found)
       }
+      setPreview(null)
     } catch {
       setFailed(true)
     } finally {
@@ -70,8 +71,8 @@ export function PatternsView({ context, onTalk }: PatternsViewProps) {
     <div data-testid="ai-patterns">
       {patterns.length === 0 ? (
         <p className="text-base text-muted-foreground">
-          It looks across what it can see for things that keep coming up: words, moods, triggers, habits. Each one is a
-          place to start a conversation, here or with your sponsor.
+          It can look for things that keep coming up in your journal, step answers and check-ins: words, moods,
+          triggers, habits. You see the exact text before anything is sent.
         </p>
       ) : (
         <ul className="divide-y divide-border/60 border-y border-border/60" data-testid="list-ai-patterns">
@@ -113,15 +114,14 @@ export function PatternsView({ context, onTalk }: PatternsViewProps) {
           ))}
         </ul>
       )}
-      <ActionButton
-        onClick={() => void look()}
-        busy={busy}
-        quiet={patterns.length > 0}
-        className="mt-6"
-        testId="button-ai-find-patterns"
-      >
-        {busy ? 'Looking' : patterns.length > 0 ? 'Look again' : 'Look for patterns'}
-      </ActionButton>
+      {preview !== null ? (
+        <SendPreview text={preview} busy={busy} onSend={() => void look(preview)} onCancel={() => setPreview(null)} />
+      ) : (
+        <ActionButton onClick={review} quiet={patterns.length > 0} className="mt-6" testId="button-ai-find-patterns">
+          {patterns.length > 0 ? 'Look again' : 'Look for patterns'}
+        </ActionButton>
+      )}
+      {nothing && <Problem testId="ai-patterns-nothing">There is nothing to look at with what is switched on. Nothing was sent.</Problem>}
       {failed && <Problem testId="ai-patterns-failed">It did not answer. Check the connection and try again.</Problem>}
       {foundNone && (
         <Problem testId="ai-patterns-none">Nothing stood out yet. It has more to go on after a few more check-ins and entries.</Problem>

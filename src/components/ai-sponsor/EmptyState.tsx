@@ -38,8 +38,8 @@ export function EmptyState({ onPickPrompt }: { onPickPrompt: (prompt: string) =>
     <div className="pb-6 pt-2" data-testid="ai-empty">
       <p className="font-serif text-[1.875rem] font-medium leading-[1.1] tracking-[-0.02em] [font-optical-sizing:auto]">What's on your mind?</p>
       <p className="mt-2 text-base text-muted-foreground">
-        Write it down and it answers, using what you let it see. It can be wrong, and it does not replace the people in
-        your corner.
+        It sees only the message you send, not earlier ones. It can be wrong, and it does not replace the people in your
+        corner.
       </p>
 
       <Section id="ai-starters" label="Start with" className="mt-7">

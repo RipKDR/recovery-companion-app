@@ -78,7 +78,7 @@ export function ImportDataDialog({ open, onOpenChange }: ImportDataDialogProps) 
       onOpenChange={close}
       eyebrow="Your data"
       title="Bring data back"
-      description="From an export or an encrypted backup. Anything already on this phone stays; where both have the same entry, the newer one wins."
+      description="From an encrypted backup or older export. Existing entries stay; a backup adds missing ones. Saved meetings return, and alerts start off."
       submitLabel={busy ? 'Reading…' : 'Bring it back'}
       onSubmit={() => void runImport()}
       submitDisabled={busy || !file || (isEncrypted && !passphrase)}

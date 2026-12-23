@@ -5,14 +5,14 @@ import { Section } from '@/components/ui/section'
 import { canScheduleReminders, inQuietHours, requestNotificationPermission } from './notification-manager'
 import { SwitchRow } from './SettingRow'
 
-type TimedReminder = 'morningCheckIn' | 'eveningReflection'
+type TimedReminder = 'morningCheckIn' | 'middayPulseCheck' | 'eveningReflection'
 
 const TIME_FIELD =
   'h-11 w-32 rounded-xl border-0 bg-foreground/[0.06] px-3 font-mono text-[0.9375rem] tabular-nums text-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring'
 
 function permissionHint(permission: NotificationPermission): string {
   if (!canScheduleReminders()) return 'They come with the Android and iPhone app. A browser cannot schedule them.'
-  if (permission === 'granted') return 'A nudge for your check-in and your evening reflection'
+  if (permission === 'granted') return 'Pick a time for each check-in. Clearing a time pauses it.'
   if (permission === 'denied') return 'Blocked for this app. Turn notifications on in your phone settings.'
   return 'The phone will ask once'
 }
@@ -31,13 +31,13 @@ function TimeField({ label, value, onChange, testId }: TimeFieldProps) {
       <label htmlFor={id} className="text-sm text-muted-foreground">
         {label}
       </label>
-      <input id={id} type="time" value={value} onChange={(event) => event.target.value && onChange(event.target.value)} className={TIME_FIELD} data-testid={testId} />
+      <input id={id} type="time" value={value} onChange={(event) => onChange(event.target.value)} className={TIME_FIELD} data-testid={testId} />
     </div>
   )
 }
 
 /**
- * Notifications the app actually sends: the morning check-in and the evening reflection, held back in quiet hours.
+ * Daily notifications follow quiet hours. An empty time pauses just that reminder.
  * Milestone, streak and meeting switches were here; none of them sent anything, so they are gone. Meeting reminders are
  * set on each meeting and show on Home.
  */
@@ -78,11 +78,11 @@ export function RemindersSection() {
         id={id}
         label={label}
         description={description}
-        checked={notifications[reminder].enabled}
-        onCheckedChange={(enabled) => apply({ [reminder]: { ...notifications[reminder], enabled } })}
+        checked={notifications[reminder]?.enabled ?? false}
+        onCheckedChange={(enabled) => apply({ [reminder]: { time: notifications[reminder]?.time ?? '', enabled } })}
         testId={`switch-${id}`}
       />
-      {notifications[reminder].enabled && (
+      {notifications[reminder]?.enabled && (
         <TimeField
           label="At"
           value={notifications[reminder].time}
@@ -90,7 +90,10 @@ export function RemindersSection() {
           testId={testId}
         />
       )}
-      {notifications[reminder].enabled && inQuietHours(notifications[reminder].time, notifications.quietHours) && (
+      {notifications[reminder]?.enabled && !notifications[reminder].time && (
+        <p className="pb-2.5 text-sm text-foreground" role="status">Choose a time to get this reminder.</p>
+      )}
+      {notifications[reminder]?.enabled && inQuietHours(notifications[reminder].time, notifications.quietHours) && (
         <p className="pb-2.5 text-sm text-foreground" data-testid={`${id}-held`}>
           This is inside your quiet hours, so it won't come.
         </p>
@@ -106,7 +109,7 @@ export function RemindersSection() {
         description={permissionHint(notifications.permission)}
         checked={notifications.enabled}
         onCheckedChange={(checked) => void (checked ? turnOn() : turnOff())}
-        disabled={notifications.permission === 'denied' || (!canScheduleReminders() && !notifications.enabled)}
+        disabled={!notifications.enabled && (notifications.permission === 'denied' || !canScheduleReminders())}
         testId="switch-notifications-enabled"
       />
       {/* Always mounted so screen readers announce each change. */}
@@ -116,17 +119,21 @@ export function RemindersSection() {
       {notifications.enabled && (
         <div className="ml-4 border-l border-border/80 pl-4">
           {timed('morningCheckIn', 'morning-checkin', 'Morning check-in', 'Set the tone for the day', 'input-morning-time')}
+          {timed('middayPulseCheck', 'midday-pulse', 'Midday check-in', 'Pause and notice how you feel', 'input-midday-time')}
           {timed('eveningReflection', 'evening-reflection', 'Evening reflection', 'Look back on the day', 'input-evening-time')}
           <SwitchRow
             id="quiet-hours"
             label="Quiet hours"
-            description="No reminders in this window"
+            description="Pause daily check-ins in this window. Meeting reminders are separate."
             checked={notifications.quietHours.enabled}
             onCheckedChange={(enabled) => apply({ quietHours: { ...notifications.quietHours, enabled } })}
             testId="switch-quiet-hours"
           />
           {notifications.quietHours.enabled && (
             <>
+              {(!notifications.quietHours.start || !notifications.quietHours.end || notifications.quietHours.start === notifications.quietHours.end) && (
+                <p className="pb-2.5 text-sm text-foreground" role="status">Daily reminders are paused. Pick different start and end times.</p>
+              )}
               <TimeField
                 label="From"
                 value={notifications.quietHours.start}

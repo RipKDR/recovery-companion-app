@@ -1,10 +1,11 @@
 import { Mail, MessageCircle, Phone } from 'lucide-react'
 import { haptics } from '@/lib/haptics'
-import { dial } from '@/lib/phone'
+import { dial, isDialable } from '@/lib/phone'
 import { cn } from '@/lib/utils'
 import type { FellowshipContact } from '@/store/types'
 
-export function relationshipLabel(relationship: string) {
+function relationshipLabel(relationship: string) {
+  if (typeof relationship !== 'string' || !relationship) return 'Contact'
   return relationship.charAt(0).toUpperCase() + relationship.slice(1).replace('-', ' ')
 }
 
@@ -55,7 +56,7 @@ export function ContactCard({ contact, className, onEdit, onText }: ContactCardP
         </span>
       </button>
 
-      {contact.phone ? (
+      {isDialable(contact.phone) ? (
         <>
           <button
             type="button"
@@ -123,7 +124,7 @@ export function FeaturedContactCard({ contact, onEdit, onText }: Omit<ContactCar
         </span>
       </button>
 
-      {contact.phone ? (
+      {isDialable(contact.phone) ? (
         <div className="mt-5 flex gap-2.5">
           <a
             href={`tel:${dial(contact.phone)}`}

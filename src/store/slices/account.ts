@@ -4,7 +4,7 @@ import { sanitizeCleanDateISO } from '@/lib/time'
 import { initialRecoveryData, longIdSuffix } from '../state'
 import { rekeyStepAnswers } from '../step-answer-key'
 import type { Slice } from '../slice-types'
-import type { RecoveryPoints, StreakType, Streaks } from '../types'
+import type { DailyCard, RecoveryPoints, StreakType, Streaks } from '../types'
 
 interface Timestamped {
   updatedAtISO?: string
@@ -25,6 +25,32 @@ function mergeByUpdatedAt<T extends Timestamped>(local: Record<string, T>, incom
   return merged
 }
 
+/** The record is a card per day. Keep the saved parts from both, and never discard local drafts on restore. */
+function mergeDailyCards(local: Record<string, DailyCard>, incoming: Record<string, DailyCard>): Record<string, DailyCard> {
+  const merged = { ...local }
+  for (const [id, record] of Object.entries(incoming)) {
+    const mine = merged[id]
+    if (!mine) { merged[id] = record; continue }
+    const stamp = (card: DailyCard) => {
+      const value = Date.parse(card.updatedAtISO)
+      return Number.isFinite(value) ? value : 0
+    }
+    const newest = stamp(record) > stamp(mine) ? record : mine
+    const older = newest === record ? mine : record
+    const card: DailyCard = { ...newest, checkInDrafts: mine.checkInDrafts }
+    if (!card.morningCompleted && older.morningCompleted) Object.assign(card, {
+      morningCompleted: true, morningIntention: older.morningIntention, morningIntentionCustom: older.morningIntentionCustom, morningReminder: older.morningReminder,
+    })
+    if (!card.middayCompleted && older.middayCompleted) Object.assign(card, { middayCompleted: true, middayPulseCheck: older.middayPulseCheck })
+    if (!card.eveningCompleted && older.eveningCompleted) Object.assign(card, {
+      eveningCompleted: true, eveningStayedClean: older.eveningStayedClean, eveningStayedConnected: older.eveningStayedConnected,
+      eveningGratitude: older.eveningGratitude, eveningImprovement: older.eveningImprovement, gratitudeItems: older.gratitudeItems,
+    })
+    merged[id] = card
+  }
+  return merged
+}
+
 function mergeRecoveryPoints(local: RecoveryPoints, incoming: RecoveryPoints | undefined): RecoveryPoints {
   if (!incoming) return local
   return {
@@ -37,6 +63,21 @@ function mergeRecoveryPoints(local: RecoveryPoints, incoming: RecoveryPoints | u
     rewards: { ...local.rewards, ...incoming.rewards },
     redemptions: { ...local.redemptions, ...incoming.redemptions },
   }
+}
+
+/** Lists of saved meetings use id, not the object key. Keep local data on a tie. */
+function mergeMeetings<T extends Timestamped & { id: string; date?: string }>(local: T[], incoming: T[]): T[] {
+  const result = [...local]
+  for (const record of incoming) {
+    const index = result.findIndex((entry) => entry.id === record.id)
+    if (index < 0) { result.push(record); continue }
+    const stamp = (entry: T) => {
+      const value = Date.parse(entry.updatedAtISO ?? entry.date ?? '')
+      return Number.isFinite(value) ? value : 0
+    }
+    if (stamp(record) > stamp(result[index])) result[index] = record
+  }
+  return result
 }
 
 const STREAK_TYPES: StreakType[] = ['journaling', 'dailyCards', 'meetings', 'stepWork', 'recoveryRhythm']
@@ -112,7 +153,8 @@ export const createAccountSlice: Slice<
   deleteContact: (id) =>
     set((state) => {
       const { [id]: _removed, ...remaining } = state.fellowshipContacts
-      return { fellowshipContacts: remaining }
+      if (state.settings.talkContactId !== id) return { fellowshipContacts: remaining }
+      return { fellowshipContacts: remaining, settings: { ...state.settings, talkContactId: undefined } }
     }),
 
   getContacts: () =>
@@ -172,9 +214,11 @@ export const createAccountSlice: Slice<
   importData: (data) =>
     set((state) => ({
       ...state,
-      profile: data.profile
-        ? { ...data.profile, cleanDate: sanitizeCleanDateISO(data.profile.cleanDate) }
-        : state.profile,
+      // Missing restored details fill gaps; current profile choices remain.
+      profile: state.profile
+        ? { ...data.profile, ...state.profile, cleanDate: sanitizeCleanDateISO(state.profile.cleanDate) }
+        : data.profile ? { ...data.profile, cleanDate: sanitizeCleanDateISO(data.profile.cleanDate) } : undefined,
+      meetings: data.meetings ? mergeMeetings(state.meetings, data.meetings) : state.meetings,
       stepAnswers: data.stepAnswers
         ? mergeByUpdatedAt(rekeyStepAnswers(state.stepAnswers), rekeyStepAnswers(data.stepAnswers))
         : state.stepAnswers,
@@ -182,7 +226,7 @@ export const createAccountSlice: Slice<
       lastStepQuestion: { ...data.lastStepQuestion, ...state.lastStepQuestion },
       celebratedMilestones: { ...data.celebratedMilestones, ...state.celebratedMilestones },
       unlockedAchievements: { ...data.unlockedAchievements, ...state.unlockedAchievements },
-      dailyCards: data.dailyCards ? mergeByUpdatedAt(state.dailyCards, data.dailyCards) : state.dailyCards,
+      dailyCards: data.dailyCards ? mergeDailyCards(state.dailyCards, data.dailyCards) : state.dailyCards,
       journalEntries: data.journalEntries
         ? mergeByUpdatedAt(state.journalEntries, data.journalEntries)
         : state.journalEntries,
@@ -201,8 +245,13 @@ export const createAccountSlice: Slice<
       shareCard:
         state.shareCard ||
         (typeof data.shareCard?.name === 'string' && typeof data.shareCard.phone === 'string' ? data.shareCard : undefined),
-      // A backup from an older version lacks newer settings: keep the current value for anything it doesn't carry.
-      settings: data.settings ? { ...state.settings, ...data.settings } : state.settings,
+      // Existing choices win. Recovered data can never enable background work.
+      settings: data.settings ? {
+        ...(state.onboardingComplete ? state.settings : { ...state.settings, ...data.settings }),
+        discreetMode: state.settings.discreetMode || (!state.onboardingComplete && data.settings.discreetMode === true),
+        notifications: state.settings.notifications,
+        analytics: state.settings.analytics,
+      } : state.settings,
       recoveryPoints: data.recoveryPoints
         ? mergeRecoveryPoints(state.recoveryPoints, data.recoveryPoints)
         : state.recoveryPoints,
@@ -210,7 +259,8 @@ export const createAccountSlice: Slice<
 
   clearAllData: () => {
     const link = get().sponsorLink
-    set(initialRecoveryData)
+    // Zustand merges by default: explicitly clear optional fields that older snapshots may carry.
+    set({ ...initialRecoveryData, safetyPlan: undefined, meetingCache: undefined, bmltApiRoot: undefined, bmltApiKey: undefined })
     // ponytail: best-effort. Local wipe still happens when the network delete fails.
     if (link) void deleteSponsorSnapshot(link).catch(() => {})
   },

@@ -13,7 +13,7 @@ export const canScheduleReminders = () => Capacitor.isNativePlatform()
 
 interface DailyReminder {
   id: number
-  key: 'morningCheckIn' | 'eveningReflection'
+  key: 'morningCheckIn' | 'middayPulseCheck' | 'eveningReflection'
   title: string
   body: string
   route: string
@@ -21,6 +21,7 @@ interface DailyReminder {
 
 const DAILY: DailyReminder[] = [
   { id: 1, key: 'morningCheckIn', title: 'Morning check-in', body: 'A minute to set your intention for today', route: '/?checkin=morning' },
+  { id: 3, key: 'middayPulseCheck', title: 'Midday check-in', body: 'A moment to see how you feel', route: '/?checkin=midday' },
   { id: 2, key: 'eveningReflection', title: 'Evening reflection', body: 'A few minutes to look back on the day', route: '/?checkin=evening' },
 ]
 
@@ -58,7 +59,8 @@ export function inQuietHours(time: string, quiet: NotificationSettings['quietHou
   const at = toMinutes(time)
   const start = toMinutes(quiet.start)
   const end = toMinutes(quiet.end)
-  if (at === null || start === null || end === null) return false
+  if (at === null) return false
+  if (start === null || end === null || start === end) return true
   return start <= end ? at >= start && at < end : at >= start || at < end
 }
 
@@ -94,8 +96,9 @@ export function buildNotifications({ settings, meetings, discreet }: ReminderPla
   const daily = settings.enabled
     ? DAILY.flatMap((reminder): LocalNotificationSchema[] => {
         const setting = settings[reminder.key]
+        if (!setting?.enabled) return []
         const at = toMinutes(setting.time)
-        if (!setting.enabled || at === null || inQuietHours(setting.time, settings.quietHours)) return []
+        if (at === null || inQuietHours(setting.time, settings.quietHours)) return []
         return [
           {
             id: reminder.id,
@@ -113,8 +116,9 @@ export function buildNotifications({ settings, meetings, discreet }: ReminderPla
   const weekly = meetings.flatMap((meeting): LocalNotificationSchema[] => {
     const view = toMeetingView(meeting)
     const starts = toMinutes(view.time)
-    if (!view.reminderEnabled || starts === null || view.dayOfWeek < 0 || view.dayOfWeek > 6) return []
-    const before = Math.max(0, view.reminderMinutesBefore)
+    if (!view.reminderEnabled || starts === null || !Number.isInteger(view.dayOfWeek) || view.dayOfWeek < 0 || view.dayOfWeek > 6) return []
+    const before = view.reminderMinutesBefore
+    if (!Number.isInteger(before) || before < 0 || before >= 7 * DAY_MINUTES) return []
     let at = starts - before
     let day = view.dayOfWeek
     // A reminder an hour before a 12:30am meeting fires the evening before.
@@ -184,10 +188,10 @@ export async function syncNotifications(plan: ReminderPlan): Promise<void> {
   }
 }
 
-/** Tapping a reminder opens its screen: morning and evening open their check-in, a meeting the Meetings tab. */
+/** Tapping a reminder opens its screen: daily reminders open their check-in, a meeting the Meetings tab. */
 export function listenForNotificationTaps(navigate: (path: string) => void) {
   void LocalNotifications.addListener('localNotificationActionPerformed', ({ notification }) => {
     const route: unknown = notification.extra?.route
-    if (typeof route === 'string') navigate(route)
+    if (typeof route === 'string' && (route === '/meetings' || DAILY.some((daily) => daily.route === route))) navigate(route)
   })
 }

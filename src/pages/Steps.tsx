@@ -1,15 +1,14 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useLocation } from 'wouter'
 import { StepDetailSkeleton } from '@/components/steps/StepDetailSkeleton'
 import { StepHero } from '@/components/steps/StepHero'
 import { StepSelector } from '@/components/steps/StepSelector'
 import { StepWriter } from '@/components/steps/StepWriter'
-import { isStepData, STEP_SHORT_TITLES, type StepData, type StepQuestion, type StepSummary } from '@/components/steps/types'
-import { loadAllSteps, loadStepContent } from '@/lib/content-loader'
-import { exportStepAnswers } from '@/lib/export'
+import { isStepData, type StepData, type StepQuestion } from '@/components/steps/types'
+import { useStepProgress } from '@/components/steps/use-step-progress'
+import { loadStepContent } from '@/lib/content-loader'
+import { EncryptedBackupDialog } from '@/components/settings/EncryptedBackupDialog'
 import { useRecoveryStore } from '@/store'
-
-const TOTAL_STEPS = 12
 
 type Opened =
   | { status: 'loading'; step: number }
@@ -20,32 +19,13 @@ export default function Steps() {
   const [, navigate] = useLocation()
   const [selectedStep, setSelectedStep] = useState<number | null>(null)
   const [opened, setOpened] = useState<Opened | null>(null)
+  const [exporting, setExporting] = useState(false)
   // Bumped by "Try again" to load the open step's questions afresh.
   const [attempt, setAttempt] = useState(0)
-  const [questionCounts, setQuestionCounts] = useState<Map<number, number> | null>(null)
+  const { steps, current } = useStepProgress()
   const saveStepAnswer = useRecoveryStore((s) => s.saveStepAnswer)
   const getStepAnswers = useRecoveryStore((s) => s.getStepAnswers)
-  const stepAnswers = useRecoveryStore((s) => s.stepAnswers)
-  const hasSponsorLink = useRecoveryStore((s) => Boolean(s.sponsorLink))
-
-  useEffect(() => {
-    let cancelled = false
-    loadAllSteps()
-      .then((steps) => {
-        const counts = new Map<number, number>()
-        steps.forEach((content, stepNumber) => {
-          counts.set(stepNumber, isStepData(content) ? content.questions.length : 0)
-        })
-        if (!cancelled) setQuestionCounts(counts)
-      })
-      .catch(() => {
-        // Content failed to load: show the list without counts rather than "Loading" forever.
-        if (!cancelled) setQuestionCounts(new Map())
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [])
+  const hasSponsorLink = useRecoveryStore((s) => Boolean(s.sponsorLink && !s.sponsorLink.stopRequested))
 
   useEffect(() => {
     if (selectedStep === null) return
@@ -76,32 +56,9 @@ export default function Steps() {
     }
   }, [selectedStep, getStepAnswers, attempt])
 
-  const steps = useMemo<StepSummary[]>(
-    () =>
-      Array.from({ length: TOTAL_STEPS }, (_, index) => {
-        const number = index + 1
-        const total = questionCounts?.get(number) || 0
-        const answered = getStepAnswers(number).filter((a) => a.answer.trim()).length
-        return {
-          number,
-          title: STEP_SHORT_TITLES[number] || `Step ${number}`,
-          completed: total > 0 && answered >= total,
-          progress: total > 0 ? Math.min(100, Math.round((answered / total) * 100)) : 0,
-          answered,
-          total,
-        }
-      }),
-    // stepAnswers is a dependency so progress refreshes when answers change.
-    [getStepAnswers, questionCounts, stepAnswers],
-  )
-
   const answerQuestion = (questionId: string, answer: string) => {
     if (selectedStep === null) return
     saveStepAnswer({ questionId, stepNumber: selectedStep, answer, updatedAtISO: new Date().toISOString() })
-  }
-
-  const exportAnswers = () => {
-    if (selectedStep !== null) exportStepAnswers(selectedStep, getStepAnswers(selectedStep))
   }
 
   const talkItThrough = (question: StepQuestion, index: number) => {
@@ -162,23 +119,23 @@ export default function Steps() {
 
   if (view?.status === 'ready') {
     return (
-      <StepWriter
-        key={view.step}
-        stepNumber={view.step}
-        content={view.content}
-        answers={getStepAnswers(view.step)}
-        initialIndex={view.initialIndex}
-        sharedWithSponsor={hasSponsorLink}
-        onBack={backToList}
-        onAnswer={answerQuestion}
-        onExport={exportAnswers}
-        onTalkItThrough={talkItThrough}
-      />
+      <>
+        <StepWriter
+          key={view.step}
+          stepNumber={view.step}
+          content={view.content}
+          answers={getStepAnswers(view.step)}
+          initialIndex={view.initialIndex}
+          sharedWithSponsor={hasSponsorLink}
+          onBack={backToList}
+          onAnswer={answerQuestion}
+          onExport={() => setExporting(true)}
+          onTalkItThrough={talkItThrough}
+        />
+        <EncryptedBackupDialog open={exporting} onOpenChange={setExporting} step={view.step} />
+      </>
     )
   }
-
-  const loading = questionCounts === null
-  const currentStep = steps.find((step) => !step.completed)?.number ?? TOTAL_STEPS
 
   return (
     <div className="mx-auto max-w-2xl px-6 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-8">
@@ -190,8 +147,8 @@ export default function Steps() {
           <p className="text-[0.8125rem] text-muted-foreground">Shared with your sponsor</p>
         )}
       </header>
-      <StepHero steps={steps} currentStep={currentStep} loading={loading} onContinue={setSelectedStep} />
-      <StepSelector steps={steps} onSelect={setSelectedStep} currentStep={currentStep} loading={loading} />
+      <StepHero steps={steps} currentStep={current.number} onContinue={setSelectedStep} />
+      <StepSelector steps={steps} onSelect={setSelectedStep} currentStep={current.number} />
     </div>
   )
 }

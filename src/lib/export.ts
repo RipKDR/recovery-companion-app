@@ -36,11 +36,10 @@ function base64ToBytes(base64: string): Uint8Array<ArrayBuffer> {
   return bytes
 }
 
-export function downloadBlob(blob: Blob, filename: string) {
+export async function downloadBlob(blob: Blob, filename: string) {
   if (Capacitor.isNativePlatform()) {
     // WebViews ignore <a download>; write to the cache dir and open the native share sheet instead.
-    void shareFileNatively(blob, filename).catch((error) => console.error('Export failed:', error))
-    return
+    return shareFileNatively(blob, filename)
   }
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
@@ -101,18 +100,11 @@ export async function decryptData(envelope: string, passphrase: string): Promise
   }
 }
 
-export async function exportEncrypted(data: unknown, passphrase: string) {
+export async function exportEncrypted(data: unknown, passphrase: string, name = 'recovery-companion-backup') {
   try {
     const encrypted = await encryptData(JSON.stringify(data), passphrase)
-    downloadBlob(new Blob([encrypted], { type: 'application/octet-stream' }), `recovery-companion-backup-${todayStamp()}.enc`)
+    await downloadBlob(new Blob([encrypted], { type: 'application/octet-stream' }), `${name}-${todayStamp()}.enc`)
   } catch (error) {
-    console.error('Export failed:', error)
-    throw new Error('Failed to create encrypted backup')
+    throw new Error('Failed to create encrypted backup', { cause: error })
   }
-}
-
-export function exportStepAnswers(stepNumber: number, answers: unknown) {
-  const payload = { step: stepNumber, exportedAt: new Date().toISOString(), answers }
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
-  downloadBlob(blob, `step-${stepNumber}-answers-${todayStamp()}.json`)
 }

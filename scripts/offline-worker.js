@@ -5,7 +5,7 @@ const files = new Set(self.shell.files)
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(cacheName).then((cache) =>
-    cache.addAll([...files].map((path) => new Request(path, { cache: 'reload', credentials: 'omit' }))),
+    cache.addAll([...files].map((path) => new Request(path, { cache: 'reload', credentials: 'same-origin' }))),
   ))
 })
 

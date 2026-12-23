@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useLocation, useSearch } from 'wouter'
 import { Search, TriangleAlert, X } from 'lucide-react'
 import { finishJournalEntry, useRecoveryStore } from '@/store'
 import type { JournalEntry } from '@/store/types'
@@ -40,7 +41,17 @@ interface EntryGroup {
 
 export default function Journal() {
   const [search, setSearch] = useState('')
-  const [newEntryOpen, setNewEntryOpen] = useState(false)
+  const [, navigate] = useLocation()
+  const requested = new URLSearchParams(useSearch()).get('write') === 'new'
+  const [newEntryOpen, setNewEntryOpen] = useState(requested)
+  const [handledRequest, setHandledRequest] = useState(requested)
+  if (requested !== handledRequest) {
+    setHandledRequest(requested)
+    if (requested) setNewEntryOpen(true)
+  }
+  useEffect(() => {
+    if (requested) navigate('/journal', { replace: true })
+  }, [requested, navigate])
   const [tagFilter, setTagFilter] = useState('')
   const [triggerFilter, setTriggerFilter] = useState<boolean | null>(null)
   const [sortOrder, setSortOrder] = useState<SortOrder>('newest')

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { Lock, Trash2, Upload } from 'lucide-react'
 import { useRecoveryStore } from '@/store'
+import { withdrawAIConsent } from '@/components/ai-sponsor/consent'
 import { ConfirmSheet } from '@/components/ui/confirm-sheet'
 import { RowButton, RowGlyph, Section } from '@/components/ui/section'
 import { EncryptedBackupDialog } from './EncryptedBackupDialog'
@@ -19,7 +20,7 @@ export function DiscreetSection() {
       <SwitchRow
         id="discreet-mode"
         label="Discreet mode"
-        description="Plain shapes instead of keytags. Home uses neutral words, leaves out meeting names, and keeps noticed notes closed until you tap Show."
+        description="Hides your personal Home, Talk card and share code. Saved numbers in Talk need a tap to show. This isn’t a lock: other screens still open."
         checked={discreetMode}
         onCheckedChange={(checked) => updateSettings({ discreetMode: checked })}
         testId="switch-discreet-mode"
@@ -31,6 +32,7 @@ export function DiscreetSection() {
 /** Taking the member's data out, bringing it back, and wiping it. */
 export function DataSection() {
   const cloudSync = useRecoveryStore((s) => s.settings.cloudSync)
+  const sharing = useRecoveryStore((s) => Boolean(s.sponsorLink))
   const clearAllData = useRecoveryStore((s) => s.clearAllData)
   const [isBackupOpen, setIsBackupOpen] = useState(false)
   const [isImportOpen, setIsImportOpen] = useState(false)
@@ -79,21 +81,28 @@ export function DataSection() {
             <Trash2 className={`${GLYPH} text-destructive`} strokeWidth={1.75} aria-hidden="true" />
           </RowGlyph>
         }
-        title={<span className="text-destructive">Delete everything</span>}
+        title={<span className="text-destructive">Delete member data</span>}
         detail="Your profile, journal, step work, meetings and settings"
         testId="button-reset-data"
       />
       <ConfirmSheet
         open={isResetOpen}
         onOpenChange={setIsResetOpen}
-        title="Delete everything on this phone?"
-        description="Your profile, journal, step work, meetings and settings go, and can't be brought back. Make an encrypted backup first if you might want them."
-        confirmLabel="Delete everything"
+        title="Delete member data on this device?"
+        description={sharing
+          ? 'Your sharing link may stay accessible if deletion fails. Stop sharing from Sponsor link first to confirm it. Deleting here also removes the key you need to stop sharing.'
+          : 'Your profile, journal, step work, meetings and settings cannot be brought back without a backup. Separate sponsor notes and exported files are not removed.'}
+        confirmLabel="Delete member data"
         cancelLabel="Keep my data"
         onConfirm={() => {
           // The app starts again at Getting started once the data is gone; that screen is the confirmation.
           wipedRef.current = true
           setIsResetOpen(false)
+          withdrawAIConsent()
+          try {
+            sessionStorage.removeItem('copilot_initial_message')
+            sessionStorage.removeItem('ai-share-draft')
+          } catch { /* Session storage may already be unavailable. */ }
           clearAllData()
         }}
         onCloseAutoFocus={(event) => {

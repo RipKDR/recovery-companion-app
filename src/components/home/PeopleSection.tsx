@@ -6,6 +6,7 @@ import { Section } from '@/components/ui/section'
 
 import { haptics } from '@/lib/haptics'
 import { dial, firstName } from '@/lib/phone'
+import { useRecoveryStore } from '@/store'
 import type { FellowshipContact } from '@/store/types'
 import { oneToCall } from './one-to-call'
 
@@ -49,18 +50,19 @@ const REACH =
 
 /** Where to turn on Home: one person to call today, then the people list and the journal as two tiles. */
 export function PeopleSection({ contacts, today }: PeopleSectionProps) {
+  const discreet = useRecoveryStore((s) => s.settings.discreetMode)
   const contactCount = contacts.length
   const [skip, setSkip] = useState(0)
   const [texting, setTexting] = useState<{ name: string; phone: string } | null>(null)
-  const person = oneToCall(contacts, today, skip)
+  const person = discreet ? null : oneToCall(contacts, today, skip)
   const hasOthers = person !== null && oneToCall(contacts, today, skip + 1)?.id !== person.id
 
   return (
     <Section id="support-heading" label="Support" testId="home-people">
       {person && (
         <div className="mt-2 rounded-3xl border border-border/80 bg-card p-4" data-testid="one-to-call">
-          <div className="flex items-start justify-between gap-3">
-            <p className="min-w-0">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <p className="min-w-0 [overflow-wrap:anywhere]">
               <span className="block text-[0.8125rem] font-semibold text-muted-foreground">Someone to call today</span>
               <span className="mt-0.5 block font-serif text-[1.625rem] font-medium leading-tight tracking-[-0.015em] text-foreground [overflow-wrap:anywhere]" aria-live="polite">
                 {firstName(person.name)}
@@ -89,14 +91,14 @@ export function PeopleSection({ contacts, today }: PeopleSectionProps) {
           </div>
         </div>
       )}
-      <OpenerSheet person={texting} onClose={() => setTexting(null)} />
-      <div className="mt-2 grid grid-cols-2 gap-3">
+      {!discreet && <OpenerSheet person={texting} onClose={() => setTexting(null)} />}
+      <div className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-3">
         <Tile
           href="/contacts"
           icon={<Users className="h-[1.125rem] w-[1.125rem]" strokeWidth={1.75} />}
           title="Your people"
           detail={
-            contactCount === 0
+            discreet ? 'Open contacts' : contactCount === 0
               ? 'Add someone you can call'
               : `${contactCount} ${contactCount === 1 ? 'person' : 'people'} you can call`
           }

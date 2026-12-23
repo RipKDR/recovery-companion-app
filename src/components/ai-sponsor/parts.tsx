@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { LoaderCircle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -40,6 +40,45 @@ export function Problem({ children, testId }: { children: ReactNode; testId?: st
     <p role="alert" className="mt-3 rounded-2xl bg-foreground/[0.05] px-4 py-3 text-sm leading-snug text-foreground" data-testid={testId}>
       {children}
     </p>
+  )
+}
+
+interface SendPreviewProps {
+  /** Exactly what will be sent. */
+  text: string
+  busy: boolean
+  onSend: () => void
+  onCancel: () => void
+}
+
+/** The whole outgoing text, shown before it leaves the phone. */
+export function SendPreview({ text, busy, onSend, onCancel }: SendPreviewProps) {
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  useEffect(() => headingRef.current?.focus(), [])
+
+  return (
+    <div className="mt-5" data-testid="ai-send-preview">
+      <h3 ref={headingRef} tabIndex={-1} className="text-[0.9375rem] font-semibold text-foreground focus:outline-none">
+        Check what will be sent
+      </h3>
+      <p className="mt-1 text-sm text-muted-foreground">
+        This text goes to OpenCode, an outside AI service. Nothing has been sent yet.
+      </p>
+      <pre
+        tabIndex={0}
+        aria-label="Text that will be sent"
+        className="mt-3 max-h-64 overflow-y-auto whitespace-pre-wrap break-words rounded-2xl border border-border/80 px-4 py-3 font-sans text-sm leading-relaxed text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        data-testid="ai-send-preview-text"
+      >
+        {text}
+      </pre>
+      <ActionButton onClick={onSend} busy={busy} className="mt-4" testId="button-ai-preview-send">
+        {busy ? 'Waiting for an answer' : 'Send this'}
+      </ActionButton>
+      <ActionButton onClick={onCancel} disabled={busy} quiet className="mt-2" testId="button-ai-preview-cancel">
+        Do not send
+      </ActionButton>
+    </div>
   )
 }
 

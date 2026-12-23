@@ -1,6 +1,5 @@
 import { useLocalClock } from '@/hooks/use-local-clock'
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowLeft, BookMarked, BookOpen, CloudOff, House, Lock } from 'lucide-react'
 import { useLocation } from 'wouter'
 import { Choice, Question } from '@/components/home/check-in-kit'
@@ -59,7 +58,6 @@ export default function Onboarding() {
   const [, navigate] = useLocation()
   const reduceMotion = useReduceMotion()
   const [step, setStep] = useState(1)
-  const [direction, setDirection] = useState(1)
   const [name, setName] = useState('')
   const [cleanDate, setCleanDate] = useState('')
   const [cleanTime, setCleanTime] = useState('00:00')
@@ -103,7 +101,6 @@ export default function Onboarding() {
   }, [step])
 
   const go = (to: number) => {
-    setDirection(to > step ? 1 : -1)
     setStep(to)
   }
 
@@ -137,7 +134,6 @@ export default function Onboarding() {
 
   const header = STEP_COPY[step - 1]
   const title = step === 3 && hasName ? `You're set, ${name.trim()}` : header.title
-  const offset = reduceMotion ? 0 : 20
   const days = cleanDateISO ? (getCleanDays(cleanDateISO) ?? 0) : 0
   const countingFrom = cleanDateISO
     ? formatDateTime(cleanDateISO, timezone, {
@@ -195,194 +191,184 @@ export default function Onboarding() {
         </h1>
         <p className="mt-1 text-base text-muted-foreground">{header.description}</p>
 
-        <AnimatePresence mode="wait" initial={false} custom={direction}>
-          <motion.div
-            key={step}
-            custom={direction}
-            initial={{ opacity: 0, x: direction * offset }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -direction * offset }}
-            transition={{ duration: reduceMotion ? 0 : 0.18, ease: [0.2, 0, 0, 1] }}
-            className="mt-7"
-          >
-            {step === 1 && (
-              <div className="space-y-7">
-                <ul aria-label="About this app">
+        <div key={step} className={cn('mt-7', !reduceMotion && 'page-enter')}>
+          {step === 1 && (
+            <div className="space-y-7">
+              <ul aria-label="About this app">
+                <InfoRow
+                  glyph={
+                    <RowGlyph>
+                      <Lock className={ICON} />
+                    </RowGlyph>
+                  }
+                  title="Stays on this phone"
+                  detail="No account. Your notes are private unless you choose to share them."
+                />
+                <InfoRow
+                  glyph={
+                    <RowGlyph>
+                      <CloudOff className={ICON} />
+                    </RowGlyph>
+                  }
+                  title="Works offline"
+                  detail="After setup, your journal, check-ins and saved numbers work offline. New searches, sponsor updates and AI need a connection."
+                />
+              </ul>
+
+              <div className="space-y-2.5">
+                <Question htmlFor={`${baseId}-name`}>What should we call you?</Question>
+                <input
+                  id={`${baseId}-name`}
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  placeholder="First name or nickname"
+                  autoComplete="given-name"
+                  enterKeyHint="next"
+                  className={FIELD}
+                  data-testid="input-name"
+                />
+              </div>
+
+              <fieldset className="space-y-2.5">
+                <legend className="block text-[0.9375rem] font-semibold leading-snug text-foreground">
+                  When did your clean time start?
+                </legend>
+                <div className="grid grid-cols-[minmax(0,1fr)_9rem] gap-2.5">
+                  <div className="space-y-1.5">
+                    <label htmlFor={`${baseId}-date`} className="block text-sm text-muted-foreground">
+                      Date
+                    </label>
+                    <input
+                      id={`${baseId}-date`}
+                      type="date"
+                      value={cleanDate}
+                      onChange={(event) => setCleanDate(event.target.value)}
+                      min="1900-01-01"
+                      max={todayKey}
+                      aria-invalid={dateProblem !== null}
+                      aria-describedby={dateProblem ? `${baseId}-date-problem` : undefined}
+                      className={FIELD}
+                      data-testid="input-clean-date"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label htmlFor={`${baseId}-time`} className="block text-sm text-muted-foreground">
+                      Time, if known
+                    </label>
+                    <input
+                      id={`${baseId}-time`}
+                      type="time"
+                      value={cleanTime}
+                      onChange={(event) => setCleanTime(event.target.value || '00:00')}
+                      className={FIELD}
+                      data-testid="input-clean-time"
+                    />
+                  </div>
+                </div>
+                {dateProblem && (
+                  <p
+                    id={`${baseId}-date-problem`}
+                    className="text-sm font-medium text-destructive"
+                    data-testid="text-clean-date-problem"
+                  >
+                    {dateProblem}
+                  </p>
+                )}
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-1">
+                  <Choice
+                    shape="chip"
+                    pressed={cleanDate === todayKey}
+                    onPress={() => setCleanDate(cleanDate === todayKey ? '' : todayKey)}
+                    testId="button-clean-date-today"
+                  >
+                    Today
+                  </Choice>
+                  <p className="text-sm text-muted-foreground">If today is day one, that counts.</p>
+                </div>
+              </fieldset>
+            </div>
+          )}
+
+          {step === 2 && (
+            <div className="space-y-2.5">
+              <label htmlFor={`${baseId}-gratitude`} className="sr-only">
+                One thing you're grateful for
+              </label>
+              <textarea
+                id={`${baseId}-gratitude`}
+                value={gratitude}
+                onChange={(event) => setGratitude(event.target.value)}
+                placeholder="A warm coffee, a call from a friend, getting here"
+                rows={3}
+                className={AREA}
+                data-testid="input-gratitude"
+              />
+              <p className="text-sm text-muted-foreground">It goes in your journal, as the first entry there.</p>
+            </div>
+          )}
+
+          {step === 3 && (
+            <div className="space-y-8">
+              <div data-testid="onboarding-clean-time">
+                {days === 0 ? (
+                  <p className="text-[3.25rem] font-extrabold leading-none tracking-[-0.035em] text-foreground">
+                    Day one
+                  </p>
+                ) : (
+                  <p className="text-foreground">
+                    <span className="block text-[4.5rem] font-extrabold leading-[0.9] tracking-[-0.035em]">
+                      {days.toLocaleString()}
+                    </span>
+                    <span className="mt-2 block text-xl font-semibold tracking-[-0.01em]">
+                      {days === 1 ? 'day clean' : 'days clean'}
+                    </span>
+                  </p>
+                )}
+                <p className="mt-2 text-base text-muted-foreground">
+                  Counting from {cleanDate === todayKey ? 'today' : countingFrom}
+                </p>
+              </div>
+              <section aria-labelledby={`${baseId}-where`} className="border-t border-border/80 pt-4">
+                <h2 id={`${baseId}-where`} className={LABEL}>
+                  Along the bottom
+                </h2>
+                <ul className="mt-1">
                   <InfoRow
                     glyph={
                       <RowGlyph>
-                        <Lock className={ICON} />
+                        <House className={ICON} />
                       </RowGlyph>
                     }
-                    title="Stays on this phone"
-                    detail="No account. Nothing is sent anywhere unless you share with your sponsor or use the AI Sponsor."
+                    title="Home"
+                    detail="Your keyring and clean time, and a short check-in through the day."
                   />
                   <InfoRow
                     glyph={
                       <RowGlyph>
-                        <CloudOff className={ICON} />
+                        <BookOpen className={ICON} />
                       </RowGlyph>
                     }
-                    title="Works offline"
-                    detail="Finding meetings and the AI Sponsor need a connection. The rest does not."
+                    title="Steps"
+                    detail="Work them in your own words, at your own pace."
+                  />
+                  <InfoRow
+                    glyph={
+                      <RowGlyph>
+                        <BookMarked className={ICON} />
+                      </RowGlyph>
+                    }
+                    title="Journal"
+                    detail={
+                      gratitude.trim()
+                        ? 'What you are grateful for today is already in it.'
+                        : 'Write whenever you need to.'
+                    }
                   />
                 </ul>
-
-                <div className="space-y-2.5">
-                  <Question htmlFor={`${baseId}-name`}>What should we call you?</Question>
-                  <input
-                    id={`${baseId}-name`}
-                    value={name}
-                    onChange={(event) => setName(event.target.value)}
-                    placeholder="First name or nickname"
-                    autoComplete="given-name"
-                    enterKeyHint="next"
-                    className={FIELD}
-                    data-testid="input-name"
-                  />
-                </div>
-
-                <fieldset className="space-y-2.5">
-                  <legend className="block text-[0.9375rem] font-semibold leading-snug text-foreground">
-                    When did your clean time start?
-                  </legend>
-                  <div className="grid grid-cols-[minmax(0,1fr)_9rem] gap-2.5">
-                    <div className="space-y-1.5">
-                      <label htmlFor={`${baseId}-date`} className="block text-sm text-muted-foreground">
-                        Date
-                      </label>
-                      <input
-                        id={`${baseId}-date`}
-                        type="date"
-                        value={cleanDate}
-                        onChange={(event) => setCleanDate(event.target.value)}
-                        min="1900-01-01"
-                        max={todayKey}
-                        aria-invalid={dateProblem !== null}
-                        aria-describedby={dateProblem ? `${baseId}-date-problem` : undefined}
-                        className={FIELD}
-                        data-testid="input-clean-date"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <label htmlFor={`${baseId}-time`} className="block text-sm text-muted-foreground">
-                        Time, if known
-                      </label>
-                      <input
-                        id={`${baseId}-time`}
-                        type="time"
-                        value={cleanTime}
-                        onChange={(event) => setCleanTime(event.target.value || '00:00')}
-                        className={FIELD}
-                        data-testid="input-clean-time"
-                      />
-                    </div>
-                  </div>
-                  {dateProblem && (
-                    <p
-                      id={`${baseId}-date-problem`}
-                      className="text-sm font-medium text-destructive"
-                      data-testid="text-clean-date-problem"
-                    >
-                      {dateProblem}
-                    </p>
-                  )}
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-1">
-                    <Choice
-                      shape="chip"
-                      pressed={cleanDate === todayKey}
-                      onPress={() => setCleanDate(cleanDate === todayKey ? '' : todayKey)}
-                      testId="button-clean-date-today"
-                    >
-                      Today
-                    </Choice>
-                    <p className="text-sm text-muted-foreground">If today is day one, that counts.</p>
-                  </div>
-                </fieldset>
-              </div>
-            )}
-
-            {step === 2 && (
-              <div className="space-y-2.5">
-                <label htmlFor={`${baseId}-gratitude`} className="sr-only">
-                  One thing you're grateful for
-                </label>
-                <textarea
-                  id={`${baseId}-gratitude`}
-                  value={gratitude}
-                  onChange={(event) => setGratitude(event.target.value)}
-                  placeholder="A warm coffee, a call from a friend, getting here"
-                  rows={3}
-                  className={AREA}
-                  data-testid="input-gratitude"
-                />
-                <p className="text-sm text-muted-foreground">It goes in your journal, as the first entry there.</p>
-              </div>
-            )}
-
-            {step === 3 && (
-              <div className="space-y-8">
-                <div data-testid="onboarding-clean-time">
-                  {days === 0 ? (
-                    <p className="text-[3.25rem] font-extrabold leading-none tracking-[-0.035em] text-foreground">
-                      Day one
-                    </p>
-                  ) : (
-                    <p className="text-foreground">
-                      <span className="block text-[4.5rem] font-extrabold leading-[0.9] tracking-[-0.035em]">
-                        {days.toLocaleString()}
-                      </span>
-                      <span className="mt-2 block text-xl font-semibold tracking-[-0.01em]">
-                        {days === 1 ? 'day clean' : 'days clean'}
-                      </span>
-                    </p>
-                  )}
-                  <p className="mt-2 text-base text-muted-foreground">
-                    Counting from {cleanDate === todayKey ? 'today' : countingFrom}
-                  </p>
-                </div>
-                <section aria-labelledby={`${baseId}-where`} className="border-t border-border/80 pt-4">
-                  <h2 id={`${baseId}-where`} className={LABEL}>
-                    Along the bottom
-                  </h2>
-                  <ul className="mt-1">
-                    <InfoRow
-                      glyph={
-                        <RowGlyph>
-                          <House className={ICON} />
-                        </RowGlyph>
-                      }
-                      title="Home"
-                      detail="Your keyring and clean time, and a short check-in through the day."
-                    />
-                    <InfoRow
-                      glyph={
-                        <RowGlyph>
-                          <BookOpen className={ICON} />
-                        </RowGlyph>
-                      }
-                      title="Steps"
-                      detail="Work them in your own words, at your own pace."
-                    />
-                    <InfoRow
-                      glyph={
-                        <RowGlyph>
-                          <BookMarked className={ICON} />
-                        </RowGlyph>
-                      }
-                      title="Journal"
-                      detail={
-                        gratitude.trim()
-                          ? 'What you are grateful for today is already in it.'
-                          : 'Write whenever you need to.'
-                      }
-                    />
-                  </ul>
-                </section>
-              </div>
-            )}
-          </motion.div>
-        </AnimatePresence>
+              </section>
+            </div>
+          )}
+        </div>
 
         <div className="mt-auto space-y-2 pt-8">
           <p

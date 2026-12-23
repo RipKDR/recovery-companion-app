@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Slider } from '@/components/ui/slider'
 import { haptics } from '@/lib/haptics'
-import type { DailyCard } from '@/store/types'
+import type { CheckInDraft, DailyCard } from '@/store/types'
 import { MOOD_LABELS } from './check-in-data'
 import { HardMoment } from './HardMoment'
 import { Choice, Question, Submit } from './check-in-kit'
@@ -16,16 +16,24 @@ const contextId = (option: string) => `context-${option.toLowerCase().replace(' 
 interface MiddayPulseFormProps {
   dailyCard?: DailyCard
   onComplete: (mood: number, craving: number, context: string[]) => void
+  onDraft?: (draft: CheckInDraft | undefined) => void
 }
 
 /** Pulse check: mood, cravings and where the member is, in a few seconds. */
-export function MiddayPulseForm({ dailyCard, onComplete }: MiddayPulseFormProps) {
-  const [mood, setMood] = useState(dailyCard?.middayPulseCheck?.mood ?? 3)
-  const [craving, setCraving] = useState(dailyCard?.middayPulseCheck?.craving ?? 0)
-  const [context, setContext] = useState<string[]>(dailyCard?.middayPulseCheck?.context ?? [])
+export function MiddayPulseForm({ dailyCard, onComplete, onDraft }: MiddayPulseFormProps) {
+  const draft = dailyCard?.checkInDrafts?.midday
+  const [mood, setMood] = useState(draft?.middayMood ?? dailyCard?.middayPulseCheck?.mood ?? 3)
+  const [craving, setCraving] = useState(draft?.middayCraving ?? dailyCard?.middayPulseCheck?.craving ?? 0)
+  const [context, setContext] = useState<string[]>(draft?.middayContext ?? dailyCard?.middayPulseCheck?.context ?? [])
+  const keep = (next: { mood?: number; craving?: number; context?: string[] }) => onDraft?.({
+    middayMood: next.mood ?? mood, middayCraving: next.craving ?? craving, middayContext: next.context ?? context,
+  })
 
-  const toggleContext = (option: string) =>
-    setContext((previous) => (previous.includes(option) ? previous.filter((item) => item !== option) : [...previous, option]))
+  const toggleContext = (option: string) => {
+    const next = context.includes(option) ? context.filter((item) => item !== option) : [...context, option]
+    setContext(next)
+    keep({ context: next })
+  }
 
   const complete = () => {
     haptics.success()
@@ -49,6 +57,7 @@ export function MiddayPulseForm({ dailyCard, onComplete }: MiddayPulseFormProps)
             if (value === undefined) return
             haptics.light()
             setMood(value)
+            keep({ mood: value })
           }}
           aria-label="Mood"
           data-testid="mood-slider"
@@ -73,6 +82,7 @@ export function MiddayPulseForm({ dailyCard, onComplete }: MiddayPulseFormProps)
             if (value === undefined) return
             haptics.light()
             setCraving(value)
+            keep({ craving: value })
           }}
           aria-label="Craving"
           data-testid="craving-slider"

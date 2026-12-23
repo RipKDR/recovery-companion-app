@@ -7,6 +7,7 @@ import type {
   AnalyticsEvent,
   AnalyticsSettings,
   AwardPointsInput,
+  CheckInDraft,
   CelebratedMilestone,
   CompletedChallenge,
   CopilotSettings,
@@ -130,6 +131,7 @@ export interface RecoveryActions {
   getStepAnswers: (stepNumber: number) => StepAnswer[]
   setSponsorLink: (link: SponsorLink | undefined) => void
   // Daily cards
+  setCheckInDraft: (date: string, part: 'morning' | 'midday' | 'evening', draft: CheckInDraft | undefined) => void
   getDailyCard: (date: string) => DailyCard | undefined
   updateDailyCard: (date: string, updates: Partial<DailyCard>) => void
   setMorningIntention: (date: string, intention: string, custom?: string, reminder?: string) => void

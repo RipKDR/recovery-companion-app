@@ -13,6 +13,9 @@ export const lines = [
   ['US · SAMHSA referrals, 24 hours', '1 800 662 4357'],
 ] as const
 
+/** The member can bring a region to the top without filtering out any other numbers. */
+export const regions = [...new Set(lines.map(([label]) => label.split(' · ')[0]))]
+
 export const firstWords = '“I’m having a hard time. Can you stay on the phone with me for a minute?”'
 export const danger = 'In immediate danger, call local emergency services.'
 export const nextPerson = 'No answer? Try another number or ask someone nearby to stay.'
