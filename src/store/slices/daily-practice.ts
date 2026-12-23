@@ -25,7 +25,7 @@ export const createDailyPracticeSlice: Slice<
   | 'setMiddayPulseCheck'
   | 'setEveningInventory'
   | 'addJournalEntry'
-  | 'updateJournalEntry'
+  | 'setJournalDraft'
   | 'deleteJournalEntry'
   | 'getJournalEntries'
   | 'saveWorksheetResponse'
@@ -56,6 +56,7 @@ export const createDailyPracticeSlice: Slice<
   saveStepAnswer: (answer) => {
     const nowISO = new Date().toISOString()
     set((state) => ({
+      lastStepQuestion: { ...state.lastStepQuestion, [answer.stepNumber]: answer.questionId },
       stepAnswers: { ...state.stepAnswers, [stepAnswerKey(answer.stepNumber, answer.questionId)]: answer },
       streaks: { ...state.streaks, stepWork: recordStreakActivity(state.streaks.stepWork, nowISO) },
     }))
@@ -165,22 +166,20 @@ export const createDailyPracticeSlice: Slice<
     }))
   },
 
-  updateJournalEntry: (id, updates) =>
+  setJournalDraft: (key, draft) =>
     set((state) => {
-      const existing = state.journalEntries[id]
-      if (!existing) return state
-      return {
-        journalEntries: {
-          ...state.journalEntries,
-          [id]: { ...existing, ...updates, updatedAtISO: new Date().toISOString() },
-        },
-      }
+      const journalDrafts = { ...state.journalDrafts }
+      if (draft) journalDrafts[key] = draft
+      else delete journalDrafts[key]
+      return { journalDrafts }
     }),
 
   deleteJournalEntry: (id) =>
     set((state) => {
       const { [id]: _removed, ...remaining } = state.journalEntries
-      return { journalEntries: remaining }
+      const journalDrafts = { ...state.journalDrafts }
+      delete journalDrafts[`edit:${id}`]
+      return { journalEntries: remaining, journalDrafts }
     }),
 
   getJournalEntries: () =>

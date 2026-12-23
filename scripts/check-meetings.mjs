@@ -1,0 +1,188 @@
+// Synthetic BMLT and geolocation fixtures only; all network routes stay local/loopback.
+import assert from 'node:assert/strict'
+import {createRequire} from 'node:module'
+import {preview} from 'vite'
+import {nextWeeklyStart, nextOccurrence, weeklyMinutes, dayLabel, AA_FINDER_URL} from '../src/components/meetings/meeting-utils.ts'
+
+const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE || 'playwright-core')
+const outNow=new Date(2026,11,23,23,30,0,0) // Wednesday 23:30 local
+const thursday=4
+assert.equal(nextWeeklyStart(thursday,'00:15',outNow)?.getDate(),24)
+assert.equal(weeklyMinutes(thursday,'00:15',outNow),45)
+assert.equal(nextOccurrence({id:'x',dayOfWeek:thursday,time:'00:15',name:'',program:'',format:'',isFavorite:false,reminderEnabled:false,reminderMinutesBefore:0},outNow).getDate(),24)
+assert.equal(dayLabel(new Date(2026,11,24,0,15),outNow),'Tomorrow')
+assert.equal(dayLabel(new Date(2026,11,23,23,59),outNow),'Today')
+const dstNow=new Date(2026,9,3,23,0,0,0) // Saturday before Melbourne spring forward (Sun 4 Oct)
+const dstNext=nextWeeklyStart(0,'02:30',dstNow)
+assert.equal(dstNext?.getDate(),11) // nonexistent 02:30 is skipped, not shifted to 03:30
+assert.equal(dstNext?.getHours(),2)
+assert.equal(weeklyMinutes(999,'19:30',outNow),null)
+console.log('PASS local weekly clock crosses midnight and skips the spring gap')
+
+const browser=await chromium.launch({channel:'chrome',args:['--disable-background-networking']})
+const server=await preview({preview:{host:'127.0.0.1',port:0}})
+const base=server.resolvedUrls.local[0]
+assert.equal(new URL(base).hostname,'127.0.0.1')
+const BMLT='https://bmlt.fixture.invalid/main_server/client_interface/json/'
+const key='fixture-key-only'
+let mode='ok'
+const requests=[]
+const external=[]
+const templateRows=()=>{
+  const day=Number(new Intl.DateTimeFormat('en-US',{weekday:'short',timeZone:'Australia/Melbourne'}).format(new Date()))
+  const days=['Sun','Mon','Tue','Wed','Thu','Fri','Sat']
+  const idx=days.indexOf(day)
+  return [1,2,3].map((offset)=>({
+    id_bigint:String(100+offset),meeting_name:`Synthetic Group ${offset}`,
+    weekday_tinyint:String(((idx+offset)%7)+1),start_time:offset===1?'20:00:00':offset===2?'10:00':'09:00:00',
+    latitude:'-37.81',longitude:'144.96',location_text:'Sample Hall',location_street:'1 Sample Street',
+    location_municipality:'Sampletown',location_province:'VIC',location_postal_code_1:'3000',location_nation:'AU',
+    format_shared_id_list:'20',comments:'Synthetic test fixture only'
+  }))
+}
+async function runContext({geo='grant'}){
+  const context=await browser.newContext({viewport:{width:360,height:740},timezoneId:'Australia/Melbourne',reducedMotion:'reduce',isMobile:true,hasTouch:true})
+  context.setDefaultTimeout(9000)
+  await context.addInitScript(({geo})=>{
+    window.__geo={calls:0,geo}
+    navigator.geolocation.getCurrentPosition=(ok,fail,_opts)=>{
+      window.__geo.calls++
+      if(window.__geo.geo==='denied') return setTimeout(()=>fail({code:1,PERMISSION_DENIED:1,POSITION_UNAVAILABLE:2,TIMEOUT:3,message:''}),15)
+      if(window.__geo.geo==='fail') return setTimeout(()=>fail({code:2,PERMISSION_DENIED:1,POSITION_UNAVAILABLE:2,TIMEOUT:3,message:''}),15)
+      return setTimeout(()=>ok({coords:{latitude:-37.8136,longitude:144.9631,accuracy:40,altitude:null,altitudeAccuracy:null,heading:null,speed:null},timestamp:Date.now()}),15)
+    }
+  },{geo})
+  await context.route('**/*', async route=>{
+    const req=route.request(), u=new URL(req.url())
+    if(u.origin===new URL(base).origin && !u.pathname.startsWith('/api/')) return route.continue()
+    if(u.origin==='https://bmlt.fixture.invalid' && u.pathname.startsWith('/main_server/client_interface/json/')){
+      if(req.method()==='OPTIONS') return route.fulfill({status:204,headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Allow-Methods':'GET, OPTIONS'}})
+      requests.push({url:req.url(),method:req.method(),headers:req.headers()})
+      const headers={'Access-Control-Allow-Origin':'*','Content-Type':'application/json'}
+      if(mode==='fail') return route.fulfill({status:503,headers:headers,body:'{}'})
+      if(mode==='malformed') return route.fulfill({status:200,headers:headers,body:JSON.stringify({not:'an array'})})
+      if(mode==='invalid-rows') return route.fulfill({status:200,headers:headers,body:JSON.stringify([{id_bigint:'',weekday_tinyint:'99',start_time:'bad'}])})
+      if(mode==='empty') return route.fulfill({status:200,headers:headers,body:'[]'})
+      return route.fulfill({status:200,headers:headers,body:JSON.stringify(templateRows())})
+    }
+    external.push(req.url())
+    return route.abort()
+  })
+  const page=await context.newPage()
+  const pageErrors=[]
+  page.on('pageerror',()=>pageErrors.push('page error'))
+  const id=k=>page.getByTestId(k)
+  await page.goto(base)
+  await id('input-name').fill('Test')
+  await id('input-clean-date').fill('2024-01-01')
+  for(const k of ['button-continue-step-1','button-continue-step-2','button-finish-onboarding']) await id(k).click()
+  await id('nav-home').waitFor()
+  await page.waitForFunction(()=>!!navigator.serviceWorker.controller,null,{timeout:12000}).catch(()=>{})
+  const state=async()=>page.evaluate(async()=>{
+    const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('keyval-store');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(new Error('fixture database'))})
+    try{return await new Promise((resolve,reject)=>{const r=db.transaction('keyval').objectStore('keyval').get('recovery-companion-storage');r.onsuccess=()=>resolve(JSON.parse(r.result).state);r.onerror=()=>reject(new Error('fixture state'))})}finally{db.close()}
+  })
+  return {context,page,id,pageErrors,state}
+}
+try {
+  const a=await runContext({geo:'grant'})
+  const {page,id,context}=a
+  await page.goto(base+'meetings')
+  await id('meetings-find').waitFor()
+  assert.equal(await page.evaluate(()=>window.__geo.calls),0,'geolocation must not run on page load')
+  assert.equal(await id('button-setup-meeting-search').count(),1)
+  assert.equal(await id('button-finder-text').count(),1)
+  console.log('PASS no configuration or location prompt before tapping; text path available')
+  await page.goto(base+'settings?section=meeting-search')
+  await id('input-bmlt-api-root').fill('http://bmlt.fixture.invalid/main_server')
+  await id('input-bmlt-api-key').fill(key)
+  await id('button-save-bmlt-config').click()
+  await id('text-bmlt-error').filter({hasText:/HTTPS/}).waitFor()
+  assert.equal((await a.state()).bmltApiRoot,undefined)
+  await id('input-bmlt-api-root').fill(BMLT.replace('/client_interface/json/',''))
+  await id('button-save-bmlt-config').click()
+  await id('button-save-bmlt-config').filter({hasText:'Saved'}).waitFor()
+  console.log('PASS insecure list address refused; HTTPS address saved')
+  await page.goto(base+'meetings')
+  await id('button-use-location').waitFor()
+  assert.equal(await page.evaluate(()=>window.__geo.calls),0)
+  await id('button-use-location').click()
+  await id('meeting-result-bmlt_101').waitFor()
+  assert.equal(await page.evaluate(()=>window.__geo.calls),1)
+  assert.equal(await page.locator('[data-testid^="meeting-result-"]').count(),3)
+  assert.ok(await id('meeting-cache-age').innerText().then(t=>/Checked just now/.test(t)&&/Check times before you travel/.test(t)))
+  const request=requests.at(-1)
+  const query=new URL(request.url).searchParams
+  assert.equal(query.get('geo_lat'),'-37.8136');assert.equal(query.get('key'),null);assert.equal(request.headers.authorization,`Bearer ${key}`)
+  assert.ok(requests.every(r=>!r.url.includes(key)&&r.headers.authorization===`Bearer ${key}`))
+  console.log('PASS one tap makes one location request; HTTPS header carries key, URL never does')
+  const beforeFilter=requests.length
+  await id('filter-starts-soon').click()
+  await id('finder-empty').waitFor()
+  assert.match(await id('finder-empty').innerText(),/starting soon/)
+  assert.equal(requests.length,beforeFilter,'local annual filter should not call server')
+  await id('filter-starts-soon').click()
+  await id('meeting-result-bmlt_101').waitFor()
+  await id('button-star-bmlt_101').click()
+  assert.equal((await a.state()).meetingCache.meetings.find(m=>m.id==='bmlt_101').isFavorite,true)
+  console.log('PASS starting-soon filters local results without search; star saved')
+  for (const [bad, text] of [['fail','Showing your last saved results'],['malformed','Showing your last saved results'],['invalid-rows','Showing your last saved results']]) {
+    mode=bad
+    await id('button-search-meetings').click()
+    await id('finder-error').filter({hasText:new RegExp(text)}).waitFor()
+    assert.equal(await page.locator('[data-testid^="meeting-result-"]').count(),3)
+    if (bad==='invalid-rows') assert.match(await id('finder-error').innerText(),/unusable data/)
+  }
+  console.log('PASS failed, malformed and unusable replies show errors while retaining earlier results')
+  mode='empty'
+  await id('button-search-meetings').click()
+  await id('finder-empty').waitFor()
+  assert.equal(await page.locator('[data-testid^="meeting-result-"]').count(),0)
+  mode='ok'
+  await id('button-search-meetings').click()
+  await id('meeting-result-bmlt_101').waitFor()
+  console.log('PASS empty reply says no meetings, not an error; next good search restores results')
+  await page.evaluate(async()=>{
+    const db=await new Promise(resolve=>{const r=indexedDB.open('keyval-store');r.onsuccess=()=>resolve(r.result)})
+    try{await new Promise((resolve,reject)=>{const tx=db.transaction('keyval','readwrite');const s=tx.objectStore('keyval');const r=s.get('recovery-companion-storage');r.onsuccess=()=>{const v=JSON.parse(r.result),old=new Date(Date.now()-48*3600e3).toISOString();v.state.meetingCache.cachedAtISO=old;v.state.meetingCache.expiresAtISO=old;s.put(JSON.stringify(v),'recovery-companion-storage')};tx.oncomplete=resolve;tx.onerror=()=>reject(new Error('cache stamp'))})}finally{db.close()}
+  })
+  const calls=requests.length
+  await context.setOffline(true)
+  await page.goto(base+'meetings')
+  await id('meeting-result-bmlt_101').waitFor()
+  assert.equal(requests.length,calls)
+  assert.equal(await page.evaluate(()=>window.__geo.calls),0,'offline relaunch must not request location')
+  assert.match(await id('meeting-cache-age').innerText(),/Offline\. Checked .* Check times before you travel/)
+  assert.equal(await id('button-finder-saved').count(),1,'starred meeting shortcut remains')
+  await id('button-use-location').click()
+  await id('finder-error').filter({hasText:/offline/i}).waitFor()
+  assert.equal(await page.evaluate(()=>window.__geo.calls),0)
+  console.log('PASS offline relaunch keeps expired starred result, shows its age, and does not request location')
+  assert.deepEqual(a.pageErrors,[])
+  await context.setOffline(false);await context.close()
+
+  mode='ok';requests.length=0
+  const b=await runContext({geo:'denied'})
+  const bp=b.page, bid=b.id
+  await bp.goto(base+'meetings')
+  await bid('button-setup-meeting-search').waitFor()
+  assert.equal(await bid('button-finder-text').count(),1)
+  assert.equal(await bp.evaluate(()=>window.__geo.calls),0)
+  await bp.goto(base+'settings?section=meeting-search')
+  await bid('input-bmlt-api-root').fill(BMLT.replace('/client_interface/json/',''))
+  await bid('button-save-bmlt-config').click()
+  await bid('button-save-bmlt-config').filter({hasText:'Saved'}).waitFor()
+  await bp.goto(base+'meetings')
+  await bid('button-use-location').click()
+  await bid('finder-error').filter({hasText:/Location was not shared/}).waitFor()
+  assert.equal(await bp.evaluate(()=>window.__geo.calls),1)
+  assert.equal(await bid('button-finder-text').count(),1)
+  assert.equal(await bid('button-aa-meeting-guide').getAttribute('href'),AA_FINDER_URL)
+  assert.equal(await bid('button-aa-meeting-guide').getAttribute('target'),'_blank')
+  assert.equal(await bp.context().pages().length,1)
+  console.log('PASS denied location gives a text/saved route and explicit AA link, no automatic app switch')
+  assert.deepEqual(b.pageErrors,[])
+  await b.context.close()
+  assert.deepEqual(external,[])
+  console.log('PASS no external requests; synthetic clean-time, drafts and privacy tests untouched')
+} finally {await browser.close();await server.close()}

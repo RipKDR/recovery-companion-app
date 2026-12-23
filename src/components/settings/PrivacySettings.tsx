@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react'
-import { Download, Lock, Trash2, Upload } from 'lucide-react'
+import { Lock, Trash2, Upload } from 'lucide-react'
 import { useRecoveryStore } from '@/store'
-import { exportToJSON } from '@/lib/export'
 import { ConfirmSheet } from '@/components/ui/confirm-sheet'
 import { RowButton, RowGlyph, Section } from '@/components/ui/section'
 import { EncryptedBackupDialog } from './EncryptedBackupDialog'
@@ -31,19 +30,12 @@ export function DiscreetSection() {
 
 /** Taking the member's data out, bringing it back, and wiping it. */
 export function DataSection() {
-  const exportData = useRecoveryStore((s) => s.exportData)
   const cloudSync = useRecoveryStore((s) => s.settings.cloudSync)
   const clearAllData = useRecoveryStore((s) => s.clearAllData)
   const [isBackupOpen, setIsBackupOpen] = useState(false)
   const [isImportOpen, setIsImportOpen] = useState(false)
   const [isResetOpen, setIsResetOpen] = useState(false)
-  const [status, setStatus] = useState('')
   const wipedRef = useRef(false)
-
-  const exportJSON = () => {
-    exportToJSON(exportData())
-    setStatus('Export saved as a JSON file. Anyone with it can read it, so keep it somewhere private.')
-  }
 
   return (
     <Section card id="settings-data" label="Your data" testId="settings-data">
@@ -57,17 +49,6 @@ export function DataSection() {
         title="Encrypted backup"
         detail="A file only your passphrase opens"
         testId="button-backup"
-      />
-      <RowButton
-        onClick={exportJSON}
-        leading={
-          <RowGlyph>
-            <Download className={GLYPH} strokeWidth={1.75} aria-hidden="true" />
-          </RowGlyph>
-        }
-        title="Export everything"
-        detail="A plain JSON file. Anyone with it can read it."
-        testId="button-export"
       />
       <RowButton
         onClick={() => setIsImportOpen(true)}
@@ -88,10 +69,6 @@ export function DataSection() {
         disabled
         testId="switch-cloud-sync"
       />
-
-      <p className={status ? 'py-2.5 text-sm text-muted-foreground' : 'sr-only'} role="status" data-testid="text-settings-data-status">
-        {status}
-      </p>
 
       {/* New in the rebuild: the original Settings had no way to reset data. */}
       <RowButton

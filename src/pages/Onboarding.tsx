@@ -1,3 +1,4 @@
+import { useLocalClock } from '@/hooks/use-local-clock'
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowLeft, BookMarked, BookOpen, CloudOff, House, Lock } from 'lucide-react'
@@ -63,7 +64,7 @@ export default function Onboarding() {
   const [cleanDate, setCleanDate] = useState('')
   const [cleanTime, setCleanTime] = useState('00:00')
   const [timezone] = useState(detectTimezone)
-  const [todayKey] = useState(() => getTodayDateKey(timezone))
+  const todayKey = getTodayDateKey(timezone, useLocalClock())
   const [gratitude, setGratitude] = useState('')
   const setProfile = useRecoveryStore((state) => state.setProfile)
   const addJournalEntry = useRecoveryStore((state) => state.addJournalEntry)
@@ -77,7 +78,7 @@ export default function Onboarding() {
     cleanDate && !cleanDateISO
       ? cleanDate > todayKey
         ? 'That date is after today. Pick today or an earlier day.'
-        : 'That date does not look right. Check the year.'
+        : 'Check the date and time. When clocks jump forward, some times don’t exist.'
       : null
   const needs =
     step !== 1
@@ -151,7 +152,7 @@ export default function Onboarding() {
       <form
         onSubmit={submit}
         noValidate
-        className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-[calc(0.75rem+env(safe-area-inset-top))]"
+        className="mx-auto flex min-h-[calc(100dvh-5rem-env(safe-area-inset-bottom))] w-full max-w-md flex-col px-6 pb-4 [&_button]:scroll-mb-24 [&_input]:scroll-mb-24 pt-[calc(0.75rem+env(safe-area-inset-top))]"
         data-testid="onboarding"
       >
         <div className="-mx-2 flex min-h-11 items-center justify-between">

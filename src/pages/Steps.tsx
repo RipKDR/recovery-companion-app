@@ -58,13 +58,15 @@ export default function Steps() {
           setOpened({ status: 'missing', step: selectedStep })
           return
         }
-        // Resume at the first unanswered question.
+        // A partly written answer counts as nonempty. Return to it rather than silently skipping it.
+        const last = useRecoveryStore.getState().lastStepQuestion[selectedStep]
+        const resume = raw.questions.findIndex((question) => question.id === last)
         const answers = getStepAnswers(selectedStep)
         const firstOpen = raw.questions.findIndex((question) => {
           const answer = answers.find((a) => a.questionId === question.id)
           return !answer || !answer.answer.trim()
         })
-        setOpened({ status: 'ready', step: selectedStep, content: raw, initialIndex: Math.max(firstOpen, 0) })
+        setOpened({ status: 'ready', step: selectedStep, content: raw, initialIndex: resume >= 0 ? resume : Math.max(firstOpen, 0) })
       })
       .catch(() => {
         if (!cancelled) setOpened({ status: 'missing', step: selectedStep })
@@ -113,7 +115,7 @@ export default function Steps() {
 
   const backToList = () => {
     setSelectedStep(null)
-    // Forget the open step, so opening it again resumes at the first unanswered question as it stands then.
+    // Forget the open step, so opening it again resumes the last edited question.
     setOpened(null)
   }
 

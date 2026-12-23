@@ -1,5 +1,5 @@
 import { decryptData } from '@/lib/export'
-import type { RecoveryData } from '@/store/state'
+import { STORE_VERSION, type RecoveryData } from '@/store/state'
 
 function readFileText(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -28,10 +28,28 @@ export async function readEncryptedBackup(file: File, passphrase: string): Promi
   }
 }
 
-/** Same checks as the original: an object, a numeric version if present, and a profile with a clean date if present. */
+function record(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function validDraft(value: unknown) {
+  if (!record(value) || typeof value.content !== 'string' || typeof value.tagsText !== 'string') return false
+  return (value.isTrigger === undefined || typeof value.isTrigger === 'boolean') &&
+    ['copingActions', 'triggerType', 'audioData'].every((key) => value[key] === undefined || typeof value[key] === 'string') &&
+    ['mood', 'triggerIntensity', 'audioDuration'].every((key) => value[key] === undefined || Number.isFinite(value[key]))
+}
+
+/** Validate editor fields before they can replace a usable profile. Older backups may omit drafts. */
 export function isImportableBackup(data: unknown): data is Partial<RecoveryData> {
-  if (typeof data !== 'object' || data === null) return false
-  if ('version' in data && typeof data.version !== 'number') return false
+  if (!record(data) || !['profile', 'stepAnswers', 'journalEntries', 'journalDrafts', 'dailyCards', 'settings'].some((key) => key in data)) return false
+  if ('version' in data && (typeof data.version !== 'number' || !Number.isInteger(data.version) || data.version > STORE_VERSION || data.version < 0)) return false
+  if ('journalDrafts' in data && (!record(data.journalDrafts) || !Object.entries(data.journalDrafts).every(([key, draft]) =>
+    (key === 'new' || key.startsWith('edit:')) && validDraft(draft)))) return false
+  if ('journalEntries' in data && (!record(data.journalEntries) || !Object.values(data.journalEntries).every((entry) =>
+    record(entry) && typeof entry.content === 'string' && typeof entry.date === 'string' && Number.isFinite(Date.parse(entry.date)) &&
+    typeof entry.id === 'string' && Array.isArray(entry.tags) && entry.tags.every((tag) => typeof tag === 'string')))) return false
+  if ('stepAnswers' in data && (!record(data.stepAnswers) || !Object.values(data.stepAnswers).every((answer) =>
+    record(answer) && typeof answer.answer === 'string' && typeof answer.questionId === 'string' && Number.isInteger(answer.stepNumber)))) return false
   if ('profile' in data && data.profile !== undefined) {
     const profile = data.profile
     if (typeof profile !== 'object' || profile === null || !('cleanDate' in profile) || !profile.cleanDate) return false

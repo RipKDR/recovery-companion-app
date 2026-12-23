@@ -1,5 +1,8 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Route, Switch } from 'wouter'
+import Landing from '@/pages/Landing'
+import Onboarding from '@/pages/Onboarding'
+import { HumanSupport, SupportPage } from '@/components/emergency/HumanSupport'
 import { BottomNav } from '@/components/layout/BottomNav'
 import { CommandPalette, useCommandPalette } from '@/components/layout/CommandPalette'
 import { ErrorBoundary } from '@/components/layout/ErrorBoundary'
@@ -9,9 +12,9 @@ import { PageTransition } from '@/components/layout/PageTransition'
 import { UpdatePrompt } from '@/components/layout/UpdatePrompt'
 import { Toaster } from '@/components/ui/toaster'
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { activateWaitingServiceWorker, registerServiceWorker } from '@/lib/service-worker'
+import { registerServiceWorker } from '@/lib/service-worker'
 import { startSponsorLinkPublisher } from '@/lib/sponsor-link/publisher'
-import { useRecoveryStore } from '@/store'
+import { useRecoveryStore, useStorageStatus } from '@/store'
 import { useNotificationSync } from '@/components/settings/use-notification-sync'
 
 const Home = lazy(() => import('@/pages/Home'))
@@ -22,46 +25,43 @@ const Worksheets = lazy(() => import('@/pages/Worksheets'))
 const Meetings = lazy(() => import('@/pages/Meetings'))
 const Resources = lazy(() => import('@/pages/Resources'))
 const Settings = lazy(() => import('@/pages/Settings'))
-const Onboarding = lazy(() => import('@/pages/Onboarding'))
+
 const Analytics = lazy(() => import('@/pages/Analytics'))
 const Contacts = lazy(() => import('@/pages/Contacts'))
 const Achievements = lazy(() => import('@/pages/Achievements'))
 const UsageInsights = lazy(() => import('@/pages/UsageInsights'))
-const Landing = lazy(() => import('@/pages/Landing'))
+
 const AISponsor = lazy(() => import('@/pages/AISponsor'))
 const SponsorConnection = lazy(() => import('@/pages/SponsorConnection'))
 const SponsorView = lazy(() => import('@/pages/SponsorView'))
 
-/**
- * While the persisted store loads from IndexedDB every route shows Landing (the original showed it during a
- * /api/auth/user call that always returned null; gating on hydration also avoids an Onboarding flash). Until onboarding is complete every
- * route shows Onboarding (no redirect). Afterwards the full app renders with the bottom nav.
- */
 function AppRouter() {
-  const [hydrated, setHydrated] = useState(() => useRecoveryStore.persist.hasHydrated())
-  useEffect(() => useRecoveryStore.persist.onFinishHydration(() => setHydrated(true)), [])
+  const unreadable = useStorageStatus((status) => status === 'unreadable')
+  const hydrated = useStorageStatus((status) => status !== 'loading' && status !== 'unreadable') && useRecoveryStore.persist.hasHydrated()
   const onboardingComplete = useRecoveryStore((state) => state.onboardingComplete)
 
-  if (!hydrated) {
+  // Keep the trigger mounted across hydration. Never make help wait for storage.
+  if (!hydrated || !onboardingComplete) {
     return (
-      <Suspense fallback={<PageLoading />}>
-        <Switch>
-          <Route path="/" component={Landing} />
-          <Route component={Landing} />
-        </Switch>
-      </Suspense>
-    )
-  }
-
-  if (!onboardingComplete) {
-    return (
-      <Suspense fallback={<PageLoading />}>
-        <Switch>
-          <Route path="/onboarding" component={Onboarding} />
-          <Route path="/" component={Onboarding} />
-          <Route component={Onboarding} />
-        </Switch>
-      </Suspense>
+      <>
+        {unreadable ? (
+          <main className="mx-auto max-w-md space-y-4 px-6 pt-16">
+            <h1 className="font-serif text-3xl">Your saved data didn’t open</h1>
+            <p role="alert">Keep the app installed. Try opening your data again before starting anything new.</p>
+            <button
+              type="button"
+              className="min-h-12 rounded-full bg-foreground px-6 font-semibold text-background"
+              onClick={() => window.location.reload()}
+              data-testid="retry-read"
+            >
+              Try again
+            </button>
+          </main>
+        ) : hydrated ? <Onboarding /> : <Landing />}
+        <div className="sticky bottom-0 z-40 flex justify-center bg-background px-4 pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+          <HumanSupport />
+        </div>
+      </>
     )
   }
 
@@ -133,16 +133,14 @@ function MemberShell() {
     return useRecoveryStore.persist.onFinishHydration(clean)
   }, [])
 
-  const applyUpdate = () => {
-    activateWaitingServiceWorker()
-    window.location.reload()
-  }
-
   return (
     <>
-      <AppRouter />
+      <Switch>
+        <Route path="/emergency" component={SupportPage} />
+        <Route component={AppRouter} />
+      </Switch>
       <CommandPalette open={isPaletteOpen} onOpenChange={setPaletteOpen} />
-      {isUpdateAvailable && <UpdatePrompt onUpdate={applyUpdate} onDismiss={() => setIsUpdateAvailable(false)} />}
+      {isUpdateAvailable && <UpdatePrompt onDismiss={() => setIsUpdateAvailable(false)} />}
     </>
   )
 }

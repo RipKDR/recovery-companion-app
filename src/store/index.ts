@@ -1,22 +1,63 @@
 import { create } from 'zustand'
+import { recordStreakActivity } from '@/lib/streaks'
+import type { NewJournalEntry } from './types'
 import { persist, type PersistStorage } from 'zustand/middleware'
 import { storageManager } from '@/lib/storage'
 import { migrateState, type PersistedRecoveryState } from './migrations'
-import { STORE_NAME, STORE_VERSION, initialRecoveryData, type RecoveryStore } from './state'
+import { STORE_NAME, STORE_VERSION, initialRecoveryData, longIdSuffix, type RecoveryStore } from './state'
 import { createAccountSlice } from './slices/account'
 import { createConnectionSlice } from './slices/connection'
 import { createDailyPracticeSlice } from './slices/daily-practice'
 import { createEngagementSlice } from './slices/engagement'
 import { createSupportSlice } from './slices/support'
 
-/** JSON wrapper over the storage manager (localStorage, IndexedDB fallback). */
+// The store updates synchronously. Only a completed storage transaction means saved.
+export const useStorageStatus = create<'loading' | 'unreadable' | 'saving' | 'saved' | 'failed'>(() => 'loading')
+let revision = 0
+let latestWrite = Promise.resolve(true)
+
+function write(value: { state: PersistedRecoveryState; version?: number }) {
+  const current = ++revision
+  useStorageStatus.setState('saving')
+  const save = async () => {
+    try {
+      await storageManager.setItem(STORE_NAME, JSON.stringify(value))
+      if (current === revision) useStorageStatus.setState('saved')
+      return true
+    } catch {
+      if (current === revision) useStorageStatus.setState('failed')
+      return false
+    }
+  }
+  latestWrite = save()
+  return latestWrite
+}
+
+export function waitForSave() {
+  return latestWrite
+}
+
+export function retrySave() {
+  if (useRecoveryStore.persist.hasHydrated()) useRecoveryStore.setState({})
+}
+
 const recoveryStorage: PersistStorage<PersistedRecoveryState> = {
   getItem: async (name) => {
     const value = await storageManager.getItem(name)
-    return value ? JSON.parse(value) : null
+    if (value === null) return null
+    const record: unknown = JSON.parse(value)
+    if (!record || typeof record !== 'object' || !('state' in record) || !isPersistedState(record.state)) {
+      throw new Error('Unreadable local data')
+    }
+    const version = 'version' in record ? record.version : 0
+    if (!Number.isInteger(version) || typeof version !== 'number' || version < 0 || version > STORE_VERSION) {
+      throw new Error('Unsupported data version')
+    }
+    return { state: record.state, version }
   },
-  setItem: async (name, value) => {
-    await storageManager.setItem(name, JSON.stringify(value))
+  setItem: async (_name, value) => {
+    const migrating = !useRecoveryStore.persist.hasHydrated()
+    if (!(await write(value)) && migrating) throw new Error('Could not save updated data')
   },
   removeItem: async (name) => {
     await storageManager.removeItem(name)
@@ -24,7 +65,7 @@ const recoveryStorage: PersistStorage<PersistedRecoveryState> = {
 }
 
 function isPersistedState(value: unknown): value is PersistedRecoveryState {
-  return typeof value === 'object' && value !== null
+  return typeof value === 'object' && value !== null && !Array.isArray(value) && Object.keys(value).length > 0
 }
 
 export const useRecoveryStore = create<RecoveryStore>()(
@@ -41,6 +82,7 @@ export const useRecoveryStore = create<RecoveryStore>()(
       name: STORE_NAME,
       version: STORE_VERSION,
       storage: recoveryStorage,
+      onRehydrateStorage: () => (state) => useStorageStatus.setState(state ? 'saved' : 'unreadable'),
       migrate: (persistedState) => migrateState(isPersistedState(persistedState) ? persistedState : {}),
     },
   ),
@@ -48,3 +90,29 @@ export const useRecoveryStore = create<RecoveryStore>()(
 
 export type { RecoveryStore, RecoveryData, RecoveryActions } from './state'
 export * from './types'
+
+// Keep the original and its draft visible until the replacement and draft removal commit together.
+export async function finishJournalEntry(entry: NewJournalEntry, editingId?: string) {
+  const before = useRecoveryStore.getState()
+  const key = editingId ? `edit:${editingId}` : 'new'
+  const id = editingId ?? `journal_${Date.now()}_${longIdSuffix()}`
+  const updatedAtISO = new Date().toISOString()
+  const saved = { ...entry, id, updatedAtISO }
+  const apply = (state: RecoveryStore) => {
+    const journalDrafts = { ...state.journalDrafts }
+    if (journalDrafts[key] === before.journalDrafts[key]) delete journalDrafts[key]
+    return {
+      journalEntries: { ...state.journalEntries, [id]: saved },
+      journalDrafts,
+      streaks: editingId ? state.streaks : {
+        ...state.streaks, journaling: recordStreakActivity(state.streaks.journaling, updatedAtISO),
+      },
+    }
+  }
+  if (!(await write({ state: { ...before, ...apply(before) }, version: STORE_VERSION }))) return false
+  // Merge with any unrelated edits made during the transaction. Never revive a deleted profile or entry.
+  const current = useRecoveryStore.getState()
+  if (current.profile?.id !== before.profile?.id || current.journalEntries[id] !== before.journalEntries[id]) return false
+  useRecoveryStore.setState(apply)
+  return true
+}

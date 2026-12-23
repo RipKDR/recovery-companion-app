@@ -1,5 +1,6 @@
+import { useLocalClock } from '@/hooks/use-local-clock'
 import { useId, useState } from 'react'
-import { useRecoveryStore } from '@/store'
+import { useRecoveryStore, waitForSave } from '@/store'
 import { useToast } from '@/hooks/use-toast'
 import { Question } from '@/components/home/check-in-kit'
 import {
@@ -23,7 +24,7 @@ export function EditProfileDialog({ open, onOpenChange }: EditProfileDialogProps
   const updateProfile = useRecoveryStore((s) => s.updateProfile)
   const { toast } = useToast()
   const timezone = profile?.timezone || detectTimezone()
-  const [todayKey] = useState(() => getTodayDateKey(timezone))
+  const todayKey = getTodayDateKey(timezone, useLocalClock())
   // The parent remounts this sheet (via key) each time it opens, so the fields start from the current profile.
   const [name, setName] = useState(profile?.name ?? '')
   const [cleanDate, setCleanDate] = useState(() => cleanDateInputValue(profile?.cleanDate, timezone))
@@ -32,13 +33,19 @@ export function EditProfileDialog({ open, onOpenChange }: EditProfileDialogProps
   const dateId = useId()
   const problemId = useId()
 
-  const save = () => {
-    const nextCleanDate = buildCleanDateISO(cleanDate, cleanTimeInputValue(profile?.cleanDate, timezone), timezone)
+  const save = async () => {
+    const nextCleanDate = profile?.cleanDate && cleanDate === cleanDateInputValue(profile.cleanDate, timezone)
+      ? profile.cleanDate
+      : buildCleanDateISO(cleanDate, cleanTimeInputValue(profile?.cleanDate, timezone), timezone)
     if (!nextCleanDate) {
-      setProblem('Choose a clean date on or before today.')
+      setProblem('Check your date. It must not be in the future or skip your start time when clocks change.')
       return
     }
     updateProfile({ name: name.trim(), cleanDate: nextCleanDate })
+    if (!(await waitForSave())) {
+      setProblem('Not saved. Check free space and try again before closing the app.')
+      return
+    }
     toast({ title: 'Saved' })
     onOpenChange(false)
   }

@@ -10,7 +10,6 @@ import { withdrawAIConsent } from '@/components/ai-sponsor/consent'
 import { buildContextWindow, isWeeklyDigest, toDetectedPatterns, type DetectedPattern } from '@/components/ai-sponsor/context'
 import { DigestView } from '@/components/ai-sponsor/DigestView'
 import { EmptyState } from '@/components/ai-sponsor/EmptyState'
-import { emergencyNumber } from '@/components/ai-sponsor/emergency'
 import { MeetingPrepView } from '@/components/ai-sponsor/MeetingPrepView'
 import { PatternsView } from '@/components/ai-sponsor/PatternsView'
 import { SourcesView } from '@/components/ai-sponsor/SourcesView'
@@ -103,7 +102,6 @@ function AISponsorScreen() {
   const rowRefs = useRef<Partial<Record<View, HTMLButtonElement | null>>>({})
   const lastView = useRef<View>('menu')
   const focusComposerOnClose = useRef(false)
-  const emergency = useMemo(() => emergencyNumber(), [])
 
   const storedMessages = useRecoveryStore((s) => s.aiSponsorChat?.messages ?? NO_MESSAGES)
   const storedSettings = useRecoveryStore((s) => s.aiSponsorChat?.settings)
@@ -417,11 +415,7 @@ function AISponsorScreen() {
           </button>
         </div>
         <p className="mt-2 px-2 text-xs leading-snug text-muted-foreground" data-testid="text-ai-emergency">
-          Not for emergencies. Call{' '}
-          <a href={`tel:${emergency}`} className="font-semibold text-foreground underline underline-offset-2">
-            {emergency}
-          </a>
-          .
+          Not for emergencies. Call local emergency services.
         </p>
       </form>
 

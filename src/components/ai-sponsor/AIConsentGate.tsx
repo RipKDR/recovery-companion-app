@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'wouter'
 import { grantAIConsent, hasAIConsent } from './consent'
-import { emergencyNumber } from './emergency'
 
 // The app promises "your data never leaves your device", but the AI sponsor sends the message plus recent journal,
 // step and check-in context to a third-party model. App Store 5.1.2 and Play's Data Safety need explicit consent
@@ -16,7 +15,6 @@ const SENT = [
 
 export function AIConsentGate({ children }: { children: ReactNode }) {
   const [consented, setConsented] = useState(hasAIConsent)
-  const emergency = emergencyNumber()
 
   if (consented) return children
 
@@ -59,11 +57,7 @@ export function AIConsentGate({ children }: { children: ReactNode }) {
           What it is not
         </h2>
         <p className="mt-3 text-[0.9375rem] leading-snug text-foreground">
-          Not a person, not your sponsor and not a counsellor. In an emergency call{' '}
-          <a href={`tel:${emergency}`} className="font-semibold underline underline-offset-2">
-            {emergency}
-          </a>
-          .
+          Not a person, not your sponsor and not a counsellor. In an emergency call local emergency services.
         </p>
       </section>
 

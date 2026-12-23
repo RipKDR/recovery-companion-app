@@ -6,6 +6,7 @@ interface TodayPageProps {
   prompt: string
   /** Entries already written today. */
   writtenToday: number
+  hasDraft: boolean
   onWrite: () => void
 }
 
@@ -13,12 +14,12 @@ interface TodayPageProps {
  * The top of the journal: today's blank page. The day's question sits in the book face over a few ruled lines, so
  * the invitation reads as paper waiting rather than a form to fill in. The whole page is one button.
  */
-export function TodayPage({ today, prompt, writtenToday, onWrite }: TodayPageProps) {
+export function TodayPage({ today, prompt, writtenToday, hasDraft, onWrite }: TodayPageProps) {
   return (
     <button
       type="button"
       onClick={onWrite}
-      aria-label={`Write it down. ${prompt}`}
+      aria-label={hasDraft ? 'Continue draft' : `Write it down. ${prompt}`}
       className="group relative block w-full overflow-hidden rounded-[1.75rem] border border-border/80 bg-foreground/[0.035] px-5 pb-4 pt-4 text-left shadow-[0_1px_0_hsl(var(--foreground)/0.04)_inset] transition-colors duration-150 hover:bg-foreground/[0.05] active:bg-foreground/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
       data-testid="button-new-entry"
     >
@@ -38,7 +39,7 @@ export function TodayPage({ today, prompt, writtenToday, onWrite }: TodayPagePro
       />
 
       <span className="mt-3 flex items-center justify-between gap-4">
-        <span className="text-[0.9375rem] font-semibold text-foreground">Write it down</span>
+        <span className="text-[0.9375rem] font-semibold text-foreground">{hasDraft ? 'Continue draft' : 'Write it down'}</span>
         <span
           aria-hidden="true"
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-foreground text-background transition-transform duration-150 group-hover:-rotate-6 group-active:scale-95 motion-reduce:transition-none motion-reduce:group-hover:rotate-0"

@@ -1,5 +1,6 @@
 import { calculateDistance, type Coordinates } from '@/lib/location'
 import type { Meeting } from '@/store/types'
+import { weeklyMinutes } from './meeting-utils'
 import { toMeetingRecord as readStoredMeeting, type MeetingLocation, type MeetingRecord, type MeetingSearchCache, type SearchFilters } from './types'
 
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000
@@ -105,14 +106,25 @@ function meetingTypeFromFormats(formatIds: string): string {
  * BMLT weekdays run 1 (Sunday) to 7 (Saturday); JavaScript's run 0 (Sunday) to 6. The original mapped 7 to 0 and kept
  * the rest, which put every meeting a day late (Sunday's on Monday) and Saturday's on Sunday.
  */
-function toDayOfWeek(weekday: string): number {
-  const day = parseInt(weekday, 10)
-  return day >= 1 && day <= 7 ? day - 1 : 0
+function toDayOfWeek(weekday: string): number | null {
+  const day = Number(weekday)
+  if (!Number.isInteger(day) || day < 1 || day > 7) return null
+  return day - 1
 }
 
-function toMeetingRecord(row: BmltMeetingRow, userLocation: Coordinates | null): MeetingRecord {
-  const lat = parseFloat(row.latitude)
-  const lng = parseFloat(row.longitude)
+function cleanTime(value: string | undefined): string | null {
+  const match = value ? /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(value.trim()) : null
+  if (!match) return null
+  const hours = Number(match[1]), minutes = Number(match[2])
+  if (hours > 23 || minutes > 59) return null
+  return `${String(hours).padStart(2, '0')}:${match[2]}`
+}
+
+function toMeetingRecord(row: BmltMeetingRow, userLocation: Coordinates | null): MeetingRecord | null {
+  const dayOfWeek = toDayOfWeek(row.weekday_tinyint)
+  const time = cleanTime(row.start_time)
+  if (!row.id_bigint.trim() || dayOfWeek === null || time === null) return null
+  const lat = Number(row.latitude), lng = Number(row.longitude)
   const formatIds = row.format_shared_id_list || ''
   const formatList = formatIds.split(',').map((id) => id.trim())
   let format = 'in-person'
@@ -125,8 +137,8 @@ function toMeetingRecord(row: BmltMeetingRow, userLocation: Coordinates | null):
     // ponytail: BMLT results have no attendance date; the store's Meeting type requires one, so it stays empty.
     date: '',
     name: row.meeting_name || 'NA Meeting',
-    dayOfWeek: toDayOfWeek(row.weekday_tinyint),
-    time: row.start_time || '00:00',
+    dayOfWeek,
+    time,
     format,
     type: meetingTypeFromFormats(formatIds),
     program: 'NA',
@@ -139,7 +151,7 @@ function toMeetingRecord(row: BmltMeetingRow, userLocation: Coordinates | null):
     updatedAtISO: nowISO,
   }
 
-  if (lat && lng) {
+  if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
     const location: MeetingLocation = {
       name: row.location_text || '',
       address: row.location_street || '',
@@ -165,26 +177,21 @@ function toMeetingRecord(row: BmltMeetingRow, userLocation: Coordinates | null):
   return meeting
 }
 
-function toHourMinute(date: Date): string {
-  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
-}
 
-function applyFilters(meetings: MeetingRecord[], filters: SearchFilters): MeetingRecord[] {
+export function applyFilters(meetings: MeetingRecord[], filters: SearchFilters, now: Date = new Date()): MeetingRecord[] {
   let results = meetings
-  const { dayOfWeek, timeRange, type, maxDistanceKm } = filters
+  const { dayOfWeek, timeRange, type, maxDistanceKm, format } = filters
+  if (format && format.length > 0) results = results.filter((meeting) => format.includes(meeting.format))
   if (dayOfWeek && dayOfWeek.length > 0) results = results.filter((meeting) => dayOfWeek.includes(meeting.dayOfWeek))
   if (timeRange) results = results.filter((meeting) => meeting.time >= timeRange.start && meeting.time <= timeRange.end)
   if (type && type.length > 0) results = results.filter((meeting) => meeting.type !== undefined && type.includes(meeting.type))
   if (maxDistanceKm)
     results = results.filter((meeting) => !meeting.distanceKm || meeting.distanceKm <= maxDistanceKm)
   if (filters.startsSoon) {
-    const now = new Date()
-    const today = now.getDay()
-    const nowTime = toHourMinute(now)
-    const inOneHour = toHourMinute(new Date(now.getTime() + 60 * 60 * 1000))
-    results = results.filter(
-      (meeting) => meeting.dayOfWeek === today && meeting.time >= nowTime && meeting.time <= inOneHour,
-    )
+    results = results.filter((meeting) => {
+      const delta = weeklyMinutes(meeting.dayOfWeek, meeting.time, now)
+      return delta !== null && delta >= 0 && delta <= 60
+    })
   }
   return results
 }
@@ -202,7 +209,12 @@ export async function searchMeetings(
   if (radiusKm <= 0 || radiusKm > 100) throw new Error('Search radius must be between 1 and 100 km')
 
   try {
-    const url = new URL(`${config.apiRoot}/client_interface/json/`)
+    const root = new URL(config.apiRoot.trim())
+    const loopback = root.hostname === 'localhost' || root.hostname === '127.0.0.1' || root.hostname === '[::1]'
+    if ((root.protocol !== 'https:' && !(root.protocol === 'http:' && loopback)) || root.username || root.password) {
+      throw new Error('Use an HTTPS meeting list address (no embedded sign-in details).')
+    }
+    const url = new URL(`${root.toString().replace(/\/+$/, '')}/client_interface/json/`)
     url.searchParams.set('switcher', 'GetSearchResults')
     url.searchParams.set('geo_width', radiusKm.toString())
     url.searchParams.set('geo_lat', location.lat.toString())
@@ -216,7 +228,6 @@ export async function searchMeetings(
     const headers: Record<string, string> = {}
     if (config.apiKey) {
       headers.Authorization = `Bearer ${config.apiKey}`
-      url.searchParams.set('key', config.apiKey)
     }
 
     const response = await withRetry(async () => {
@@ -249,7 +260,11 @@ export async function searchMeetings(
     }
     if (!Array.isArray(body)) throw new Error('Invalid BMLT API response format')
 
-    let meetings = body.map((row) => toMeetingRecord(toBmltRow(row), location))
+    const converted = body.map((row: unknown) => toMeetingRecord(toBmltRow(row), location))
+    if (body.length > 0 && !converted.some((meeting) => meeting !== null)) {
+      throw new Error('The meeting list sent unusable meeting data. Check the address or try again later.')
+    }
+    let meetings = converted.filter((meeting): meeting is MeetingRecord => meeting !== null)
     if (filters) {
       // BMLT only lists NA meetings.
       if (filters.program === 'AA') return []
@@ -267,6 +282,31 @@ export async function searchMeetings(
     console.error('Error searching BMLT meetings:', error)
     throw new Error('An unexpected error occurred while searching for meetings')
   }
+}
+
+export function latestMeetingCache(cache: MeetingSearchCache | undefined): MeetingRecord[] {
+  if (!isCacheValid(cache)) return []
+  const seen = new Set<string>()
+  return cache.meetings
+    .filter((meeting) => !meeting.keptAfterSearch && typeof meeting.id === 'string' && /^bmlt_[A-Za-z0-9_-]+$/.test(meeting.id) && !seen.has(meeting.id) && Boolean(seen.add(meeting.id)))
+    .map(readStoredMeeting)
+    .filter(isUsableMeeting)
+}
+
+export function meetingCacheAge(cache: MeetingSearchCache | undefined, now: Date): string | null {
+  if (!cache?.cachedAtISO) return null
+  const at = Date.parse(cache.cachedAtISO)
+  if (!Number.isFinite(at)) return null
+  const mins = Math.max(0, Math.floor((now.getTime() - at) / 60_000))
+  if (mins < 1) return 'Checked just now'
+  if (mins < 60) return `Checked ${mins} min ago`
+  if (mins < 24 * 60) return `Checked ${Math.floor(mins / 60)} h ago`
+  return `Checked ${new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`
+}
+
+/** Do not send incomplete BMLT rows or unusable times into filters or UI. */
+export function isUsableMeeting(m: MeetingRecord): boolean {
+  return m.dayOfWeek >= 0 && m.dayOfWeek <= 6 && /^([01]\d|2[0-3]):[0-5]\d$/.test(m.time) && !!m.name?.trim()
 }
 
 /**
@@ -301,14 +341,15 @@ export function createMeetingCache(
     meetings,
     cachedAtISO: now.toISOString(),
     expiresAtISO: new Date(now.getTime() + CACHE_TTL_MS).toISOString(),
-    location,
+    location: { lat: Math.round(location.lat * 100) / 100, lng: Math.round(location.lng * 100) / 100 },
     radiusKm,
   }
 }
 
 export function isCacheValid(cache: MeetingSearchCache | undefined): cache is MeetingSearchCache {
   if (!cache) return false
-  return new Date() < new Date(cache.expiresAtISO)
+  // Offline results outlive their expiry. The screen shows the saved time, never calls them fresh.
+  return Array.isArray(cache.meetings) && Number.isFinite(Date.parse(cache.expiresAtISO ?? '')) && Number.isFinite(Date.parse(cache.cachedAtISO ?? ''))
 }
 
 /** Cached meetings if the cache is fresh, within ~5 km of the location and within 10 km of the radius. */
@@ -318,12 +359,8 @@ export function getCachedMeetingsFor(
   radiusKm: number,
   maxDriftKm = 5,
 ): MeetingSearchCache['meetings'] | null {
-  if (!isCacheValid(cache)) return null
-  if (cache.location) {
-    const driftKm = Math.abs(
-      Math.sqrt(Math.pow(cache.location.lat - location.lat, 2) + Math.pow(cache.location.lng - location.lng, 2)) * 111,
-    )
-    if (driftKm > maxDriftKm || Math.abs((cache.radiusKm ?? NaN) - radiusKm) > 10) return null
-  }
+  if (!isCacheValid(cache) || !cache.location) return null
+  const driftKm = Math.abs(Math.sqrt((cache.location.lat - location.lat) ** 2 + (cache.location.lng - location.lng) ** 2) * 111)
+  if (driftKm > maxDriftKm || Math.abs((cache.radiusKm ?? NaN) - radiusKm) > 10) return null
   return cache.meetings
 }

@@ -3,52 +3,38 @@ export interface Coordinates {
   lng: number
 }
 
-export interface LocationPermissionResult {
-  granted: boolean
-  error?: string
+export type LocationReason = 'denied' | 'unavailable' | 'timeout' | 'unsupported'
+
+export interface LocationSearchResult {
+  coordinates: Coordinates | null
+  reason: LocationReason | null
 }
 
-export async function requestLocationPermission(): Promise<LocationPermissionResult> {
-  if (!navigator.geolocation) return { granted: false, error: 'Geolocation is not supported by your browser' }
+/** One request, only after a tap. Never request location in the background; never save the exact fix. */
+export function locateForSearch(): Promise<LocationSearchResult> {
+  if (!navigator.geolocation) return Promise.resolve({ coordinates: null, reason: 'unsupported' })
   return new Promise((resolve) => {
-    navigator.geolocation.getCurrentPosition(
-      () => resolve({ granted: true }),
-      (error) => {
-        let message: string
-        switch (error.code) {
-          case error.PERMISSION_DENIED:
-            message = 'Location permission denied. Please enable location access in your browser settings.'
-            break
-          case error.POSITION_UNAVAILABLE:
-            message = 'Location information is unavailable.'
-            break
-          case error.TIMEOUT:
-            message = 'Location request timed out.'
-            break
-          default:
-            message = 'An unknown error occurred while requesting location.'
-            break
-        }
-        resolve({ granted: false, error: message })
-      },
-      { timeout: 10000, maximumAge: 60000 },
-    )
-  })
-}
-
-export async function getCurrentLocation(): Promise<Coordinates | null> {
-  if (!navigator.geolocation) return null
-  return new Promise((resolve) => {
-    navigator.geolocation.getCurrentPosition(
-      (position) => resolve({ lat: position.coords.latitude, lng: position.coords.longitude }),
-      () => resolve(null),
-      { timeout: 10000, maximumAge: 60000, enableHighAccuracy: false },
-    )
+    try {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          const { latitude: lat, longitude: lng, accuracy } = position.coords
+          if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && (!Number.isFinite(accuracy) || accuracy <= 100000)) {
+            resolve({ coordinates: { lat, lng }, reason: null })
+          } else {
+            resolve({ coordinates: null, reason: 'unavailable' })
+          }
+        },
+        (error) => resolve({ coordinates: null, reason: error.code === error.PERMISSION_DENIED ? 'denied' : error.code === error.TIMEOUT ? 'timeout' : 'unavailable' }),
+        { timeout: 8000, maximumAge: 60_000, enableHighAccuracy: false },
+      )
+    } catch {
+      resolve({ coordinates: null, reason: 'unsupported' })
+    }
   })
 }
 
 function toRadians(degrees: number): number {
-  return degrees * (Math.PI / 180)
+  return (degrees * Math.PI) / 180
 }
 
 /** Haversine distance in km, rounded to 0.1. */
@@ -56,10 +42,8 @@ export function calculateDistance(from: Coordinates, to: Coordinates): number {
   const deltaLat = toRadians(to.lat - from.lat)
   const deltaLng = toRadians(to.lng - from.lng)
   const a =
-    Math.sin(deltaLat / 2) * Math.sin(deltaLat / 2) +
-    Math.cos(toRadians(from.lat)) * Math.cos(toRadians(to.lat)) * Math.sin(deltaLng / 2) * Math.sin(deltaLng / 2)
-  const distance = 6371 * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)))
-  return Math.round(distance * 10) / 10
+    Math.sin(deltaLat / 2) ** 2 + Math.cos(toRadians(from.lat)) * Math.cos(toRadians(to.lat)) * Math.sin(deltaLng / 2) ** 2
+  return Math.round(6371 * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))) * 10) / 10
 }
 
 export function formatDistance(km: number): string {

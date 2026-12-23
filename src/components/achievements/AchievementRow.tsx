@@ -1,19 +1,6 @@
 import type { LucideIcon } from 'lucide-react'
 import { RowButton } from '@/components/ui/section'
-import { achievementPoints, achievementText, type Achievement } from '@/lib/achievements'
-
-/** The points beside a row, in tabular figures so the numbers line up down the list. */
-function Points({ amount, earned }: { amount: number; earned: boolean }) {
-  if (amount <= 0) return null
-  return (
-    <span
-      className={`shrink-0 text-[0.875rem] font-semibold tabular-nums ${earned ? 'text-foreground' : 'text-muted-foreground'}`}
-    >
-      {earned ? `+${amount}` : amount}
-      <span className="sr-only"> points</span>
-    </span>
-  )
-}
+import { achievementText, type Achievement } from '@/lib/achievements'
 
 /** Criteria that are simply met or not; a "0 of 1" or "3 of 4" count would mean nothing. */
 const ALL_OR_NOTHING: ReadonlySet<string> = new Set(['step_completed', 'has_sponsor'])
@@ -42,7 +29,6 @@ export function DoneAchievementRow({ achievement, icon: Icon, doneLabel, onOpen 
       }
       title={achievementText(achievement, 'title')}
       detail={doneLabel}
-      trailing={<Points amount={achievementPoints(achievement)} earned />}
     />
   )
 }
@@ -91,7 +77,6 @@ export function AheadAchievementRow({ achievement, icon: Icon, progress }: Ahead
           </span>
         )}
       </span>
-      <Points amount={achievementPoints(achievement)} earned={false} />
     </div>
   )
 }

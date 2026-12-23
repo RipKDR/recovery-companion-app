@@ -35,6 +35,7 @@ function createErrorText(error: SponsorLinkError): string {
 }
 
 function statusText(link: SponsorLink, upToDate: boolean): string {
+  if (link.stopRequested) return 'Updates paused. The old link may still work. Try Stop sharing again.'
   if (link.lastError) return SEND_ERROR_TEXT[link.lastError]
   if (upToDate && link.publishedAtISO) {
     return `Up to date. Last sent ${formatDistanceToNow(new Date(link.publishedAtISO), { addSuffix: true })}.`
@@ -43,12 +44,13 @@ function statusText(link: SponsorLink, upToDate: boolean): string {
   return 'New answers will be sent shortly.'
 }
 
-const STOP_FAILED = "Couldn't reach the server, so sharing is still on. Try again when you're online."
+const STOP_FAILED = "Couldn't confirm that sharing stopped. The old link may still work. Check your connection and phone storage, then try again."
 
 const PROMISES = [
-  'Your answers are locked on this phone before they leave it.',
-  'Only someone with the link can unlock them.',
-  'Your sponsor sees your step answers and nothing else.',
+  'Creating a link uploads all non-empty step answers, including unfinished ones. Edits are shared automatically, including when you reconnect.',
+  'Anyone with the link can read those answers, which questions they belong to and when they were edited and shared.',
+  'Your answers are encrypted on this phone before upload. Your profile name, clean date, journal and contacts are not included.',
+  'Stopping the link cannot erase copies someone already saw or saved.',
 ]
 
 export default function SponsorConnection() {
@@ -78,7 +80,8 @@ export default function SponsorConnection() {
   }
 
   const create = async () => {
-    if (await run(createSponsorLink, createErrorText)) setShowQr(true)
+    setShowQr(false)
+    await run(createSponsorLink, createErrorText)
   }
   // Send errors are stored on the link and shown by the status line.
   const sendNow = () => run(publishNow, () => undefined)
@@ -106,7 +109,7 @@ export default function SponsorConnection() {
   }
 
   const upToDate = sponsorLink?.publishedFingerprint === answersFingerprint(Object.values(stepAnswers))
-  const linkUrl = sponsorLink ? buildLinkUrl(WEB_ORIGIN, sponsorLink.id, sponsorLink.key) : undefined
+  const linkUrl = sponsorLink && !sponsorLink.stopRequested ? buildLinkUrl(WEB_ORIGIN, sponsorLink.id, sponsorLink.key) : undefined
 
   return (
     <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8" data-testid="sponsor-connection">
@@ -120,7 +123,7 @@ export default function SponsorConnection() {
           className="mt-3 font-serif text-[1.875rem] font-medium leading-[1.1] tracking-[-0.02em] [font-optical-sizing:auto] text-foreground focus:outline-none"
           data-testid="text-sponsor-connection-title"
         >
-          {sponsorLink ? 'Your sponsor can read your step work' : 'Let your sponsor read your step work'}
+          {sponsorLink?.stopRequested ? 'Updates paused' : sponsorLink ? 'Your sponsor can read your step work' : 'Let your sponsor read your step work'}
         </h1>
         {!sponsorLink && (
           <p className="mt-1 text-base text-muted-foreground">Show them a code in person, or send them the link.</p>
@@ -144,7 +147,7 @@ export default function SponsorConnection() {
             ))}
           </ul>
           <Submit onPress={() => void create()} disabled={busy} testId="button-create-sponsor-link">
-            {busy ? 'Creating…' : 'Create sponsor link'}
+            {busy ? 'Creating…' : 'Create link and share answers'}
           </Submit>
         </div>
       ) : (
@@ -166,7 +169,7 @@ export default function SponsorConnection() {
                 {statusText(sponsorLink, upToDate)}
               </p>
             </div>
-            {sponsorLink.lastError !== 'too-large' && !upToDate && (
+            {!sponsorLink.stopRequested && sponsorLink.lastError !== 'too-large' && !upToDate && (
               <div className="pt-2">
                 <Submit onPress={() => void sendNow()} disabled={busy} testId="button-send-now">
                   {busy ? 'Sending…' : 'Send now'}
@@ -175,33 +178,35 @@ export default function SponsorConnection() {
             )}
           </Section>
 
-          <Section id="sponsor-code" label="In person" testId="sponsor-code">
-            <RowButton
-              onClick={() => setShowQr((shown) => !shown)}
-              aria-expanded={showQr}
-              leading={
-                <RowGlyph>
-                  <QrCode className={GLYPH} strokeWidth={1.75} aria-hidden="true" />
-                </RowGlyph>
-              }
-              title={showQr ? 'Hide the code' : 'Show the code'}
-              detail="Your sponsor scans it with their phone camera"
-              trailing={<span />}
-              testId="button-toggle-qr"
-            />
-            {showQr && linkUrl && (
-              <div className="mt-3 space-y-3">
-                <div className="flex justify-center">
-                  <div className="rounded-3xl bg-white p-4" role="img" aria-label="Sponsor link code">
-                    <QRCodeSVG value={linkUrl} level="M" size={240} marginSize={2} />
+          {linkUrl && (
+            <Section id="sponsor-code" label="In person" testId="sponsor-code">
+              <RowButton
+                onClick={() => setShowQr((shown) => !shown)}
+                aria-expanded={showQr}
+                leading={
+                  <RowGlyph>
+                    <QrCode className={GLYPH} strokeWidth={1.75} aria-hidden="true" />
+                  </RowGlyph>
+                }
+                title={showQr ? 'Hide the code' : 'Show the code'}
+                detail="Your sponsor scans it with their phone camera"
+                trailing={<span />}
+                testId="button-toggle-qr"
+              />
+              {showQr && (
+                <div className="mt-3 space-y-3">
+                  <div className="flex justify-center">
+                    <div className="rounded-3xl bg-white p-4" role="img" aria-label="Sponsor link code">
+                      <QRCodeSVG value={linkUrl} level="M" size={240} marginSize={2} />
+                    </div>
                   </div>
+                  <p className="text-center text-sm text-muted-foreground">
+                    Anyone who scans this can read your step work, so only show it to your sponsor.
+                  </p>
                 </div>
-                <p className="text-center text-sm text-muted-foreground">
-                  Anyone who scans this can read your step work, so only show it to your sponsor.
-                </p>
-              </div>
-            )}
-          </Section>
+              )}
+            </Section>
+          )}
 
           {linkUrl && (
             <Section id="sponsor-send" label="Send the link" testId="sponsor-send">
@@ -222,7 +227,7 @@ export default function SponsorConnection() {
                 </RowGlyph>
               }
               title={<span className="text-destructive">Stop sharing</span>}
-              detail="The link stops working. Your answers stay on this phone."
+              detail="Remove the online copy. Your answers stay on this phone."
               testId="button-stop-sharing"
             />
             <details className="mt-2 text-xs text-muted-foreground">
@@ -237,10 +242,10 @@ export default function SponsorConnection() {
         open={stopOpen}
         onOpenChange={setStopOpen}
         title="Stop sharing?"
-        description="Your sponsor won't be able to read your step work any more. Their notes stay on their phone, and you can make a new link later."
+        description="This removes the online copy after any current upload finishes. It cannot erase what someone already saw, their notes, or copies saved offline."
         confirmLabel="Stop sharing"
         busyLabel="Stopping…"
-        cancelLabel="Keep sharing"
+        cancelLabel={sponsorLink?.stopRequested ? 'Close' : 'Keep sharing'}
         busy={busy}
         error={stopError}
         onConfirm={() => void stopSharing()}

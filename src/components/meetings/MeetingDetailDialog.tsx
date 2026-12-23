@@ -15,7 +15,7 @@ import {
   formatMeetingTime,
   meetingToICS,
   nextOccurrence,
-  openMeetingGuide,
+  AA_FINDER_URL,
 } from './meeting-utils'
 import type { MeetingRecord } from './types'
 import { useLiveMeeting } from './use-favorite-meetings'
@@ -59,7 +59,6 @@ export function MeetingDetailDialog({ meeting: passed, open, onOpenChange, onLog
   const updateNotificationPermission = useRecoveryStore((s) => s.updateNotificationPermission)
   // Whether the phone may notify, learned when a reminder is chosen, for the meeting it was chosen on.
   const [notifyFor, setNotifyFor] = useState<{ id: string; allowed: boolean } | null>(null)
-  const timeZone = useRecoveryStore((s) => s.profile?.timezone)
   const reminderLabelId = useId()
 
   if (!meeting) return null
@@ -245,15 +244,16 @@ export function MeetingDetailDialog({ meeting: passed, open, onOpenChange, onLog
               {calendarSavedFor === meeting.id ? 'Calendar file saved. Open it to add the meeting to your calendar.' : ''}
             </p>
             {meeting.program === 'AA' && (
-              <RowButton
-                onClick={() => openMeetingGuide(meeting.sourceId, timeZone)}
+              <RowAnchor
+                href={AA_FINDER_URL}
+                external
                 leading={
                   <RowGlyph>
                     <ExternalLink className={GLYPH} strokeWidth={1.75} aria-hidden="true" />
                   </RowGlyph>
                 }
-                title="Open in Meeting Guide"
-                detail="The AA app, or its website"
+                title="AA meeting finder"
+                detail="Opens aa.org in your browser"
                 testId="button-meeting-guide"
               />
             )}

@@ -2,13 +2,45 @@
 <html lang="en" class="dark">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#141618" />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <title>Recovery Companion</title>
+    <style>
+      #first-contact{--ink:#eef0f3;--paper:#151719;--rule:#474c52;position:fixed;inset:0;background:var(--paper);color:var(--ink);font:1rem/1.4 system-ui,sans-serif}
+      @media(prefers-color-scheme:light){#first-contact{--ink:#151719;--paper:#f8f7f2;--rule:#bbb9b2}}
+      #first-contact summary{display:flex;align-items:center;justify-content:center;gap:.6rem;position:absolute;bottom:calc(1rem + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:85%;min-height:3.5rem;min-width:7rem;padding:0 1.4rem;box-sizing:border-box;cursor:pointer;list-style:none;border-radius:3rem;color:var(--paper);background:var(--ink);font-weight:650;text-align:center}
+      #first-contact:not([open]) summary::before{content:"";width:.6rem;height:.6rem;border:2px solid;border-radius:100%;flex:none}
+      #first-contact[open] summary{left:auto;right:1rem;transform:none;min-width:0;width:4.5rem;padding:0}
+      #first-people{position:absolute;left:1rem;right:6rem;bottom:calc(1rem + env(safe-area-inset-bottom));display:flex;align-items:center;gap:.4rem;height:3.5rem;font-size:.875rem}
+      #first-contact #first-people a{display:flex;align-items:center;justify-content:center;min-width:0;flex:1;padding:.3rem;border:1px solid var(--rule);border-radius:1rem;font-weight:600}
+      #first-people span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      #first-contact summary::-webkit-details-marker,#first-contact[open] summary span,#first-contact:not([open]) summary b{display:none}
+      #first-contact>div{position:absolute;inset:env(safe-area-inset-top) 0 calc(5.5rem + env(safe-area-inset-bottom));overflow:auto;overscroll-behavior:contain;max-width:29rem;margin:auto;padding:1.25rem;overflow-wrap:anywhere}
+      #first-contact h1,#first-contact blockquote{font:500 2rem/1.12 Georgia,serif;margin:0}
+      #first-contact blockquote{font-size:1.3rem;padding-left:1rem;border-left:2px solid var(--rule)}
+      #first-contact p{margin:1rem 0}
+      #first-contact a{display:block;box-sizing:border-box;min-height:3.5rem;padding:.8rem 0;border-top:1px solid var(--rule);text-decoration:none;color:inherit}
+      #first-contact strong{display:block;font-size:1.125rem}
+      #first-contact :focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <details id="first-contact">
+        <summary><span>Talk to someone</span><b>Close</b></summary>
+        <aside id="first-people" aria-label="People to call">No answer? Try another number.</aside>
+        <div>
+          <h1>Talk to someone</h1>
+          <p><!--danger--></p>
+          <blockquote><!--first-words--></blockquote>
+          <p>Use a number for where you are now.</p>
+          <!--support-lines-->
+          <p><!--next-person--></p>
+          <p>Calls may appear in phone history. Independent of NA and the services listed.</p>
+        </div>
+      </details>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

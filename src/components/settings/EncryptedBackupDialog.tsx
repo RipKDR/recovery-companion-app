@@ -67,7 +67,7 @@ export function EncryptedBackupDialog({ open, onOpenChange }: EncryptedBackupDia
       onOpenChange={close}
       eyebrow="Your data"
       title="Encrypted backup"
-      description="A file of everything in the app that only your passphrase opens. There's no way to reset the passphrase, so write it down."
+      description="Includes journal drafts and step answers, not your sponsor link. Only your passphrase opens this file. It can’t be reset."
       submitLabel={busy ? 'Encrypting…' : 'Save backup'}
       onSubmit={() => void createBackup()}
       submitDisabled={busy || tooShort || !confirmPassphrase}

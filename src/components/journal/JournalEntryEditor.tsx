@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { MessageCircle, X } from 'lucide-react'
+import { useRecoveryStore } from '@/store'
+import { WritingStatus } from '@/components/WritingStatus'
 import { useLocation } from 'wouter'
 import type { JournalEntry } from '@/store/types'
 import { cn } from '@/lib/utils'
@@ -12,7 +14,7 @@ export interface JournalEntryChanges {
 
 interface JournalEntryEditorProps {
   entry: JournalEntry
-  onSave: (changes: JournalEntryChanges) => void
+  onSave: (changes: JournalEntryChanges) => Promise<boolean>
   onCancel: () => void
   className?: string
 }
@@ -26,12 +28,17 @@ const parseTags = (text: string) =>
 /**
  * Opens in place of a row when it is tapped: the whole entry, already editable, so reading it in full and changing it
  * are one step. Nothing takes focus on open, so tapping just to read does not pull up the keyboard. Escape closes only
- * while nothing has changed; with changes, only "Cancel" throws them away.
+ * while nothing has changed; with changes, only “Discard changes” throws them away.
  */
 export function JournalEntryEditor({ entry, onSave, onCancel, className }: JournalEntryEditorProps) {
   const [, navigate] = useLocation()
-  const [content, setContent] = useState(entry.content)
-  const [tagsText, setTagsText] = useState(entry.tags.join(', '))
+  const key = `edit:${entry.id}`
+  const draft = useRecoveryStore((s) => s.journalDrafts[key])
+  const setDraft = useRecoveryStore((s) => s.setJournalDraft)
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const content = draft?.content ?? entry.content
+  const tagsText = draft?.tagsText ?? entry.tags.join(', ')
   const contentId = useId()
   const tagsId = useId()
   const rootRef = useRef<HTMLDivElement>(null)
@@ -43,11 +50,14 @@ export function JournalEntryEditor({ entry, onSave, onCancel, className }: Journ
   }, [])
 
   const dirty = content !== entry.content || tagsText !== entry.tags.join(', ')
-  const canSave = content.trim().length > 0
+  const canSave = content.trim().length > 0 && !busy
 
-  const save = () => {
+  const save = async () => {
     if (!canSave) return
-    onSave({ content: content.trim(), tags: parseTags(tagsText) })
+    setBusy(true)
+    const ok = await onSave({ content: content.trim(), tags: parseTags(tagsText) })
+    setBusy(false)
+    setFailed(!ok)
   }
 
   const talkItThrough = () => {
@@ -84,8 +94,9 @@ export function JournalEntryEditor({ entry, onSave, onCancel, className }: Journ
         <button
           type="button"
           onClick={onCancel}
-          className="-mr-1 flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          aria-label={dirty ? 'Close and discard changes' : 'Close'}
+          disabled={busy}
+          className="-mr-1 flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          aria-label={dirty ? 'Close draft' : 'Close'}
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -97,7 +108,8 @@ export function JournalEntryEditor({ entry, onSave, onCancel, className }: Journ
       <textarea
         id={contentId}
         value={content}
-        onChange={(event) => setContent(event.target.value)}
+        disabled={busy}
+        onChange={(event) => setDraft(key, { content: event.target.value, tagsText })}
         rows={4}
         placeholder="What happened?"
         className="mt-2 block min-h-32 w-full resize-none border-0 border-t border-border bg-transparent px-0 pt-3 font-serif text-[1.0625rem] leading-[1.7] text-foreground [field-sizing:content] [font-optical-sizing:auto] placeholder:text-muted-foreground/70 focus:border-foreground/60 focus:outline-none"
@@ -113,13 +125,16 @@ export function JournalEntryEditor({ entry, onSave, onCancel, className }: Journ
       <input
         id={tagsId}
         value={tagsText}
-        onChange={(event) => setTagsText(event.target.value)}
+        disabled={busy}
+        onChange={(event) => setDraft(key, { content, tagsText: event.target.value })}
         placeholder="gratitude, meeting"
         autoCapitalize="off"
         className="mt-2 h-11 w-full rounded-full bg-foreground/[0.05] px-4 text-[0.9375rem] text-foreground placeholder:text-muted-foreground/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         data-testid="input-entry-tags"
       />
 
+      {draft && <WritingStatus draft />}
+      {failed && <p role="alert">Changes not saved. Your draft is still here. Try Save again.</p>}
       <div className="mt-5 flex flex-wrap items-center gap-2">
         <button
           type="button"
@@ -132,14 +147,19 @@ export function JournalEntryEditor({ entry, onSave, onCancel, className }: Journ
         </button>
         <button
           type="button"
-          onClick={onCancel}
+          disabled={busy}
+          onClick={() => {
+            if (draft) setDraft(key, undefined)
+            onCancel()
+          }}
           className="flex min-h-11 items-center rounded-full bg-foreground/[0.07] px-5 text-[0.875rem] font-semibold text-foreground transition-colors hover:bg-foreground/[0.11] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           data-testid="button-cancel-edit"
         >
-          Cancel
+          {dirty ? 'Discard changes' : 'Cancel'}
         </button>
         <button
           type="button"
+          disabled={busy}
           onClick={talkItThrough}
           className="ml-auto flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[0.8125rem] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           data-testid="button-entry-talk-it-through"

@@ -26,6 +26,7 @@ const DAY_MS = 86_400_000
 /** Home links here with ?tab=, from when this screen had tabs; each now scrolls to its part of the page. Resources uses "text". */
 const TAB_TARGETS: Record<string, string[]> = {
   finder: ['meetings-find'],
+  mine: ['meetings-mine'],
   reminders: ['meetings-mine', 'meetings-find'],
   log: ['meetings-log'],
   text: ['meetings-sms'],
@@ -178,7 +179,7 @@ export default function Meetings() {
       <div className="space-y-7">
         {favorites.length > 0 && <SavedMeetings meetings={favorites} onOpen={openMeeting} />}
 
-        <MeetingFinder onOpen={openMeeting} />
+        <MeetingFinder onOpen={openMeeting} savedCount={favorites.length} />
 
         <ShareTimer />
 

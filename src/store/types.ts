@@ -38,6 +38,8 @@ export interface SponsorLink {
   writeToken: string
   createdAtISO: ISODateString
   publishedAtISO?: ISODateString
+  /** Block fresh uploads across restarts until Stop sharing succeeds. */
+  stopRequested?: boolean
   publishedFingerprint?: string
   tooLargeFingerprint?: string
   lastError?: SponsorLinkError

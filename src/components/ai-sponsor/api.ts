@@ -1,4 +1,3 @@
-import { regionFromTimezone } from '@/components/safety-plan/crisis-resources'
 import { API_BASE } from '@/lib/api-base'
 
 const CHAT_URL = API_BASE + '/api/ai-sponsor/chat'
@@ -28,8 +27,7 @@ export async function postChat(body: ChatRequestBody, fallbackError: string): Pr
   const res = await fetch(CHAT_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    // Region picks the crisis numbers the AI may share (same rule as the Emergency screen).
-    body: JSON.stringify({ ...body, region: regionFromTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone) }),
+    body: JSON.stringify(body),
   })
   if (!res.ok) {
     const errorJson: unknown = await res.json().catch(() => ({}))

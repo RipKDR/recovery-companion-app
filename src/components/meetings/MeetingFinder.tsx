@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { CircleAlert, ExternalLink, LoaderCircle, Navigation, Settings2, Star, WifiOff } from 'lucide-react'
 import { useRecoveryStore } from '@/store'
+import { useLocalClock } from '@/hooks/use-local-clock'
 import { haptics } from '@/lib/haptics'
-import { formatDistance, getCurrentLocation, requestLocationPermission, type Coordinates } from '@/lib/location'
+import { formatDistance, locateForSearch, type Coordinates } from '@/lib/location'
 import { cn } from '@/lib/utils'
-import { RowButton, RowGlyph, RowLink, Section } from '@/components/ui/section'
+import { RowAnchor, RowButton, RowGlyph, RowLink, Section } from '@/components/ui/section'
 import { Choice, Submit } from '@/components/home/check-in-kit'
-import { createMeetingCache, getCachedMeetingsFor, isCacheValid, searchMeetings, withSavedChoices } from './bmlt-client'
-import { dayLabel, formatLabel, nextOccurrence, openMeetingGuide } from './meeting-utils'
+import { applyFilters, createMeetingCache, latestMeetingCache, meetingCacheAge, searchMeetings, withSavedChoices } from './bmlt-client'
+import { AA_FINDER_URL, dayLabel, formatLabel, nextOccurrence } from './meeting-utils'
 import { StartTime } from './StartTime'
-import { toMeetingRecord, toSearchCache, toSearchFilters, type MeetingRecord, type SearchFilters } from './types'
+import { toSearchCache, toSearchFilters, type MeetingRecord, type SearchFilters } from './types'
 
 const RADII = [5, 10, 25, 50, 100]
 const DEFAULT_RADIUS = 25
@@ -35,42 +36,39 @@ function groupByDay(meetings: MeetingRecord[], now: Date): DayGroup[] {
   return groups
 }
 
-/** Whether location was already allowed, asked without prompting. False where the browser cannot say. */
-async function locationAlreadyAllowed(): Promise<boolean> {
-  try {
-    if (!('permissions' in navigator)) return false
-    const status = await navigator.permissions.query({ name: 'geolocation' })
-    return status.state === 'granted'
-  } catch {
-    return false
-  }
-}
-
 function placeOf(meeting: MeetingRecord): string {
   if (meeting.format === 'online') return ''
   if (meeting.distanceKm) return formatDistance(meeting.distanceKm)
   return typeof meeting.location === 'string' ? meeting.location : meeting.location?.city || ''
 }
 
+function searchErrorMessage(error: unknown): string {
+  if (error instanceof Error && /unusable meeting data|invalid bmlt meeting data/i.test(error.message)) return 'The meeting list sent unusable data.'
+  if (error instanceof Error && /authentication|401|403|api key/i.test(error.message)) return 'The meeting list refused the search. Check its key in Settings.'
+  if (error instanceof Error && /HTTPS meeting list/i.test(error.message)) return error.message
+  return "Couldn't refresh the meeting list."
+}
+
 interface MeetingFinderProps {
   onOpen: (meeting: MeetingRecord) => void
+  savedCount?: number
 }
 
 /**
- * Meetings near the member, soonest first. Location is asked for only when they tap, and is sent only to the meeting
- * list to search. Results are cached, so the last search still shows offline.
+ * Meetings from the last search show offline with the time they were checked. Location is requested once, only
+ * when the member taps, and sent only to their meeting list. Nothing here searches in the background.
  */
-export function MeetingFinder({ onOpen }: MeetingFinderProps) {
-  const [foundNothing, setFoundNothing] = useState(false)
+export function MeetingFinder({ onOpen, savedCount = 0 }: MeetingFinderProps) {
+  const [empty, setEmpty] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
+  const [locating, setLocating] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [userLocation, setUserLocation] = useState<Coordinates | null>(null)
   const [radiusKm, setRadiusKm] = useState(DEFAULT_RADIUS)
   const [isOffline, setIsOffline] = useState(!navigator.onLine)
   const [hasSearched, setHasSearched] = useState(false)
   const [showAll, setShowAll] = useState(false)
-  // Read once when the screen opens, so a render never reads the clock.
-  const [now] = useState(() => new Date())
+  const now = useLocalClock()
 
   const apiRoot = useRecoveryStore((s) => s.bmltApiRoot)
   const apiKey = useRecoveryStore((s) => s.bmltApiKey)
@@ -80,23 +78,14 @@ export function MeetingFinder({ onOpen }: MeetingFinderProps) {
   const setMeetingCache = useRecoveryStore((s) => s.setMeetingCache)
   const addFavoriteMeeting = useRecoveryStore((s) => s.addFavoriteMeeting)
   const removeFavoriteMeeting = useRecoveryStore((s) => s.removeFavoriteMeeting)
-  const timeZone = useRecoveryStore((s) => s.profile?.timezone)
 
   const cache = useMemo(() => toSearchCache(rawCache), [rawCache])
   const filters = useMemo(() => toSearchFilters(rawFilters), [rawFilters])
-  const cachedFor = useCallback(
-    (location: Coordinates, radius: number) =>
-      getCachedMeetingsFor(cache, location, radius)
-        ?.map(toMeetingRecord)
-        .filter((meeting) => !meeting.keptAfterSearch) ?? null,
-    [cache],
-  )
-  // Results are read from the cache a search writes, so the last search for about here still shows, online or off, and
-  // a star set here or in the sheet shows at once.
-  const results = useMemo(
-    () => (foundNothing || !userLocation || !isCacheValid(cache) ? [] : (cachedFor(userLocation, radiusKm) ?? [])),
-    [foundNothing, userLocation, cache, radiusKm, cachedFor],
-  )
+  const stored = useMemo(() => latestMeetingCache(cache), [cache])
+  const cachedResults = useMemo(() => applyFilters(stored, filters, now), [stored, filters, now])
+  const results = useMemo(() => (empty ? [] : cachedResults), [empty, cachedResults])
+  const filteredEmpty = !empty && !isLoading && !error && stored.length > 0 && cachedResults.length === 0
+  const cacheAge = meetingCacheAge(cache, now)
   const starred = useMemo(
     () => new Set((cache?.meetings ?? []).filter((meeting) => meeting.isFavorite).map((meeting) => meeting.id)),
     [cache],
@@ -113,81 +102,85 @@ export function MeetingFinder({ onOpen }: MeetingFinderProps) {
     }
   }, [])
 
-  // Picks up the location quietly when permission was already given. The original called getCurrentPosition to find
-  // out, which is itself the permission prompt, so opening the screen asked for location before any tap.
-  useEffect(() => {
-    let cancelled = false
-    void (async () => {
-      if (!(await locationAlreadyAllowed())) return
-      const location = await getCurrentLocation()
-      if (location && !cancelled) setUserLocation(location)
-    })()
-    return () => {
-      cancelled = true
-    }
-  }, [])
+  const hasCache = useCallback(() => latestMeetingCache(toSearchCache(useRecoveryStore.getState().meetingCache)).length > 0, [])
 
   const runSearch = useCallback(
     async (location: Coordinates, radius: number, searchFilters: SearchFilters) => {
       if (!apiRoot) return
       setError(null)
+      setEmpty(false)
       setShowAll(false)
-      setFoundNothing(false)
       if (isOffline) {
-        const cached = cachedFor(location, radius)
-        if (!cached || cached.length === 0) setError("You're offline, and there's no earlier search for here to show.")
+        setError(
+          hasCache()
+            ? "You're offline. Showing your last saved results; check before you travel."
+            : "You're offline, and there are no earlier results saved on this phone. Use your saved meetings or text lookup below.",
+        )
         return
       }
       setIsLoading(true)
       try {
         const found = await searchMeetings({ apiRoot, apiKey }, location, radius, searchFilters)
+        setHasSearched(true)
         if (found.length > 0) {
           const merged = withSavedChoices(found, useRecoveryStore.getState().meetingCache?.meetings)
           setMeetingCache(createMeetingCache(merged, location, radius))
         } else {
-          setFoundNothing(true)
+          setEmpty(true)
         }
-        setHasSearched(true)
-      } catch {
-        const cached = cachedFor(location, radius)
+      } catch (caught) {
         setError(
-          cached && cached.length > 0
-            ? "Couldn't reach the meeting list. These are from your last search."
-            : "Couldn't reach the meeting list. Try again in a moment.",
+          `${searchErrorMessage(caught)} ${
+            hasCache()
+              ? 'Showing your last saved results; check before you travel.'
+              : 'Try again, check the meeting list in Settings, or use your saved meetings and text lookup below.'
+          }`,
         )
       } finally {
         setIsLoading(false)
       }
     },
-    [apiRoot, apiKey, isOffline, cachedFor, setMeetingCache],
+    [apiRoot, apiKey, isOffline, hasCache, setMeetingCache],
   )
 
   const searchNearMe = async () => {
     haptics.light()
     setError(null)
-    const permission = await requestLocationPermission()
-    if (!permission.granted) {
-      setError('Location is off for this app. You can still text for meetings below.')
+    if (isOffline) {
+      setError(
+        hasCache()
+          ? "You're offline. Showing your last saved results; check before you travel."
+          : "You're offline, and there are no earlier results saved on this phone. Use your saved meetings or text lookup below.",
+      )
       return
     }
-    const location = await getCurrentLocation()
-    if (!location) {
-      setError("Couldn't find where you are. Try again, or text for meetings below.")
+    setLocating(true)
+    const found = await locateForSearch()
+    setLocating(false)
+    if (!found.coordinates) {
+      setError(
+        found.reason === 'denied'
+          ? 'Location was not shared. Your saved meetings and text lookup below still work.'
+          : found.reason === 'unsupported'
+            ? "This browser can't share location. Use your saved meetings or text lookup below."
+            : "Couldn't find where you are. Try again, or use your saved meetings or text lookup below.",
+      )
       return
     }
-    setUserLocation(location)
-    await runSearch(location, radiusKm, filters)
+    setUserLocation(found.coordinates)
+    await runSearch(found.coordinates, radiusKm, filters)
   }
 
   const chooseRadius = (radius: number) => {
     setRadiusKm(radius)
+    setEmpty(false)
     if (userLocation && hasSearched) void runSearch(userLocation, radius, filters)
   }
 
   const toggleStartsSoon = () => {
-    const next = { ...filters, startsSoon: !filters.startsSoon }
-    updateMeetingSearchFilters({ startsSoon: next.startsSoon })
-    if (userLocation && hasSearched) void runSearch(userLocation, radiusKm, next)
+    updateMeetingSearchFilters({ startsSoon: !filters.startsSoon })
+    setEmpty(false)
+    setError(null)
   }
 
   const toggleStar = (meeting: MeetingRecord) => {
@@ -222,32 +215,57 @@ export function MeetingFinder({ onOpen }: MeetingFinderProps) {
     `${results.length} found`
   ) : undefined
 
+  const noLocationLinks = (
+    <div className="mt-2">
+      {savedCount > 0 && (
+        <RowLink
+          href="/meetings?tab=mine"
+          leading={<RowGlyph><Star className={GLYPH} strokeWidth={1.75} aria-hidden="true" /></RowGlyph>}
+          title="Your saved meetings"
+          detail={`${savedCount} saved without sharing location`}
+          testId="button-finder-saved"
+        />
+      )}
+      <RowLink
+        href="/meetings?tab=text"
+        leading={<RowGlyph><Navigation className={GLYPH} strokeWidth={1.75} aria-hidden="true" /></RowGlyph>}
+        title="Text for meetings"
+        detail="Postcode and state. No location needed."
+        testId="button-finder-text"
+      />
+    </div>
+  )
+
   return (
     <Section id="meetings-find" label="Find a meeting" meta={meta} className="scroll-mt-6" testId="meetings-find">
       {!apiRoot ? (
-        <RowLink
-          href="/settings?section=meeting-search"
-          leading={
-            <RowGlyph>
-              <Settings2 className={GLYPH} strokeWidth={1.75} aria-hidden="true" />
-            </RowGlyph>
-          }
-          title="Set up meeting search"
-          detail="Add your region's meeting list in Settings"
-          testId="button-setup-meeting-search"
-        />
+        <>
+          <RowLink
+            href="/settings?section=meeting-search"
+            leading={<RowGlyph><Settings2 className={GLYPH} strokeWidth={1.75} aria-hidden="true" /></RowGlyph>}
+            title="Set up meeting search"
+            detail="Add your region's meeting list in Settings"
+            testId="button-setup-meeting-search"
+          />
+          {noLocationLinks}
+        </>
       ) : !userLocation ? (
-        <RowButton
-          onClick={() => void searchNearMe()}
-          leading={
-            <RowGlyph strong>
-              <Navigation className={GLYPH} aria-hidden="true" />
-            </RowGlyph>
-          }
-          title="Meetings near me"
-          detail="Uses your location only to search"
-          testId="button-use-location"
-        />
+        <>
+          <RowButton
+            onClick={() => void searchNearMe()}
+            disabled={locating || isLoading}
+            leading={<RowGlyph strong><Navigation className={GLYPH} aria-hidden="true" /></RowGlyph>}
+            title={locating ? 'Finding where you are' : 'Search meetings near me'}
+            detail={locating ? 'Your phone may ask for permission' : 'Asks for location only when you tap. Sent only to your meeting list.'}
+            testId="button-use-location"
+          />
+          <div className="flex flex-wrap gap-2 py-2">
+            <Choice shape="chip" pressed={!!filters.startsSoon} onPress={toggleStartsSoon} testId="filter-starts-soon">
+              Starting soon
+            </Choice>
+          </div>
+          {noLocationLinks}
+        </>
       ) : (
         <div className="space-y-3 pb-1 pt-2">
           <div className="-mx-6 overflow-x-auto px-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -265,7 +283,7 @@ export function MeetingFinder({ onOpen }: MeetingFinderProps) {
           <Submit onPress={() => void runSearch(userLocation, radiusKm, filters)} disabled={isLoading} testId="button-search-meetings">
             {isLoading ? (
               <span className="inline-flex items-center gap-2">
-                <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
+                <LoaderCircle className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
                 Searching
               </span>
             ) : hasSearched ? (
@@ -284,6 +302,12 @@ export function MeetingFinder({ onOpen }: MeetingFinderProps) {
         </p>
       )}
 
+      {isOffline && !isLoading && stored.length === 0 && !error && (
+        <p className="mt-2 rounded-2xl bg-foreground/[0.04] px-4 py-3 text-sm leading-snug text-foreground" role="status" data-testid="finder-offline-empty">
+          Offline. No earlier results are saved on this phone. Your saved meetings and text lookup still work.
+        </p>
+      )}
+
       {isLoading && results.length === 0 && (
         <ul className="mt-2" aria-label="Searching for meetings">
           {[0, 1, 2].map((key) => (
@@ -296,6 +320,12 @@ export function MeetingFinder({ onOpen }: MeetingFinderProps) {
             </li>
           ))}
         </ul>
+      )}
+
+      {results.length > 0 && cacheAge && (
+        <p className="mt-2 px-1 text-[0.8125rem] leading-snug text-muted-foreground" role="status" data-testid="meeting-cache-age">
+          {isOffline ? 'Offline. ' : ''}{cacheAge}. Check times before you travel.
+        </p>
       )}
 
       {results.length > 0 && (
@@ -348,22 +378,18 @@ export function MeetingFinder({ onOpen }: MeetingFinderProps) {
         </div>
       )}
 
-      {hasSearched && !isLoading && !error && results.length === 0 && (
+      {(empty || filteredEmpty) && !isLoading && !error && (
         <p className="mt-2 rounded-2xl bg-foreground/[0.04] px-4 py-3 text-sm leading-snug text-foreground" data-testid="finder-empty">
-          No meetings within {radiusKm} km{filters.startsSoon ? ' starting soon' : ''}. Try further out.
+          No meetings found within {radiusKm} km{filters.startsSoon ? ' starting soon' : ''}. Try a wider radius or your saved meetings below.
         </p>
       )}
 
-      <RowButton
-        onClick={() => openMeetingGuide(undefined, timeZone)}
-        leading={
-          <RowGlyph>
-            <ExternalLink className={GLYPH} strokeWidth={1.75} aria-hidden="true" />
-          </RowGlyph>
-        }
-        title="AA meetings"
-        detail="Opens the Meeting Guide app, or its website"
-        className="mt-1"
+      <RowAnchor
+        href={AA_FINDER_URL}
+        external
+        leading={<RowGlyph><ExternalLink className={GLYPH} strokeWidth={1.75} aria-hidden="true" /></RowGlyph>}
+        title="AA meeting finder"
+        detail="Opens aa.org in your browser"
         testId="button-aa-meeting-guide"
       />
     </Section>

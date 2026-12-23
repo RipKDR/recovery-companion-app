@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Search, TriangleAlert, X } from 'lucide-react'
-import { useRecoveryStore } from '@/store'
+import { finishJournalEntry, useRecoveryStore } from '@/store'
 import type { JournalEntry } from '@/store/types'
 import { haptics } from '@/lib/haptics'
 import { UndoBar } from '@/components/ui/undo-bar'
@@ -49,7 +49,7 @@ export default function Journal() {
   const [openedAt] = useState(() => Date.now())
 
   const journalEntries = useRecoveryStore((s) => s.journalEntries)
-  const updateJournalEntry = useRecoveryStore((s) => s.updateJournalEntry)
+  const hasDraft = useRecoveryStore((s) => Boolean(s.journalDrafts.new))
   const deleteJournalEntry = useRecoveryStore((s) => s.deleteJournalEntry)
   const removal = useDeferredRemoval(deleteJournalEntry)
   const pendingDelete = removal.pending
@@ -134,10 +134,11 @@ export default function Journal() {
       document.querySelector<HTMLElement>(`[data-entry-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true })
     })
   }
-  const saveEdit = (id: string, changes: JournalEntryChanges) => {
-    updateJournalEntry(id, changes)
+  const saveEdit = async (id: string, changes: JournalEntryChanges) => {
+    if (!(await finishJournalEntry({ ...journalEntries[id], ...changes }, id))) return false
     closeEditor(id)
     haptics.success()
+    return true
   }
 
   const requestDelete = (id: string) => {
@@ -159,6 +160,7 @@ export default function Journal() {
       </header>
 
       <TodayPage
+        hasDraft={hasDraft}
         today={today}
         prompt={prompt}
         writtenToday={writtenToday}

@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { AnimatePresence, motion, type Variants } from 'framer-motion'
-import { ArrowLeft, ArrowRight, Check, ChevronLeft, Download, ListOrdered, Sparkles } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ChevronLeft, Download, ListOrdered, Sparkles } from 'lucide-react'
 import { useReduceMotion } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import type { StepAnswer } from '@/store/types'
+import { WritingStatus } from '@/components/WritingStatus'
 import { QuestionIndexSheet } from './QuestionIndexSheet'
 import { QuestionScrubber } from './QuestionScrubber'
 import type { StepData, StepQuestion } from './types'
@@ -21,7 +22,7 @@ interface StepWriterProps {
   stepNumber: number
   content: StepData
   answers: StepAnswer[]
-  /** The question to open on: the first unanswered one. */
+  /** Last edited question, or the first unanswered one. */
   initialIndex: number
   sharedWithSponsor: boolean
   onBack: () => void
@@ -183,17 +184,8 @@ export function StepWriter({
             data-testid={`answer-${question.id}`}
           />
 
-          <div className="mt-3 flex items-center justify-between gap-3 border-t border-border/60 pt-3 text-sm text-muted-foreground">
-            <span className="flex items-center gap-1.5">
-              {value.trim() ? (
-                <>
-                  <Check className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden="true" />
-                  Saved on this phone
-                </>
-              ) : (
-                'Saves as you write'
-              )}
-            </span>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-3 text-sm text-muted-foreground">
+            {answerById.has(question.id) ? <WritingStatus /> : <span>Saves as you write</span>}
             <button
               type="button"
               onClick={() => onTalkItThrough(question, index)}

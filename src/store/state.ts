@@ -56,6 +56,19 @@ import type {
 export const STORE_VERSION = 13
 export const STORE_NAME = 'recovery-companion-storage'
 
+/** Private editor state. Never an entry, sponsor answer or AI context. */
+export interface JournalDraft {
+  content: string
+  tagsText: string
+  mood?: number
+  isTrigger?: boolean
+  triggerType?: string
+  triggerIntensity?: number
+  copingActions?: string
+  audioData?: string
+  audioDuration?: number
+}
+
 /** Everything persisted. `version` is a real state field read by the migration runner. */
 export interface RecoveryData {
   version: number
@@ -63,6 +76,8 @@ export interface RecoveryData {
   stepAnswers: Record<string, StepAnswer>
   dailyCards: Record<string, DailyCard>
   journalEntries: Record<string, JournalEntry>
+  journalDrafts: Record<string, JournalDraft>
+  lastStepQuestion: Record<number, string>
   worksheetResponses: Record<string, WorksheetResponse>
   meetings: Meeting[]
   emergencyActions: EmergencyAction[]
@@ -118,7 +133,7 @@ export interface RecoveryActions {
   ) => void
   // Journal
   addJournalEntry: (entry: NewJournalEntry) => void
-  updateJournalEntry: (id: string, updates: Partial<JournalEntry>) => void
+  setJournalDraft: (key: string, draft: JournalDraft | undefined) => void
   deleteJournalEntry: (id: string) => void
   getJournalEntries: () => JournalEntry[]
   // Worksheets
@@ -242,7 +257,7 @@ export interface RecoveryActions {
 export type RecoveryStore = RecoveryData & RecoveryActions
 
 export const DEFAULT_EMERGENCY_ACTIONS: EmergencyAction[] = [
-  { id: 'call-sponsor', label: 'Call My Sponsor', type: 'call', data: 'tel:+61400000000', icon: 'phone' },
+  { id: 'call-sponsor', label: 'Call My Sponsor', type: 'call', data: 'tel:+614****0000', icon: 'phone' },
   { id: 'breathing', label: 'Breathing Exercise', type: 'exercise', data: 'breathing', icon: 'heart' },
   { id: 'timer', label: '5 Minute Timer', type: 'timer', data: '300', icon: 'clock' },
   {
@@ -314,6 +329,8 @@ export const initialRecoveryData: RecoveryData = {
   stepAnswers: {},
   dailyCards: {},
   journalEntries: {},
+  journalDrafts: {},
+  lastStepQuestion: {},
   worksheetResponses: {},
   meetings: [],
   emergencyActions: DEFAULT_EMERGENCY_ACTIONS,

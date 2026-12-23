@@ -1,9 +1,12 @@
+import { useLocalClock } from '@/hooks/use-local-clock'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocation } from 'wouter'
 import type { StayedCleanAnswer, StayedConnected } from '@/components/home/check-in-data'
 import { KeyringHero } from '@/components/home/KeyringHero'
 import { MeetingsSection } from '@/components/home/MeetingsSection'
 import { getMeetingsStartingSoon, getNextReminder } from '@/components/home/meetings'
+import { meetingCacheAge } from '@/components/meetings/bmlt-client'
+import { toSearchCache } from '@/components/meetings/types'
 import { NoticedNote } from '@/components/home/NoticedNote'
 import { PeopleSection } from '@/components/home/PeopleSection'
 import { PullToRefresh } from '@/components/home/PullToRefresh'
@@ -49,7 +52,8 @@ export default function Home() {
     () => Object.values(riskSignals || {}).filter((signal) => !signal.dismissedAtISO),
     [riskSignals],
   )
-  const today = useMemo(() => getTodayDateKey(timezone), [timezone])
+  const now = useLocalClock()
+  const today = getTodayDateKey(timezone, now)
   const dailyCard = dailyCards[today]
 
   useEffect(() => {
@@ -122,11 +126,12 @@ export default function Home() {
     navigate(action === 'suggest-meeting' ? '/meetings?tab=finder' : '/contacts')
   }
 
+  const cacheAge = meetingCache ? meetingCacheAge(toSearchCache(meetingCache), now) : null
   const meetingsSoon = useMemo(
-    () => getMeetingsStartingSoon(meetingCache, getFavoriteMeetings()),
-    [meetingCache, getFavoriteMeetings, meetings],
+    () => getMeetingsStartingSoon(meetingCache, getFavoriteMeetings(), now),
+    [meetingCache, getFavoriteMeetings, meetings, now],
   )
-  const nextReminder = useMemo(() => getNextReminder(getMeetingsWithReminders()), [getMeetingsWithReminders, meetings])
+  const nextReminder = useMemo(() => getNextReminder(getMeetingsWithReminders(), now), [getMeetingsWithReminders, meetings, now])
 
   const contacts = useMemo(() => Object.values(fellowshipContacts || {}), [fellowshipContacts])
 
@@ -148,7 +153,7 @@ export default function Home() {
           {profile?.cleanDate ? (
             <section aria-labelledby="sobriety-heading" className="-mt-8">
               <h1 className="sr-only">Home</h1>
-              <KeyringHero cleanDate={profile.cleanDate} />
+              <KeyringHero cleanDate={profile.cleanDate} now={now} />
             </section>
           ) : (
             <h1 className="sr-only">Home</h1>
@@ -171,15 +176,21 @@ export default function Home() {
 
             <TodayRhythm
               dailyCard={dailyCard}
-              dateLabel={formatDayLabel(timezone)}
-              hour={getHourIn(timezone)}
+              dateLabel={formatDayLabel(timezone, now)}
+              hour={getHourIn(timezone, now)}
               discreet={discreet}
               onMorning={completeMorning}
               onMidday={completeMidday}
               onEvening={completeEvening}
             />
 
-            <MeetingsSection soon={meetingsSoon} nextReminder={nextReminder} discreet={discreet} />
+            <MeetingsSection
+              soon={meetingsSoon}
+              nextReminder={nextReminder}
+              now={now}
+              cacheNote={meetingsSoon.length > 0 && cacheAge ? `${cacheAge}. Check before you go.` : null}
+              discreet={discreet}
+            />
 
             <PeopleSection contactCount={contacts.length} />
 

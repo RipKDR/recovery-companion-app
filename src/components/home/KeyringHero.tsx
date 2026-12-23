@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'wouter'
 import { getCleanDays, parseCleanDate } from '@/lib/time'
 import { useRecoveryStore } from '@/store'
@@ -7,6 +7,7 @@ import { earnedKeytags, formatCleanDuration, keytagLabel, keytagToPickUp, nextKe
 
 interface KeyringHeroProps {
   cleanDate: string
+  now: Date
 }
 
 interface PickupProps {
@@ -54,20 +55,14 @@ function Pickup({ tag, discreet }: PickupProps) {
  * Home's top: the keyring, then clean time said plainly. No streaks, no score. A newly earned keytag drops onto
  * the ring instead of opening a pop-up.
  */
-export function KeyringHero({ cleanDate }: KeyringHeroProps) {
+export function KeyringHero({ cleanDate, now }: KeyringHeroProps) {
   const discreet = useRecoveryStore((state) => state.settings.discreetMode)
   const feedback = useRecoveryStore((state) => state.settings.keyringFeedback)
   const reducedMotion = useRecoveryStore((state) => state.settings.reducedMotion)
   const pickedUp = useRecoveryStore((state) => state.celebratedMilestones)
   const celebrateMilestone = useRecoveryStore((state) => state.celebrateMilestone)
-  const [now, setNow] = useState(() => new Date())
   // The tag picked up during this visit. Kept after the store records it, so the caption stays while Home is open.
   const [pickup, setPickup] = useState<KeytagSpec | null>(null)
-
-  useEffect(() => {
-    const interval = setInterval(() => setNow(new Date()), 60_000)
-    return () => clearInterval(interval)
-  }, [])
 
   const clean = parseCleanDate(cleanDate, now.getTime())
   // A clean date the app can't read (in the future, or malformed) gets a way to fix it, not an empty hero.

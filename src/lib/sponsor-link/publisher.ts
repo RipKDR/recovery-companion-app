@@ -1,4 +1,4 @@
-import { useRecoveryStore } from '@/store'
+import { useRecoveryStore, useStorageStatus, waitForSave } from '@/store'
 import type { SponsorLink, SponsorLinkError } from '@/store/types'
 import { buildSnapshot, deleteSponsorSnapshot, uploadSponsorSnapshot } from './client'
 import { answersFingerprint, bytesToBase64Url, deriveLinkId, sendDelayMs } from './format'
@@ -25,13 +25,21 @@ export function isCapReached(link: SponsorLink): boolean {
 /** One upload at a time. Later calls wait for the earlier one. */
 let queue: Promise<unknown> = Promise.resolve()
 
-function upload(link: SponsorLink, automatic: boolean): Promise<{ link: SponsorLink; error: SponsorLinkError | null }> {
+function upload(link: SponsorLink, automatic: boolean, creating = false): Promise<{ link: SponsorLink; error: SponsorLinkError | null }> {
   const run = async () => {
+    // A failed local edit must not become the sponsor’s only copy. This includes manual uploads.
+    if (!(await waitForSave()) || useStorageStatus.getState() !== 'saved') {
+      return { link, error: 'server' as const }
+    }
     const state = useRecoveryStore.getState()
+    // A queued send may have outlived the member’s consent while waiting for an earlier write.
+    if (creating ? state.sponsorLink : state.sponsorLink?.id !== link.id || state.sponsorLink.stopRequested) {
+      return { link, error: 'rejected' as const }
+    }
     const answers = Object.values(state.stepAnswers)
     // Taken with the snapshot, not after the upload, so an edit made mid-upload still counts as unsent.
     const fingerprint = answersFingerprint(answers)
-    const snapshot = buildSnapshot(state.profile?.name ?? null, answers)
+    const snapshot = buildSnapshot(answers)
     const error = await uploadSponsorSnapshot(link, snapshot)
     if (error) {
       return {
@@ -65,10 +73,11 @@ function upload(link: SponsorLink, automatic: boolean): Promise<{ link: SponsorL
 
 async function publishExisting(automatic: boolean): Promise<PublishOutcome> {
   const link = useRecoveryStore.getState().sponsorLink
-  if (!link) return { ok: false, error: 'rejected' }
+  if (!link || link.stopRequested) return { ok: false, error: 'rejected' }
   const result = await upload(link, automatic)
   // Revoked or replaced while the upload ran: do not bring the old link back.
-  if (useRecoveryStore.getState().sponsorLink?.id === link.id) useRecoveryStore.getState().setSponsorLink(result.link)
+  const current = useRecoveryStore.getState().sponsorLink
+  if (current?.id === link.id && !current.stopRequested) useRecoveryStore.getState().setSponsorLink(result.link)
   return result.error ? { ok: false, error: result.error } : { ok: true }
 }
 
@@ -84,9 +93,15 @@ export async function createSponsorLink(): Promise<PublishOutcome> {
       createdAtISO: new Date().toISOString(),
     },
     false,
+    true,
   )
   if (result.error) return { ok: false, error: result.error }
   useRecoveryStore.getState().setSponsorLink(result.link)
+  if (!(await waitForSave())) {
+    // Do not hand out a link if this device could not keep the key needed to stop it.
+    await revokeSponsorLink()
+    return { ok: false, error: 'server' }
+  }
   return { ok: true }
 }
 
@@ -94,13 +109,22 @@ export function publishNow(): Promise<PublishOutcome> {
   return publishExisting(false)
 }
 
-/** Keeps the link when the delete fails. No silent half-revoked state. */
+/** Stop scheduling immediately, then drain any PUT before the final DELETE. Keep retry possible. */
 export async function revokeSponsorLink(): Promise<PublishOutcome> {
-  const link = useRecoveryStore.getState().sponsorLink
+  const { sponsorLink: link, setSponsorLink } = useRecoveryStore.getState()
   if (!link) return { ok: true }
+  const paused = { ...link, stopRequested: true }
+  setSponsorLink(paused)
+  await Promise.all([queue, waitForSave()])
   const error = await deleteSponsorSnapshot(link)
   if (error) return { ok: false, error }
-  useRecoveryStore.getState().setSponsorLink(undefined)
+  if (useRecoveryStore.getState().sponsorLink?.id === link.id) {
+    setSponsorLink(undefined)
+    if (!(await waitForSave())) {
+      setSponsorLink(paused)
+      return { ok: false, error: 'server' }
+    }
+  }
   return { ok: true }
 }
 
@@ -114,9 +138,9 @@ export function startSponsorLinkPublisher(): () => void {
   /** The link, when an automatic upload is due at some point. Undefined otherwise. */
   const pendingLink = (): SponsorLink | undefined => {
     // Before hydration the store is empty. Uploading then would wipe the sponsor's view.
-    if (!useRecoveryStore.persist.hasHydrated()) return undefined
+    if (!useRecoveryStore.persist.hasHydrated() || useStorageStatus.getState() !== 'saved') return undefined
     const link = useRecoveryStore.getState().sponsorLink
-    if (!link || link.lastError === 'rejected' || isCapReached(link)) return undefined
+    if (!link || link.stopRequested || link.lastError === 'rejected' || isCapReached(link)) return undefined
     const fingerprint = currentFingerprint()
     if (fingerprint === link.publishedFingerprint || fingerprint === link.tooLargeFingerprint) return undefined
     return link
@@ -163,6 +187,9 @@ export function startSponsorLinkPublisher(): () => void {
     schedule()
   })
   const unhydrate = useRecoveryStore.persist.onFinishHydration(schedule)
+  const stopWatchingWrites = useStorageStatus.subscribe((state) => {
+    if (state === 'saved') schedule()
+  })
   document.addEventListener('visibilitychange', onVisibility)
   window.addEventListener('online', wake)
   schedule()
@@ -171,6 +198,7 @@ export function startSponsorLinkPublisher(): () => void {
     clearTimeout(timer)
     unsubscribe()
     unhydrate()
+    stopWatchingWrites()
     document.removeEventListener('visibilitychange', onVisibility)
     window.removeEventListener('online', wake)
   }

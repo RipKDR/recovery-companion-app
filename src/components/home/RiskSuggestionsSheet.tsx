@@ -7,6 +7,7 @@ import { formatDistance } from '@/lib/location'
 import { getRiskSignalExplanation } from '@/lib/risk-signals'
 import { useRecoveryStore } from '@/store'
 import type { InterventionActionType, RiskSignal } from '@/store/types'
+import { useLocalClock } from '@/hooks/use-local-clock'
 import { formatMeetingTime, getMeetingsStartingSoon, minutesUntilStart } from './meetings'
 import { offeredActions, riskActionLabel } from './risk-actions'
 
@@ -42,7 +43,8 @@ export function RiskSuggestionsSheet({ signals, open, onOpenChange }: RiskSugges
   const dismissRiskSignal = useRecoveryStore((state) => state.dismissRiskSignal)
   const meetingCache = useRecoveryStore((state) => state.meetingCache)
   const getFavoriteMeetings = useRecoveryStore((state) => state.getFavoriteMeetings)
-  const meetingsSoon = getMeetingsStartingSoon(meetingCache, getFavoriteMeetings()).slice(0, 3)
+  const now = useLocalClock()
+  const meetingsSoon = getMeetingsStartingSoon(meetingCache, getFavoriteMeetings(), now).slice(0, 3)
   const sortedSignals = [...signals].sort((a, b) => b.severity - a.severity)
 
   const goTo = (path: string) => {
@@ -102,7 +104,7 @@ export function RiskSuggestionsSheet({ signals, open, onOpenChange }: RiskSugges
                               <p className={LABEL}>Starting soon</p>
                               <ul className="mt-1">
                                 {meetingsSoon.map((meeting) => {
-                                  const minutes = minutesUntilStart(meeting)
+                                  const minutes = minutesUntilStart(meeting, now)
                                   const distance = meeting.location && meeting.distanceKm ? ` · ${formatDistance(meeting.distanceKm)}` : ''
                                   return (
                                     <li key={meeting.id}>

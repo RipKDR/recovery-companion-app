@@ -1,4 +1,4 @@
-import { type KeyboardEvent } from 'react'
+import { HumanSupport } from '@/components/emergency/HumanSupport'
 import { Link, useLocation } from 'wouter'
 import { BookMarked, BookOpen, Ellipsis, House } from 'lucide-react'
 import { haptics } from '@/lib/haptics'
@@ -11,7 +11,7 @@ const NAV_ITEMS = [
 ]
 
 /**
- * Four tabs. Insights lives in More
+ * Four tabs and a support dialog. Insights lives in More
  * (PRODUCT.md: progress features are demoted, not deleted). Always visible. The original hid it on touch devices behind a swipe-up from the bottom edge; removed for the
  * native app because that edge belongs to the iOS home gesture and Android gesture navigation.
  */
@@ -19,13 +19,6 @@ export function BottomNav() {
   const [location] = useLocation()
 
   const handleNavigate = () => haptics.light()
-
-  const handleKeyDown = (event: KeyboardEvent<HTMLAnchorElement>) => {
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault()
-      handleNavigate()
-    }
-  }
 
   return (
     <>
@@ -46,13 +39,12 @@ export function BottomNav() {
                   <Link
                     key={path}
                     href={path}
-                    className={`relative flex flex-col items-center justify-center gap-1 px-2 py-2.5 flex-1 rounded-xl transition-all duration-200 min-h-[44px] min-w-[44px] ${isActive ? 'bg-primary text-primary-foreground glow-primary' : 'text-muted-foreground hover:text-foreground active-elevate-2'}`}
+                    className={`relative flex flex-col items-center justify-center gap-1 px-0.5 py-2.5 flex-1 rounded-xl transition-all duration-200 min-h-[44px] min-w-[44px] ${isActive ? 'bg-primary text-primary-foreground glow-primary' : 'text-muted-foreground hover:text-foreground active-elevate-2'}`}
                     data-testid={testId}
                     aria-label={label}
                     aria-current={isActive ? 'page' : undefined}
                     role="link"
                     onClick={handleNavigate}
-                    onKeyDown={handleKeyDown}
                     tabIndex={0}
                   >
                     <Icon
@@ -60,12 +52,13 @@ export function BottomNav() {
                       strokeWidth={isActive ? 2.5 : 2}
                       aria-hidden="true"
                     />
-                    <span className={`text-xs transition-all duration-200 ${isActive ? 'font-semibold' : 'font-medium'}`}>
+                    <span className={`text-[clamp(12px,0.75rem,16px)] [overflow-wrap:anywhere] text-center transition-all duration-200 ${isActive ? 'font-semibold' : 'font-medium'}`}>
                       {label}
                     </span>
                   </Link>
                 )
               })}
+              <HumanSupport compact />
             </div>
           </div>
         </div>

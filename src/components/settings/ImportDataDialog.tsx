@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { FileUp } from 'lucide-react'
-import { useRecoveryStore } from '@/store'
+import { useRecoveryStore, waitForSave } from '@/store'
 import { useToast } from '@/hooks/use-toast'
 import { Question } from '@/components/home/check-in-kit'
 import { cn } from '@/lib/utils'
@@ -13,7 +13,7 @@ interface ImportDataDialogProps {
   onOpenChange: (open: boolean) => void
 }
 
-type Problem = 'passphrase' | 'file' | null
+type Problem = 'passphrase' | 'file' | 'storage' | 'sharing' | null
 
 export function ImportDataDialog({ open, onOpenChange }: ImportDataDialogProps) {
   const [file, setFile] = useState<File | null>(null)
@@ -21,6 +21,7 @@ export function ImportDataDialog({ open, onOpenChange }: ImportDataDialogProps) 
   const [problem, setProblem] = useState<Problem>(null)
   const [busy, setBusy] = useState(false)
   const importData = useRecoveryStore((s) => s.importData)
+  const sharing = useRecoveryStore((s) => Boolean(s.sponsorLink))
   const { toast } = useToast()
   const fileId = useId()
   const passId = useId()
@@ -54,7 +55,17 @@ export function ImportDataDialog({ open, onOpenChange }: ImportDataDialogProps) 
       setProblem('file')
       return
     }
+    if (useRecoveryStore.getState().sponsorLink && data.stepAnswers) {
+      setBusy(false)
+      setProblem('sharing')
+      return
+    }
     importData(data)
+    if (!(await waitForSave())) {
+      setBusy(false)
+      setProblem('storage')
+      return
+    }
     setBusy(false)
     toast({ title: 'Your data is back', description: 'Anything already on this phone was kept.' })
     close(false)
@@ -99,6 +110,9 @@ export function ImportDataDialog({ open, onOpenChange }: ImportDataDialogProps) 
           <FileUp className="h-[1.125rem] w-[1.125rem] shrink-0" strokeWidth={1.75} aria-hidden="true" />
           <span className="min-w-0 truncate">{file ? file.name : 'Choose a .json or .enc file'}</span>
         </label>
+        {sharing && <p className="text-sm">Stop sponsor sharing before restoring step answers. This keeps imported work private.</p>}
+        {problem === 'sharing' && <FieldProblem id={problemId}>Nothing imported. Stop sharing first, then try again.</FieldProblem>}
+        {problem === 'storage' && <FieldProblem id={problemId}>Not saved. Keep your backup. Check free space and try again.</FieldProblem>}
         {problem === 'file' && (
           <FieldProblem id={problemId}>This isn't a Recovery Companion export or backup.</FieldProblem>
         )}

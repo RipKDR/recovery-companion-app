@@ -9,6 +9,8 @@ const SHOWN = 3
 interface MeetingsSectionProps {
   soon: MeetingView[]
   nextReminder: { meeting: MeetingView; minutesUntil: number } | null
+  now: Date
+  cacheNote?: string | null
   /** On a shared phone: no meeting names, programs or the word "meeting" on Home. */
   discreet?: boolean
 }
@@ -17,13 +19,13 @@ interface MeetingsSectionProps {
  * Meetings in the next hour lead with their start time; otherwise one quiet way into the finder.
  * Discreet mode keeps the times and drops what would name the fellowship.
  */
-export function MeetingsSection({ soon, nextReminder, discreet = false }: MeetingsSectionProps) {
+export function MeetingsSection({ soon, nextReminder, now, cacheNote, discreet = false }: MeetingsSectionProps) {
   const meta = soon.length > 0 ? `${soon.length} in the next hour` : undefined
 
   return (
     <Section id="meetings-heading" label={discreet ? 'Coming up' : 'Meetings'} meta={meta} testId="home-meetings">
       {soon.slice(0, SHOWN).map((meeting) => {
-        const minutes = minutesUntilStart(meeting)
+        const minutes = minutesUntilStart(meeting, now)
         const when = minutes === 0 ? 'Starting now' : `In ${minutes} min`
         const where = meeting.location && meeting.distanceKm ? formatDistance(meeting.distanceKm) : undefined
         return (
@@ -37,6 +39,12 @@ export function MeetingsSection({ soon, nextReminder, discreet = false }: Meetin
           />
         )
       })}
+
+      {soon.length > 0 && cacheNote && (
+        <p className="py-2.5 text-[0.8125rem] leading-snug text-muted-foreground" role="status" data-testid="home-meetings-cache">
+          {cacheNote}
+        </p>
+      )}
 
       {soon.length > SHOWN && (
         <RowLink href="/meetings?tab=finder" title={`View all ${soon.length}`} testId="home-meetings-all" />

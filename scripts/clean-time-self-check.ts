@@ -4,6 +4,8 @@ import { daysSince } from '../src/lib/achievements.ts'
 import {
   buildCleanDateISO,
   cleanDateInputValue,
+  cleanTimeInputValue,
+  getTodayDateKey,
   formatDateTime,
   getCleanDays,
   parseCleanDate,
@@ -79,4 +81,13 @@ assert.equal(sanitizeCleanDateISO(validPast, now), validPast)
 assert.equal(sanitizeCleanDateISO(farFuture, now), now.toISOString())
 assert.equal(sanitizeCleanDateISO('garbage', now), now.toISOString())
 
-console.log('clean-time self-check ok')
+const melbourne = 'Australia/Melbourne'
+assert.equal(getTodayDateKey(melbourne, new Date('2026-12-12T12:59:59Z')), '2026-12-12')
+assert.equal(getTodayDateKey(melbourne, new Date('2026-12-12T13:00:00Z')), '2026-12-13')
+assert.equal(buildCleanDateISO('2026-10-04', '02:30', melbourne, now), null)
+assert.equal(buildCleanDateISO('2026-10-04', '01:59', melbourne, now), '2026-10-03T15:59:00.000Z')
+assert.equal(buildCleanDateISO('2026-10-04', '03:00', melbourne, now), '2026-10-03T16:00:00.000Z')
+const repeated = buildCleanDateISO('2026-04-05', '02:30', melbourne, now)
+assert.equal(cleanTimeInputValue(repeated, melbourne, now), '02:30')
+assert.equal(cleanDateInputValue(repeated, melbourne, now), '2026-04-05')
+console.log('clean-time self-check ok: Melbourne midnight, DST gap and repeated hour')

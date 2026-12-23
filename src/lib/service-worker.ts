@@ -24,10 +24,6 @@ export function registerServiceWorker(onUpdateWaiting?: (worker: ServiceWorker) 
   })
 }
 
-export function activateWaitingServiceWorker() {
-  workbox?.messageSkipWaiting()
-}
-
 declare global {
   interface Window {
     deferredPrompt?: Event

@@ -1,5 +1,4 @@
 import { deleteSponsorSnapshot } from '@/lib/sponsor-link/client'
-import { readSponsorLink } from '@/lib/sponsor-link/format'
 import { createStreak, isStreakBroken, recordStreakActivity, resetStreak } from '@/lib/streaks'
 import { sanitizeCleanDateISO } from '@/lib/time'
 import { initialRecoveryData, longIdSuffix } from '../state'
@@ -154,7 +153,8 @@ export const createAccountSlice: Slice<
       settings: { ...state.settings, notifications: { ...state.settings.notifications, enabled: false } },
     })),
 
-  exportData: () => get(),
+  // Encrypted backup only. Restoring an old file must not restart sharing.
+  exportData: () => ({ ...get(), sponsorLink: undefined, bmltApiKey: undefined }),
 
   importData: (data) =>
     set((state) => ({
@@ -165,7 +165,10 @@ export const createAccountSlice: Slice<
       stepAnswers: data.stepAnswers
         ? mergeByUpdatedAt(rekeyStepAnswers(state.stepAnswers), rekeyStepAnswers(data.stepAnswers))
         : state.stepAnswers,
-      sponsorLink: state.sponsorLink ?? readSponsorLink(data.sponsorLink),
+      journalDrafts: { ...data.journalDrafts, ...state.journalDrafts },
+      lastStepQuestion: { ...data.lastStepQuestion, ...state.lastStepQuestion },
+      celebratedMilestones: { ...data.celebratedMilestones, ...state.celebratedMilestones },
+      unlockedAchievements: { ...data.unlockedAchievements, ...state.unlockedAchievements },
       dailyCards: data.dailyCards ? mergeByUpdatedAt(state.dailyCards, data.dailyCards) : state.dailyCards,
       journalEntries: data.journalEntries
         ? mergeByUpdatedAt(state.journalEntries, data.journalEntries)

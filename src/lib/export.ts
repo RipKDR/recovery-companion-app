@@ -101,11 +101,6 @@ export async function decryptData(envelope: string, passphrase: string): Promise
   }
 }
 
-export function exportToJSON(data: unknown) {
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
-  downloadBlob(blob, `recovery-companion-backup-${todayStamp()}.json`)
-}
-
 export async function exportEncrypted(data: unknown, passphrase: string) {
   try {
     const encrypted = await encryptData(JSON.stringify(data), passphrase)

@@ -1,6 +1,8 @@
 import { useId, useState } from 'react'
 import { Disc, Mic, MicOff, Square } from 'lucide-react'
-import { useRecoveryStore } from '@/store'
+import { finishJournalEntry, useRecoveryStore } from '@/store'
+import type { JournalDraft } from '@/store/state'
+import { WritingStatus } from '@/components/WritingStatus'
 import { haptics } from '@/lib/haptics'
 import { cn } from '@/lib/utils'
 import {
@@ -29,7 +31,7 @@ const TRIGGER_TYPES = [
 const splitTags = (text: string) => text.split(',').map((tag) => tag.trim())
 
 const PILL =
-  'inline-flex min-h-10 items-center gap-1.5 rounded-full px-3.5 text-[0.8125rem] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+  'inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-[0.8125rem] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
 interface NewEntryDialogProps {
   open: boolean
@@ -45,21 +47,22 @@ interface NewEntryDialogProps {
  * only on save.
  */
 export function NewEntryDialog({ open, onOpenChange, today, prompt = 'What actually happened today?' }: NewEntryDialogProps) {
-  const addJournalEntry = useRecoveryStore((s) => s.addJournalEntry)
+  const draft = useRecoveryStore((s) => s.journalDrafts.new)
+  const [submitting, setSubmitting] = useState(false)
+  const [submitFailed, setSubmitFailed] = useState(false)
+  const update = (patch: Partial<JournalDraft>) => {
+    const state = useRecoveryStore.getState()
+    state.setJournalDraft('new', { ...(state.journalDrafts.new ?? { content: '', tagsText: '' }), ...patch })
+  }
   const voiceRecordingEnabled = useRecoveryStore((s) => s.settings.enableVoiceRecording)
   const trackAnalyticsEvent = useRecoveryStore((s) => s.trackAnalyticsEvent)
 
-  const [content, setContent] = useState('')
-  const [mood, setMood] = useState(5)
-  const [tagsText, setTagsText] = useState('')
-  const [isTrigger, setIsTrigger] = useState(false)
-  const [triggerType, setTriggerType] = useState('')
-  const [triggerIntensity, setTriggerIntensity] = useState(5)
-  const [copingActions, setCopingActions] = useState('')
+  const {
+    content = '', mood = 5, tagsText = '', isTrigger = false, triggerType = '',
+    triggerIntensity = 5, copingActions = '', audioData, audioDuration,
+  } = draft ?? {}
   const [listening, setListening] = useState(false)
   const [recording, setRecording] = useState(false)
-  const [audioData, setAudioData] = useState<string>()
-  const [audioDuration, setAudioDuration] = useState<number>()
   const [stopListening, setStopListening] = useState<(() => void) | null>(null)
   const [stopRecording, setStopRecording] = useState<(() => void) | null>(null)
 
@@ -78,11 +81,11 @@ export function NewEntryDialog({ open, onOpenChange, today, prompt = 'What actua
     const stop = startSpeechRecognition(
       (result) => {
         if (!result.isFinal) return
-        setContent((previous) => (previous ? `${previous} ${result.transcript}` : result.transcript))
+        const previous = useRecoveryStore.getState().journalDrafts.new?.content
+        update({ content: previous ? `${previous} ${result.transcript}` : result.transcript })
         trackAnalyticsEvent('journal_entry_voice_used')
       },
-      (message) => {
-        console.error('Speech recognition error:', message)
+      () => {
         setListening(false)
       },
       () => setListening(false),
@@ -100,13 +103,11 @@ export function NewEntryDialog({ open, onOpenChange, today, prompt = 'What actua
     }
     const stop = await startAudioRecording(
       (result) => {
-        setAudioData(result.audioData)
-        setAudioDuration(result.duration)
+        update({ audioData: result.audioData, audioDuration: result.duration })
         setRecording(false)
         trackAnalyticsEvent('journal_entry_audio_recorded', { duration: Math.floor(result.duration) })
       },
-      (message) => {
-        console.error('Audio recording error:', message)
+      () => {
         setRecording(false)
       },
       300,
@@ -117,13 +118,14 @@ export function NewEntryDialog({ open, onOpenChange, today, prompt = 'What actua
 
   const togglePresetTag = (tag: string) => {
     const tags = splitTags(tagsText).filter(Boolean)
-    setTagsText(tags.includes(tag) ? tags.filter((t) => t !== tag).join(', ') : [...tags, tag].join(', '))
+    update({ tagsText: tags.includes(tag) ? tags.filter((t) => t !== tag).join(', ') : [...tags, tag].join(', ') })
   }
 
-  const save = () => {
-    if (!content.trim()) return
-    haptics.success()
-    addJournalEntry({
+  const save = async () => {
+    if (!content.trim() || submitting || recording || listening) return
+    setSubmitting(true)
+    setSubmitFailed(false)
+    const ok = await finishJournalEntry({
       date: new Date().toISOString(),
       content: content.trim(),
       mood,
@@ -137,17 +139,14 @@ export function NewEntryDialog({ open, onOpenChange, today, prompt = 'What actua
       audioData,
       audioDuration,
     })
+    setSubmitting(false)
+    if (!ok) {
+      setSubmitFailed(true)
+      return
+    }
+    haptics.success()
     // "hasSponsor" carries isTrigger: the original's key name, kept so analytics history stays comparable.
     trackAnalyticsEvent('journal_entry_created', { hasSponsor: isTrigger, hasAudio: !!audioData })
-    setContent('')
-    setMood(5)
-    setTagsText('')
-    setIsTrigger(false)
-    setTriggerType('')
-    setTriggerIntensity(5)
-    setCopingActions('')
-    setAudioData(undefined)
-    setAudioDuration(undefined)
     onOpenChange(false)
   }
 
@@ -156,7 +155,7 @@ export function NewEntryDialog({ open, onOpenChange, today, prompt = 'What actua
   const canRecord = voiceRecordingEnabled && isAudioRecordingSupported()
 
   return (
-    <Drawer open={open} onOpenChange={onOpenChange}>
+    <Drawer open={open} onOpenChange={(next) => { if (!submitting) onOpenChange(next) }}>
       <DrawerContent className="max-h-[94dvh] rounded-t-[1.75rem] border-border/80 bg-background">
         <div className="overflow-y-auto px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5">
           <p className="flex items-center gap-2 text-[0.8125rem] font-medium text-muted-foreground">
@@ -174,7 +173,7 @@ export function NewEntryDialog({ open, onOpenChange, today, prompt = 'What actua
             What happened, how it felt, what you did about it.
           </DrawerDescription>
 
-          <div className="mt-6 space-y-7">
+          <fieldset disabled={submitting} className="mt-6 min-w-0 space-y-7">
             <div className="space-y-3">
               <label htmlFor={contentId} className="sr-only">
                 Entry
@@ -182,12 +181,13 @@ export function NewEntryDialog({ open, onOpenChange, today, prompt = 'What actua
               <textarea
                 id={contentId}
                 value={content}
-                onChange={(e) => setContent(e.target.value)}
+                onChange={(e) => update({ content: e.target.value })}
                 placeholder={isTrigger ? 'What was the situation?' : prompt}
                 rows={5}
                 className="block min-h-40 w-full resize-none rounded-2xl border border-border/80 bg-foreground/[0.035] bg-[repeating-linear-gradient(to_bottom,transparent_0,transparent_1.6875rem,hsl(var(--border)/0.7)_1.6875rem,hsl(var(--border)/0.7)_1.75rem)] bg-[length:100%_1.75rem] bg-local px-4 pb-3 pt-[0.4rem] font-serif text-[1.125rem] leading-[1.75rem] text-foreground [field-sizing:content] [font-optical-sizing:auto] placeholder:text-muted-foreground focus-visible:border-foreground/40 focus-visible:outline-none"
                 data-testid="input-content"
               />
+              {draft && <WritingStatus draft />}
               {(canDictate || canRecord) && (
                 <div className="flex flex-wrap items-center gap-2">
                   {canDictate && (
@@ -222,7 +222,7 @@ export function NewEntryDialog({ open, onOpenChange, today, prompt = 'What actua
             </div>
 
             <div>
-              <Choice shape="chip" pressed={isTrigger} onPress={() => setIsTrigger(!isTrigger)} testId="button-trigger-toggle">
+              <Choice shape="chip" pressed={isTrigger} onPress={() => update({ isTrigger: !isTrigger })} testId="button-trigger-toggle">
                 This was a trigger
               </Choice>
             </div>
@@ -237,7 +237,7 @@ export function NewEntryDialog({ open, onOpenChange, today, prompt = 'What actua
                         key={type.value}
                         shape="chip"
                         pressed={triggerType === type.value}
-                        onPress={() => setTriggerType(triggerType === type.value ? '' : type.value)}
+                        onPress={() => update({ triggerType: triggerType === type.value ? '' : type.value })}
                         testId={`trigger-type-${type.value}`}
                       >
                         {type.label}
@@ -254,7 +254,7 @@ export function NewEntryDialog({ open, onOpenChange, today, prompt = 'What actua
                   </div>
                   <Slider
                     value={[triggerIntensity]}
-                    onValueChange={(value) => setTriggerIntensity(value[0])}
+                    onValueChange={(value) => update({ triggerIntensity: value[0] })}
                     min={1}
                     max={10}
                     step={1}
@@ -268,7 +268,7 @@ export function NewEntryDialog({ open, onOpenChange, today, prompt = 'What actua
                   <textarea
                     id={copingId}
                     value={copingActions}
-                    onChange={(e) => setCopingActions(e.target.value)}
+                    onChange={(e) => update({ copingActions: e.target.value })}
                     placeholder="Rang my sponsor, went to a meeting, went for a walk"
                     rows={2}
                     className="block min-h-20 w-full resize-none rounded-2xl border-0 bg-foreground/[0.06] px-4 py-3 text-base text-foreground [field-sizing:content] placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring"
@@ -287,7 +287,7 @@ export function NewEntryDialog({ open, onOpenChange, today, prompt = 'What actua
               </div>
               <Slider
                 value={[mood]}
-                onValueChange={(value) => setMood(value[0])}
+                onValueChange={(value) => update({ mood: value[0] })}
                 min={0}
                 max={10}
                 step={1}
@@ -315,7 +315,7 @@ export function NewEntryDialog({ open, onOpenChange, today, prompt = 'What actua
               <input
                 id={tagsId}
                 value={tagsText}
-                onChange={(e) => setTagsText(e.target.value)}
+                onChange={(e) => update({ tagsText: e.target.value })}
                 placeholder="Your own tags, separated by commas"
                 autoCapitalize="off"
                 className="h-11 w-full rounded-full bg-foreground/[0.06] px-4 text-[0.9375rem] text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -324,8 +324,10 @@ export function NewEntryDialog({ open, onOpenChange, today, prompt = 'What actua
             </div>
 
             <div className="space-y-2 pt-1">
-              <Submit onPress={save} disabled={!content.trim()} testId="button-save">
-                Save entry
+              {submitFailed && <p role="alert">Entry not saved. Your draft is still here. Try Save entry again.</p>}
+              {(recording || listening) && <p>Stop recording or dictating before saving.</p>}
+              <Submit onPress={save} disabled={!content.trim() || submitting || recording || listening} testId="button-save">
+                {submitting ? 'Saving…' : 'Save entry'}
               </Submit>
               <button
                 type="button"
@@ -333,10 +335,10 @@ export function NewEntryDialog({ open, onOpenChange, today, prompt = 'What actua
                 className="flex min-h-11 w-full items-center justify-center rounded-full text-[0.9375rem] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 data-testid="button-cancel"
               >
-                Close and keep the draft
+                Close draft
               </button>
             </div>
-          </div>
+          </fieldset>
         </div>
       </DrawerContent>
     </Drawer>

@@ -31,13 +31,29 @@ export function MeetingSearchSection() {
   const rootId = useId()
   const keyId = useId()
   const helpId = useId()
+  const [problem, setProblem] = useState<string | null>(null)
 
   const trimmedRoot = apiRoot.trim().replace(/\/+$/, '')
   const isUrl = /^https?:\/\/\S+$/i.test(trimmedRoot)
   const changed = trimmedRoot !== (savedApiRoot || '') || apiKey.trim() !== (savedApiKey || '')
 
+  const validate = (rootText: string, keyText: string): string | null => {
+    if (!/^https?:\/\/\S+$/i.test(rootText)) return 'Enter the full meeting list address, starting with https://.'
+    try {
+      const parsed = new URL(rootText)
+      if (parsed.protocol !== 'https:') return 'Use an HTTPS address so searches are protected in transit.'
+      if (parsed.username || parsed.password) return 'Remove the sign-in details from the address.'
+      if (keyText && /\s/.test(keyText)) return 'Check the key. It should not contain spaces.'
+      return null
+    } catch {
+      return 'Check the meeting list address.'
+    }
+  }
+
   const save = () => {
-    if (!isUrl) return
+    const issue = validate(trimmedRoot, apiKey.trim())
+    setProblem(issue)
+    if (issue || !isUrl) return
     setBMLTConfig(trimmedRoot, apiKey.trim() || undefined)
     setApiRoot(trimmedRoot)
     toast({ title: 'Meeting list saved', description: `Searching ${hostOf(trimmedRoot)}` })
@@ -63,24 +79,25 @@ export function MeetingSearchSection() {
             spellCheck={false}
             placeholder="https://bmlt.example.org/main_server"
             value={apiRoot}
-            onChange={(event) => setApiRoot(event.target.value)}
+            onChange={(event) => { setApiRoot(event.target.value); setProblem(null) }}
             className={FIELD}
             data-testid="input-bmlt-api-root"
           />
         </div>
         <div className="space-y-2.5">
-          <Question htmlFor={keyId}>Key</Question>
+          <Question htmlFor={keyId}>Key, if your region gave you one</Question>
           <input
             id={keyId}
             type="password"
             autoComplete="off"
             placeholder="Only if your region gave you one"
             value={apiKey}
-            onChange={(event) => setApiKey(event.target.value)}
+            onChange={(event) => { setApiKey(event.target.value); setProblem(null) }}
             className={FIELD}
             data-testid="input-bmlt-api-key"
           />
         </div>
+        {problem && <p className="rounded-2xl bg-foreground/[0.04] px-4 py-3 text-sm leading-snug text-foreground" role="alert" data-testid="text-bmlt-error">{problem}</p>}
         <Submit onPress={save} disabled={!isUrl || !changed} testId="button-save-bmlt-config">
           {savedApiRoot && !changed ? 'Saved' : 'Save'}
         </Submit>
@@ -100,7 +117,7 @@ export function MeetingSearchSection() {
             <div id={helpId} className="space-y-2 rounded-2xl bg-foreground/[0.04] px-4 py-3 text-sm leading-relaxed text-foreground">
               <p>NA regions keep their meetings on a BMLT server. Ask your area or region service committee for its address.</p>
               <p className="text-muted-foreground">
-                Searches send the server where you are, to find meetings near you. Nothing else from the app goes with them.
+                Your location is requested only when you tap Search near me. The search sends that point, distance and filters to your meeting list over HTTPS. If you added a key, it goes in an authorization header, not the address, and is left out of backups. Your name, journal, contacts and step answers are not sent. The server sees your internet connection.
               </p>
             </div>
           )}

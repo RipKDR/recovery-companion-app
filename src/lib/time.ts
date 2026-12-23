@@ -38,13 +38,15 @@ function zonedWallTimeToUTCMs(
   })
   const targetUTC = Date.UTC(year, month - 1, day, hour, minute, 0)
   let guess = targetUTC
-  for (let pass = 0; pass < 2; pass++) {
+  for (let pass = 0; pass < 3; pass++) {
     const parts = formatter.formatToParts(new Date(guess))
     const get = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((p) => p.type === type)?.value ?? 0)
     const asUTC = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'))
+    if (asUTC === targetUTC) return guess
     guess += targetUTC - asUTC
   }
-  return guess
+  // A missing spring-forward time oscillates between offsets and never round-trips.
+  return Number.NaN
 }
 
 /** e.g. "Thu, 4 Dec 2026, 09:30 am" in the given timezone (en-AU). */
@@ -155,6 +157,7 @@ export function buildCleanDateISO(
   const tz = safeTimeZone(timeZone)
   if (dateInput.trim() > getTodayDateKey(tz, now)) return null
   const utcMs = zonedWallTimeToUTCMs(year, month, day, hour, minute, tz)
+  if (!Number.isFinite(utcMs)) return null
   return new Date(Math.min(utcMs, now.getTime())).toISOString()
 }
 

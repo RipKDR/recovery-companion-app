@@ -8,7 +8,6 @@ import { MilestoneDialog } from '@/components/MilestoneDialog'
 import { useAchievementUnlocks } from '@/hooks/use-achievement-unlocks'
 import { AheadAchievementRow, DoneAchievementRow } from '@/components/achievements/AchievementRow'
 import {
-  achievementPoints,
   achievementText,
   getAchievementProgress,
   isTrackedAchievement,
@@ -55,11 +54,7 @@ function unlockedTime(unlocked: UnlockedAchievement | undefined): number {
 
 const HEADING = 'font-serif text-[2.5rem] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]'
 
-/**
- * Achievements, in More. A record of what the member has done, one section per part of recovery, with what is still
- * ahead beside it, and the points each is worth. Achievements nothing in the app can record yet are left out until
- * they are unlocked.
- */
+/** Milestones are a record, not a score. */
 export default function Achievements() {
   const [achievements, setAchievements] = useState<Achievement[]>([])
   const [loadState, setLoadState] = useState<LoadState>('loading')
@@ -119,17 +114,10 @@ export default function Achievements() {
         const ahead = items
           .filter((achievement) => !unlocked[achievement.id])
           .map((achievement) => ({ achievement, progress: getAchievementProgress(achievement, progressState) }))
-        return { category, done, ahead, total: items.length }
+        return { category, done, ahead }
       })
-      .filter((section) => section.total > 0)
+      .filter((section) => section.done.length || section.ahead.length)
   }, [achievements, profile, stepAnswers, journalEntries, streaks, dailyCards, meetings, fellowshipContacts, unlockedAchievements])
-
-  const doneCount = sections.reduce((sum, section) => sum + section.done.length, 0)
-  const totalCount = sections.reduce((sum, section) => sum + section.total, 0)
-  const pointsEarned = sections.reduce(
-    (sum, section) => sum + section.done.reduce((inner, { achievement }) => inner + achievementPoints(achievement), 0),
-    0,
-  )
 
   const open = useCallback((next: Opened) => {
     setOpened(next)
@@ -178,44 +166,14 @@ export default function Achievements() {
 
       {loadState === 'ready' && (
         <>
-          <div className="mt-7 rounded-[2rem] border border-border/80 bg-card px-5 pb-5 pt-6" data-testid="achievements-summary">
-            <p className="flex items-baseline gap-2" data-testid="text-achievements-points">
-              <span className="font-serif text-[3.5rem] font-medium leading-none tracking-[-0.03em] tabular-nums text-foreground [font-optical-sizing:auto]">
-                {pointsEarned.toLocaleString()}
-              </span>{' '}
-              <span className="text-[0.9375rem] font-semibold text-muted-foreground">points</span>
-            </p>
-            <p className="mt-4 text-[1.0625rem] font-semibold tracking-[-0.01em] text-foreground" data-testid="text-achievements-done">
-              {doneCount === 0 ? 'The first ones are close' : `${doneCount} done so far`}
-            </p>
-            <p className="mt-1 text-sm leading-snug text-muted-foreground">
-              {doneCount === 0
-                ? 'Write a journal entry or do a check-in, and it shows up here.'
-                : 'Once something is done here, it stays done.'}
-            </p>
-            {totalCount > 0 && (
-              <div className="mt-4 flex items-center gap-3">
-                <span aria-hidden="true" className="h-1.5 flex-1 overflow-hidden rounded-full bg-foreground/[0.08]">
-                  <span
-                    className="block h-full rounded-full bg-foreground"
-                    style={{ width: `${Math.max(doneCount > 0 ? 3 : 0, (doneCount / totalCount) * 100)}%` }}
-                  />
-                </span>
-                <span className="shrink-0 text-[0.8125rem] font-medium tabular-nums text-muted-foreground">
-                  {doneCount} of {totalCount}
-                </span>
-              </div>
-            )}
-          </div>
-
+          <p className="mt-3 text-base text-muted-foreground">Your milestones, with the dates you reached them.</p>
           <div className="mt-9 space-y-8">
-            {sections.map(({ category, done, ahead, total }) => (
+            {sections.map(({ category, done, ahead }) => (
               <Section
                 card
                 key={category.id}
                 id={`achievements-${category.id}`}
                 label={category.label}
-                meta={<span data-testid={`count-${category.id}`}>{`${done.length} of ${total}`}</span>}
                 testId={`section-${category.id}`}
               >
                 <ul className="[&>li+li]:border-t [&>li+li]:border-border/60">
