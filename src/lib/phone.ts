@@ -3,7 +3,7 @@ import { Capacitor } from '@capacitor/core'
 /** Dialers accept spaces, but not every one: keep digits and a leading +. */
 export const dial = (phone: string) => phone.replace(/[^\d+]/g, '')
 
-export const isDialable = (phone: string | undefined): phone is string => !!phone && /^\+?\d{3,15}$/.test(dial(phone))
+export const isDialable = (phone: unknown): phone is string => typeof phone === 'string' && /^\+?\d{3,15}$/.test(dial(phone))
 
 export const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? ''
 

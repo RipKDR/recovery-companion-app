@@ -81,8 +81,22 @@ async function publishExisting(automatic: boolean): Promise<PublishOutcome> {
   return result.error ? { ok: false, error: result.error } : { ok: true }
 }
 
+let creating = false
+
+/** True from the tap until the link is saved: answers restored in between would go out with the next update. */
+export const isCreatingSponsorLink = () => creating
+
 /** The link is saved only after the first upload succeeds, so a QR never points at nothing. */
 export async function createSponsorLink(): Promise<PublishOutcome> {
+  creating = true
+  try {
+    return await createLink()
+  } finally {
+    creating = false
+  }
+}
+
+async function createLink(): Promise<PublishOutcome> {
   const tokenBytes = crypto.getRandomValues(new Uint8Array(32))
   const keyBytes = crypto.getRandomValues(new Uint8Array(32))
   const result = await upload(

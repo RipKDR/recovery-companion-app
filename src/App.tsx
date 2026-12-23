@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { Route, Switch } from 'wouter'
+import { Route, Switch, useLocation } from 'wouter'
 import Landing from '@/pages/Landing'
 import Onboarding from '@/pages/Onboarding'
 import { HumanSupport, SupportPage } from '@/components/emergency/HumanSupport'
@@ -36,6 +36,7 @@ const SponsorConnection = lazy(() => import('@/pages/SponsorConnection'))
 const SponsorView = lazy(() => import('@/pages/SponsorView'))
 
 function AppRouter() {
+  const [location] = useLocation()
   const unreadable = useStorageStatus((status) => status === 'unreadable')
   const hydrated = useStorageStatus((status) => status !== 'loading' && status !== 'unreadable') && useRecoveryStore.persist.hasHydrated()
   const onboardingComplete = useRecoveryStore((state) => state.onboardingComplete)
@@ -69,7 +70,8 @@ function AppRouter() {
     <>
       <PageTransition>
         <Suspense fallback={<PageLoading />}>
-          <Switch>
+          {/* Its own location, so a page that is animating out stays itself instead of turning into the next one. */}
+          <Switch location={location}>
             <Route path="/" component={Home} />
             <Route path="/steps" component={Steps} />
             <Route path="/journal" component={Journal} />

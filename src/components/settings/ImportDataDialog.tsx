@@ -5,6 +5,7 @@ import { useToast } from '@/hooks/use-toast'
 import { Question } from '@/components/home/check-in-kit'
 import { cn } from '@/lib/utils'
 import { isImportableBackup, readEncryptedBackup, readJSONBackup } from './backup-files'
+import { isCreatingSponsorLink } from '@/lib/sponsor-link/publisher'
 import { FIELD } from '@/components/ui/field-styles'
 import { FieldProblem, FormSheet } from '@/components/ui/form-sheet'
 
@@ -55,7 +56,7 @@ export function ImportDataDialog({ open, onOpenChange }: ImportDataDialogProps) 
       setProblem('file')
       return
     }
-    if (useRecoveryStore.getState().sponsorLink && data.stepAnswers) {
+    if ((useRecoveryStore.getState().sponsorLink || isCreatingSponsorLink()) && data.stepAnswers) {
       setBusy(false)
       setProblem('sharing')
       return

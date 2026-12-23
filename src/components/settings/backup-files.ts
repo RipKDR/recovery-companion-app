@@ -50,6 +50,9 @@ export function isImportableBackup(data: unknown): data is Partial<RecoveryData>
     typeof entry.id === 'string' && Array.isArray(entry.tags) && entry.tags.every((tag) => typeof tag === 'string')))) return false
   if ('stepAnswers' in data && (!record(data.stepAnswers) || !Object.values(data.stepAnswers).every((answer) =>
     record(answer) && typeof answer.answer === 'string' && typeof answer.questionId === 'string' && Number.isInteger(answer.stepNumber)))) return false
+  if ('fellowshipContacts' in data && (!record(data.fellowshipContacts) || !Object.values(data.fellowshipContacts).every((contact) =>
+    record(contact) && typeof contact.id === 'string' && typeof contact.name === 'string' &&
+    ['phone', 'email', 'notes'].every((key) => contact[key] === undefined || contact[key] === null || typeof contact[key] === 'string')))) return false
   if ('profile' in data && data.profile !== undefined) {
     const profile = data.profile
     if (typeof profile !== 'object' || profile === null || !('cleanDate' in profile) || !profile.cleanDate) return false

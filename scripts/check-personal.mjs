@@ -22,6 +22,8 @@ try {
   const meeting = { id: 'm1', name: 'Test', dayOfWeek: 0, time: '00:30', reminderEnabled: true, reminderMinutesBefore: 60 }
   const planned = buildNotifications({ settings, meetings: [meeting, { ...meeting, id: 'm2', time: '' }], discreet: false })
   assert.equal(planned.length, 2)
+  // An exact alarm sends Android 12+ to its settings screen and schedules nothing.
+  assert.ok(planned.every((notification) => notification.isExactNotification === false))
   assert.deepEqual(planned[0].schedule.on, { hour: 20, minute: 30 })
   assert.deepEqual(planned[1].schedule.on, { weekday: 7, hour: 23, minute: 30 })
   assert.equal(planned[0].extra.route, '/?checkin=evening')
@@ -46,6 +48,10 @@ try {
   const { detectRiskSignals } = await dev.ssrLoadModule('/src/lib/risk-signals.ts')
   const none = { dailyCards: {}, journalEntries: {}, meetings: [{ id: 'listing' }], recoveryScenes: {}, sceneUsages: {}, jitaiRules: {} }
   assert.deepEqual(detectRiskSignals(none), [])
+  const { isImportableBackup } = await dev.ssrLoadModule('/src/components/settings/backup-files.ts')
+  assert.equal(isImportableBackup({ settings: {}, fellowshipContacts: { a: { id: 'a', name: 'Sam', phone: 412345678 } } }), false)
+  assert.equal(isImportableBackup({ settings: {}, fellowshipContacts: { a: { id: 'a', name: 'Sam', phone: '0412345678' } } }), true)
+  assert.equal(oneToCall([{ id: 'x', name: 'x', phone: 412345678 }], '2026-12-24'), null)
   console.log('PASS layout repair, a different person each day, a contact card that cannot be broken out of, no notes for a new member')
 } finally {
   await dev.close()
@@ -151,6 +157,13 @@ try {
     assert.ok(await id('evening-inventory-card').isVisible())
     const cleanDate = (await state()).profile.cleanDate
     await page.clock.runFor(6 * 60_000)
+    await id('evening-inventory-card').waitFor()
+    await page.getByText('Evening, for Thursday 24 December').waitFor()
+    await page.evaluate(() => {
+      history.pushState({}, '', '/?checkin=evening')
+      dispatchEvent(new PopStateEvent('popstate'))
+    })
+    await page.waitForFunction(() => !location.search)
     await id('complete-evening-inventory').click()
     await until(async () => (await state()).dailyCards['2026-12-24']?.eveningCompleted, 'evening saved to the day it was opened')
     const after = await state()
@@ -247,8 +260,50 @@ try {
     await id('keyring').waitFor()
     assert.equal(await id('button-keytags').count(), 0)
     assert.equal(await id('home-words').count(), 0)
+    await id('button-arrange-home').click()
+    await id('preset-simple').click()
+    assert.equal(await id('input-home-words').count(), 0)
+    await id('button-arrange-done').click()
+    await id('arrange-home').waitFor({ state: 'hidden' })
+    assert.equal(await id('today-rhythm').count(), 0)
+    await page.goto(`${url}?checkin=morning`)
+    await id('morning-intention-card').waitFor()
+    // A reminder tapped while another screen is open arrives as an in-app link, not a page load.
+    await page.goto(`${url}settings`)
+    await id('settings-you').waitFor()
+    await page.evaluate(() => {
+      history.pushState({}, '', '/?checkin=evening')
+      dispatchEvent(new PopStateEvent('popstate'))
+    })
+    await id('evening-inventory-card').waitFor()
+    await page.waitForTimeout(600)
+    assert.ok(await id('evening-inventory-card').isVisible())
     console.log(`PASS ${width} ${colorScheme}: keytag backs, ring, first lines, code, arranged Home, kept after a new clean date, hidden when discreet`)
     await app.ctx.close()
+  }
+
+  // With motion on, the page on its way out must not become the next one: it swallowed the reminder and built every page twice.
+  const moving = await open({ reducedMotion: 'no-preference' })
+  {
+    const { page, id } = moving
+    // From Home, so its code is already loaded, as it is when a phone wakes the app.
+    await page.evaluate(() => {
+      history.pushState({}, '', '/settings')
+      dispatchEvent(new PopStateEvent('popstate'))
+    })
+    await id('settings-you').waitFor()
+    await page.waitForTimeout(800)
+    await page.evaluate(() => {
+      window.homes = new Set()
+      new MutationObserver(() => document.querySelectorAll('[data-testid=today-rhythm]').forEach((node) => window.homes.add(node))).observe(document.body, { childList: true, subtree: true })
+      history.pushState({}, '', '/?checkin=evening')
+      dispatchEvent(new PopStateEvent('popstate'))
+    })
+    await page.waitForTimeout(1500)
+    assert.equal(await page.evaluate(() => window.homes.size), 1, 'Home is built once')
+    assert.ok(await id('evening-inventory-card').isVisible())
+    console.log('PASS a reminder tapped on another screen opens its check-in, and each page is built once')
+    await moving.ctx.close()
   }
 
   // A dismissed note stays dismissed.

@@ -55,7 +55,12 @@ export default function Home() {
   const [arranging, setArranging] = useState<boolean | null>(null)
   // A reminder links to /?checkin=evening. The address is cleaned once the sheet opens, so going back does not reopen it.
   const requestedPart = readPart(new URLSearchParams(useSearch()).get('checkin'))
-  const clearRequest = useCallback(() => navigate('/', { replace: true }), [navigate])
+  // A reminder still opens its check-in when Today is hidden; it stays on Home for this visit.
+  const [askedForToday, setAskedForToday] = useState(false)
+  const clearRequest = useCallback(() => {
+    setAskedForToday(true)
+    navigate('/', { replace: true })
+  }, [navigate])
 
   const [questionCounts, setQuestionCounts] = useState<Map<number, number> | null>(null)
   const [isRiskSheetOpen, setIsRiskSheetOpen] = useState(false)
@@ -231,7 +236,7 @@ export default function Home() {
               </div>
             )}
 
-            {layout.map(({ id, shown }) => shown && <Fragment key={id}>{sections[id]}</Fragment>)}
+            {layout.map(({ id, shown }) => (shown || (id === 'today' && (askedForToday || requestedPart))) && <Fragment key={id}>{sections[id]}</Fragment>)}
 
             <button
               type="button"

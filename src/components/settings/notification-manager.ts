@@ -83,7 +83,13 @@ export interface ReminderPlan {
   discreet: boolean
 }
 
-/** Every notification the settings and saved meetings call for. Pure, so it can be checked without a phone. */
+/**
+ * Every notification the settings and saved meetings call for. Pure, so it can be checked without a phone.
+ *
+ * isExactNotification is false on all of them. The plugin's default asks Android 12 and later for exact alarms, which
+ * this app does not declare: it opened the phone's Alarms settings on every launch and scheduled nothing. A reminder
+ * that lands a few minutes either side is fine here.
+ */
 export function buildNotifications({ settings, meetings, discreet }: ReminderPlan): LocalNotificationSchema[] {
   const daily = settings.enabled
     ? DAILY.flatMap((reminder): LocalNotificationSchema[] => {
@@ -96,6 +102,7 @@ export function buildNotifications({ settings, meetings, discreet }: ReminderPla
             title: discreet ? DISCREET_TITLE : reminder.title,
             body: discreet ? DISCREET_BODY : reminder.body,
             schedule: { on: { hour: Math.floor(at / 60), minute: at % 60 }, allowWhileIdle: true },
+            isExactNotification: false,
             extra: { route: reminder.route },
           },
         ]
@@ -122,6 +129,7 @@ export function buildNotifications({ settings, meetings, discreet }: ReminderPla
         title: discreet ? DISCREET_TITLE : `Meeting ${beforeLabel(before)}`,
         body: discreet ? DISCREET_BODY : `${name}, ${formatMeetingTime(view)}`,
         schedule: { on: { weekday: WEEKDAYS[day], hour: Math.floor(at / 60), minute: at % 60 }, allowWhileIdle: true },
+        isExactNotification: false,
         extra: { route: '/meetings' },
       },
     ]

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { format, parseISO } from 'date-fns'
 import { ArrowRight, Check } from 'lucide-react'
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
 import { cn } from '@/lib/utils'
@@ -104,7 +105,8 @@ export function TodayRhythm({ dailyCard, today, requested, onRequestDone, dateLa
   const [handled, setHandled] = useState<Part>()
   if (requested !== handled) {
     setHandled(requested)
-    if (requested) start(requested)
+    // An open check-in keeps its own day and what has been typed: a reminder never replaces it.
+    if (requested && open === null) start(requested)
   }
   useEffect(() => {
     if (requested) onRequestDone?.()
@@ -212,7 +214,7 @@ export function TodayRhythm({ dailyCard, today, requested, onRequestDone, dateLa
           {active && (
             <div className="overflow-y-auto px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5">
               <p className="text-[0.8125rem] font-semibold text-muted-foreground">
-                {active.when}
+                {openedOn === today ? active.when : `${active.when}, for ${format(parseISO(openedOn), 'EEEE d MMMM')}`}
               </p>
               <DrawerTitle className="mt-1 font-serif text-[1.875rem] font-medium leading-[1.1] tracking-[-0.02em] [font-optical-sizing:auto] text-foreground">{active.title}</DrawerTitle>
               <DrawerDescription className="mt-1 text-base text-muted-foreground">{active.description}</DrawerDescription>

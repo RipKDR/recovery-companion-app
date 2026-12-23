@@ -33,7 +33,7 @@ function BigTag({ tag, note, flipped, onFlip }: BigTagProps) {
         onFlip()
       }}
       aria-label={flipped ? `Back of your ${keytagLabel(tag)} keytag. ${note || 'Blank'}. Turn it over` : `Your ${keytagLabel(tag)} keytag. Turn it over`}
-      className="relative -mt-6 h-48 w-[8.5rem] rounded-[3.25rem_3.25rem_1.5rem_1.5rem] [perspective:900px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+      className="relative -mt-[1.7rem] h-48 w-[8.5rem] rounded-[3.25rem_3.25rem_1.5rem_1.5rem] [perspective:900px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
       data-testid={`big-tag-${tag.id}`}
     >
       <span
@@ -188,7 +188,7 @@ export default function KeytagSheet({ tagIds, open, onOpenChange }: KeytagSheetP
             <span aria-hidden="true" className="h-8 w-5 rounded-b-md" style={{ background: strapFor(strap).colour }} />
             <span
               aria-hidden="true"
-              className="-mt-2 h-12 w-12 rounded-full p-[5px] [mask:radial-gradient(closest-side,transparent_calc(100%-5px),#000_calc(100%-5px))]"
+              className="pointer-events-none relative z-10 -mt-2 h-12 w-12 rounded-full p-[5px] [mask:radial-gradient(closest-side,transparent_calc(100%-5px),#000_calc(100%-5px))]"
               style={{ background: `linear-gradient(135deg, ${metalFor(metal).light}, ${metalFor(metal).mid} 45%, ${metalFor(metal).deep})` }}
             />
             <BigTag

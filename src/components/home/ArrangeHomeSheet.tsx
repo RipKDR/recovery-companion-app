@@ -28,7 +28,9 @@ export default function ArrangeHomeSheet({ open, onOpenChange }: ArrangeHomeShee
   const [announcement, setAnnouncement] = useState('')
   const wordsId = useId()
   const layout = homeLayout(saved)
-  const wordsShown = layout.some((item) => item.id === 'words' && item.shown)
+  // Someone else may be holding the phone, so the words stay out of sight here too.
+  const discreet = useRecoveryStore((state) => state.settings.discreetMode)
+  const wordsShown = !discreet && layout.some((item) => item.id === 'words' && item.shown)
 
   const save = (homeSections: HomeLayout) => updateSettings({ homeSections })
 
