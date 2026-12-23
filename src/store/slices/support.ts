@@ -39,6 +39,9 @@ function allKnownMeetings(meetings: Meeting[], cache: MeetingCache | undefined):
   return combined
 }
 
+/** A dismissed note stays away this long. Without it the same note came back the next time Home opened. */
+const DISMISSED_FOR_MS = 3 * 86_400_000
+
 export const createSupportSlice: Slice<
   | 'detectRiskSignals'
   | 'dismissRiskSignal'
@@ -86,7 +89,16 @@ export const createSupportSlice: Slice<
       recoveryScenes: state.recoveryScenes || {},
       sceneUsages: state.sceneUsages || {},
       jitaiRules: state.jitaiRules || {},
-    })
+    }).filter(
+      (signal) =>
+        !Object.values(state.riskSignals || {}).some(
+          (other) =>
+            other.type === signal.type &&
+            other.dismissedAtISO &&
+            Date.now() - Date.parse(other.dismissedAtISO) < DISMISSED_FOR_MS &&
+            (signal.type !== 'custom' || other.inputs.ruleId === signal.inputs.ruleId),
+        ),
+    )
     if (detected.length > 0) {
       const existing = state.riskSignals || {}
       const newSignals: Record<string, RiskSignal> = {}

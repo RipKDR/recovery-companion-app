@@ -61,6 +61,9 @@ export const createAccountSlice: Slice<
   | 'updateNotificationSettings'
   | 'enableNotifications'
   | 'disableNotifications'
+  | 'setKeytagNote'
+  | 'setHomeWords'
+  | 'setShareCard'
   | 'exportData'
   | 'importData'
   | 'clearAllData'
@@ -153,6 +156,16 @@ export const createAccountSlice: Slice<
       settings: { ...state.settings, notifications: { ...state.settings.notifications, enabled: false } },
     })),
 
+  setKeytagNote: (tagId, text) =>
+    set((state) => {
+      const { [tagId]: _previous, ...others } = state.keytagNotes
+      return { keytagNotes: text.trim() ? { ...others, [tagId]: { text, updatedAtISO: new Date().toISOString() } } : others }
+    }),
+
+  setHomeWords: (homeWords) => set({ homeWords }),
+
+  setShareCard: (shareCard) => set({ shareCard }),
+
   // Encrypted backup only. Restoring an old file must not restart sharing.
   exportData: () => ({ ...get(), sponsorLink: undefined, bmltApiKey: undefined }),
 
@@ -180,6 +193,14 @@ export const createAccountSlice: Slice<
         ? mergeByUpdatedAt(state.fellowshipContacts, data.fellowshipContacts)
         : state.fellowshipContacts,
       favoriteQuotes: data.favoriteQuotes || state.favoriteQuotes,
+      keytagNotes: mergeByUpdatedAt(
+        state.keytagNotes,
+        Object.fromEntries(Object.entries(data.keytagNotes || {}).filter(([, note]) => typeof note?.text === 'string')),
+      ),
+      homeWords: state.homeWords || (typeof data.homeWords === 'string' ? data.homeWords : ''),
+      shareCard:
+        state.shareCard ||
+        (typeof data.shareCard?.name === 'string' && typeof data.shareCard.phone === 'string' ? data.shareCard : undefined),
       // A backup from an older version lacks newer settings: keep the current value for anything it doesn't carry.
       settings: data.settings ? { ...state.settings, ...data.settings } : state.settings,
       recoveryPoints: data.recoveryPoints

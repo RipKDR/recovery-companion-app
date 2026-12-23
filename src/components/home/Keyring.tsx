@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { haptics } from '@/lib/haptics'
 import type { KeyringFeedback } from '@/store/types'
 import { clink, feedbackAllowedUnprompted, makeAudio } from './keyring-sound'
+import { metalFor, strapFor, type Metal, type Strap } from './keyring-style'
 import { keytagsFromIds, type KeytagSpec } from './keytags'
 
 interface Pt {
@@ -83,7 +84,7 @@ function plainPath(ctx: CanvasRenderingContext2D, kind: PlainKind) {
   ctx.arc(0, 0, HOLE_R, 0, Math.PI * 2)
 }
 
-function drawRing(ctx: CanvasRenderingContext2D, ax: number, ay: number) {
+function drawRing(ctx: CanvasRenderingContext2D, ax: number, ay: number, metal: Metal) {
   ctx.lineCap = 'round'
   ctx.lineWidth = 6.5
   ctx.strokeStyle = '#2b2f34'
@@ -91,9 +92,9 @@ function drawRing(ctx: CanvasRenderingContext2D, ax: number, ay: number) {
   ctx.arc(ax, ay, RING_R, 0, Math.PI * 2)
   ctx.stroke()
   const steel = ctx.createLinearGradient(ax - RING_R, ay - RING_R, ax + RING_R, ay + RING_R)
-  steel.addColorStop(0, '#f4f6f8')
-  steel.addColorStop(0.45, '#a3aab2')
-  steel.addColorStop(1, '#4d535a')
+  steel.addColorStop(0, metal.light)
+  steel.addColorStop(0.45, metal.mid)
+  steel.addColorStop(1, metal.deep)
   ctx.lineWidth = 4.6
   ctx.strokeStyle = steel
   ctx.stroke()
@@ -110,14 +111,14 @@ function drawRing(ctx: CanvasRenderingContext2D, ax: number, ay: number) {
   ctx.stroke()
 }
 
-function drawStrap(ctx: CanvasRenderingContext2D, ax: number, ay: number, dark: boolean) {
+function drawStrap(ctx: CanvasRenderingContext2D, ax: number, ay: number, strap: Strap, metal: Metal) {
   const top = -12
   const bottom = ay - RING_R + 10
   ctx.save()
   ctx.shadowColor = 'rgba(0,0,0,.35)'
   ctx.shadowBlur = 10
   ctx.shadowOffsetY = 4
-  ctx.fillStyle = dark ? '#272b30' : '#2d3136'
+  ctx.fillStyle = strap.colour
   ctx.beginPath()
   ctx.roundRect(ax - 12, top, 24, bottom - top, [0, 0, 10, 10])
   ctx.fill()
@@ -133,9 +134,9 @@ function drawStrap(ctx: CanvasRenderingContext2D, ax: number, ay: number, dark: 
   ctx.stroke()
   ctx.setLineDash([])
   const clamp = ctx.createLinearGradient(ax - 13, 0, ax + 13, 0)
-  clamp.addColorStop(0, '#5b6168')
-  clamp.addColorStop(0.35, '#e7eaee')
-  clamp.addColorStop(1, '#6b7178')
+  clamp.addColorStop(0, metal.deep)
+  clamp.addColorStop(0.35, metal.light)
+  clamp.addColorStop(1, metal.deep)
   ctx.fillStyle = clamp
   ctx.beginPath()
   ctx.roundRect(ax - 13, bottom - 34, 26, 12, 3)
@@ -146,12 +147,13 @@ interface DrawContext {
   dpr: number
   dark: boolean
   discreet: boolean
+  metal: Metal
   tiltX: number
   ax: number
   ay: number
 }
 
-function drawTag(ctx: CanvasRenderingContext2D, b: Body, { dpr, dark, discreet, tiltX, ax, ay }: DrawContext) {
+function drawTag(ctx: CanvasRenderingContext2D, b: Body, { dpr, dark, discreet, metal, tiltX, ax, ay }: DrawContext) {
   const { h, t, tag } = b
   const theta = Math.atan2(t.x - h.x, t.y - h.y)
   const phi = -theta
@@ -259,7 +261,7 @@ function drawTag(ctx: CanvasRenderingContext2D, b: Body, { dpr, dark, discreet, 
   ctx.beginPath()
   ctx.arc(h.x, h.y, HOLE_R + 4, 0, Math.PI * 2)
   ctx.clip()
-  drawRing(ctx, ax, ay)
+  drawRing(ctx, ax, ay, metal)
   ctx.restore()
 }
 
@@ -278,6 +280,8 @@ interface KeyringProps {
   feedback?: KeyringFeedback
   /** The app's own Reduced Motion setting; the system setting is honoured either way. */
   reduceMotion?: boolean
+  metal?: string
+  strap?: string
   className?: string
 }
 
@@ -294,11 +298,15 @@ export function Keyring({
   discreet = false,
   feedback = 'jingle',
   reduceMotion = false,
+  metal,
+  strap,
   className,
 }: KeyringProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const jingleRef = useRef<() => void>(() => {})
   const feedbackRef = useRef(feedback)
+  const styleRef = useRef({ metal: metalFor(metal), strap: strapFor(strap) })
+  const redrawRef = useRef<() => void>(() => {})
   const arrivingRef = useRef(arriving)
   const onArriveRef = useRef(onArrive)
   const [systemReduce] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -310,6 +318,12 @@ export function Keyring({
     arrivingRef.current = arriving
     onArriveRef.current = onArrive
   })
+
+  // A new look repaints the ring where it hangs, without rebuilding the physics.
+  useEffect(() => {
+    styleRef.current = { metal: metalFor(metal), strap: strapFor(strap) }
+    redrawRef.current()
+  }, [metal, strap])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -515,16 +529,19 @@ export function Keyring({
         dpr,
         dark: !document.documentElement.classList.contains('light'),
         discreet,
+        metal: styleRef.current.metal,
         tiltX,
         ax,
         ay,
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       ctx.clearRect(0, 0, width, HEIGHT)
-      drawStrap(ctx, ax, ay, scene.dark)
-      drawRing(ctx, ax, ay)
+      drawStrap(ctx, ax, ay, styleRef.current.strap, scene.metal)
+      drawRing(ctx, ax, ay, scene.metal)
       for (const b of bodies) if (b.state !== 'waiting') drawTag(ctx, b, scene)
     }
+
+    redrawRef.current = draw
 
     const energy = () => {
       let e = 0

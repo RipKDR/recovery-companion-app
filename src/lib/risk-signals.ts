@@ -98,8 +98,9 @@ function pulseValuesSince(dailyCards: Record<string, DailyCard>, since: Date, fi
 }
 
 function daysSinceLatestMeeting(meetings: Meeting[], now: Date): number {
-  const sorted = [...meetings].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-  return Math.floor((now.getTime() - new Date(sorted[0].date).getTime()) / DAY_MS)
+  // Saved listings sit in the same list without a date; only meetings the member logged count.
+  const latest = Math.max(...meetings.map((meeting) => Date.parse(meeting.date)).filter(Number.isFinite))
+  return Number.isFinite(latest) ? Math.floor((now.getTime() - latest) / DAY_MS) : 0
 }
 
 export function evaluateJITAIRule(rule: JITAIRule, input: RiskDetectionInput): boolean {
@@ -200,12 +201,13 @@ export function detectRiskSignals(input: RiskDetectionInput): RiskSignal[] {
     if (gapDays >= 7) push('skipped-meetings', calculateSeverity([], [], gapDays, 0), { gapDays }, ['suggest-meeting'])
   }
 
-  const recentJournals = Object.values(input.journalEntries).filter((entry) => new Date(entry.date) >= threeDaysAgo)
-  if (recentJournals.length === 0) {
+  // Only for someone who keeps a journal: a new member has not stopped doing anything.
+  const latestJournal = Math.max(...Object.values(input.journalEntries).map((entry) => Date.parse(entry.date)).filter(Number.isFinite))
+  if (Number.isFinite(latestJournal) && latestJournal < threeDaysAgo.getTime()) {
     push(
       'isolation',
       Math.min(calculateSeverity([], [], 0, 0) + 20, 100),
-      { days: Math.floor((new Date().getTime() - threeDaysAgo.getTime()) / DAY_MS) },
+      { days: Math.floor((Date.now() - latestJournal) / DAY_MS) },
       ['send-message'],
     )
   }

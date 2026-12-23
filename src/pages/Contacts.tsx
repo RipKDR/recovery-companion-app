@@ -1,10 +1,13 @@
-import { useMemo, useRef, useState } from 'react'
-import { Plus } from 'lucide-react'
+import { lazy, Suspense, useMemo, useRef, useState } from 'react'
+import { Plus, QrCode } from 'lucide-react'
 import { useRecoveryStore } from '@/store'
 import { RowButton, RowGlyph, Section } from '@/components/ui/section'
 import { ContactCard, FeaturedContactCard } from '@/components/contacts/ContactCard'
 import { ContactFormDialog, emptyContactForm, type ContactFormState } from '@/components/contacts/ContactFormDialog'
+import { OpenerSheet } from '@/components/contacts/OpenerSheet'
 import type { FellowshipContact } from '@/store/types'
+
+const SwapNumbersSheet = lazy(() => import('@/components/contacts/SwapNumbersSheet'))
 
 export default function Contacts() {
   const getContacts = useRecoveryStore((s) => s.getContacts)
@@ -16,6 +19,9 @@ export default function Contacts() {
   const [editingContact, setEditingContact] = useState<FellowshipContact | null>(null)
   const [form, setForm] = useState<ContactFormState>(() => emptyContactForm())
   const [status, setStatus] = useState('')
+  const [texting, setTexting] = useState<{ name: string; phone: string } | null>(null)
+  // null until first opened, so the code only loads when it is wanted.
+  const [swapping, setSwapping] = useState<boolean | null>(null)
   const addRowRef = useRef<HTMLDivElement>(null)
   const removedRef = useRef(false)
 
@@ -84,7 +90,7 @@ export default function Contacts() {
     <ul>
       {people.map((contact) => (
         <li key={contact.id}>
-          <ContactCard contact={contact} onEdit={openForm} />
+          <ContactCard contact={contact} onEdit={openForm} onText={setTexting} />
         </li>
       ))}
     </ul>
@@ -103,7 +109,7 @@ export default function Contacts() {
 
       {sponsor && (
         <section aria-label="Your sponsor" className="mb-4">
-          <FeaturedContactCard contact={sponsor} onEdit={openForm} />
+          <FeaturedContactCard contact={sponsor} onEdit={openForm} onText={setTexting} />
         </section>
       )}
 
@@ -121,6 +127,17 @@ export default function Contacts() {
           detail={contacts.length === 0 ? 'Your sponsor, people from your home group, friends in the fellowship' : undefined}
         />
       </div>
+      <RowButton
+        onClick={() => setSwapping(true)}
+        testId="button-swap-numbers"
+        leading={
+          <RowGlyph>
+            <QrCode className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" />
+          </RowGlyph>
+        }
+        title="Swap numbers"
+        detail="Show a code they can scan with their camera"
+      />
 
       <p className="mt-1 min-h-5 text-sm text-muted-foreground" role="status" data-testid="text-contacts-status">
         {status}
@@ -138,6 +155,20 @@ export default function Contacts() {
           </Section>
         )}
       </div>
+
+      <OpenerSheet person={texting} onClose={() => setTexting(null)} />
+      {swapping !== null && (
+        <Suspense fallback={null}>
+          <SwapNumbersSheet
+            open={swapping}
+            onOpenChange={setSwapping}
+            onAddTheirs={() => {
+              setSwapping(false)
+              openForm()
+            }}
+          />
+        </Suspense>
+      )}
 
       <ContactFormDialog
         open={formOpen}

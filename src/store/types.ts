@@ -178,9 +178,32 @@ export interface Settings {
   /** Shared-phone mode: plain shapes instead of keytags and no recovery words on Home. */
   discreetMode: boolean
   keyringFeedback: KeyringFeedback
+  /** Absent until the member arranges Home. */
+  homeSections?: HomeSectionPref[]
+  /** Absent until the member changes the keyring's look. */
+  keyringMetal?: string
+  keyringStrap?: string
   /** The share timer's chosen buzzer and share length, for whoever keeps time at a meeting. */
   shareTimerBuzzer?: string
   shareTimerSeconds?: number
+}
+
+/** One part of Home and whether it shows. The order of the list is the order on the screen. */
+export interface HomeSectionPref {
+  id: string
+  shown: boolean
+}
+
+/** What the member wrote on the back of a keytag: where they got it, who was there. */
+export interface KeytagNote {
+  text: string
+  updatedAtISO: ISODateString
+}
+
+/** The first name and number behind the member's own code on Contacts. Never shown until they open it. */
+export interface ShareCard {
+  name: string
+  phone: string
 }
 
 export type StreakType = 'journaling' | 'dailyCards' | 'meetings' | 'stepWork' | 'recoveryRhythm'

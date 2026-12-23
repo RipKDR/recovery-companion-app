@@ -1,5 +1,6 @@
 import { Mail, MessageCircle, Phone } from 'lucide-react'
 import { haptics } from '@/lib/haptics'
+import { dial } from '@/lib/phone'
 import { cn } from '@/lib/utils'
 import type { FellowshipContact } from '@/store/types'
 
@@ -15,9 +16,6 @@ const initials = (name: string) =>
     .map((part) => part.charAt(0).toUpperCase())
     .join('')
 
-/** Dialers accept spaces, but not every one: keep digits and a leading +. */
-const dial = (phone: string) => phone.replace(/[^\d+]/g, '')
-
 const ACTION =
   'flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-[background-color,transform] duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
@@ -25,13 +23,14 @@ interface ContactCardProps {
   contact: FellowshipContact
   className?: string
   onEdit: (contact: FellowshipContact) => void
+  onText: (contact: { name: string; phone: string }) => void
 }
 
 /**
  * One person: their name opens their details, and the round buttons at the end reach them. Call is filled, because in
  * this list it is almost always the point.
  */
-export function ContactCard({ contact, className, onEdit }: ContactCardProps) {
+export function ContactCard({ contact, className, onEdit, onText }: ContactCardProps) {
   const detail = [relationshipLabel(contact.relationshipType), contact.notes].filter(Boolean).join(' · ')
 
   return (
@@ -58,15 +57,15 @@ export function ContactCard({ contact, className, onEdit }: ContactCardProps) {
 
       {contact.phone ? (
         <>
-          <a
-            href={`sms:${dial(contact.phone)}`}
-            onClick={() => haptics.light()}
+          <button
+            type="button"
+            onClick={() => contact.phone && onText({ name: contact.name, phone: contact.phone })}
             className={cn(ACTION, 'bg-foreground/[0.07] text-foreground hover:bg-foreground/[0.11]')}
             aria-label={`Text ${contact.name}`}
             data-testid={`link-sms-${contact.id}`}
           >
             <MessageCircle className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" />
-          </a>
+          </button>
           <a
             href={`tel:${dial(contact.phone)}`}
             onClick={() => haptics.success()}
@@ -98,7 +97,7 @@ const WIDE =
  * The sponsor, lifted out of the list into a card of their own: the person this screen is most often opened to reach.
  * Call and Text are wide buttons rather than round icons, and the name opens their details as a row does.
  */
-export function FeaturedContactCard({ contact, onEdit }: Omit<ContactCardProps, 'className'>) {
+export function FeaturedContactCard({ contact, onEdit, onText }: Omit<ContactCardProps, 'className'>) {
   const detail = [relationshipLabel(contact.relationshipType), contact.notes].filter(Boolean).join(', ')
 
   return (
@@ -136,16 +135,16 @@ export function FeaturedContactCard({ contact, onEdit }: Omit<ContactCardProps, 
             <Phone className="h-4 w-4" aria-hidden="true" />
             Call
           </a>
-          <a
-            href={`sms:${dial(contact.phone)}`}
-            onClick={() => haptics.light()}
+          <button
+            type="button"
+            onClick={() => contact.phone && onText({ name: contact.name, phone: contact.phone })}
             className={cn(WIDE, 'bg-foreground/[0.07] text-foreground hover:bg-foreground/[0.11]')}
             aria-label={`Text ${contact.name}`}
             data-testid={`link-sms-${contact.id}`}
           >
             <MessageCircle className="h-4 w-4" aria-hidden="true" />
             Text
-          </a>
+          </button>
         </div>
       ) : contact.email ? (
         <div className="mt-5 flex">

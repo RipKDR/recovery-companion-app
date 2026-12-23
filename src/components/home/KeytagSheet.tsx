@@ -1,0 +1,277 @@
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import * as RadioGroupPrimitive from '@radix-ui/react-radio-group'
+import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
+import { WritingStatus } from '@/components/WritingStatus'
+import { haptics } from '@/lib/haptics'
+import { cn } from '@/lib/utils'
+import { useRecoveryStore } from '@/store'
+import { Question } from './check-in-kit'
+import { METALS, STRAPS, metalFor, strapFor } from './keyring-style'
+import { keytagLabel, keytagsFromIds, type KeytagSpec } from './keytags'
+
+/** What fits on the back of the tag and can still be read. */
+const NOTE_MAX = 90
+const SAVE_AFTER_MS = 500
+
+interface BigTagProps {
+  tag: KeytagSpec
+  note: string
+  flipped: boolean
+  onFlip: () => void
+}
+
+/** One keytag, big enough to hold: the stamped side, and the member's own words on the back. */
+function BigTag({ tag, note, flipped, onFlip }: BigTagProps) {
+  const face =
+    'absolute inset-0 flex flex-col items-center justify-center rounded-[3.25rem_3.25rem_1.5rem_1.5rem] px-2.5 pb-2.5 pt-10 text-center [backface-visibility:hidden] shadow-[inset_0_1px_1px_rgba(255,255,255,.5),inset_0_-3px_8px_rgba(0,0,0,.25)]'
+  const hole = <span className="absolute top-3.5 h-5 w-5 rounded-full bg-background shadow-[inset_0_2px_3px_rgba(0,0,0,.45)]" />
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        haptics.light()
+        onFlip()
+      }}
+      aria-label={flipped ? `Back of your ${keytagLabel(tag)} keytag. ${note || 'Blank'}. Turn it over` : `Your ${keytagLabel(tag)} keytag. Turn it over`}
+      className="relative -mt-6 h-48 w-[8.5rem] rounded-[3.25rem_3.25rem_1.5rem_1.5rem] [perspective:900px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+      data-testid={`big-tag-${tag.id}`}
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          'relative block h-full w-full transition-transform duration-500 [transform-style:preserve-3d] motion-reduce:transition-none',
+          flipped && '[transform:rotateY(180deg)]',
+        )}
+      >
+        <span className={face} style={{ background: tag.colour, color: tag.ink }}>
+          {hole}
+          <span className="text-[3.25rem] font-extrabold leading-none tracking-[-0.04em]">{tag.figure}</span>
+          <span className="mt-2 font-mono text-xs font-semibold tracking-[0.2em]">{tag.unit}</span>
+        </span>
+        <span className={cn(face, '[transform:rotateY(180deg)]')} style={{ background: tag.colour }}>
+          {hole}
+          {/* A paper label, so the writing reads at full contrast on every colour of tag. */}
+          <span className="flex h-full w-full items-center justify-center overflow-hidden rounded-xl bg-[#f6f2e8] px-1.5 font-serif text-[0.875rem] leading-[1.15] text-[#24211c] [overflow-wrap:anywhere]">
+            {note || 'Nothing here yet'}
+          </span>
+        </span>
+      </span>
+    </button>
+  )
+}
+
+interface SwatchesProps {
+  label: string
+  value: string
+  options: readonly { id: string; label: string; background: string }[]
+  onChange: (id: string) => void
+  testId: string
+}
+
+function Swatches({ label, value, options, onChange, testId }: SwatchesProps) {
+  const labelId = useId()
+  return (
+    <div>
+      <p id={labelId} className="text-[0.9375rem] font-semibold text-foreground">
+        {label}
+      </p>
+      <RadioGroupPrimitive.Root
+        aria-labelledby={labelId}
+        value={value}
+        onValueChange={(next) => {
+          haptics.light()
+          onChange(next)
+        }}
+        className="mt-2 flex flex-wrap gap-2"
+        data-testid={testId}
+      >
+        {options.map((option) => (
+          <RadioGroupPrimitive.Item
+            key={option.id}
+            value={option.id}
+            className="flex min-h-11 items-center gap-2 rounded-full bg-foreground/[0.06] py-1 pl-2 pr-4 text-sm font-medium text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-[state=checked]:bg-foreground data-[state=checked]:text-background"
+            data-testid={`${testId}-${option.id}`}
+          >
+            <span aria-hidden="true" className="h-7 w-7 rounded-full shadow-[inset_0_0_0_1px_rgba(128,128,128,.5)]" style={{ background: option.background }} />
+            {option.label}
+          </RadioGroupPrimitive.Item>
+        ))}
+      </RadioGroupPrimitive.Root>
+    </div>
+  )
+}
+
+/** The words on one tag. They save as they are written, and again when the sheet closes or the phone is put away. */
+function NoteField({ tag, onWrite, onFocus }: { tag: KeytagSpec; onWrite: (text: string) => void; onFocus: () => void }) {
+  const id = useId()
+  const setKeytagNote = useRecoveryStore((state) => state.setKeytagNote)
+  const [text, setText] = useState(() => useRecoveryStore.getState().keytagNotes[tag.id]?.text ?? '')
+  const pending = useRef<string | null>(null)
+
+  const commit = useCallback(() => {
+    if (pending.current === null) return
+    setKeytagNote(tag.id, pending.current)
+    pending.current = null
+  }, [setKeytagNote, tag.id])
+
+  useEffect(() => {
+    const timer = window.setTimeout(commit, SAVE_AFTER_MS)
+    return () => window.clearTimeout(timer)
+  }, [text, commit])
+
+  useEffect(() => {
+    document.addEventListener('visibilitychange', commit)
+    return () => {
+      document.removeEventListener('visibilitychange', commit)
+      commit()
+    }
+  }, [commit])
+
+  return (
+    <div className="space-y-2">
+      <Question htmlFor={id}>On the back of {keytagLabel(tag)}</Question>
+      <textarea
+        id={id}
+        value={text}
+        maxLength={NOTE_MAX}
+        rows={2}
+        onFocus={onFocus}
+        onChange={(event) => {
+          pending.current = event.target.value
+          setText(event.target.value)
+          onWrite(event.target.value)
+        }}
+        placeholder="Where you got it. Who was there."
+        className="block w-full resize-none rounded-2xl border-0 bg-foreground/[0.06] px-4 py-3 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring"
+        data-testid="input-keytag-note"
+      />
+      {text && <WritingStatus />}
+    </div>
+  )
+}
+
+interface KeytagSheetProps {
+  /** Comma-separated keytag ids, oldest first. */
+  tagIds: string
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}
+
+/** The keyring in the hand: turn a tag over, write on the back of it, and change the ring and strap it hangs from. */
+export default function KeytagSheet({ tagIds, open, onOpenChange }: KeytagSheetProps) {
+  const tags = keytagsFromIds(tagIds)
+  const notes = useRecoveryStore((state) => state.keytagNotes)
+  const metal = useRecoveryStore((state) => state.settings.keyringMetal)
+  const strap = useRecoveryStore((state) => state.settings.keyringStrap)
+  const updateSettings = useRecoveryStore((state) => state.updateSettings)
+  const [currentId, setCurrentId] = useState(() => tags.at(-1)?.id ?? 'welcome')
+  const [flipped, setFlipped] = useState(false)
+  const [writing, setWriting] = useState<string | null>(null)
+  const current = tags.find((tag) => tag.id === currentId) ?? tags.at(-1)
+  // Tags no longer on the ring, after a new clean date or beyond the latest years. What was written on them is kept.
+  const earlier = keytagsFromIds(Object.keys(notes).filter((id) => !tags.some((tag) => tag.id === id)).join(','))
+
+  if (!current) return null
+  return (
+    <Drawer open={open} onOpenChange={onOpenChange}>
+      <DrawerContent className="max-h-[94dvh] rounded-t-[1.75rem] border-border/80 bg-background" data-testid="keytag-sheet">
+        <div className="overflow-y-auto px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5">
+          <DrawerTitle className="font-serif text-[1.875rem] font-medium leading-[1.1] tracking-[-0.02em] text-foreground [font-optical-sizing:auto]">
+            Your keytags
+          </DrawerTitle>
+          <DrawerDescription className="mt-1 text-base text-muted-foreground">
+            Turn one over and write what it means to you. It stays on this phone.
+          </DrawerDescription>
+
+          {/* Stays in view while the member writes on it or tries a ring. */}
+          <div className="sticky -top-5 z-10 -mx-6 mt-3 flex flex-col items-center bg-background pb-3">
+            <span aria-hidden="true" className="h-8 w-5 rounded-b-md" style={{ background: strapFor(strap).colour }} />
+            <span
+              aria-hidden="true"
+              className="-mt-2 h-12 w-12 rounded-full p-[5px] [mask:radial-gradient(closest-side,transparent_calc(100%-5px),#000_calc(100%-5px))]"
+              style={{ background: `linear-gradient(135deg, ${metalFor(metal).light}, ${metalFor(metal).mid} 45%, ${metalFor(metal).deep})` }}
+            />
+            <BigTag
+              key={current.id}
+              tag={current}
+              note={writing ?? notes[current.id]?.text ?? ''}
+              flipped={flipped}
+              onFlip={() => setFlipped((value) => !value)}
+            />
+          </div>
+
+          <div className="mt-3">
+            <NoteField key={current.id} tag={current} onWrite={setWriting} onFocus={() => setFlipped(true)} />
+          </div>
+
+          {tags.length > 1 && (
+            <div role="group" aria-label="Choose a keytag" className="mt-5 flex flex-wrap gap-2">
+              {tags.map((tag) => (
+                <button
+                  key={tag.id}
+                  type="button"
+                  aria-pressed={tag.id === current.id}
+                  onClick={() => {
+                    haptics.light()
+                    setWriting(null)
+                    setCurrentId(tag.id)
+                  }}
+                  className={cn(
+                    'flex min-h-11 items-center gap-2 rounded-full border px-3.5 text-sm font-medium text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                    tag.id === current.id ? 'border-foreground bg-foreground/[0.08]' : 'border-border',
+                  )}
+                  data-testid={`pick-tag-${tag.id}`}
+                >
+                  <span aria-hidden="true" className="h-3.5 w-3.5 rounded-full border border-foreground/25" style={{ background: tag.colour }} />
+                  {keytagLabel(tag)}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="mt-6 space-y-6">
+            <Swatches
+              label="Ring"
+              value={metalFor(metal).id}
+              options={METALS.map(({ id, label, light, mid, deep }) => ({ id, label, background: `linear-gradient(135deg, ${light}, ${mid} 45%, ${deep})` }))}
+              onChange={(keyringMetal) => updateSettings({ keyringMetal })}
+              testId="ring-metal"
+            />
+            <Swatches
+              label="Strap"
+              value={strapFor(strap).id}
+              options={STRAPS.map(({ id, label, colour }) => ({ id, label, background: colour }))}
+              onChange={(keyringStrap) => updateSettings({ keyringStrap })}
+              testId="ring-strap"
+            />
+
+            {earlier.length > 0 && (
+              <section aria-labelledby="earlier-tags">
+                <h2 id="earlier-tags" className="text-[0.9375rem] font-semibold text-foreground">
+                  Written before
+                </h2>
+                <ul className="mt-2 space-y-3">
+                  {earlier.map((tag) => (
+                    <li key={tag.id} className="border-l-2 border-foreground/25 pl-4">
+                      <span className="block text-[0.8125rem] font-semibold text-muted-foreground">{keytagLabel(tag)}</span>
+                      <span className="mt-0.5 block font-serif text-lg leading-snug text-foreground [overflow-wrap:anywhere]">{notes[tag.id]?.text}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            <button
+              type="button"
+              onClick={() => onOpenChange(false)}
+              className="flex min-h-12 w-full items-center justify-center rounded-full bg-foreground px-6 text-base font-semibold text-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              data-testid="button-close-keytags"
+            >
+              Done
+            </button>
+          </div>
+        </div>
+      </DrawerContent>
+    </Drawer>
+  )
+}

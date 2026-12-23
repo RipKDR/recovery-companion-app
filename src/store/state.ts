@@ -51,6 +51,8 @@ import type {
   UnlockedAchievement,
   AISponsorMessage,
   WorksheetResponse,
+  KeytagNote,
+  ShareCard,
 } from './types'
 
 export const STORE_VERSION = 13
@@ -85,6 +87,11 @@ export interface RecoveryData {
   favoriteQuotes: string[]
   settings: Settings
   onboardingComplete: boolean
+  /** By keytag id. Kept when the clean date changes: what was written stays the member's. */
+  keytagNotes: Record<string, KeytagNote>
+  /** The member's own words, pinned on Home if they choose to show them. */
+  homeWords: string
+  shareCard?: ShareCard
   streaks: Streaks
   celebratedMilestones: Record<string, CelebratedMilestone>
   unlockedAchievements: Record<string, UnlockedAchievement>
@@ -115,6 +122,9 @@ export interface RecoveryActions {
   setProfile: (profile: Profile) => void
   updateProfile: (updates: Partial<Profile>) => void
   completeOnboarding: () => void
+  setKeytagNote: (tagId: string, text: string) => void
+  setHomeWords: (text: string) => void
+  setShareCard: (card: ShareCard) => void
   // Step work
   saveStepAnswer: (answer: StepAnswer) => void
   getStepAnswers: (stepNumber: number) => StepAnswer[]
@@ -338,6 +348,9 @@ export const initialRecoveryData: RecoveryData = {
   favoriteQuotes: [],
   settings: createDefaultSettings(),
   onboardingComplete: false,
+  keytagNotes: {},
+  homeWords: '',
+  shareCard: undefined,
   streaks: createDefaultStreaks(),
   celebratedMilestones: {},
   unlockedAchievements: {},

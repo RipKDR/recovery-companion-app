@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ArrowRight, Check } from 'lucide-react'
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
 import { cn } from '@/lib/utils'
@@ -9,7 +9,7 @@ import { Section } from '@/components/ui/section'
 import { MiddayPulseForm } from './MiddayPulseForm'
 import { MorningIntentionForm } from './MorningIntentionForm'
 
-type Part = 'morning' | 'midday' | 'evening'
+export type Part = 'morning' | 'midday' | 'evening'
 
 interface PartSpec {
   key: Part
@@ -74,22 +74,41 @@ function Mark({ state }: { state: MarkState }) {
 
 interface TodayRhythmProps {
   dailyCard?: DailyCard
+  /** Today's key. A check-in belongs to the day it was opened, even if it is saved after midnight. */
+  today: string
+  /** A part to open straight away, from a reminder. */
+  requested?: Part
+  onRequestDone?: () => void
   /** "Sat 12 Dec", for the section's corner. */
   dateLabel: string
   /** The hour in the member's timezone, 0 to 23, which decides the part of the day marked "now". */
   hour: number
   discreet: boolean
-  onMorning: (intention: string, custom?: string, reminder?: string) => void
-  onMidday: (mood: number, craving: number, context: string[]) => void
-  onEvening: (stayedClean: StayedCleanAnswer, connected: StayedConnected, gratitude?: string, improvement?: string) => void
+  onMorning: (date: string, intention: string, custom?: string, reminder?: string) => void
+  onMidday: (date: string, mood: number, craving: number, context: string[]) => void
+  onEvening: (date: string, stayedClean: StayedCleanAnswer, connected: StayedConnected, gratitude?: string, improvement?: string) => void
 }
 
 /**
  * The day in three parts on one rail. Each part opens its check-in in a sheet, so Home stays a glance and the form
  * gets the whole screen. A finished part shows what the member said, or just "Done" in discreet mode.
  */
-export function TodayRhythm({ dailyCard, dateLabel, hour, discreet, onMorning, onMidday, onEvening }: TodayRhythmProps) {
+export function TodayRhythm({ dailyCard, today, requested, onRequestDone, dateLabel, hour, discreet, onMorning, onMidday, onEvening }: TodayRhythmProps) {
   const [open, setOpen] = useState<Part | null>(null)
+  const [openedOn, setOpenedOn] = useState(today)
+  const start = (part: Part) => {
+    setOpenedOn(today)
+    setOpen(part)
+  }
+  // A reminder asks for a part: open it once, then let the page forget the request.
+  const [handled, setHandled] = useState<Part>()
+  if (requested !== handled) {
+    setHandled(requested)
+    if (requested) start(requested)
+  }
+  useEffect(() => {
+    if (requested) onRequestDone?.()
+  }, [requested, onRequestDone])
   const now = partOfDay(hour)
   const summaries: Record<Part, string | undefined> = {
     morning: morningSummary(dailyCard),
@@ -131,7 +150,7 @@ export function TodayRhythm({ dailyCard, dateLabel, hour, discreet, onMorning, o
             <li key={part.key} className={cn(featured && 'my-1.5')}>
               <button
                 type="button"
-                onClick={() => setOpen(part.key)}
+                onClick={() => start(part.key)}
                 className={cn(
                   'group relative -mx-3 flex min-h-16 w-[calc(100%+1.5rem)] items-center gap-3.5 rounded-2xl px-3 py-3 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px]',
                   featured
@@ -181,6 +200,13 @@ export function TodayRhythm({ dailyCard, dateLabel, hour, discreet, onMorning, o
         })}
       </ol>
 
+      {dailyCard?.morningReminder && !discreet && (
+        <figure className="mt-3 border-l-2 border-foreground/25 py-1 pl-4" data-testid="morning-line">
+          <figcaption className="text-[0.8125rem] font-semibold text-muted-foreground">If today gets hard</figcaption>
+          <blockquote className="mt-1 font-serif text-xl leading-snug text-foreground [overflow-wrap:anywhere]">{dailyCard.morningReminder}</blockquote>
+        </figure>
+      )}
+
       <Drawer open={open !== null} onOpenChange={(next) => !next && setOpen(null)}>
         <DrawerContent className="max-h-[94dvh] rounded-t-[1.75rem] border-border/80 bg-background">
           {active && (
@@ -195,7 +221,7 @@ export function TodayRhythm({ dailyCard, dateLabel, hour, discreet, onMorning, o
                   <MorningIntentionForm
                     dailyCard={dailyCard}
                     onComplete={(...args) => {
-                      onMorning(...args)
+                      onMorning(openedOn, ...args)
                       setOpen(null)
                     }}
                   />
@@ -204,7 +230,7 @@ export function TodayRhythm({ dailyCard, dateLabel, hour, discreet, onMorning, o
                   <MiddayPulseForm
                     dailyCard={dailyCard}
                     onComplete={(...args) => {
-                      onMidday(...args)
+                      onMidday(openedOn, ...args)
                       setOpen(null)
                     }}
                   />
@@ -213,7 +239,7 @@ export function TodayRhythm({ dailyCard, dateLabel, hour, discreet, onMorning, o
                   <EveningInventoryForm
                     dailyCard={dailyCard}
                     onComplete={(...args) => {
-                      onEvening(...args)
+                      onEvening(openedOn, ...args)
                       setOpen(null)
                     }}
                   />

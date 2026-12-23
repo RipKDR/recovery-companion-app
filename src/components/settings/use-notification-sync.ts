@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useRecoveryStore } from '@/store'
-import { syncNotifications, type ReminderPlan } from './notification-manager'
+import { readNotificationPermission, syncNotifications, type ReminderPlan } from './notification-manager'
 
 const SETTLE_MS = 400
 
@@ -32,6 +32,7 @@ function planKey(plan: ReminderPlan): string {
 /**
  * Keeps the phone's scheduled reminders in step with Settings, discreet mode and the meetings that have a reminder.
  * Runs once the saved state is back, then after each change that matters, waiting for a burst of changes to settle.
+ * Coming back to the app re-reads the phone's permission, so allowing notifications in phone settings takes effect.
  */
 export function useNotificationSync() {
   useEffect(() => {
@@ -46,8 +47,16 @@ export function useNotificationSync() {
       timer = setTimeout(() => void syncNotifications(currentPlan()), SETTLE_MS)
     }
     let unsubscribe: (() => void) | undefined
+    const refreshPermission = async () => {
+      if (document.hidden) return
+      const permission = await readNotificationPermission()
+      const state = useRecoveryStore.getState()
+      if (permission && permission !== state.settings.notifications.permission) state.updateNotificationPermission(permission)
+    }
     const start = () => {
       schedule()
+      void refreshPermission()
+      document.addEventListener('visibilitychange', refreshPermission)
       unsubscribe = useRecoveryStore.subscribe(schedule)
     }
     let stopWaiting: (() => void) | undefined
@@ -56,6 +65,7 @@ export function useNotificationSync() {
     return () => {
       stopWaiting?.()
       unsubscribe?.()
+      document.removeEventListener('visibilitychange', refreshPermission)
       clearTimeout(timer)
     }
   }, [])

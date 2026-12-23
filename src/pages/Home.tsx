@@ -1,6 +1,7 @@
 import { useLocalClock } from '@/hooks/use-local-clock'
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useLocation } from 'wouter'
+import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { SlidersHorizontal } from 'lucide-react'
+import { useLocation, useSearch } from 'wouter'
 import type { StayedCleanAnswer, StayedConnected } from '@/components/home/check-in-data'
 import { KeyringHero } from '@/components/home/KeyringHero'
 import { MeetingsSection } from '@/components/home/MeetingsSection'
@@ -12,12 +13,18 @@ import { PeopleSection } from '@/components/home/PeopleSection'
 import { PullToRefresh } from '@/components/home/PullToRefresh'
 import { RiskSuggestionsSheet } from '@/components/home/RiskSuggestionsSheet'
 import { StepTrack } from '@/components/home/StepTrack'
-import { TodayRhythm } from '@/components/home/TodayRhythm'
+import { homeLayout, type HomeSectionId } from '@/components/home/home-layout'
+import { TodayRhythm, type Part } from '@/components/home/TodayRhythm'
 import { useAchievementUnlocks } from '@/hooks/use-achievement-unlocks'
 import { loadAllSteps } from '@/lib/content-loader'
 import { formatDayLabel, getHourIn, getTodayDateKey } from '@/lib/time'
 import { useRecoveryStore } from '@/store'
 import type { InterventionActionType } from '@/store/types'
+
+const ArrangeHomeSheet = lazy(() => import('@/components/home/ArrangeHomeSheet'))
+
+const readPart = (value: string | null): Part | undefined =>
+  value === 'morning' || value === 'midday' || value === 'evening' ? value : undefined
 
 const TOTAL_STEPS = 12
 const DEFAULT_TIMEZONE = 'Australia/Melbourne'
@@ -42,6 +49,13 @@ export default function Home() {
   const getFavoriteMeetings = useRecoveryStore((state) => state.getFavoriteMeetings)
   const getMeetingsWithReminders = useRecoveryStore((state) => state.getMeetingsWithReminders)
   const [, navigate] = useLocation()
+  const homeSections = useRecoveryStore((state) => state.settings.homeSections)
+  const homeWords = useRecoveryStore((state) => state.homeWords)
+  // null until first opened, so its code only loads when it is wanted.
+  const [arranging, setArranging] = useState<boolean | null>(null)
+  // A reminder links to /?checkin=evening. The address is cleaned once the sheet opens, so going back does not reopen it.
+  const requestedPart = readPart(new URLSearchParams(useSearch()).get('checkin'))
+  const clearRequest = useCallback(() => navigate('/', { replace: true }), [navigate])
 
   const [questionCounts, setQuestionCounts] = useState<Map<number, number> | null>(null)
   const [isRiskSheetOpen, setIsRiskSheetOpen] = useState(false)
@@ -109,17 +123,17 @@ export default function Home() {
   }, [getStepAnswers, questionCounts, stepAnswers])
 
   const completeMorning = useCallback(
-    (intention: string, custom?: string, reminder?: string) => setMorningIntention(today, intention, custom, reminder),
-    [today, setMorningIntention],
+    (date: string, intention: string, custom?: string, reminder?: string) => setMorningIntention(date, intention, custom, reminder),
+    [setMorningIntention],
   )
   const completeMidday = useCallback(
-    (mood: number, craving: number, context: string[]) => setMiddayPulseCheck(today, mood, craving, context),
-    [today, setMiddayPulseCheck],
+    (date: string, mood: number, craving: number, context: string[]) => setMiddayPulseCheck(date, mood, craving, context),
+    [setMiddayPulseCheck],
   )
   const completeEvening = useCallback(
-    (stayedClean: StayedCleanAnswer, connected: StayedConnected, gratitude?: string, improvement?: string) =>
-      setEveningInventory(today, stayedClean, connected, gratitude, improvement),
-    [today, setEveningInventory],
+    (date: string, stayedClean: StayedCleanAnswer, connected: StayedConnected, gratitude?: string, improvement?: string) =>
+      setEveningInventory(date, stayedClean, connected, gratitude, improvement),
+    [setEveningInventory],
   )
 
   const actOnNotice = (action: InterventionActionType) => {
@@ -134,6 +148,49 @@ export default function Home() {
   const nextReminder = useMemo(() => getNextReminder(getMeetingsWithReminders(), now), [getMeetingsWithReminders, meetings, now])
 
   const contacts = useMemo(() => Object.values(fellowshipContacts || {}), [fellowshipContacts])
+
+  const layout = homeLayout(homeSections)
+  const sections: Record<HomeSectionId, ReactNode> = {
+    words:
+      homeWords.trim() && !discreet ? (
+        <blockquote className="whitespace-pre-line border-l-2 border-foreground/25 py-1 pl-4 font-serif text-2xl leading-snug text-foreground [overflow-wrap:anywhere]" data-testid="home-words">
+          {homeWords.trim()}
+        </blockquote>
+      ) : null,
+    today: (
+      <TodayRhythm
+        dailyCard={dailyCard}
+        today={today}
+        requested={requestedPart}
+        onRequestDone={clearRequest}
+        dateLabel={formatDayLabel(timezone, now)}
+        hour={getHourIn(timezone, now)}
+        discreet={discreet}
+        onMorning={completeMorning}
+        onMidday={completeMidday}
+        onEvening={completeEvening}
+      />
+    ),
+    meetings: (
+      <MeetingsSection
+        soon={meetingsSoon}
+        nextReminder={nextReminder}
+        now={now}
+        cacheNote={meetingsSoon.length > 0 && cacheAge ? `${cacheAge}. Check before you go.` : null}
+        discreet={discreet}
+      />
+    ),
+    people: <PeopleSection contacts={contacts} today={today} />,
+    steps: (
+      <StepTrack
+        currentStep={stepProgress.currentStep}
+        done={stepProgress.done}
+        answered={stepProgress.answered}
+        questions={stepProgress.questions}
+        loading={questionCounts === null}
+      />
+    ),
+  }
 
   return (
     <div className="min-h-screen pb-[calc(6rem+env(safe-area-inset-bottom))]">
@@ -174,36 +231,26 @@ export default function Home() {
               </div>
             )}
 
-            <TodayRhythm
-              dailyCard={dailyCard}
-              dateLabel={formatDayLabel(timezone, now)}
-              hour={getHourIn(timezone, now)}
-              discreet={discreet}
-              onMorning={completeMorning}
-              onMidday={completeMidday}
-              onEvening={completeEvening}
-            />
+            {layout.map(({ id, shown }) => shown && <Fragment key={id}>{sections[id]}</Fragment>)}
 
-            <MeetingsSection
-              soon={meetingsSoon}
-              nextReminder={nextReminder}
-              now={now}
-              cacheNote={meetingsSoon.length > 0 && cacheAge ? `${cacheAge}. Check before you go.` : null}
-              discreet={discreet}
-            />
-
-            <PeopleSection contactCount={contacts.length} />
-
-            <StepTrack
-              currentStep={stepProgress.currentStep}
-              done={stepProgress.done}
-              answered={stepProgress.answered}
-              questions={stepProgress.questions}
-              loading={questionCounts === null}
-            />
+            <button
+              type="button"
+              onClick={() => setArranging(true)}
+              className="mx-auto flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+              data-testid="button-arrange-home"
+            >
+              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+              Arrange Home
+            </button>
           </div>
         </main>
       </PullToRefresh>
+
+      {arranging !== null && (
+        <Suspense fallback={null}>
+          <ArrangeHomeSheet open={arranging} onOpenChange={setArranging} />
+        </Suspense>
+      )}
 
       <RiskSuggestionsSheet signals={activeSignals} open={isRiskSheetOpen} onOpenChange={setIsRiskSheetOpen} />
     </div>

@@ -4,6 +4,7 @@ import { useLocation } from 'wouter'
 import { haptics } from '@/lib/haptics'
 import type { DailyCard } from '@/store/types'
 import { readStayedClean, readStayedConnected, type StayedCleanAnswer, type StayedConnected } from './check-in-data'
+import { HardMoment } from './HardMoment'
 import { Choice, Field, Question, Submit } from './check-in-kit'
 
 const CLEAN_OPTIONS: readonly { value: StayedCleanAnswer; id: string; label: string }[] = [
@@ -39,9 +40,7 @@ export function EveningInventoryForm({ dailyCard, onComplete }: EveningInventory
 
   // The reflection goes to the AI guide in More through session storage, never through the URL.
   const reflectOnToday = () => {
-    const cleanText =
-      stayedClean === 'yes' ? 'stayed clean' : stayedClean === 'no' ? 'did not stay clean' : 'had a close call'
-    const message = `Can you help me reflect on today? I ${cleanText} today. ${connected.meetings ? 'I went to a meeting. ' : ''}${connected.sponsor ? 'I connected with my sponsor. ' : ''}${connected.recoveryFriends ? 'I connected with recovery friends. ' : ''}${gratitude ? `I'm grateful for: ${gratitude}. ` : ''}${improvement ? `I'd like to improve: ${improvement}. ` : ''}Can you help me process today and prepare for tomorrow?`
+    const message = `Can you help me reflect on today? I stayed clean today. ${connected.meetings ? 'I went to a meeting. ' : ''}${connected.sponsor ? 'I connected with my sponsor. ' : ''}${connected.recoveryFriends ? 'I connected with recovery friends. ' : ''}${gratitude ? `I'm grateful for: ${gratitude}. ` : ''}${improvement ? `I'd like to improve: ${improvement}. ` : ''}Can you help me process today and prepare for tomorrow?`
     sessionStorage.setItem('copilot_initial_message', message)
     navigate('/ai-sponsor')
   }
@@ -74,6 +73,13 @@ export function EveningInventoryForm({ dailyCard, onComplete }: EveningInventory
           ))}
         </RadioGroupPrimitive.Root>
       </div>
+      {(stayedClean === 'no' || stayedClean === 'close-call') && (
+        <HardMoment line={dailyCard?.morningReminder}>
+          {stayedClean === 'no'
+            ? 'Thank you for being honest. Saving this changes nothing else: your clean date and everything you have written stay as they are.'
+            : 'Close calls are worth telling someone about.'}
+        </HardMoment>
+      )}
       <div className="space-y-3" role="group" aria-labelledby="connected-question">
         <Question id="connected-question">Who did I connect with?</Question>
         <div className="flex flex-wrap gap-2">
@@ -120,13 +126,16 @@ export function EveningInventoryForm({ dailyCard, onComplete }: EveningInventory
         >
           Save inventory
         </Submit>
-        <button
-          type="button"
-          onClick={reflectOnToday}
-          className="flex min-h-11 w-full items-center justify-center text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground"
-        >
-          Talk it through with the AI guide
-        </button>
+        {/* After a hard day the sheet offers people, so the AI guide is only here for an ordinary one. */}
+        {stayedClean === 'yes' && (
+          <button
+            type="button"
+            onClick={reflectOnToday}
+            className="flex min-h-11 w-full items-center justify-center text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground"
+          >
+            Talk it through with the AI guide
+          </button>
+        )}
       </div>
     </div>
   )

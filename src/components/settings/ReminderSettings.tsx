@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 import { useRecoveryStore } from '@/store'
 import type { NotificationSettings } from '@/store/types'
 import { Section } from '@/components/ui/section'
-import { canScheduleReminders, requestNotificationPermission } from './notification-manager'
+import { canScheduleReminders, inQuietHours, requestNotificationPermission } from './notification-manager'
 import { SwitchRow } from './SettingRow'
 
 type TimedReminder = 'morningCheckIn' | 'eveningReflection'
@@ -31,7 +31,7 @@ function TimeField({ label, value, onChange, testId }: TimeFieldProps) {
       <label htmlFor={id} className="text-sm text-muted-foreground">
         {label}
       </label>
-      <input id={id} type="time" value={value} onChange={(event) => onChange(event.target.value)} className={TIME_FIELD} data-testid={testId} />
+      <input id={id} type="time" value={value} onChange={(event) => event.target.value && onChange(event.target.value)} className={TIME_FIELD} data-testid={testId} />
     </div>
   )
 }
@@ -89,6 +89,11 @@ export function RemindersSection() {
           onChange={(time) => apply({ [reminder]: { ...notifications[reminder], time } })}
           testId={testId}
         />
+      )}
+      {notifications[reminder].enabled && inQuietHours(notifications[reminder].time, notifications.quietHours) && (
+        <p className="pb-2.5 text-sm text-foreground" data-testid={`${id}-held`}>
+          This is inside your quiet hours, so it won't come.
+        </p>
       )}
     </div>
   )

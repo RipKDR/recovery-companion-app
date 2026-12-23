@@ -20,8 +20,8 @@ interface DailyReminder {
 }
 
 const DAILY: DailyReminder[] = [
-  { id: 1, key: 'morningCheckIn', title: 'Morning check-in', body: 'A minute to set your intention for today', route: '/' },
-  { id: 2, key: 'eveningReflection', title: 'Evening reflection', body: 'A few minutes to look back on the day', route: '/journal' },
+  { id: 1, key: 'morningCheckIn', title: 'Morning check-in', body: 'A minute to set your intention for today', route: '/?checkin=morning' },
+  { id: 2, key: 'eveningReflection', title: 'Evening reflection', body: 'A few minutes to look back on the day', route: '/?checkin=evening' },
 ]
 
 // Meeting reminders take ids from here up, one per meeting, so rescheduling can find and replace its own.
@@ -44,17 +44,21 @@ const WEEKDAYS: Weekday[] = [
 
 const DAY_MINUTES = 24 * 60
 
-const toMinutes = (time: string) => {
-  const [hours, minutes] = time.split(':').map(Number)
-  return hours * 60 + minutes
+/** Minutes after midnight, or null. A cleared time field is an empty string, and one bad time would stop every reminder. */
+export function toMinutes(time: string): number | null {
+  const match = /^(\d{1,2}):(\d{2})/.exec(time)
+  if (!match) return null
+  const [hours, minutes] = [Number(match[1]), Number(match[2])]
+  return hours < 24 && minutes < 60 ? hours * 60 + minutes : null
 }
 
 /** Same rule as the original: quiet hours may wrap past midnight. */
-function inQuietHours(time: string, quiet: NotificationSettings['quietHours']) {
+export function inQuietHours(time: string, quiet: NotificationSettings['quietHours']) {
   if (!quiet.enabled) return false
   const at = toMinutes(time)
   const start = toMinutes(quiet.start)
   const end = toMinutes(quiet.end)
+  if (at === null || start === null || end === null) return false
   return start <= end ? at >= start && at < end : at >= start || at < end
 }
 
@@ -84,14 +88,14 @@ export function buildNotifications({ settings, meetings, discreet }: ReminderPla
   const daily = settings.enabled
     ? DAILY.flatMap((reminder): LocalNotificationSchema[] => {
         const setting = settings[reminder.key]
-        if (!setting.enabled || inQuietHours(setting.time, settings.quietHours)) return []
-        const [hour, minute] = setting.time.split(':').map(Number)
+        const at = toMinutes(setting.time)
+        if (!setting.enabled || at === null || inQuietHours(setting.time, settings.quietHours)) return []
         return [
           {
             id: reminder.id,
             title: discreet ? DISCREET_TITLE : reminder.title,
             body: discreet ? DISCREET_BODY : reminder.body,
-            schedule: { on: { hour, minute }, allowWhileIdle: true },
+            schedule: { on: { hour: Math.floor(at / 60), minute: at % 60 }, allowWhileIdle: true },
             extra: { route: reminder.route },
           },
         ]
@@ -101,9 +105,10 @@ export function buildNotifications({ settings, meetings, discreet }: ReminderPla
   // A meeting reminder is one the member set on that meeting, so it fires whatever the daily switch and quiet hours say.
   const weekly = meetings.flatMap((meeting): LocalNotificationSchema[] => {
     const view = toMeetingView(meeting)
-    if (!view.reminderEnabled || view.dayOfWeek < 0 || view.dayOfWeek > 6) return []
+    const starts = toMinutes(view.time)
+    if (!view.reminderEnabled || starts === null || view.dayOfWeek < 0 || view.dayOfWeek > 6) return []
     const before = Math.max(0, view.reminderMinutesBefore)
-    let at = toMinutes(view.time) - before
+    let at = starts - before
     let day = view.dayOfWeek
     // A reminder an hour before a 12:30am meeting fires the evening before.
     while (at < 0) {
@@ -125,19 +130,25 @@ export function buildNotifications({ settings, meetings, discreet }: ReminderPla
   return [...daily, ...weekly]
 }
 
-async function canNotify(): Promise<boolean> {
+const asPermission = (display: string): NotificationPermission =>
+  display === 'granted' ? 'granted' : display === 'denied' ? 'denied' : 'default'
+
+/** What the phone allows now, without asking. It can change in phone settings while the app is in the background. */
+export async function readNotificationPermission(): Promise<NotificationPermission | null> {
+  if (!canScheduleReminders()) return null
   try {
-    const { display } = await LocalNotifications.checkPermissions()
-    return display === 'granted'
+    return asPermission((await LocalNotifications.checkPermissions()).display)
   } catch {
-    return false
+    return null
   }
 }
+
+const canNotify = async () => (await readNotificationPermission()) === 'granted'
 
 export async function requestNotificationPermission(): Promise<NotificationPermission> {
   try {
     const { display } = await LocalNotifications.requestPermissions()
-    return display === 'granted' ? 'granted' : display === 'denied' ? 'denied' : 'default'
+    return asPermission(display)
   } catch {
     return 'denied'
   }
@@ -156,7 +167,7 @@ export async function syncNotifications(plan: ReminderPlan): Promise<void> {
     const { notifications: pending } = await LocalNotifications.getPending()
     const ours = pending.filter((notification) => ownsId(notification.id))
     if (ours.length) await LocalNotifications.cancel({ notifications: ours.map(({ id }) => ({ id })) })
-    if (!canScheduleReminders() || !(await canNotify())) return
+    if (!(await canNotify())) return
     const notifications = buildNotifications(plan)
     if (notifications.length) await LocalNotifications.schedule({ notifications })
   } catch (error) {
@@ -165,7 +176,7 @@ export async function syncNotifications(plan: ReminderPlan): Promise<void> {
   }
 }
 
-/** Tapping a reminder opens its screen: morning opens Home, evening the Journal, a meeting the Meetings tab. */
+/** Tapping a reminder opens its screen: morning and evening open their check-in, a meeting the Meetings tab. */
 export function listenForNotificationTaps(navigate: (path: string) => void) {
   void LocalNotifications.addListener('localNotificationActionPerformed', ({ notification }) => {
     const route: unknown = notification.extra?.route

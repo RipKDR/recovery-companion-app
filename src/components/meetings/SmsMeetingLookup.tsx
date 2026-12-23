@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import { ChevronDown, MessageCircle } from 'lucide-react'
 import { haptics } from '@/lib/haptics'
+import { smsHref } from '@/lib/phone'
 import { cn } from '@/lib/utils'
 import { RowButton, RowGlyph } from '@/components/ui/section'
 import { Choice, Question } from '@/components/home/check-in-kit'
@@ -78,7 +79,7 @@ export function SmsMeetingLookup() {
           <div className="space-y-2">
             {isReady ? (
               <a
-                href={`sms:${SMS_NUMBER}?body=${encodeURIComponent(body)}`}
+                href={smsHref(SMS_NUMBER, body)}
                 onClick={() => haptics.success()}
                 aria-label={`Text ${body} to 0488 811 247`}
                 className={PRIMARY}

@@ -1,0 +1,292 @@
+// Reminders, check-ins after a hard day, and what the member makes their own: keytags, Home, first lines, their code.
+// Synthetic data in a throwaway browser profile. Nothing is called, sent or requested outside the local preview.
+import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+import { createServer, preview } from 'vite'
+
+const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE || 'playwright-core')
+const SHOTS = process.env.RC_SCREENSHOTS
+
+// ---- rules that need no browser
+const dev = await createServer({ server: { middlewareMode: true, watch: null }, appType: 'custom', logLevel: 'error' })
+try {
+  const { buildNotifications, inQuietHours, toMinutes } = await dev.ssrLoadModule('/src/components/settings/notification-manager.ts')
+  const { createDefaultSettings } = await dev.ssrLoadModule('/src/store/state.ts')
+  const settings = {
+    ...createDefaultSettings().notifications,
+    enabled: true,
+    morningCheckIn: { enabled: true, time: '' },
+    eveningReflection: { enabled: true, time: '20:30' },
+    quietHours: { enabled: false, start: '22:00', end: '07:00' },
+  }
+  const meeting = { id: 'm1', name: 'Test', dayOfWeek: 0, time: '00:30', reminderEnabled: true, reminderMinutesBefore: 60 }
+  const planned = buildNotifications({ settings, meetings: [meeting, { ...meeting, id: 'm2', time: '' }], discreet: false })
+  assert.equal(planned.length, 2)
+  assert.deepEqual(planned[0].schedule.on, { hour: 20, minute: 30 })
+  assert.deepEqual(planned[1].schedule.on, { weekday: 7, hour: 23, minute: 30 })
+  assert.equal(planned[0].extra.route, '/?checkin=evening')
+  assert.equal(toMinutes('24:00'), null)
+  assert.equal(inQuietHours('23:00', { enabled: true, start: '22:00', end: '07:00' }), true)
+  const hidden = JSON.stringify(buildNotifications({ settings, meetings: [meeting], discreet: true }).map(({ title, body }) => [title, body]))
+  assert.doesNotMatch(hidden, /meeting|reflection|Test/i)
+  console.log('PASS a cleared time skips only its own reminder; discreet reminders say nothing')
+
+  const { homeLayout, moveSection, applyPreset } = await dev.ssrLoadModule('/src/components/home/home-layout.ts')
+  assert.deepEqual(homeLayout([{ id: 'steps', shown: true }, { id: 'steps' }, { id: 'gone' }, null]).map(({ id }) => id), ['steps', 'words', 'today', 'meetings', 'people'])
+  assert.equal(homeLayout('broken').length, 5)
+  assert.equal(moveSection(homeLayout(), 'words', -1)[0].id, 'words')
+  assert.equal(applyPreset(homeLayout(), ['people']).filter(({ shown }) => shown).length, 1)
+  const { oneToCall } = await dev.ssrLoadModule('/src/components/home/one-to-call.ts')
+  const people = ['a', 'b', 'c'].map((id) => ({ id, name: id, phone: '0400 000 000' }))
+  assert.equal(oneToCall([], '2026-12-24'), null)
+  assert.equal(oneToCall([{ id: 'x', name: 'x', phone: '' }], '2026-12-24'), null)
+  assert.equal(new Set(['24', '25', '26'].map((day) => oneToCall(people, `2026-12-${day}`).id)).size, 3)
+  const { contactCard } = await dev.ssrLoadModule('/src/lib/phone.ts')
+  assert.match(contactCard('A;b\nTEL:1', '+61 400 000 000'), /FN:A\\;b TEL:1\r\nTEL;TYPE=CELL:\+61400000000/)
+  const { detectRiskSignals } = await dev.ssrLoadModule('/src/lib/risk-signals.ts')
+  const none = { dailyCards: {}, journalEntries: {}, meetings: [{ id: 'listing' }], recoveryScenes: {}, sceneUsages: {}, jitaiRules: {} }
+  assert.deepEqual(detectRiskSignals(none), [])
+  console.log('PASS layout repair, a different person each day, a contact card that cannot be broken out of, no notes for a new member')
+} finally {
+  await dev.close()
+}
+
+// ---- in the app
+const browser = await chromium.launch({ channel: 'chrome', args: ['--disable-background-networking'] })
+const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
+const url = server.resolvedUrls.local[0]
+const outside = []
+const problems = []
+
+async function open({ width = 360, height = 740, at, colorScheme = 'dark', reducedMotion = 'reduce' } = {}) {
+  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, reducedMotion, colorScheme, timezoneId: 'Australia/Melbourne', serviceWorkers: 'block' })
+  ctx.setDefaultTimeout(6000)
+  await ctx.route('**/*', (route) => {
+    const target = route.request().url()
+    if (target.startsWith(url) && !target.startsWith(`${url}api/`)) return route.continue()
+    outside.push(target)
+    return route.abort()
+  })
+  const page = await ctx.newPage()
+  page.on('pageerror', (error) => problems.push(error.message))
+  if (at) await page.clock.install({ time: new Date(at) })
+  const id = (key) => page.getByTestId(key)
+  const state = () =>
+    page.evaluate(
+      () =>
+        new Promise((resolve, reject) => {
+          const request = indexedDB.open('keyval-store')
+          request.onerror = reject
+          request.onsuccess = () => {
+            const get = request.result.transaction('keyval').objectStore('keyval').get('recovery-companion-storage')
+            get.onsuccess = () => resolve(JSON.parse(get.result).state)
+            get.onerror = reject
+          }
+        }),
+    )
+  const shot = async (name) => SHOTS && page.screenshot({ path: `${SHOTS}/${name}.png` })
+  const reach = async (testId) => {
+    const box = await id(testId).boundingBox()
+    assert.ok(box && box.height >= 44 && box.x >= 0 && box.x + box.width <= width + 1, `${testId} is a full target on screen`)
+  }
+  await page.goto(url)
+  await id('input-name').fill('Harry Demo')
+  await id('input-clean-date').fill('2024-01-01')
+  for (const key of ['button-continue-step-1', 'button-continue-step-2', 'button-finish-onboarding']) await id(key).click()
+  await id('nav-home').waitFor()
+  return { ctx, page, id, state, shot, reach }
+}
+
+const until = async (check, what) => {
+  for (let i = 0; i < 60; i++) {
+    if (await check()) return
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+  assert.fail(what)
+}
+
+async function addPerson({ page, id }, name, phone) {
+  await page.goto(`${url}contacts`)
+  await id('button-add-contact').click()
+  await id('input-contact-name').fill(name)
+  await id('input-contact-phone').fill(phone)
+  await id('button-save-contact').click()
+  await page.getByText(`Added ${name}.`).waitFor()
+}
+
+try {
+  // A hard day, late at night.
+  const night = await open({ at: '2026-12-24T23:57:00+11:00' })
+  {
+    const { page, id, state, shot, reach } = night
+    assert.equal(await id('noticed-note').count(), 0)
+    await id('rhythm-morning').click()
+    await id('intention-stay-clean').click()
+    await page.getByText('Add a line for if today gets hard').click()
+    await id('reminder-input').fill('Ring Sam before anything else')
+    await id('complete-morning-intention').click()
+    await id('morning-line').waitFor()
+    await id('rhythm-midday').click()
+    await id('craving-slider').getByRole('slider').focus()
+    for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowRight')
+    assert.equal(await id('hard-moment').count(), 0)
+    await page.keyboard.press('ArrowRight')
+    await id('hard-moment').waitFor()
+    await page.keyboard.press('Escape')
+    await id('midday-pulse-check').waitFor({ state: 'hidden' })
+    await page.goto(`${url}?checkin=evening`)
+    await id('evening-inventory-card').waitFor()
+    assert.equal(new URL(page.url()).search, '')
+    assert.equal(await page.getByText('Talk it through with the AI guide').count(), 0)
+    await page.locator('#clean-no').click()
+    await id('hard-moment').getByText('Ring Sam before anything else').waitFor()
+    assert.equal(await page.getByText('Talk it through with the AI guide').count(), 0)
+    await reach('hard-moment-talk')
+    await shot('hard-moment-360')
+    await id('hard-moment-talk').click()
+    await page.locator('[data-talk-heading]').waitFor()
+    assert.ok((await page.locator('a[href^="tel:"]').count()) >= 7)
+    await page.keyboard.press('Escape')
+    await page.locator('[data-talk-heading]').waitFor({ state: 'hidden' })
+    assert.ok(await id('evening-inventory-card').isVisible())
+    const cleanDate = (await state()).profile.cleanDate
+    await page.clock.runFor(6 * 60_000)
+    await id('complete-evening-inventory').click()
+    await until(async () => (await state()).dailyCards['2026-12-24']?.eveningCompleted, 'evening saved to the day it was opened')
+    const after = await state()
+    assert.equal(after.dailyCards['2026-12-25'], undefined)
+    assert.equal(after.profile.cleanDate, cleanDate)
+    console.log('PASS reminder link opens its check-in; a hard answer offers their own line and people, never AI; midnight keeps the right day')
+    await night.ctx.close()
+  }
+
+  // Making it theirs.
+  for (const [width, colorScheme] of [[360, 'dark'], [390, 'light']]) {
+    const app = await open({ width, height: width === 360 ? 740 : 844, colorScheme })
+    const { page, id, state, shot, reach } = app
+    if (colorScheme === 'light') {
+      await page.evaluate(() => localStorage.setItem('theme', 'light'))
+      await page.reload()
+    }
+    await id('button-keytags').click()
+    await id('keytag-sheet').waitFor()
+    await id('pick-tag-30d').click()
+    await id('input-keytag-note').fill('Tuesday night. Sam handed it to me.')
+    await until(async () => (await state()).keytagNotes['30d']?.text === 'Tuesday night. Sam handed it to me.', 'note saved')
+    await shot(`keytag-back-${width}`)
+    await id('pick-tag-1y').click()
+    assert.equal(await id('input-keytag-note').inputValue(), '')
+    await id('input-keytag-note').fill('Written then closed at once')
+    await id('button-close-keytags').click()
+    await until(async () => (await state()).keytagNotes['1y']?.text === 'Written then closed at once', 'closing saves')
+    await id('button-keytags').click()
+    await id('ring-metal-brass').click()
+    await id('ring-strap-oxblood').click()
+    await reach('ring-strap-oxblood')
+    await id('button-close-keytags').click()
+    await id('keytag-sheet').waitFor({ state: 'hidden' })
+
+    await addPerson(app, 'Sam Example', '0400 000 001')
+    await addPerson(app, 'Dani', '0400 000 002')
+    await id('button-swap-numbers').click()
+    assert.equal(await id('input-share-name').inputValue(), 'Harry')
+    assert.equal(await id('share-code').count(), 0)
+    await id('input-share-phone').fill('0400 000 003')
+    await id('button-show-code').click()
+    await id('share-code').waitFor()
+    await shot(`swap-${width}`)
+    await id('button-add-theirs').click()
+    await id('input-contact-name').waitFor()
+    await page.keyboard.press('Escape')
+
+    await page.goto(url)
+    await id('one-to-call').waitFor()
+    const first = await id('one-to-call-phone').getAttribute('href')
+    await id('one-to-call-next').click()
+    assert.notEqual(await id('one-to-call-phone').getAttribute('href'), first)
+    await id('one-to-call-text').click()
+    await id('opener-sheet').waitFor()
+    assert.match(decodeURIComponent(await id('opener-hello').getAttribute('href')), /^sms:040000000\d\?body=Hi (Sam|Dani), it's Harry\. Just checking in/)
+    await shot(`openers-${width}`)
+    await page.keyboard.press('Escape')
+    await id('opener-sheet').waitFor({ state: 'hidden' })
+
+    await id('button-arrange-home').click()
+    await id('preset-steps').click()
+    await id('show-words').click()
+    await id('input-home-words').fill('For Mia. She thinks I hung the moon.')
+    await id('down-steps').click()
+    await reach('down-steps')
+    await shot(`arrange-${width}`)
+    await id('button-arrange-done').click()
+    await until(async () => (await state()).homeWords.startsWith('For Mia'), 'words saved')
+    await page.reload()
+    await id('home-words').waitFor()
+    const order = await page.evaluate(() => ['home-words', 'today-rhythm', 'home-step-track', 'home-people'].map((key) => document.querySelector(`[data-testid=${key}]`)?.getBoundingClientRect().top))
+    assert.deepEqual(order, [...order].sort((a, b) => a - b))
+    assert.ok(await id('nav-emergency').isVisible())
+    assert.equal((await state()).settings.keyringMetal, 'brass')
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    await shot(`home-${width}`)
+
+    // A new clean date takes tags off the ring. The words stay.
+    await page.goto(`${url}settings`)
+    await id('button-edit-profile').click()
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Melbourne' }).format(new Date())
+    await page.locator('input[type=date]').fill(today)
+    await page.getByRole('button', { name: /save/i }).click()
+    await page.goto(url)
+    await id('button-keytags').click()
+    await page.getByText('Written before').waitFor()
+    await page.getByText('Tuesday night. Sam handed it to me.').waitFor()
+    await page.keyboard.press('Escape')
+
+    await page.goto(`${url}settings`)
+    await page.getByRole('switch', { name: /discreet|shared/i }).first().click()
+    await page.goto(url)
+    await id('keyring').waitFor()
+    assert.equal(await id('button-keytags').count(), 0)
+    assert.equal(await id('home-words').count(), 0)
+    console.log(`PASS ${width} ${colorScheme}: keytag backs, ring, first lines, code, arranged Home, kept after a new clean date, hidden when discreet`)
+    await app.ctx.close()
+  }
+
+  // A dismissed note stays dismissed.
+  const quiet = await open()
+  {
+    const { page, id } = quiet
+    await page.evaluate(
+      () =>
+        new Promise((resolve, reject) => {
+          const request = indexedDB.open('keyval-store')
+          request.onerror = reject
+          request.onsuccess = () => {
+            const store = request.result.transaction('keyval', 'readwrite').objectStore('keyval')
+            const get = store.get('recovery-companion-storage')
+            get.onsuccess = () => {
+              const saved = JSON.parse(get.result)
+              const date = new Date(Date.now() - 9 * 86_400_000).toISOString()
+              saved.state.journalEntries = { old: { id: 'old', date, content: 'x', tags: [], updatedAtISO: date } }
+              store.put(JSON.stringify(saved), 'recovery-companion-storage').onsuccess = resolve
+            }
+          }
+        }),
+    )
+    await page.reload()
+    await id('noticed-note').getByText("You haven't written in your journal for 9 days.").waitFor()
+    await id('noticed-note').getByLabel('Dismiss').click()
+    await id('noticed-note').waitFor({ state: 'detached' })
+    await page.reload()
+    await id('today-rhythm').waitFor()
+    await page.waitForTimeout(500)
+    assert.equal(await id('noticed-note').count(), 0)
+    console.log('PASS a dismissed note stays away')
+    await quiet.ctx.close()
+  }
+  assert.deepEqual(outside, [])
+  assert.deepEqual(problems, [])
+  console.log('PASS no outside requests, no page errors')
+} finally {
+  await browser.close()
+  await new Promise((resolve) => server.httpServer.close(resolve))
+}

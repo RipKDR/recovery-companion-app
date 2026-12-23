@@ -3,7 +3,11 @@ import { Slider } from '@/components/ui/slider'
 import { haptics } from '@/lib/haptics'
 import type { DailyCard } from '@/store/types'
 import { MOOD_LABELS } from './check-in-data'
+import { HardMoment } from './HardMoment'
 import { Choice, Question, Submit } from './check-in-kit'
+
+/** The same line the "high cravings" note uses. */
+const STRONG_CRAVING = 7
 
 const CONTEXT_OPTIONS = ['Alone', 'With people', 'Bored', 'Stressed', 'Hungry']
 
@@ -78,6 +82,9 @@ export function MiddayPulseForm({ dailyCard, onComplete }: MiddayPulseFormProps)
           <span>Intense</span>
         </div>
       </div>
+      {craving >= STRONG_CRAVING && (
+        <HardMoment line={dailyCard?.morningReminder}>That's strong. You don't have to sit with it alone.</HardMoment>
+      )}
       <div className="space-y-3" role="group" aria-labelledby="context-question">
         <Question id="context-question">Right now I'm</Question>
         <div className="flex flex-wrap gap-2">

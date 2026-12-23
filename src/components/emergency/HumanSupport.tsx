@@ -49,14 +49,14 @@ function Options() {
   )
 }
 
-export function HumanSupport({ compact = false }: { compact?: boolean }) {
+export function HumanSupport({ compact = false, strong = false, testId = 'nav-emergency' }: { compact?: boolean; strong?: boolean; testId?: string }) {
   return (
     <Dialog>
       <DialogTrigger
         type="button"
-        data-testid="nav-emergency"
+        data-testid={testId}
         aria-label="Talk to someone"
-        className={`flex min-h-[52px] min-w-[44px] items-center justify-center font-semibold focus-visible:outline-2 focus-visible:outline-ring ${compact ? 'flex-1 flex-col gap-1 rounded-xl border border-foreground bg-card text-foreground text-[clamp(12px,0.75rem,16px)]' : 'gap-2 rounded-full border border-border bg-card px-5 text-foreground'}`}
+        className={`flex min-h-[52px] min-w-[44px] items-center justify-center font-semibold focus-visible:outline-2 focus-visible:outline-ring ${compact ? 'flex-1 flex-col gap-1 rounded-xl border border-foreground bg-card text-foreground text-[clamp(12px,0.75rem,16px)]' : strong ? 'w-full gap-2 rounded-full bg-foreground px-5 text-background focus-visible:outline-offset-2' : 'gap-2 rounded-full border border-border bg-card px-5 text-foreground'}`}
       >
         <Phone size={20} aria-hidden="true" />
         {compact ? 'Talk' : 'Talk to someone'}

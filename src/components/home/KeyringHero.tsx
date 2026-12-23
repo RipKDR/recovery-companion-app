@@ -1,9 +1,11 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { Link } from 'wouter'
 import { getCleanDays, parseCleanDate } from '@/lib/time'
 import { useRecoveryStore } from '@/store'
 import { Keyring } from './Keyring'
 import { earnedKeytags, formatCleanDuration, keytagLabel, keytagToPickUp, nextKeytag, pickupId, type KeytagSpec } from './keytags'
+
+const KeytagSheet = lazy(() => import('./KeytagSheet'))
 
 interface KeyringHeroProps {
   cleanDate: string
@@ -59,6 +61,10 @@ export function KeyringHero({ cleanDate, now }: KeyringHeroProps) {
   const discreet = useRecoveryStore((state) => state.settings.discreetMode)
   const feedback = useRecoveryStore((state) => state.settings.keyringFeedback)
   const reducedMotion = useRecoveryStore((state) => state.settings.reducedMotion)
+  const metal = useRecoveryStore((state) => state.settings.keyringMetal)
+  const strap = useRecoveryStore((state) => state.settings.keyringStrap)
+  // null until first opened, so the sheet's code loads only when it is wanted and it can animate closed.
+  const [sheetOpen, setSheetOpen] = useState<boolean | null>(null)
   const pickedUp = useRecoveryStore((state) => state.celebratedMilestones)
   const celebrateMilestone = useRecoveryStore((state) => state.celebrateMilestone)
   // The tag picked up during this visit. Kept after the store records it, so the caption stays while Home is open.
@@ -111,6 +117,8 @@ export function KeyringHero({ cleanDate, now }: KeyringHeroProps) {
         discreet={discreet}
         feedback={feedback}
         reduceMotion={reducedMotion}
+        metal={metal}
+        strap={strap}
         className="-mx-6 rounded-none focus-visible:outline-offset-[-2px]"
       />
       <h2 id="sobriety-heading" className="mt-1 text-foreground">
@@ -131,8 +139,23 @@ export function KeyringHero({ cleanDate, now }: KeyringHeroProps) {
           <span className="font-semibold text-foreground">
             {next.daysLeft} {next.daysLeft === 1 ? 'day' : 'days'}
           </span>{' '}
-          {discreet ? 'to the next one' : `to your ${next.tag.name} keytag`}
+          {discreet ? 'to the next one' : `to your ${next.tag.unit === 'YEARS' ? `${next.tag.figure}-year` : next.tag.name} keytag`}
         </p>
+      )}
+      {!discreet && (
+        <button
+          type="button"
+          onClick={() => setSheetOpen(true)}
+          className="mt-3 min-h-11 text-sm font-semibold text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          data-testid="button-keytags"
+        >
+          {pickup ? 'Write on the back of it' : 'Turn your keytags over'}
+        </button>
+      )}
+      {sheetOpen !== null && (
+        <Suspense fallback={null}>
+          <KeytagSheet tagIds={tagIds} open={sheetOpen} onOpenChange={setSheetOpen} />
+        </Suspense>
       )}
     </div>
   )
