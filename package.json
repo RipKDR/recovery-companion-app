@@ -63,7 +63,7 @@
   "devDependencies": {
     "@capacitor/android": "^9.0.0",
     "@capacitor/assets": "^4.0.0",
-    "@capacitor/cli": "^9.0.0",
+    "@capacitor/cli": "^9.2.1",
     "@capacitor/ios": "^9.0.0",
     "@tailwindcss/typography": "^0.5.20",
     "@types/node": "^26.6.6",
@@ -77,5 +77,12 @@
     "tailwindcss-animate": "^1.0.7",
     "typescript": "~7.0.2",
     "vite": "^8.4.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "@vercel/cli-config>zod": "^4.6.6",
+      "@tailwindcss/typography>postcss-selector-parser": "^6.1.6",
+      "css-select@4>css-what": "^8.1.0"
+    }
   }
 }
