@@ -3,6 +3,7 @@ import { CalendarPlus, ExternalLink, MapPin, Phone, Star, Video } from 'lucide-r
 import { useRecoveryStore } from '@/store'
 import { haptics } from '@/lib/haptics'
 import { formatDistance } from '@/lib/location'
+import { dial } from '@/lib/phone'
 import { cn } from '@/lib/utils'
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
 import { RowAnchor, RowButton, RowGlyph } from '@/components/ui/section'
@@ -13,8 +14,12 @@ import {
   downloadICS,
   formatLabel,
   formatMeetingTime,
+  hostOf,
+  kindsOf,
   meetingToICS,
   nextOccurrence,
+  venueClosedNote,
+  zoneNote,
   AA_FINDER_URL,
 } from './meeting-utils'
 import type { MeetingRecord } from './types'
@@ -45,7 +50,22 @@ function whenLine(meeting: MeetingRecord): string {
   const label = dayLabel(next)
   const weekday = DAY_NAMES[meeting.dayOfWeek] ?? ''
   const repeat = label === weekday ? 'every week' : `every ${weekday}`
-  return `${label} at ${formatMeetingTime(meeting)} · ${repeat}`
+  return `${[label, 'at', formatMeetingTime(meeting), zoneNote(meeting)].filter(Boolean).join(' ')} · ${repeat}`
+}
+
+/**
+ * A dial-in number as lists write it, "<number>,,<meeting id>#,,<passcode># Australia". Only the number is dialled; what
+ * follows the first comma is typed on the keypad once the call connects.
+ */
+function dialIn(phone: string | undefined): { number: string; href: string; keys: string[] } | null {
+  const [first = '', ...rest] = (phone ?? '').split(',')
+  const number = dial(/^[+\d][\d ().-]*|^\([\d ().-]+/.exec(first.trim())?.[0] ?? '')
+  if (!number) return null
+  return {
+    number: number.replace(/^(\+61)([2-478])(\d{4})(\d{4})$/, '$1 $2 $3 $4'),
+    href: `tel:${number}`,
+    keys: rest.flatMap((part) => /^[\d*#]*\d[\d*#]*/.exec(part.trim())?.[0] ?? []),
+  }
 }
 
 /** One meeting: when and where, a star to keep it, a reminder, and the ways to get there or log it. */
@@ -66,11 +86,15 @@ export function MeetingDetailDialog({ meeting: passed, open, onOpenChange, onLog
   const location = typeof meeting.location === 'string' ? undefined : meeting.location
   const place = typeof meeting.location === 'string' ? meeting.location : undefined
   const reminder = meeting.reminderEnabled ? meeting.reminderMinutesBefore : 0
-  const kind = [meeting.program, formatLabel(meeting.format), meeting.type && meeting.type !== 'other' ? meeting.type : '']
-    .filter(Boolean)
-    .join(' · ')
+  const kind = [meeting.program, formatLabel(meeting.format), ...kindsOf(meeting)].join(' · ')
+  const closed = venueClosedNote(meeting)
   const address = location ? [location.address, location.city, location.state].filter(Boolean).join(', ') : ''
-  const canDirect = !!(location?.lat && location?.lng)
+  // Nobody should travel to an online meeting, whatever address the list still holds for it.
+  const travels = meeting.format !== 'online'
+  const canDirect = !!(travels && location?.lat && location?.lng)
+  const placeText = travels ? location?.name || place || address : ''
+  const online = meeting.format === 'in-person' ? undefined : meeting.onlineDetails
+  const phone = dialIn(online?.phone)
 
   const toggleFavorite = () => {
     if (meeting.isFavorite) {
@@ -132,6 +156,11 @@ export function MeetingDetailDialog({ meeting: passed, open, onOpenChange, onLog
             </button>
           </div>
           <DrawerDescription className="mt-1 text-base text-muted-foreground">{whenLine(meeting)}</DrawerDescription>
+          {closed && (
+            <p className="mt-3 rounded-2xl bg-foreground/[0.04] px-4 py-3 text-sm leading-snug text-foreground" data-testid="meeting-closed-note">
+              {closed}. {meeting.format === 'in-person' ? 'Ask someone from the group before you travel.' : 'Join from your phone instead.'}
+            </p>
+          )}
 
           <div className="mt-5">
             {location && canDirect && (
@@ -151,20 +180,20 @@ export function MeetingDetailDialog({ meeting: passed, open, onOpenChange, onLog
                 testId="meeting-directions"
               />
             )}
-            {((location && !canDirect) || place) && (
+            {placeText && !canDirect && (
               <div className="flex min-h-14 items-center gap-3.5 py-2.5">
                 <RowGlyph>
                   <MapPin className={GLYPH} strokeWidth={1.75} aria-hidden="true" />
                 </RowGlyph>
                 <div className="min-w-0">
-                  <p className="text-[0.9375rem] font-semibold leading-snug text-foreground">{location?.name || place || address}</p>
+                  <p className="text-[0.9375rem] font-semibold leading-snug text-foreground">{placeText}</p>
                   {location?.name && address && <p className="mt-0.5 text-sm leading-snug text-muted-foreground">{address}</p>}
                 </div>
               </div>
             )}
-            {meeting.onlineDetails?.link && (
+            {online?.link && (
               <RowAnchor
-                href={meeting.onlineDetails.link}
+                href={online.link}
                 external
                 leading={
                   <RowGlyph>
@@ -172,23 +201,21 @@ export function MeetingDetailDialog({ meeting: passed, open, onOpenChange, onLog
                   </RowGlyph>
                 }
                 title="Join online"
-                detail={meeting.onlineDetails.platform !== 'other' ? meeting.onlineDetails.platform : undefined}
+                detail={[`Opens ${hostOf(online.link)}`, online.accessCode].filter(Boolean).join(' · ')}
                 trailing={<ExternalLink className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
                 testId="meeting-join-online"
               />
             )}
-            {meeting.onlineDetails?.phone && (
+            {phone && (
               <RowAnchor
-                href={`tel:${meeting.onlineDetails.phone.replace(/[^\d+]/g, '')}`}
+                href={phone.href}
                 leading={
                   <RowGlyph>
                     <Phone className={GLYPH} strokeWidth={1.75} aria-hidden="true" />
                   </RowGlyph>
                 }
                 title="Dial in"
-                detail={[meeting.onlineDetails.phone, meeting.onlineDetails.accessCode && `Code ${meeting.onlineDetails.accessCode}`]
-                  .filter(Boolean)
-                  .join(' · ')}
+                detail={phone.number + (phone.keys.length > 0 ? `, then key in ${phone.keys.join(' and ')}` : '')}
                 testId="meeting-dial-in"
               />
             )}

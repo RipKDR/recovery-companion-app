@@ -57,6 +57,61 @@ export function formatLabel(format: string): string {
   return 'In person'
 }
 
+/**
+ * BMLT's format keys in words, the ones that decide whether a meeting suits someone first. Keys not listed here are left
+ * out rather than shown as letters.
+ */
+const KINDS: [key: string, label: string][] = [
+  ['W', 'Women'],
+  ['M', 'Men'],
+  ['YP', 'Young people'],
+  ['LGBTQI', 'LGBTQI'],
+  ['Indig', 'Indigenous'],
+  ['B', 'Beginners'],
+  ['C', 'Closed meeting'],
+  ['O', 'Open meeting'],
+  ['St', 'Steps'],
+  ['Tr', 'Traditions'],
+  ['BT', 'Basic Text'],
+  ['LC', 'Living Clean'],
+  ['JT', 'Just for Today'],
+  ['S', 'Speaker'],
+  ['Sp', 'Speaker'],
+  ['SD', 'Speaker, then sharing'],
+  ['D', 'Discussion'],
+  ['WC', 'Wheelchair access'],
+]
+
+/** Every kind there is, in the order the screen lists them. */
+export const KIND_LABELS = [...new Set(KINDS.map(([, label]) => label))]
+
+/** What kind of meeting it is, in words. Empty for meetings saved before the list's keys were kept. */
+export function kindsOf(meeting: MeetingRecord): string[] {
+  return [...new Set(KINDS.filter(([key]) => meeting.formatKeys?.includes(key)).map(([, label]) => label))]
+}
+
+/** The list marks a hall that is shut for now with TC; the meeting may still be running online. */
+export function venueClosedNote(meeting: MeetingRecord): string {
+  if (!meeting.formatKeys?.includes('TC')) return ''
+  return meeting.format === 'in-person' ? 'Venue closed for now' : 'Venue closed for now, online only'
+}
+
+/**
+ * "Perth time", when an online meeting's clock differs from this phone's right now; otherwise empty.
+ * ponytail: the time is labelled, not converted, so order, "Starting soon" and reminders still read it as local. Convert
+ * when the list is read if members join across time zones often.
+ */
+export function zoneNote(meeting: MeetingRecord, now: Date = new Date()): string {
+  if (meeting.format === 'in-person' || !meeting.timeZone) return ''
+  const clock = (timeZone?: string) => now.toLocaleString('en-AU', { timeZone, dateStyle: 'short', timeStyle: 'short' })
+  try {
+    if (clock(meeting.timeZone) === clock()) return ''
+  } catch {
+    return ''
+  }
+  return `${meeting.timeZone.split('/').pop()?.replaceAll('_', ' ')} time`
+}
+
 /** When the weekly meeting next starts. A meeting already under way today counts from next week. */
 export function nextOccurrence(meeting: MeetingRecord, now: Date = new Date()): Date {
   return nextWeeklyStart(meeting.dayOfWeek, meeting.time, now) ?? new Date(now.getTime() + 7 * MS_DAY)
@@ -81,6 +136,18 @@ export const NA_AUSTRALIA_MEETINGS = {
   url: 'https://www.na.org.au/multi/meeting-search/',
 } as const
 
+/** NA Australia's own meeting list, the one behind that map. Only ever used after the member picks it. */
+export const NA_AUSTRALIA_LIST = 'https://www.na.org.au/main_server'
+
+/** The host, for showing which list is in use without the whole URL. */
+export function hostOf(url: string): string {
+  try {
+    return new URL(url).host
+  } catch {
+    return url
+  }
+}
+
 function escapeICS(text: string): string {
   return text.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n')
 }
@@ -98,7 +165,7 @@ export function meetingToICS(meeting: MeetingRecord): string {
   const summary = escapeICS(meeting.name)
 
   let location = ''
-  if (meeting.location && typeof meeting.location !== 'string') {
+  if (meeting.format !== 'online' && meeting.location && typeof meeting.location !== 'string') {
     const parts: string[] = []
     if (meeting.location.name) parts.push(meeting.location.name)
     if (meeting.location.address) parts.push(meeting.location.address)
@@ -109,7 +176,11 @@ export function meetingToICS(meeting: MeetingRecord): string {
     location = escapeICS(meeting.onlineDetails.link)
   }
 
-  const lines: string[] = [`${meeting.program} Meeting`, `Format: ${meeting.format}`, `Type: ${meeting.type}`]
+  const lines: string[] = [`${meeting.program} Meeting`, `Format: ${meeting.format}`]
+  const kinds = kindsOf(meeting).join(', ')
+  if (kinds) lines.push(`Type: ${kinds}`)
+  const zone = zoneNote(meeting, start)
+  if (zone) lines.push(`The start time is ${zone}`)
   if (meeting.onlineDetails) {
     if (meeting.onlineDetails.link) lines.push(`Online Link: ${meeting.onlineDetails.link}`)
     if (meeting.onlineDetails.phone) lines.push(`Phone: ${meeting.onlineDetails.phone}`)

@@ -3,18 +3,10 @@ import { ChevronDown } from 'lucide-react'
 import { useRecoveryStore } from '@/store'
 import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
-import { Section } from '@/components/ui/section'
+import { RowButton, Section } from '@/components/ui/section'
 import { Question, Submit } from '@/components/home/check-in-kit'
 import { FIELD } from '@/components/ui/field-styles'
-
-/** The host, for showing which list is in use without the whole URL. */
-function hostOf(url: string): string {
-  try {
-    return new URL(url).host
-  } catch {
-    return url
-  }
-}
+import { NA_AUSTRALIA_LIST, hostOf } from '@/components/meetings/meeting-utils'
 
 /**
  * Which meeting list the finder searches. NA regions publish theirs on a BMLT server; the member's area or region can
@@ -59,6 +51,15 @@ export function MeetingSearchSection() {
     toast({ title: 'Meeting list saved', description: `Searching ${hostOf(trimmedRoot)}` })
   }
 
+  const chooseNAAustralia = () => {
+    // Without a key: one saved for another region's list is not for this one.
+    setBMLTConfig(NA_AUSTRALIA_LIST)
+    setApiRoot(NA_AUSTRALIA_LIST)
+    setApiKey('')
+    setProblem(null)
+    toast({ title: 'Meeting list saved', description: `Searching ${hostOf(NA_AUSTRALIA_LIST)}` })
+  }
+
   return (
     <Section
       card
@@ -67,6 +68,16 @@ export function MeetingSearchSection() {
       meta={savedApiRoot ? hostOf(savedApiRoot) : 'Not set up'}
       testId="settings-meeting-search"
     >
+      {savedApiRoot !== NA_AUSTRALIA_LIST && (
+        <div>
+          <RowButton
+            onClick={chooseNAAustralia}
+            title="Use NA Australia's meeting list"
+            detail={`${hostOf(NA_AUSTRALIA_LIST)}. Nothing is sent until you search.`}
+            testId="button-use-na-australia"
+          />
+        </div>
+      )}
       <div className="space-y-5 pb-2 pt-2">
         <div className="space-y-2.5">
           <Question htmlFor={rootId}>Meeting list address</Question>
@@ -117,7 +128,7 @@ export function MeetingSearchSection() {
             <div id={helpId} className="space-y-2 rounded-2xl bg-foreground/[0.04] px-4 py-3 text-sm leading-relaxed text-foreground">
               <p>NA regions keep their meetings on a BMLT server. Ask your area or region service committee for its address.</p>
               <p className="text-muted-foreground">
-                Your location is requested only when you tap Search near me. The search sends that point, distance and filters to your meeting list over HTTPS. If you added a key, it goes in an authorization header, not the address, and is left out of backups. Your name, journal, contacts and step answers are not sent. The server sees your internet connection.
+                A search sends the words you typed to your meeting list over HTTPS. Your location is requested only when you tap Near me, and then that point and the distance are sent instead. Filters stay on this phone. If you added a key, it goes in an authorization header, not the address, and is left out of backups. Your name, journal, contacts and step answers are not sent. The server sees your internet connection.
               </p>
             </div>
           )}
