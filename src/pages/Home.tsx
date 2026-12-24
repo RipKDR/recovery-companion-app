@@ -242,7 +242,7 @@ export default function Home() {
                     </Link>
                   )
                 ) : (
-                  <Link href="/meetings" className="flex min-h-12 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 font-semibold focus-visible:outline-2 focus-visible:outline-ring">
+                  <Link href="/meetings?tab=finder" className="flex min-h-12 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 font-semibold focus-visible:outline-2 focus-visible:outline-ring">
                     <MapPin size={19} aria-hidden="true" /> {discreet ? 'Open groups' : 'Find a meeting'}
                   </Link>
                 )}

@@ -66,7 +66,7 @@ export function MeetingsSection({ soon, nextReminder, now, cacheNote, discreet =
 
       {soon.length === 0 && (
         <RowLink
-          href="/meetings"
+          href="/meetings?tab=finder"
           leading={
             <RowGlyph>
               <MapPin className="h-[1.125rem] w-[1.125rem]" strokeWidth={1.75} aria-hidden="true" />
