@@ -1,10 +1,13 @@
-import { useId, useState } from 'react'
-import { useRecoveryStore, waitForSave } from '@/store'
+import { useId, useRef, useState } from 'react'
+import { saveOrRevert, useRecoveryStore } from '@/store'
 import type { ReflectionDraft } from '@/store/types'
 import { WritingStatus } from '@/components/WritingStatus'
 import { Question, Submit } from '@/components/home/check-in-kit'
+import { toMeetingRecord } from '@/components/meetings/types'
+import { ConfirmSheet } from '@/components/ui/confirm-sheet'
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
 import { FIELD, RULED_PAGE } from '@/components/ui/field-styles'
+import { useLocalClock } from '@/hooks/use-local-clock'
 import { haptics } from '@/lib/haptics'
 import { getTodayDateKey } from '@/lib/time'
 import { draftFrom, hasWords } from './reflection-draft'
@@ -71,13 +74,16 @@ function ReflectionForm({ draftKey, otherMeeting, covered, onShow, busy, setBusy
   const [failed, setFailed] = useState(false)
   // Words typed on this visit are never covered up mid-sentence, only those already here when the sheet opened.
   const [hadWords] = useState(() => hasWords(stored))
+  const [discarding, setDiscarding] = useState(false)
+  const dateField = useRef<HTMLInputElement>(null)
+  const dayChosen = useRef(false)
   const spokeId = useId()
   const shareId = useId()
   const labelId = useId()
   const dateId = useId()
   const meetingId = useId()
 
-  const today = getTodayDateKey(timezone)
+  const today = getTodayDateKey(timezone, useLocalClock())
   const draft: ReflectionDraft = stored ?? (original ? draftFrom(original) : { date: today, spoke: '' })
 
   if (covered && hadWords) {
@@ -93,7 +99,19 @@ function ReflectionForm({ draftKey, otherMeeting, covered, onShow, busy, setBusy
     )
   }
 
-  const update = (patch: Partial<ReflectionDraft>) => useRecoveryStore.getState().setReflectionDraft(draftKey, { ...draft, ...patch })
+  const logged = (meetings || []).map(toMeetingRecord)
+
+  const update = (patch: Partial<ReflectionDraft>) => {
+    const next = { ...draft, ...patch }
+    // A blank sheet can lie open past midnight. The first words take the day they are written, unless the member or the
+    // logged meeting set another.
+    const daySet = dayChosen.current || logged.some((meeting) => meeting.id === draft.meetingId && meeting.date === draft.date)
+    if (draftKey === 'new' && !daySet && !hasWords(draft) && hasWords(next)) {
+      next.date = getTodayDateKey(timezone)
+      if (dateField.current) dateField.current.value = next.date
+    }
+    useRecoveryStore.getState().setReflectionDraft(draftKey, next)
+  }
 
   const save = async () => {
     if (!draft.spoke.trim() || busy) return
@@ -103,33 +121,23 @@ function ReflectionForm({ draftKey, otherMeeting, covered, onShow, busy, setBusy
     }
     setBusy(true)
     setFailed(false)
-    const before = useRecoveryStore.getState()
-    const id = before.saveReflection(draftKey)
-    const ok = await waitForSave()
+    // When nothing reached the phone the draft goes back as it was, so another try does not make a second copy.
+    const ok = await saveOrRevert(() => useRecoveryStore.getState().saveReflection(draftKey))
     setBusy(false)
     if (ok) {
       haptics.success()
       onClose()
-      return
+    } else {
+      setFailed(true)
     }
-    // Nothing reached the phone, so the draft goes back as it was and another try does not make a second copy.
-    if (id) {
-      useRecoveryStore.setState((state) => {
-        const { [id]: _unsaved, ...others } = state.reflections
-        const previous = before.reflections[id]
-        return {
-          reflections: previous ? { ...others, [id]: previous } : others,
-          reflectionDrafts: { ...state.reflectionDrafts, [draftKey]: draft },
-        }
-      })
-    }
-    setFailed(true)
   }
 
+  const discard = original ? 'Discard changes' : 'Discard draft'
+
   // Newest first. A meeting that is not in the log, or no longer is, stays on the list while the draft names it.
-  const choices = (meetings || [])
+  const choices = logged
     .map((meeting) => ({ id: meeting.id, name: meeting.name || 'Meeting', date: meeting.date }))
-    .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))
+    .sort((a, b) => b.date.localeCompare(a.date))
   if (draft.meetingId && !choices.some((choice) => choice.id === draft.meetingId)) {
     choices.unshift({ id: draft.meetingId, name: draft.meetingName ?? 'Meeting', date: '' })
   }
@@ -202,13 +210,16 @@ function ReflectionForm({ draftKey, otherMeeting, covered, onShow, busy, setBusy
             <Question htmlFor={dateId}>Day</Question>
             {/* Uncontrolled, so a half-typed date is left alone. Only a real day up to today is kept. */}
             <input
+              ref={dateField}
               id={dateId}
               type="date"
               defaultValue={draft.date}
               max={today}
               onChange={(event) => {
                 const { value } = event.target
-                if (value >= '1900' && value <= today) update({ date: value })
+                if (value < '1900' || value > today) return
+                dayChosen.current = true
+                update({ date: value })
               }}
               onBlur={(event) => {
                 event.target.value = draft.date
@@ -244,20 +255,39 @@ function ReflectionForm({ draftKey, otherMeeting, covered, onShow, busy, setBusy
         <button type="button" onClick={onClose} className={QUIET} data-testid="button-close-reflection">
           {stored && hasWords(stored) ? 'Close draft' : 'Close'}
         </button>
-        {stored && original && (
-          <button
-            type="button"
-            onClick={() => {
-              useRecoveryStore.getState().setReflectionDraft(draftKey, undefined)
-              onClose()
-            }}
-            className={QUIET}
-            data-testid="button-discard-reflection"
-          >
-            Discard changes
-          </button>
+        {stored && (original || hasWords(stored)) && (
+          <div className="mt-6 border-t border-border/70 pt-3">
+            <button
+              type="button"
+              onClick={() => setDiscarding(true)}
+              aria-haspopup="dialog"
+              className={`${QUIET} text-destructive delete-contrast`}
+              data-testid="button-discard-reflection"
+            >
+              {discard}
+            </button>
+          </div>
         )}
       </div>
+      <ConfirmSheet
+        open={discarding}
+        onOpenChange={setDiscarding}
+        title={original ? 'Discard your changes?' : 'Discard this draft?'}
+        description={
+          original
+            ? 'What you saved before stays as it was. The changes can’t be brought back.'
+            : 'What you wrote here will be gone from this phone. It can’t be brought back.'
+        }
+        confirmLabel={discard}
+        cancelLabel="Keep writing"
+        onConfirm={() => {
+          setDiscarding(false)
+          useRecoveryStore.getState().setReflectionDraft(draftKey, undefined)
+          onClose()
+        }}
+        confirmTestId="button-confirm-discard"
+        cancelTestId="button-keep-draft"
+      />
     </fieldset>
   )
 }

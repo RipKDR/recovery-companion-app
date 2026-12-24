@@ -47,6 +47,22 @@ export function retrySave() {
   if (useRecoveryStore.persist.hasHydrated()) useRecoveryStore.setState({})
 }
 
+/** Makes a change and waits for storage. When it does not get there, what it changed goes back, so the screen shows what is kept. */
+export async function saveOrRevert(change: () => void): Promise<boolean> {
+  const before = useRecoveryStore.getState()
+  change()
+  const after = useRecoveryStore.getState()
+  if (await waitForSave()) return true
+  // A part that changed again in the meantime holds newer words, and stays.
+  useRecoveryStore.setState((now) =>
+    Object.fromEntries(Object.entries(before).filter(([key, value]) => {
+      const part = key as keyof RecoveryStore
+      return after[part] !== value && now[part] === after[part]
+    })),
+  )
+  return false
+}
+
 const recoveryStorage: PersistStorage<PersistedRecoveryState> = {
   getItem: async (name) => {
     const value = await storageManager.getItem(name)
