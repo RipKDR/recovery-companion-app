@@ -1,0 +1,120 @@
+import { useRef, useState } from 'react'
+import { Lock, Trash2, Upload } from 'lucide-react'
+import { useRecoveryStore } from '@/store'
+import { withdrawAIConsent } from '@/components/ai-sponsor/consent'
+import { ConfirmSheet } from '@/components/ui/confirm-sheet'
+import { RowButton, RowGlyph, Section } from '@/components/ui/section'
+import { EncryptedBackupDialog } from './EncryptedBackupDialog'
+import { ImportDataDialog } from './ImportDataDialog'
+import { SwitchRow } from './SettingRow'
+
+const GLYPH = 'h-[1.125rem] w-[1.125rem]'
+
+/** For a phone someone else might pick up or look over. */
+export function DiscreetSection() {
+  const discreetMode = useRecoveryStore((s) => s.settings.discreetMode)
+  const updateSettings = useRecoveryStore((s) => s.updateSettings)
+
+  return (
+    <Section card id="settings-shared-phone" label="On a shared phone" testId="tab-privacy">
+      <SwitchRow
+        id="discreet-mode"
+        label="Discreet mode"
+        description="Hides your personal Home, Talk card and share code. Saved numbers in Talk need a tap to show. This isn’t a lock: other screens still open."
+        checked={discreetMode}
+        onCheckedChange={(checked) => updateSettings({ discreetMode: checked })}
+        testId="switch-discreet-mode"
+      />
+    </Section>
+  )
+}
+
+/** Taking the member's data out, bringing it back, and wiping it. */
+export function DataSection() {
+  const cloudSync = useRecoveryStore((s) => s.settings.cloudSync)
+  const sharing = useRecoveryStore((s) => Boolean(s.sponsorLink))
+  const clearAllData = useRecoveryStore((s) => s.clearAllData)
+  const [isBackupOpen, setIsBackupOpen] = useState(false)
+  const [isImportOpen, setIsImportOpen] = useState(false)
+  const [isResetOpen, setIsResetOpen] = useState(false)
+  const wipedRef = useRef(false)
+
+  return (
+    <Section card id="settings-data" label="Your data" testId="settings-data">
+      <RowButton
+        onClick={() => setIsBackupOpen(true)}
+        leading={
+          <RowGlyph>
+            <Lock className={GLYPH} strokeWidth={1.75} aria-hidden="true" />
+          </RowGlyph>
+        }
+        title="Encrypted backup"
+        detail="A file only your passphrase opens"
+        testId="button-backup"
+      />
+      <RowButton
+        onClick={() => setIsImportOpen(true)}
+        leading={
+          <RowGlyph>
+            <Upload className={GLYPH} strokeWidth={1.75} aria-hidden="true" />
+          </RowGlyph>
+        }
+        title="Bring data back"
+        detail="From an export or a backup"
+        testId="button-import"
+      />
+      <SwitchRow
+        id="cloud-sync"
+        label="Sync across devices"
+        description="Not available yet"
+        checked={cloudSync}
+        disabled
+        testId="switch-cloud-sync"
+      />
+
+      {/* New in the rebuild: the original Settings had no way to reset data. */}
+      <RowButton
+        onClick={() => setIsResetOpen(true)}
+        aria-haspopup="dialog"
+        leading={
+          <RowGlyph>
+            <Trash2 className={`${GLYPH} text-destructive`} strokeWidth={1.75} aria-hidden="true" />
+          </RowGlyph>
+        }
+        title={<span className="text-destructive delete-contrast">Delete member data</span>}
+        detail="Your profile, journal, step work, meetings and settings"
+        testId="button-reset-data"
+      />
+      <ConfirmSheet
+        open={isResetOpen}
+        onOpenChange={setIsResetOpen}
+        title="Delete member data on this device?"
+        description={sharing
+          ? 'Your sharing link may stay accessible if deletion fails. Stop sharing from Sponsor link first to confirm it. Deleting here also removes the key you need to stop sharing.'
+          : 'Your profile, journal, step work, meetings and settings cannot be brought back without a backup. Separate sponsor notes and exported files are not removed.'}
+        confirmLabel="Delete member data"
+        cancelLabel="Keep my data"
+        onConfirm={() => {
+          // The app starts again at Getting started once the data is gone; that screen is the confirmation.
+          wipedRef.current = true
+          setIsResetOpen(false)
+          withdrawAIConsent()
+          try {
+            sessionStorage.removeItem('copilot_initial_message')
+            sessionStorage.removeItem('ai-share-draft')
+          } catch { /* Session storage may already be unavailable. */ }
+          clearAllData()
+        }}
+        onCloseAutoFocus={(event) => {
+          if (wipedRef.current) event.preventDefault()
+        }}
+        testId="sheet-reset-data"
+        confirmTestId="button-reset-confirm"
+        cancelTestId="button-reset-cancel"
+      />
+
+      <EncryptedBackupDialog open={isBackupOpen} onOpenChange={setIsBackupOpen} />
+      <ImportDataDialog open={isImportOpen} onOpenChange={setIsImportOpen} />
+    </Section>
+  )
+}

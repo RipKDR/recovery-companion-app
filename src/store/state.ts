@@ -7,6 +7,7 @@ import type {
   AnalyticsEvent,
   AnalyticsSettings,
   AwardPointsInput,
+  CheckInDraft,
   CelebratedMilestone,
   CompletedChallenge,
   CopilotSettings,
@@ -51,10 +52,25 @@ import type {
   UnlockedAchievement,
   AISponsorMessage,
   WorksheetResponse,
+  KeytagNote,
+  ShareCard,
 } from './types'
 
-export const STORE_VERSION = 12
+export const STORE_VERSION = 13
 export const STORE_NAME = 'recovery-companion-storage'
+
+/** Private editor state. Never an entry, sponsor answer or AI context. */
+export interface JournalDraft {
+  content: string
+  tagsText: string
+  mood?: number
+  isTrigger?: boolean
+  triggerType?: string
+  triggerIntensity?: number
+  copingActions?: string
+  audioData?: string
+  audioDuration?: number
+}
 
 /** Everything persisted. `version` is a real state field read by the migration runner. */
 export interface RecoveryData {
@@ -63,6 +79,8 @@ export interface RecoveryData {
   stepAnswers: Record<string, StepAnswer>
   dailyCards: Record<string, DailyCard>
   journalEntries: Record<string, JournalEntry>
+  journalDrafts: Record<string, JournalDraft>
+  lastStepQuestion: Record<number, string>
   worksheetResponses: Record<string, WorksheetResponse>
   meetings: Meeting[]
   emergencyActions: EmergencyAction[]
@@ -70,6 +88,11 @@ export interface RecoveryData {
   favoriteQuotes: string[]
   settings: Settings
   onboardingComplete: boolean
+  /** By keytag id. Kept when the clean date changes: what was written stays the member's. */
+  keytagNotes: Record<string, KeytagNote>
+  /** The member's own words, pinned on Home if they choose to show them. */
+  homeWords: string
+  shareCard?: ShareCard
   streaks: Streaks
   celebratedMilestones: Record<string, CelebratedMilestone>
   unlockedAchievements: Record<string, UnlockedAchievement>
@@ -100,11 +123,15 @@ export interface RecoveryActions {
   setProfile: (profile: Profile) => void
   updateProfile: (updates: Partial<Profile>) => void
   completeOnboarding: () => void
+  setKeytagNote: (tagId: string, text: string) => void
+  setHomeWords: (text: string) => void
+  setShareCard: (card: ShareCard) => void
   // Step work
   saveStepAnswer: (answer: StepAnswer) => void
   getStepAnswers: (stepNumber: number) => StepAnswer[]
   setSponsorLink: (link: SponsorLink | undefined) => void
   // Daily cards
+  setCheckInDraft: (date: string, part: 'morning' | 'midday' | 'evening', draft: CheckInDraft | undefined) => void
   getDailyCard: (date: string) => DailyCard | undefined
   updateDailyCard: (date: string, updates: Partial<DailyCard>) => void
   setMorningIntention: (date: string, intention: string, custom?: string, reminder?: string) => void
@@ -118,7 +145,7 @@ export interface RecoveryActions {
   ) => void
   // Journal
   addJournalEntry: (entry: NewJournalEntry) => void
-  updateJournalEntry: (id: string, updates: Partial<JournalEntry>) => void
+  setJournalDraft: (key: string, draft: JournalDraft | undefined) => void
   deleteJournalEntry: (id: string) => void
   getJournalEntries: () => JournalEntry[]
   // Worksheets
@@ -173,6 +200,10 @@ export interface RecoveryActions {
   getAISponsorMessages: () => AISponsorMessage[]
   setAISponsorTyping: (isTyping: boolean) => void
   clearAISponsorChat: () => void
+  /** Removes one message, e.g. an answer the member asked to replace. */
+  removeAISponsorMessage: (id: string) => void
+  /** Removes every message sent at or before the cutoff; later ones, the digest, patterns and settings stay. */
+  clearAISponsorMessagesThrough: (cutoffISO: string) => void
   updateCopilotSettings: (updates: Partial<CopilotSettings>) => void
   setWeeklyDigest: (digest: unknown) => void
   setDetectedPatterns: (patterns: unknown) => void
@@ -186,7 +217,8 @@ export interface RecoveryActions {
   getAllRecoveryScenes: () => RecoveryScene[]
   getActiveRecoveryScenes: () => RecoveryScene[]
   activateScene: (sceneId: string, activationType: string) => string
-  completeSceneAction: (usageId: string, action: string) => void
+  /** Marks a scene step done on this use of the scene, or not done again when done is false. */
+  completeSceneAction: (usageId: string, action: string, done?: boolean) => void
   recordSceneOutcome: (usageId: string, outcome: string, notes?: string) => void
   getScenesForTime: (time: Date) => RecoveryScene[]
   getScenesForContext: (mood?: number, craving?: number, contextTags?: string[]) => RecoveryScene[]
@@ -216,8 +248,10 @@ export interface RecoveryActions {
   getSafetyPlan: () => SafetyPlan | undefined
   deleteSafetyPlan: () => void
   activateSafetyPlan: (activationType: string) => string
-  completeSafetyPlanAction: (action: string) => void
-  contactSafetyPlanPerson: (person: string) => void
+  /** Marks one of the plan's actions done or not done, on the opening it was done in. */
+  completeSafetyPlanAction: (usageId: string, actionId: string, done: boolean) => void
+  /** Records who the member reached from the plan, on the opening they reached them from. */
+  contactSafetyPlanPerson: (usageId: string, personId: string) => void
   recordSafetyPlanOutcome: (usageId: string, outcome: string, notes?: string) => void
   // Meetings (BMLT)
   setBMLTConfig: (apiRoot: string, apiKey?: string) => void
@@ -235,7 +269,7 @@ export interface RecoveryActions {
 export type RecoveryStore = RecoveryData & RecoveryActions
 
 export const DEFAULT_EMERGENCY_ACTIONS: EmergencyAction[] = [
-  { id: 'call-sponsor', label: 'Call My Sponsor', type: 'call', data: 'tel:+61400000000', icon: 'phone' },
+  { id: 'call-sponsor', label: 'Call My Sponsor', type: 'call', data: 'tel:+614****0000', icon: 'phone' },
   { id: 'breathing', label: 'Breathing Exercise', type: 'exercise', data: 'breathing', icon: 'heart' },
   { id: 'timer', label: '5 Minute Timer', type: 'timer', data: '300', icon: 'clock' },
   {
@@ -286,6 +320,8 @@ export function createDefaultSettings(): Settings {
     notifications: createDefaultNotificationSettings(),
     enableVoiceRecording: false,
     analytics: createDefaultAnalyticsSettings(),
+    discreetMode: false,
+    keyringFeedback: 'jingle',
   }
 }
 
@@ -305,6 +341,8 @@ export const initialRecoveryData: RecoveryData = {
   stepAnswers: {},
   dailyCards: {},
   journalEntries: {},
+  journalDrafts: {},
+  lastStepQuestion: {},
   worksheetResponses: {},
   meetings: [],
   emergencyActions: DEFAULT_EMERGENCY_ACTIONS,
@@ -312,6 +350,9 @@ export const initialRecoveryData: RecoveryData = {
   favoriteQuotes: [],
   settings: createDefaultSettings(),
   onboardingComplete: false,
+  keytagNotes: {},
+  homeWords: '',
+  shareCard: undefined,
   streaks: createDefaultStreaks(),
   celebratedMilestones: {},
   unlockedAchievements: {},

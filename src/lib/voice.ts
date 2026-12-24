@@ -12,6 +12,7 @@ interface SpeechRecognitionEventLike {
   results: ArrayLike<SpeechRecognitionResultLike>
 }
 interface SpeechRecognitionLike {
+  processLocally: boolean
   continuous: boolean
   interimResults: boolean
   lang: string
@@ -42,7 +43,8 @@ export interface AudioRecording {
 }
 
 export function isSpeechRecognitionSupported(): boolean {
-  return 'webkitSpeechRecognition' in window || 'SpeechRecognition' in window
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition
+  return Boolean(Recognition && 'processLocally' in Recognition.prototype)
 }
 
 export function isAudioRecordingSupported(): boolean {
@@ -65,6 +67,9 @@ export function startSpeechRecognition(
     return () => {}
   }
   const recognition = new Recognition()
+  // Never allow a browser to send private journal audio to a remote recogniser.
+  recognition.processLocally = true
+  if (!recognition.processLocally) throw new Error('Local dictation unavailable')
   recognition.continuous = true
   recognition.interimResults = true
   recognition.lang = 'en-US'
@@ -87,56 +92,47 @@ export function startSpeechRecognition(
   }
 }
 
-/** Records microphone audio as a base64 data URL, auto-stopping after maxSeconds; returns a stop function. */
-export async function startAudioRecording(
-  onComplete: (recording: AudioRecording) => void,
-  onError: (message: string) => void,
-  maxSeconds = 300,
-): Promise<() => void> {
-  if (!isAudioRecordingSupported()) {
-    onError('Audio recording not supported in this browser')
-    return () => {}
-  }
+/** Release the microphone on close, backgrounding, timeout, or a late permission grant. */
+export async function startAudioRecording(signal: AbortSignal, onStart: () => void): Promise<AudioRecording | null> {
+  if (signal.aborted) return null
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+  const release = () => stream.getTracks().forEach((track) => track.stop())
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+    if (signal.aborted) return null
     const recorder = new MediaRecorder(stream)
     const chunks: Blob[] = []
     const startedAt = Date.now()
-    const stopTracks = () => stream.getTracks().forEach((track) => track.stop())
-
-    recorder.ondataavailable = (event) => {
-      if (event.data.size > 0) chunks.push(event.data)
+    const stop = () => {
+      if (recorder.state !== 'inactive') recorder.stop()
+      release()
     }
-    recorder.onstop = () => {
-      const blob = new Blob(chunks, { type: recorder.mimeType })
-      const duration = (Date.now() - startedAt) / 1000
-      const reader = new FileReader()
-      reader.onloadend = () => {
-        if (typeof reader.result === 'string') {
-          onComplete({ audioData: reader.result, duration, mimeType: recorder.mimeType })
-        }
-      }
-      reader.onerror = () => onError('Failed to convert audio to base64')
-      reader.readAsDataURL(blob)
-      stopTracks()
-    }
-    recorder.onerror = () => {
-      onError('Audio recording error')
-      stopTracks()
-    }
-    recorder.start()
-
-    const timeout = setTimeout(() => {
-      if (recorder.state === 'recording') recorder.stop()
-    }, maxSeconds * 1000)
-    return () => {
+    const timeout = setTimeout(stop, 300_000)
+    signal.addEventListener('abort', stop, { once: true })
+    try {
+      await new Promise<void>((resolve, reject) => {
+        recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data) }
+        recorder.onerror = () => reject(new Error('Audio recording failed'))
+        recorder.onstop = () => resolve()
+        recorder.start()
+        onStart()
+      })
+    } finally {
       clearTimeout(timeout)
-      if (recorder.state === 'recording') recorder.stop()
-      else stopTracks()
+      signal.removeEventListener('abort', stop)
+      release()
     }
-  } catch {
-    onError('Failed to access microphone. Please grant permission.')
-    return () => {}
+    if (!chunks.length) throw new Error('No audio captured')
+    const duration = (Date.now() - startedAt) / 1000
+    const mimeType = recorder.mimeType || chunks[0].type
+    const audioData = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Invalid recording'))
+      reader.onerror = () => reject(reader.error)
+      reader.readAsDataURL(new Blob(chunks, { type: mimeType }))
+    })
+    return { audioData, duration, mimeType }
+  } finally {
+    release()
   }
 }
 

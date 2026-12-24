@@ -10,4 +10,8 @@ export const haptics = {
   success: () => run(() => Haptics.notification({ type: NotificationType.Success })),
   warning: () => run(() => Haptics.notification({ type: NotificationType.Warning })),
   error: () => run(() => Haptics.notification({ type: NotificationType.Error })),
+  /** A picker-style tick while dragging through values: start, a tick per change, then end. */
+  selectionStart: () => run(() => Haptics.selectionStart()),
+  selectionChanged: () => run(() => Haptics.selectionChanged()),
+  selectionEnd: () => run(() => Haptics.selectionEnd()),
 }

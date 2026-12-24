@@ -1,74 +1,85 @@
 import type { MeetingRecord } from './types'
 
 export const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+const MS_DAY = 86_400_000
+
+/** Earlier versions saved the meeting list's own "19:30:00"; every reader here expects "19:30". */
+export function withoutSeconds(time: string): string {
+  return time.replace(/^(\d{2}:\d{2}):\d{2}$/, '$1')
+}
+
+function clockOf(time: string): [number, number] | null {
+  const match = /^(\d{2}):(\d{2})$/.exec(time)
+  if (!match) return null
+  const hours = Number(match[1]), minutes = Number(match[2])
+  if (hours > 23 || minutes > 59) return null
+  return [hours, minutes]
+}
+
+/** Line-by-line local wall time; skip a spring-forward gap rather than silently change the hour. */
+function wallTime(year: number, month: number, day: number, hours: number, minutes: number): Date | null {
+  const date = new Date(year, month, day, hours, minutes, 0, 0)
+  return date.getHours() === hours && date.getMinutes() === minutes ? date : null
+}
+
+export function nextWeeklyStart(dayOfWeek: number, time: string, now: Date = new Date()): Date | null {
+  const clock = clockOf(time)
+  if (!Number.isInteger(dayOfWeek) || dayOfWeek < 0 || dayOfWeek > 6 || !clock) return null
+  const [hours, minutes] = clock
+  // Start with local calendar date; offsets handle transitions and don't rely on a 24-hour day.
+  for (let days = 0; days < 15; days++) {
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + days, 12, 0, 0, 0)
+    if (day.getDay() !== dayOfWeek) continue
+    const start = wallTime(day.getFullYear(), day.getMonth(), day.getDate(), hours, minutes)
+    if (start && start.getTime() >= now.getTime()) return start
+    if (!start) continue
+  }
+  return null
+}
+
+export function weeklyMinutes(dayOfWeek: number, time: string, now: Date = new Date()): number | null {
+  const next = nextWeeklyStart(dayOfWeek, time, now)
+  return next ? Math.floor((next.getTime() - now.getTime()) / 60_000) : null
+}
 
 /** "19:30" to "7:30 PM". */
 export function formatMeetingTime(meeting: MeetingRecord): string {
-  const [hours, minutes] = meeting.time.split(':')
-  const hour = parseInt(hours, 10)
-  const period = hour >= 12 ? 'PM' : 'AM'
-  return `${hour % 12 || 12}:${minutes} ${period}`
+  const clock = clockOf(meeting.time)
+  if (!clock) return meeting.time
+  const [hour, minutes] = clock
+  return `${hour % 12 || 12}:${String(minutes).padStart(2, '0')} ${hour >= 12 ? 'PM' : 'AM'}`
 }
 
-type Region = 'US' | 'CA' | 'UK' | 'AU'
-
-function detectRegion(profileTimeZone?: string): Region {
-  try {
-    const timeZone = profileTimeZone || Intl.DateTimeFormat().resolvedOptions().timeZone
-    if (
-      timeZone.includes('America/New_York') ||
-      timeZone.includes('America/Chicago') ||
-      timeZone.includes('America/Denver') ||
-      timeZone.includes('America/Los_Angeles')
-    )
-      return 'US'
-    if (timeZone.includes('America/Toronto') || timeZone.includes('America/Vancouver')) return 'CA'
-    if (timeZone.includes('Europe/London')) return 'UK'
-    if (timeZone.includes('Australia')) return 'AU'
-  } catch {
-    // Fall through to the default region.
-  }
-  return 'US'
+/** "in-person" as "In person", for detail lines. */
+export function formatLabel(format: string): string {
+  if (format === 'online') return 'Online'
+  if (format === 'hybrid') return 'Hybrid'
+  return 'In person'
 }
 
-const MEETING_GUIDE_WEBSITES: Record<string, string> = {
-  US: 'https://www.aa.org/find-aa/meetings',
-  CA: 'https://www.aa.org/find-aa/meetings',
-  UK: 'https://www.alcoholics-anonymous.org.uk/find-a-meeting',
-  AU: 'https://www.aa.org.au/find-a-meeting',
+/** When the weekly meeting next starts. A meeting already under way today counts from next week. */
+export function nextOccurrence(meeting: MeetingRecord, now: Date = new Date()): Date {
+  return nextWeeklyStart(meeting.dayOfWeek, meeting.time, now) ?? new Date(now.getTime() + 7 * MS_DAY)
 }
 
-function meetingGuideWebsite(region: string = 'US'): string {
-  return MEETING_GUIDE_WEBSITES[region] || MEETING_GUIDE_WEBSITES.US
+/** "Today", "Tomorrow", or the weekday, comparing local calendar dates rather than elapsed hours. */
+export function dayLabel(date: Date, now: Date = new Date()): string {
+  const localDay = (value: Date) => Date.UTC(value.getFullYear(), value.getMonth(), value.getDate())
+  const days = Math.round((localDay(date) - localDay(now)) / MS_DAY)
+  if (days === 0) return 'Today'
+  if (days === 1) return 'Tomorrow'
+  return DAY_NAMES[date.getDay()]
 }
 
-/**
- * Tries the meetingguide:// app link, falling back to the regional AA website after 2 s.
- * The original passed the profile timezone straight in as a region code, so it always fell back to the US site.
- */
-export function openMeetingGuide(meetingId?: string, timeZone?: string) {
-  const resolvedRegion = detectRegion(timeZone)
-  const href = meetingId ? `meetingguide://meeting/${meetingId}` : 'meetingguide://'
-  const link = document.createElement('a')
-  link.href = href
-  link.style.display = 'none'
-  document.body.appendChild(link)
-  let opened = false
-  const fallback = setTimeout(() => {
-    if (!opened) window.open(meetingGuideWebsite(resolvedRegion), '_blank')
-    document.body.removeChild(link)
-  }, 2000)
-  try {
-    link.click()
-    opened = true
-    clearTimeout(fallback)
-    document.body.removeChild(link)
-  } catch {
-    clearTimeout(fallback)
-    document.body.removeChild(link)
-    window.open(meetingGuideWebsite(resolvedRegion), '_blank')
-  }
-}
+/** An explicit link. Never infer a country, launch an app automatically, or replace the current page. */
+export const AA_FINDER_URL = 'https://www.aa.org/find-aa'
+
+/** Checked 2026-12-12: the searchable map lives at /meeting-search/, and the old na.org PDF path was a 404. */
+export const NA_AUSTRALIA_MEETINGS = {
+  title: 'NA meeting map',
+  detail: 'Every NA meeting in Australia, by place',
+  url: 'https://www.na.org.au/multi/meeting-search/',
+} as const
 
 function escapeICS(text: string): string {
   return text.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n')
@@ -77,17 +88,6 @@ function escapeICS(text: string): string {
 function toICSDate(date: Date): string {
   const pad = (value: number) => String(value).padStart(2, '0')
   return `${date.getUTCFullYear()}${pad(date.getUTCMonth() + 1)}${pad(date.getUTCDate())}T${pad(date.getUTCHours())}${pad(date.getUTCMinutes())}${pad(date.getUTCSeconds())}Z`
-}
-
-function nextOccurrence(meeting: MeetingRecord): Date {
-  const now = new Date()
-  const today = now.getDay()
-  const [hours, minutes] = meeting.time.split(':').map(Number)
-  const next = new Date(now)
-  next.setDate(now.getDate() + ((meeting.dayOfWeek - today + 7) % 7))
-  next.setHours(hours, minutes, 0, 0)
-  if (meeting.dayOfWeek === today && next <= now) next.setDate(next.getDate() + 7)
-  return next
 }
 
 /** A weekly recurring VEVENT for the meeting's next occurrence, one hour long. */
@@ -153,6 +153,27 @@ export function downloadICS(content: string, filename = 'meetings.ics') {
   URL.revokeObjectURL(url)
 }
 
+const twoDigits = (value: number) => String(value).padStart(2, '0')
+
+/**
+ * Today's date as YYYY-MM-DD, in the member's own time zone. The log used toISOString(), which is UTC: before 10 or 11
+ * in the morning in Australia that gave yesterday's date.
+ */
+export function todayISODate(now: Date = new Date()): string {
+  return `${now.getFullYear()}-${twoDigits(now.getMonth() + 1)}-${twoDigits(now.getDate())}`
+}
+
+/**
+ * Reads a logged meeting's date. A bare YYYY-MM-DD is a calendar day where the member is, so it is read as local
+ * midnight; new Date() would read it as UTC and show the day before anywhere west of Greenwich.
+ */
+export function parseMeetingDate(value: string | undefined): Date | null {
+  if (!value) return null
+  const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  const date = day ? new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3])) : new Date(value)
+  return isNaN(date.getTime()) ? null : date
+}
+
 export function createLoggedMeetingId(): string {
   return `meeting_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
 }
@@ -161,5 +182,5 @@ export function createLoggedMeetingId(): string {
 export function describeLocation(location: MeetingRecord['location']): string {
   if (!location) return ''
   if (typeof location === 'string') return location
-  return `${location.name || ''} ${location.address || ''} ${location.city || ''}`.trim()
+  return [location.name, location.address, location.city].map((part) => part?.trim()).filter(Boolean).join(', ')
 }

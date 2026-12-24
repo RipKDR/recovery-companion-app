@@ -1,28 +1,76 @@
+import { format, subDays } from 'date-fns'
 import { getCleanDays } from '@/lib/time'
 import type { AnalyticsEvent, AnalyticsSettings, DailyCard, JournalEntry, Meeting, Profile, Streaks } from '@/store/types'
 
-/** Event types the metrics count, with their display labels (order matters for ties in the breakdown). */
+/**
+ * Plain names for the event types the app records, as the member did them. Types from older versions keep a name so
+ * their counts still read; anything else falls back to its type, made readable.
+ */
 export const EVENT_LABELS: Record<string, string> = {
-  app_opened: 'App Sessions',
-  profile_created: 'Profile Created',
-  journal_entry_created: 'Journal Entries',
-  journal_entry_voice_used: 'Voice Transcription',
-  journal_entry_audio_recorded: 'Audio Recordings',
-  daily_card_morning_completed: 'Morning Cards',
-  daily_card_evening_completed: 'Evening Cards',
-  step_answer_saved: 'Step Answers',
-  meeting_logged: 'Meetings',
-  goal_created: 'Goals Created',
-  goal_completed: 'Goals Completed',
-  crisis_mode_activated: 'Crisis Mode',
-  emergency_contact_called: 'Emergency Calls',
+  app_opened: 'Opened the app',
+  morning_intention_set: 'Morning check-ins',
+  midday_pulse_check_completed: 'Midday check-ins',
+  evening_inventory_completed: 'Evening check-ins',
+  journal_entry_created: 'Journal entries',
+  journal_entry_voice_used: 'Spoke a journal entry',
+  journal_entry_audio_recorded: 'Voice notes recorded',
+  tool_used: 'Coping tools used',
+  tool_outcome_recorded: 'Said how a coping tool went',
+  ai_sponsor_chat_opened: 'Writing Helper chats opened',
+  ai_sponsor_message_sent: 'Messages to the Writing Helper',
+  ai_sponsor_message_received: 'Answers from the Writing Helper',
+  ai_sponsor_feedback_positive: 'Writing Helper answers that helped',
+  ai_sponsor_feedback_negative: 'Writing Helper answers that did not help',
+  daily_challenge_completed: 'Daily challenges done',
   achievement_unlocked: 'Achievements',
+  // Older versions.
+  profile_created: 'Set up the app',
+  daily_card_morning_completed: 'Morning check-ins',
+  daily_card_evening_completed: 'Evening check-ins',
+  step_answer_saved: 'Step answers saved',
+  meeting_logged: 'Meetings logged',
+  goal_created: 'Goals set',
+  goal_completed: 'Goals finished',
+  crisis_mode_activated: 'Crisis tools opened',
+  emergency_contact_called: 'Emergency calls',
   milestone_celebrated: 'Milestones',
-  daily_challenge_completed: 'Challenges',
-  streak_extended: 'Streaks Extended',
-  recovery_points_awarded: 'Points Awarded',
-  recovery_reward_redeemed: 'Rewards Redeemed',
-  recovery_points_summary_exported: 'Reward Summary Exports',
+}
+
+/**
+ * Bookkeeping the app does for itself, not something the member did; kept in the export, left off the screen
+ * (PRODUCT.md: no points or streak language in the UI).
+ */
+const NOT_LISTED: ReadonlySet<string> = new Set([
+  'recovery_points_awarded',
+  'recovery_reward_redeemed',
+  'recovery_points_summary_exported',
+  'streak_extended',
+])
+
+export function eventLabel(type: string): string {
+  const known = EVENT_LABELS[type]
+  if (known) return known
+  const words = type.replace(/_/g, ' ').trim()
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : 'Other'
+}
+
+export interface ActivityCount {
+  type: string
+  label: string
+  count: number
+}
+
+/** What the member did, most first. Types that share a label (a renamed event) are added together. */
+export function listActivities(events: Record<string, AnalyticsEvent>): ActivityCount[] {
+  const byLabel = new Map<string, ActivityCount>()
+  for (const event of Object.values(events)) {
+    if (NOT_LISTED.has(event.type)) continue
+    const label = eventLabel(event.type)
+    const current = byLabel.get(label)
+    if (current) current.count += 1
+    else byLabel.set(label, { type: event.type, label, count: 1 })
+  }
+  return [...byLabel.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
 }
 
 export interface MetricsInput {
@@ -34,6 +82,7 @@ export interface MetricsInput {
   meetings: Meeting[]
 }
 
+/** The summary that goes in the export file. */
 export interface UsageMetrics {
   totalEvents: number
   eventsByType: Record<string, number>
@@ -46,9 +95,9 @@ export interface UsageMetrics {
 }
 
 export function calculateMetrics(input: MetricsInput): UsageMetrics {
-  const eventsByType: Record<string, number> = Object.fromEntries(Object.keys(EVENT_LABELS).map((type) => [type, 0]))
+  const eventsByType: Record<string, number> = {}
   for (const event of Object.values(input.analyticsEvents)) {
-    if (event.type in eventsByType) eventsByType[event.type]++
+    eventsByType[event.type] = (eventsByType[event.type] ?? 0) + 1
   }
 
   const { journaling, dailyCards, meetings, stepWork } = input.streaks
@@ -75,20 +124,20 @@ export function calculateMetrics(input: MetricsInput): UsageMetrics {
   }
 }
 
-/** Event counts keyed by UTC date (YYYY-MM-DD) for the last `days` days, today included. */
-export function getDailyEventCounts(events: Record<string, AnalyticsEvent>, days: number): Record<string, number> {
-  const counts: Record<string, number> = {}
-  const now = new Date()
-  for (let offset = 0; offset < days; offset++) {
-    const day = new Date(now)
-    day.setDate(day.getDate() - offset)
-    counts[day.toISOString().split('T')[0]] = 0
+/** Event counts for the last `days` days, today included, keyed by local date (yyyy-MM-dd), oldest first. */
+export function getDailyEventCounts(events: Record<string, AnalyticsEvent>, days: number, now: Date = new Date()) {
+  const counts = new Map<string, number>()
+  for (let offset = days - 1; offset >= 0; offset--) {
+    counts.set(format(subDays(now, offset), 'yyyy-MM-dd'), 0)
   }
   for (const event of Object.values(events)) {
-    const dateKey = event.timestamp.split('T')[0]
-    if (dateKey in counts) counts[dateKey]++
+    const at = new Date(event.timestamp)
+    if (Number.isNaN(at.getTime())) continue
+    const key = format(at, 'yyyy-MM-dd')
+    const current = counts.get(key)
+    if (current !== undefined) counts.set(key, current + 1)
   }
-  return counts
+  return [...counts.entries()].map(([day, count]) => ({ day, count }))
 }
 
 export function downloadAnalyticsExport(metrics: UsageMetrics, events: Record<string, AnalyticsEvent>, settings: AnalyticsSettings) {
@@ -97,7 +146,9 @@ export function downloadAnalyticsExport(metrics: UsageMetrics, events: Record<st
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
-  link.download = `analytics-export-${new Date().toISOString().split('T')[0]}.json`
+  link.download = `analytics-export-${format(new Date(), 'yyyy-MM-dd')}.json`
+  document.body.appendChild(link)
   link.click()
+  link.remove()
   URL.revokeObjectURL(url)
 }

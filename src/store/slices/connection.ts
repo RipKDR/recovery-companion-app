@@ -73,13 +73,12 @@ export const createConnectionSlice: Slice<
     return usageId
   },
 
-  completeSceneAction: (usageId, action) =>
+  completeSceneAction: (usageId, action, done = true) =>
     set((state) => {
       const usage = state.sceneUsages?.[usageId]
       if (!usage) return state
-      const actionsCompleted = usage.actionsCompleted.includes(action)
-        ? usage.actionsCompleted
-        : [...usage.actionsCompleted, action]
+      const others = usage.actionsCompleted.filter((id) => id !== action)
+      const actionsCompleted = done ? [...others, action] : others
       return { sceneUsages: { ...(state.sceneUsages || {}), [usageId]: { ...usage, actionsCompleted } } }
     }),
 
@@ -98,9 +97,17 @@ export const createConnectionSlice: Slice<
       .filter((scene) => {
         if (!scene.timeTriggers) return false
         const { dayOfWeek, timeRange } = scene.timeTriggers
-        if (dayOfWeek && !dayOfWeek.includes(day)) return false
-        if (timeRange && (clock < timeRange.start || clock > timeRange.end)) return false
-        return true
+        // A range like 22:00 to 02:00 runs past midnight: after midnight it still belongs to the day it started.
+        const overnight = Boolean(timeRange && timeRange.start > timeRange.end)
+        if (timeRange) {
+          const inRange = overnight
+            ? clock >= timeRange.start || clock <= timeRange.end
+            : clock >= timeRange.start && clock <= timeRange.end
+          if (!inRange) return false
+        }
+        const startedOn = overnight && timeRange && clock <= timeRange.end ? (day + 6) % 7 : day
+        if (dayOfWeek && dayOfWeek.length > 0 && !dayOfWeek.includes(startedOn)) return false
+        return Boolean(timeRange) || Boolean(dayOfWeek && dayOfWeek.length > 0)
       })
   },
 

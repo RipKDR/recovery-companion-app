@@ -26,4 +26,9 @@ jobs:
       - run: pnpm lint
       - run: pnpm check:sponsor
       - run: pnpm check:clean-time
+      - run: node scripts/backup-roundtrip-self-check.mjs
       - run: pnpm build
+      - run: pnpm exec playwright-core install --with-deps chromium-headless-shell
+      - env:
+          RC_BROWSER: chromium-headless-shell
+        run: pnpm check:browser

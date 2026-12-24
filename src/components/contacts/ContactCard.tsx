@@ -1,96 +1,165 @@
-import { Mail, MessageCircle, Pen, Phone, Trash2 } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Mail, MessageCircle, Phone } from 'lucide-react'
+import { haptics } from '@/lib/haptics'
+import { dial, isDialable } from '@/lib/phone'
+import { cn } from '@/lib/utils'
 import type { FellowshipContact } from '@/store/types'
 
-function relationshipBadgeClass(relationship: string) {
-  switch (relationship) {
-    case 'sponsor':
-      return 'bg-primary text-primary-foreground'
-    case 'sponsee':
-      return 'bg-accent text-accent-foreground'
-    case 'friend':
-      return 'bg-secondary text-secondary-foreground'
-    case 'home-group':
-      return 'bg-muted text-muted-foreground'
-    default:
-      return 'bg-secondary text-secondary-foreground'
-  }
-}
-
 function relationshipLabel(relationship: string) {
+  if (typeof relationship !== 'string' || !relationship) return 'Contact'
   return relationship.charAt(0).toUpperCase() + relationship.slice(1).replace('-', ' ')
 }
+
+const initials = (name: string) =>
+  name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join('')
+
+const ACTION =
+  'flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-[background-color,transform] duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
 interface ContactCardProps {
   contact: FellowshipContact
   className?: string
   onEdit: (contact: FellowshipContact) => void
-  onDelete: (id: string) => void
+  onText: (contact: { name: string; phone: string }) => void
 }
 
-export function ContactCard({ contact, className, onEdit, onDelete }: ContactCardProps) {
+/**
+ * One person: their name opens their details, and the round buttons at the end reach them. Call is filled, because in
+ * this list it is almost always the point.
+ */
+export function ContactCard({ contact, className, onEdit, onText }: ContactCardProps) {
+  const detail = [relationshipLabel(contact.relationshipType), contact.notes].filter(Boolean).join(' · ')
+
   return (
-    <Card className={className}>
-      <CardHeader className="pb-3">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex-1">
-            <CardTitle className="text-lg mb-1">{contact.name}</CardTitle>
-            <Badge className={relationshipBadgeClass(contact.relationshipType)}>
-              {relationshipLabel(contact.relationshipType)}
-            </Badge>
-          </div>
-          <div className="flex gap-1">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => onEdit(contact)}
-              data-testid={`button-edit-contact-${contact.id}`}
-              aria-label={`Edit ${contact.name}`}
-            >
-              <Pen className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => onDelete(contact.id)}
-              data-testid={`button-delete-contact-${contact.id}`}
-              aria-label={`Delete ${contact.name}`}
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
-          </div>
+    <div className={cn('-mx-3 flex items-center gap-2 rounded-2xl px-3', className)} data-testid={`contact-${contact.id}`}>
+      <button
+        type="button"
+        onClick={() => onEdit(contact)}
+        className="group flex min-h-16 min-w-0 flex-1 items-center gap-3.5 rounded-2xl py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2"
+        aria-label={`${contact.name}, ${relationshipLabel(contact.relationshipType)}. Edit details`}
+        data-testid={`button-edit-contact-${contact.id}`}
+      >
+        <span className="flex w-12 shrink-0 items-center" aria-hidden="true">
+          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-foreground/[0.07] font-serif text-[1rem] font-medium text-foreground [font-optical-sizing:auto]">
+            {initials(contact.name) || '?'}
+          </span>
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[0.9375rem] font-semibold leading-snug text-foreground group-hover:underline group-hover:underline-offset-4">
+            {contact.name}
+          </span>
+          <span className="mt-0.5 block truncate text-sm leading-snug text-muted-foreground">{detail}</span>
+        </span>
+      </button>
+
+      {isDialable(contact.phone) ? (
+        <>
+          <button
+            type="button"
+            onClick={() => contact.phone && onText({ name: contact.name, phone: contact.phone })}
+            className={cn(ACTION, 'bg-foreground/[0.07] text-foreground hover:bg-foreground/[0.11]')}
+            aria-label={`Text ${contact.name}`}
+            data-testid={`link-sms-${contact.id}`}
+          >
+            <MessageCircle className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" />
+          </button>
+          <a
+            href={`tel:${dial(contact.phone)}`}
+            onClick={() => haptics.success()}
+            className={cn(ACTION, 'bg-foreground text-background')}
+            aria-label={`Call ${contact.name}, ${contact.phone}`}
+            data-testid={`link-phone-${contact.id}`}
+          >
+            <Phone className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" />
+          </a>
+        </>
+      ) : contact.email ? (
+        <a
+          href={`mailto:${contact.email}`}
+          className={cn(ACTION, 'bg-foreground/[0.07] text-foreground hover:bg-foreground/[0.11]')}
+          aria-label={`Email ${contact.name}`}
+          data-testid={`link-email-${contact.id}`}
+        >
+          <Mail className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" />
+        </a>
+      ) : null}
+    </div>
+  )
+}
+
+const WIDE =
+  'flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full text-[0.9375rem] font-semibold transition-[background-color,transform] duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card'
+
+/**
+ * The sponsor, lifted out of the list into a card of their own: the person this screen is most often opened to reach.
+ * Call and Text are wide buttons rather than round icons, and the name opens their details as a row does.
+ */
+export function FeaturedContactCard({ contact, onEdit, onText }: Omit<ContactCardProps, 'className'>) {
+  const detail = [relationshipLabel(contact.relationshipType), contact.notes].filter(Boolean).join(', ')
+
+  return (
+    <div className="rounded-[1.75rem] border border-border/80 bg-card p-5" data-testid={`contact-${contact.id}`}>
+      <button
+        type="button"
+        onClick={() => onEdit(contact)}
+        className="group flex w-full items-center gap-4 rounded-2xl text-left focus-visible:outline-2 focus-visible:outline-offset-4"
+        aria-label={`${contact.name}, ${relationshipLabel(contact.relationshipType)}. Edit details`}
+        data-testid={`button-edit-contact-${contact.id}`}
+      >
+        <span
+          aria-hidden="true"
+          className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-foreground font-serif text-[1.375rem] font-medium text-background [font-optical-sizing:auto]"
+        >
+          {initials(contact.name) || '?'}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-serif text-[1.625rem] font-medium leading-tight tracking-[-0.015em] text-foreground [font-optical-sizing:auto] group-hover:underline group-hover:underline-offset-4">
+            {contact.name}
+          </span>
+          <span className="mt-0.5 block truncate text-sm text-muted-foreground">{detail}</span>
+        </span>
+      </button>
+
+      {isDialable(contact.phone) ? (
+        <div className="mt-5 flex gap-2.5">
+          <a
+            href={`tel:${dial(contact.phone)}`}
+            onClick={() => haptics.success()}
+            className={cn(WIDE, 'bg-foreground text-background')}
+            aria-label={`Call ${contact.name}, ${contact.phone}`}
+            data-testid={`link-phone-${contact.id}`}
+          >
+            <Phone className="h-4 w-4" aria-hidden="true" />
+            Call
+          </a>
+          <button
+            type="button"
+            onClick={() => contact.phone && onText({ name: contact.name, phone: contact.phone })}
+            className={cn(WIDE, 'bg-foreground/[0.07] text-foreground hover:bg-foreground/[0.11]')}
+            aria-label={`Text ${contact.name}`}
+            data-testid={`link-sms-${contact.id}`}
+          >
+            <MessageCircle className="h-4 w-4" aria-hidden="true" />
+            Text
+          </button>
         </div>
-      </CardHeader>
-      <CardContent className="space-y-2">
-        {contact.phone && (
-          <div className="flex items-center gap-2 text-sm">
-            <Phone className="h-4 w-4 text-muted-foreground" />
-            <a href={`tel:${contact.phone}`} className="text-primary hover:underline" data-testid={`link-phone-${contact.id}`}>
-              {contact.phone}
-            </a>
-          </div>
-        )}
-        {contact.email && (
-          <div className="flex items-center gap-2 text-sm">
-            <Mail className="h-4 w-4 text-muted-foreground" />
-            <a
-              href={`mailto:${contact.email}`}
-              className="text-primary hover:underline"
-              data-testid={`link-email-${contact.id}`}
-            >
-              {contact.email}
-            </a>
-          </div>
-        )}
-        {contact.notes && (
-          <div className="flex items-start gap-2 text-sm pt-2 border-t">
-            <MessageCircle className="h-4 w-4 text-muted-foreground mt-0.5" />
-            <p className="text-muted-foreground">{contact.notes}</p>
-          </div>
-        )}
-      </CardContent>
-    </Card>
+      ) : contact.email ? (
+        <div className="mt-5 flex">
+          <a
+            href={`mailto:${contact.email}`}
+            className={cn(WIDE, 'bg-foreground/[0.07] text-foreground hover:bg-foreground/[0.11]')}
+            aria-label={`Email ${contact.name}`}
+            data-testid={`link-email-${contact.id}`}
+          >
+            <Mail className="h-4 w-4" aria-hidden="true" />
+            Email
+          </a>
+        </div>
+      ) : null}
+    </div>
   )
 }

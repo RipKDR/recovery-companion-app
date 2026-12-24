@@ -1,5 +1,6 @@
 import type { Meeting, MeetingCache, MeetingSearchFilters } from '@/store/types'
 import type { Coordinates } from '@/lib/location'
+import { withoutSeconds } from './meeting-utils'
 
 export interface MeetingLocation {
   name: string
@@ -40,6 +41,11 @@ export interface MeetingRecord extends Meeting {
   distanceKm?: number
   onlineDetails?: OnlineDetails
   notes?: string
+  /**
+   * Starred or reminded, and missing from the latest search. Kept in the cache so the star outlives that search; never
+   * listed as a search result.
+   */
+  keptAfterSearch?: boolean
 }
 
 export interface MeetingSearchCache extends MeetingCache {
@@ -105,7 +111,7 @@ export function toMeetingRecord(meeting: Meeting): MeetingRecord {
     ...meeting,
     name: meeting.name ?? '',
     dayOfWeek: readNumber(meeting.dayOfWeek) ?? 0,
-    time: readString(meeting.time) ?? '00:00',
+    time: withoutSeconds(readString(meeting.time) ?? '00:00'),
     format: readString(meeting.format) ?? 'in-person',
     type: readString(meeting.type),
     program: readString(meeting.program) ?? 'NA',
@@ -120,6 +126,7 @@ export function toMeetingRecord(meeting: Meeting): MeetingRecord {
     distanceKm: readNumber(meeting.distanceKm),
     onlineDetails: readOnlineDetails(meeting.onlineDetails),
     notes: readString(meeting.notes),
+    keptAfterSearch: meeting.keptAfterSearch === true,
   }
 }
 

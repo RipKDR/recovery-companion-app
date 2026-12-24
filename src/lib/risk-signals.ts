@@ -46,6 +46,15 @@ export function calculateSeverity(
   return Math.round(Math.min(100, Math.max(0, score)))
 }
 
+/**
+ * Severity of the high-cravings signal on its own scale: three or more strong cravings (7 and up) in three days is
+ * serious by itself, so it starts at 70, the line where Home opens the suggestions, and reaches 100 at 10 out of 10.
+ */
+export function cravingSeverity(averageCraving: number): number {
+  const clamped = Math.min(10, Math.max(7, averageCraving))
+  return Math.round(70 + ((clamped - 7) / 3) * 30)
+}
+
 function plural(count: number, singular: string, pluralForm: string): string {
   return count === 1 ? singular : pluralForm
 }
@@ -54,28 +63,28 @@ export function getRiskSignalExplanation(type: RiskSignalType | string, inputs: 
   switch (type) {
     case 'high-cravings': {
       const days = inputs.days || 0
-      return `I noticed you've logged high cravings (${(inputs.avgCraving || 0).toFixed(1)}/10) ${days} ${plural(days, 'night', 'nights')} in a row.`
+      return `Cravings have been high (${(inputs.avgCraving || 0).toFixed(1)} out of 10) in ${days} ${plural(days, 'check-in', 'check-ins')} over the last three days.`
     }
     case 'low-mood': {
       const days = inputs.days || 0
-      return `I noticed your mood has been low (${(inputs.avgMood || 0).toFixed(1)}/5) for ${days} ${plural(days, 'day', 'days')} in a row.`
+      return `Your mood has been low (${(inputs.avgMood || 0).toFixed(1)} out of 5) for ${days} ${plural(days, 'day', 'days')} running.`
     }
     case 'skipped-meetings': {
       const gapDays = inputs.gapDays || 0
-      return `I noticed it's been ${gapDays} ${plural(gapDays, 'day', 'days')} since your last meeting.`
+      return `It's been ${gapDays} ${plural(gapDays, 'day', 'days')} since your last meeting.`
     }
     case 'isolation': {
       const days = inputs.days || 0
-      return `I noticed you haven't journaled in ${days} ${plural(days, 'day', 'days')}.`
+      return `You haven't written in your journal for ${days} ${plural(days, 'day', 'days')}.`
     }
     case 'trigger-scene': {
       const count = inputs.activationCount || 0
-      return `I noticed you've activated a recovery scene ${count} ${plural(count, 'time', 'times')} recently.`
+      return `You've opened a recovery scene ${count} ${plural(count, 'time', 'times')} lately.`
     }
     case 'custom':
-      return inputs.explanation || 'A pattern you defined has been detected.'
+      return inputs.explanation || 'A pattern you set up has come up.'
     default:
-      return 'A risk pattern has been detected.'
+      return 'Something in your check-ins is worth a look.'
   }
 }
 
@@ -89,8 +98,9 @@ function pulseValuesSince(dailyCards: Record<string, DailyCard>, since: Date, fi
 }
 
 function daysSinceLatestMeeting(meetings: Meeting[], now: Date): number {
-  const sorted = [...meetings].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-  return Math.floor((now.getTime() - new Date(sorted[0].date).getTime()) / DAY_MS)
+  // Saved listings sit in the same list without a date; only meetings the member logged count.
+  const latest = Math.max(...meetings.map((meeting) => Date.parse(meeting.date)).filter(Number.isFinite))
+  return Number.isFinite(latest) ? Math.floor((now.getTime() - latest) / DAY_MS) : 0
 }
 
 export function evaluateJITAIRule(rule: JITAIRule, input: RiskDetectionInput): boolean {
@@ -167,10 +177,9 @@ export function detectRiskSignals(input: RiskDetectionInput): RiskSignal[] {
     const high = recentCravings.filter((craving) => craving >= 7)
     if (high.length >= 3) {
       const averageCraving = average(high)
-      push('high-cravings', calculateSeverity([averageCraving], [], 0, 0), { days: high.length, avgCraving: averageCraving }, [
-        'show-safety-plan',
+      push('high-cravings', cravingSeverity(averageCraving), { days: high.length, avgCraving: averageCraving }, [
         'suggest-meeting',
-        'suggest-tool',
+        'send-message',
       ])
     }
   }
@@ -181,9 +190,8 @@ export function detectRiskSignals(input: RiskDetectionInput): RiskSignal[] {
     if (low.length >= 3) {
       const averageMood = average(low)
       push('low-mood', calculateSeverity([], [averageMood], 0, 0), { days: low.length, avgMood: averageMood }, [
-        'show-safety-plan',
         'suggest-meeting',
-        'suggest-tool',
+        'send-message',
       ])
     }
   }
@@ -193,21 +201,15 @@ export function detectRiskSignals(input: RiskDetectionInput): RiskSignal[] {
     if (gapDays >= 7) push('skipped-meetings', calculateSeverity([], [], gapDays, 0), { gapDays }, ['suggest-meeting'])
   }
 
-  const recentJournals = Object.values(input.journalEntries).filter((entry) => new Date(entry.date) >= threeDaysAgo)
-  if (recentJournals.length === 0) {
+  // Only for someone who keeps a journal: a new member has not stopped doing anything.
+  const latestJournal = Math.max(...Object.values(input.journalEntries).map((entry) => Date.parse(entry.date)).filter(Number.isFinite))
+  if (Number.isFinite(latestJournal) && latestJournal < threeDaysAgo.getTime()) {
     push(
       'isolation',
       Math.min(calculateSeverity([], [], 0, 0) + 20, 100),
-      { days: Math.floor((new Date().getTime() - threeDaysAgo.getTime()) / DAY_MS) },
-      ['suggest-tool'],
+      { days: Math.floor((Date.now() - latestJournal) / DAY_MS) },
+      ['send-message'],
     )
-  }
-
-  const recentScenes = Object.values(input.sceneUsages).filter((usage) => new Date(usage.activatedAtISO) >= sevenDaysAgo)
-  if (recentScenes.length >= 3) {
-    push('trigger-scene', calculateSeverity([], [], 0, recentScenes.length), { activationCount: recentScenes.length }, [
-      'open-scene',
-    ])
   }
 
   for (const rule of Object.values(input.jitaiRules).filter((candidate) => candidate.enabled)) {
@@ -236,5 +238,5 @@ export function getPersonalizedSuggestions(_context: SuggestionContext, rules: J
       seen.add(rule.action.type)
     }
   }
-  return actions.length === 0 ? ['show-safety-plan', 'suggest-meeting'] : actions
+  return actions.length === 0 ? ['suggest-meeting', 'send-message'] : actions
 }

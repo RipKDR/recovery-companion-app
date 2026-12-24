@@ -24,21 +24,21 @@ export function registerServiceWorker(onUpdateWaiting?: (worker: ServiceWorker) 
   })
 }
 
-export function activateWaitingServiceWorker() {
-  workbox?.messageSkipWaiting()
+interface InstallPrompt extends Event {
+  prompt: () => Promise<unknown>
 }
 
 declare global {
   interface Window {
-    deferredPrompt?: Event
+    deferredPrompt?: InstallPrompt
   }
 }
 
 /** Captures the PWA install prompt so a page can show it later via window.deferredPrompt. */
 export function captureInstallPrompt() {
+  window.addEventListener('appinstalled', () => { delete window.deferredPrompt })
   window.addEventListener('beforeinstallprompt', (event) => {
     event.preventDefault()
-    window.deferredPrompt = event
-    console.log('Install prompt captured')
+    if ('prompt' in event && typeof event.prompt === 'function') window.deferredPrompt = event as InstallPrompt
   })
 }

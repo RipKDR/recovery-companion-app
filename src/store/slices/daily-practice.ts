@@ -13,25 +13,48 @@ function emptyDailyCard(date: string): Omit<DailyCard, 'updatedAtISO'> {
   return { id: date, date, morningCompleted: false, eveningCompleted: false, middayCompleted: false }
 }
 
+function draftsWithout(card: DailyCard, part: 'morning' | 'midday' | 'evening') {
+  if (!card.checkInDrafts) return undefined
+  const drafts = { ...card.checkInDrafts }
+  delete drafts[part]
+  return Object.keys(drafts).length ? drafts : undefined
+}
+
 export const createDailyPracticeSlice: Slice<
   | 'setProfile'
   | 'updateProfile'
   | 'completeOnboarding'
   | 'saveStepAnswer'
   | 'getStepAnswers'
+  | 'setCheckInDraft'
   | 'getDailyCard'
   | 'updateDailyCard'
   | 'setMorningIntention'
   | 'setMiddayPulseCheck'
   | 'setEveningInventory'
   | 'addJournalEntry'
-  | 'updateJournalEntry'
+  | 'setJournalDraft'
   | 'deleteJournalEntry'
   | 'getJournalEntries'
   | 'saveWorksheetResponse'
   | 'updateWorksheetResponse'
   | 'getWorksheetResponses'
 > = (set, get) => ({
+  setCheckInDraft: (date, part, draft) =>
+    set((state) => {
+      const existing = state.dailyCards[date]
+      const drafts = { ...existing?.checkInDrafts }
+      if (draft) drafts[part] = draft
+      else delete drafts[part]
+      const card: DailyCard = {
+        ...(existing ?? emptyDailyCard(date)),
+        // Draft edits must not change an existing saved card's restore ordering.
+        updatedAtISO: existing?.updatedAtISO ?? new Date().toISOString(),
+        checkInDrafts: Object.keys(drafts).length ? drafts : undefined,
+      }
+      return { dailyCards: { ...state.dailyCards, [date]: card } }
+    }),
+
   setProfile: (profile) => set({ profile: { ...profile, cleanDate: sanitizeCleanDateISO(profile.cleanDate) } }),
 
   updateProfile: (updates) =>
@@ -56,6 +79,7 @@ export const createDailyPracticeSlice: Slice<
   saveStepAnswer: (answer) => {
     const nowISO = new Date().toISOString()
     set((state) => ({
+      lastStepQuestion: { ...state.lastStepQuestion, [answer.stepNumber]: answer.questionId },
       stepAnswers: { ...state.stepAnswers, [stepAnswerKey(answer.stepNumber, answer.questionId)]: answer },
       streaks: { ...state.streaks, stepWork: recordStreakActivity(state.streaks.stepWork, nowISO) },
     }))
@@ -95,7 +119,7 @@ export const createDailyPracticeSlice: Slice<
         morningCompleted: true,
         updatedAtISO: nowISO,
       }
-      const card: DailyCard = existing ? { ...existing, ...morning } : { ...emptyDailyCard(date), ...morning }
+      const card: DailyCard = existing ? { ...existing, ...morning, checkInDrafts: draftsWithout(existing, 'morning') } : { ...emptyDailyCard(date), ...morning }
       const rhythmCompleted = allPartsComplete(card) && !allPartsComplete(existing)
       return {
         dailyCards: { ...state.dailyCards, [date]: card },
@@ -116,7 +140,7 @@ export const createDailyPracticeSlice: Slice<
         middayCompleted: true,
         updatedAtISO: nowISO,
       }
-      const card: DailyCard = existing ? { ...existing, ...midday } : { ...emptyDailyCard(date), ...midday }
+      const card: DailyCard = existing ? { ...existing, ...midday, checkInDrafts: draftsWithout(existing, 'midday') } : { ...emptyDailyCard(date), ...midday }
       const rhythmCompleted = allPartsComplete(card) && !allPartsComplete(existing)
       return {
         dailyCards: { ...state.dailyCards, [date]: card },
@@ -140,7 +164,7 @@ export const createDailyPracticeSlice: Slice<
         eveningCompleted: true,
         updatedAtISO: nowISO,
       }
-      const card: DailyCard = existing ? { ...existing, ...evening } : { ...emptyDailyCard(date), ...evening }
+      const card: DailyCard = existing ? { ...existing, ...evening, checkInDrafts: draftsWithout(existing, 'evening') } : { ...emptyDailyCard(date), ...evening }
       const rhythmCompleted = allPartsComplete(card) && !allPartsComplete(existing)
       return {
         dailyCards: { ...state.dailyCards, [date]: card },
@@ -165,22 +189,20 @@ export const createDailyPracticeSlice: Slice<
     }))
   },
 
-  updateJournalEntry: (id, updates) =>
+  setJournalDraft: (key, draft) =>
     set((state) => {
-      const existing = state.journalEntries[id]
-      if (!existing) return state
-      return {
-        journalEntries: {
-          ...state.journalEntries,
-          [id]: { ...existing, ...updates, updatedAtISO: new Date().toISOString() },
-        },
-      }
+      const journalDrafts = { ...state.journalDrafts }
+      if (draft) journalDrafts[key] = draft
+      else delete journalDrafts[key]
+      return { journalDrafts }
     }),
 
   deleteJournalEntry: (id) =>
     set((state) => {
       const { [id]: _removed, ...remaining } = state.journalEntries
-      return { journalEntries: remaining }
+      const journalDrafts = { ...state.journalDrafts }
+      delete journalDrafts[`edit:${id}`]
+      return { journalEntries: remaining, journalDrafts }
     }),
 
   getJournalEntries: () =>

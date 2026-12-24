@@ -2,9 +2,8 @@ import type { RecoveryData } from '@/store/state'
 import type { CelebratedMilestone } from '@/store/types'
 import { getCleanDays } from './time.ts'
 
-const SOBRIETY_MILESTONE_DAYS = [1, 7, 30, 60, 90, 180, 365]
-
-export type MilestoneType = 'sobriety' | 'streak' | 'achievement' | 'step'
+/** Clean-time milestones are keytags on the Home keyring now; the dialog shows unlocked achievements. */
+export type MilestoneType = 'achievement'
 
 export interface Milestone extends CelebratedMilestone {
   id: string
@@ -24,77 +23,13 @@ export interface Achievement {
   [key: string]: unknown
 }
 
+export function achievementText(achievement: Achievement, key: 'title' | 'description'): string {
+  const value = achievement[key]
+  return typeof value === 'string' ? value : ''
+}
+
 export function daysSince(dateISO: string, nowMs: number = Date.now()): number {
   return getCleanDays(dateISO, nowMs) ?? 0
-}
-
-function sobrietyTitle(days: number): string {
-  switch (days) {
-    case 1:
-      return 'One Day Clean!'
-    case 7:
-      return 'One Week Clean!'
-    case 30:
-      return 'One Month Clean!'
-    case 60:
-      return 'Two Months Clean!'
-    case 90:
-      return '90 Days Clean!'
-    case 180:
-      return 'Six Months Clean!'
-    case 365:
-      return 'One Year Clean!'
-    default:
-      return `${days} Days Clean!`
-  }
-}
-
-function sobrietyMessage(days: number): string {
-  switch (days) {
-    case 1:
-      return 'You did it! The first 24 hours are the hardest, and you made it through. That takes real courage.'
-    case 7:
-      return "A full week of recovery! You're building momentum. Each day gets a little easier."
-    case 30:
-      return "Thirty days is a huge accomplishment! You're proving to yourself that recovery is possible. Keep going!"
-    case 60:
-      return "Two months clean! You're developing new habits and patterns. Your future self will thank you."
-    case 90:
-      return "Ninety days is a major milestone! You've built a foundation. Now it's time to keep building on it."
-    case 180:
-      return "Half a year clean! Look how far you've come. You're not just surviving—you're thriving."
-    case 365:
-      return "ONE YEAR CLEAN! 🎉 You've shown incredible strength and perseverance. This is just the beginning of your new life."
-    default:
-      return `${days} days of choosing recovery, one day at a time. You're doing amazing!`
-  }
-}
-
-/**
- * The highest sobriety milestone reached, if it hasn't been celebrated yet. Milestones under it are passed, not
- * queued: a member who arrives with a year clean sees "One Year Clean!" once, not every milestone below it in turn.
- */
-export function checkSobrietyMilestone(
-  cleanDateISO: string,
-  celebrated: Record<string, CelebratedMilestone>,
-  nowMs: number = Date.now(),
-): Milestone | null {
-  const days = getCleanDays(cleanDateISO, nowMs)
-  if (days === null) return null
-  for (let index = SOBRIETY_MILESTONE_DAYS.length - 1; index >= 0; index--) {
-    const milestoneDays = SOBRIETY_MILESTONE_DAYS[index]
-    if (days < milestoneDays) continue
-    const id = `sobriety-${milestoneDays}d`
-    if (celebrated[id]) return null
-    return {
-      id,
-      type: 'sobriety',
-      milestone: `${milestoneDays}d`,
-      title: sobrietyTitle(milestoneDays),
-      message: sobrietyMessage(milestoneDays),
-    }
-  }
-  return null
 }
 
 let achievementsCache: Achievement[] | null = null
@@ -132,7 +67,7 @@ export function getAchievementProgress(achievement: Achievement, state: Achievem
       const answered = Object.values(state.stepAnswers).filter(
         (answer) => answer.stepNumber === step && answer.answer.trim(),
       ).length
-      return answered > 0 ? step : step - 1
+      return answered > 0 ? step : 0
     }
     case 'journal_count':
       return Object.keys(state.journalEntries).length
@@ -143,9 +78,11 @@ export function getAchievementProgress(achievement: Achievement, state: Achievem
     case 'daily_card_streak':
       return state.streaks.dailyCards.current
     case 'gratitude_count': {
+      // Onboarding writes gratitudeItems; the evening check-in writes eveningGratitude. Count both.
       let total = 0
       Object.values(state.dailyCards).forEach((card) => {
-        if (card.gratitudeItems) total += card.gratitudeItems.length
+        if (card.gratitudeItems) total += card.gratitudeItems.filter((item) => item.trim()).length
+        if (card.eveningGratitude?.trim()) total += 1
       })
       return total
     }
@@ -172,6 +109,30 @@ export function getAchievementProgress(achievement: Achievement, state: Achievem
   }
 }
 
+/**
+ * Criteria the app records something for. The rest (crisis tools used, emergency calls, mindfulness sessions) have
+ * nothing writing them, so they would sit at zero for ever; they are shown only once unlocked.
+ */
+const TRACKED_CRITERIA: ReadonlySet<string> = new Set([
+  'sobriety_days',
+  'step_completed',
+  'journal_count',
+  'journal_streak',
+  'daily_card_count',
+  'daily_card_streak',
+  'gratitude_count',
+  'meeting_count',
+  'has_sponsor',
+  'contact_count',
+  'morning_card_count',
+  'evening_card_count',
+  'any_streak',
+])
+
+export function isTrackedAchievement(achievement: Achievement): boolean {
+  return TRACKED_CRITERIA.has(achievement.criteria.type)
+}
+
 function isAchievementUnlocked(achievement: Achievement, state: AchievementState): boolean {
   return getAchievementProgress(achievement, state) >= achievement.criteria.target
 }
@@ -181,51 +142,4 @@ export async function checkNewAchievements(state: AchievementState): Promise<Ach
   const achievements = await loadAchievements()
   const unlocked = state.unlockedAchievements || {}
   return achievements.filter((achievement) => !unlocked[achievement.id] && isAchievementUnlocked(achievement, state))
-}
-
-export function getRarityColor(rarity: string): string {
-  switch (rarity) {
-    case 'common':
-      return 'text-gray-600 dark:text-gray-400'
-    case 'uncommon':
-      return 'text-green-600 dark:text-green-400'
-    case 'rare':
-      return 'text-blue-600 dark:text-blue-400'
-    case 'epic':
-      return 'text-purple-600 dark:text-purple-400'
-    default:
-      return 'text-gray-600'
-  }
-}
-
-export function getRarityBgColor(rarity: string): string {
-  switch (rarity) {
-    case 'common':
-      return 'bg-gray-100 dark:bg-gray-800'
-    case 'uncommon':
-      return 'bg-green-100 dark:bg-green-900'
-    case 'rare':
-      return 'bg-blue-100 dark:bg-blue-900'
-    case 'epic':
-      return 'bg-purple-100 dark:bg-purple-900'
-    default:
-      return 'bg-gray-100'
-  }
-}
-
-export function getCategoryIcon(category: string): string {
-  switch (category) {
-    case 'sobriety':
-      return '🌟'
-    case 'step-work':
-      return '📖'
-    case 'community':
-      return '👥'
-    case 'self-care':
-      return '💝'
-    case 'crisis':
-      return '💪'
-    default:
-      return '✨'
-  }
 }

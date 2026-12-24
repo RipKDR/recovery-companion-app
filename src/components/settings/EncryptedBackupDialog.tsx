@@ -1,103 +1,125 @@
-import { useState } from 'react'
-import { TriangleAlert } from 'lucide-react'
+import { useId, useState } from 'react'
 import { useRecoveryStore } from '@/store'
 import { useToast } from '@/hooks/use-toast'
 import { exportEncrypted } from '@/lib/export'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { Question } from '@/components/home/check-in-kit'
+import { FIELD } from '@/components/ui/field-styles'
+import { FieldProblem, FormSheet } from '@/components/ui/form-sheet'
 
 interface EncryptedBackupDialogProps {
   open: boolean
+  step?: number
   onOpenChange: (open: boolean) => void
 }
 
-export function EncryptedBackupDialog({ open, onOpenChange }: EncryptedBackupDialogProps) {
+const MIN_LENGTH = 8
+
+export function EncryptedBackupDialog({ open, onOpenChange, step }: EncryptedBackupDialogProps) {
   const [passphrase, setPassphrase] = useState('')
   const [confirmPassphrase, setConfirmPassphrase] = useState('')
+  // Mismatch shows once the second field has been left, not on every keystroke while it's typed.
+  const [confirmTouched, setConfirmTouched] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
   const exportData = useRecoveryStore((s) => s.exportData)
   const { toast } = useToast()
+  const passId = useId()
+  const confirmId = useId()
+  const hintId = useId()
+  const mismatchId = useId()
+  const failedId = useId()
 
-  const createBackup = async () => {
-    if (passphrase !== confirmPassphrase) {
-      toast({
-        title: 'Passphrases do not match',
-        description: 'Please ensure both passphrases are identical.',
-        variant: 'destructive',
-      })
-      return
-    }
-    if (passphrase.length < 8) {
-      toast({ title: 'Passphrase too short', description: 'Please use at least 8 characters.', variant: 'destructive' })
-      return
-    }
-    try {
-      await exportEncrypted(exportData(), passphrase)
-      toast({ title: 'Encrypted backup created', description: 'Your data has been encrypted and exported.' })
-      onOpenChange(false)
+  const tooShort = passphrase.length < MIN_LENGTH
+  const mismatch = confirmPassphrase.length > 0 && confirmPassphrase !== passphrase
+  const showMismatch = mismatch && confirmTouched
+
+  const close = (next: boolean) => {
+    if (busy) return
+    onOpenChange(next)
+    if (!next) {
       setPassphrase('')
       setConfirmPassphrase('')
+      setConfirmTouched(false)
+      setFailed(false)
+    }
+  }
+
+  const createBackup = async () => {
+    if (busy || tooShort || !confirmPassphrase || mismatch) {
+      setConfirmTouched(true)
+      return
+    }
+    setBusy(true)
+    setFailed(false)
+    try {
+      if (step !== undefined) {
+        const answers = useRecoveryStore.getState().stepAnswers
+        const stepAnswers = Object.fromEntries(Object.entries(answers).filter(([, answer]) => answer.stepNumber === step))
+        await exportEncrypted({ stepAnswers }, passphrase, `step-${step}`)
+      } else {
+        await exportEncrypted(exportData(), passphrase)
+      }
+      setBusy(false)
+      toast({ title: 'Encrypted file prepared', description: 'Check where you saved it and keep your passphrase safe.' })
+      close(false)
     } catch {
-      toast({ title: 'Export failed', description: 'Failed to create encrypted backup.', variant: 'destructive' })
+      setBusy(false)
+      setFailed(true)
     }
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Create Encrypted Backup</DialogTitle>
-          <DialogDescription>Protect your backup with a passphrase</DialogDescription>
-        </DialogHeader>
-        <Alert variant="destructive">
-          <TriangleAlert className="h-4 w-4" />
-          <AlertTitle>Important Warning</AlertTitle>
-          <AlertDescription>
-            If you lose your passphrase, you will NOT be able to recover this backup. Write it down and store it safely.
-          </AlertDescription>
-        </Alert>
-        <div className="space-y-4 py-4">
-          <div className="space-y-2">
-            <Label htmlFor="passphrase">Passphrase</Label>
-            <Input
-              id="passphrase"
-              type="password"
-              value={passphrase}
-              onChange={(event) => setPassphrase(event.target.value)}
-              placeholder="Enter a strong passphrase"
-              data-testid="input-passphrase"
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="confirm-passphrase">Confirm Passphrase</Label>
-            <Input
-              id="confirm-passphrase"
-              type="password"
-              value={confirmPassphrase}
-              onChange={(event) => setConfirmPassphrase(event.target.value)}
-              placeholder="Re-enter your passphrase"
-              data-testid="input-confirm-passphrase"
-            />
-          </div>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button onClick={createBackup} data-testid="button-create-backup">
-            Create Backup
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <FormSheet
+      open={open}
+      onOpenChange={close}
+      eyebrow="Your data"
+      title={step !== undefined ? `Back up step ${step}` : 'Encrypted backup'}
+      description={step !== undefined
+        ? 'Only this step’s answers go in the file. To restore them, use Bring data back in Settings. Keep your passphrase safe.'
+        : 'Includes journal drafts and step answers, not your sponsor link. Only your passphrase opens this file. It can’t be reset.'}
+      submitLabel={busy ? 'Encrypting…' : 'Save backup'}
+      onSubmit={() => void createBackup()}
+      submitDisabled={busy || tooShort || !confirmPassphrase}
+      submitTestId="button-create-backup"
+      cancelTestId="button-cancel-backup"
+    >
+      <div className="space-y-2.5">
+        <Question htmlFor={passId}>Passphrase</Question>
+        <input
+          id={passId}
+          type="password"
+          value={passphrase}
+          onChange={(event) => setPassphrase(event.target.value)}
+          autoComplete="new-password"
+          aria-describedby={hintId}
+          className={FIELD}
+          data-testid="input-passphrase"
+        />
+        <p id={hintId} className="text-sm text-muted-foreground">
+          {passphrase.length > 0 && tooShort
+            ? `${MIN_LENGTH - passphrase.length} more ${MIN_LENGTH - passphrase.length === 1 ? 'character' : 'characters'}`
+            : `At least ${MIN_LENGTH} characters. A short sentence is easier to remember.`}
+        </p>
+      </div>
+      <div className="space-y-2.5">
+        <Question htmlFor={confirmId}>Type it again</Question>
+        <input
+          id={confirmId}
+          type="password"
+          value={confirmPassphrase}
+          onChange={(event) => setConfirmPassphrase(event.target.value)}
+          onBlur={() => setConfirmTouched(true)}
+          autoComplete="new-password"
+          aria-invalid={showMismatch}
+          aria-describedby={showMismatch ? mismatchId : undefined}
+          className={FIELD}
+          data-testid="input-confirm-passphrase"
+        />
+        {showMismatch && <FieldProblem id={mismatchId}>These don't match yet.</FieldProblem>}
+      </div>
+      {failed && (
+        <FieldProblem id={failedId}>The backup couldn't be saved. Nothing was changed; try again.</FieldProblem>
+      )}
+    </FormSheet>
   )
 }

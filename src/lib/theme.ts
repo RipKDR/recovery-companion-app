@@ -18,6 +18,12 @@ export function applyTheme(theme: Theme) {
 
 /** Startup: the saved choice, else dark (the original shipped `<html class="dark">`). */
 export function initTheme() {
-  const saved = localStorage.getItem('theme')
+  const read = () => {
+    try { return localStorage.getItem('theme') } catch { return null }
+  }
+  const saved = read()
   applyTheme(isTheme(saved) ? saved : 'dark')
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+    if (read() === 'system') applyTheme('system')
+  })
 }

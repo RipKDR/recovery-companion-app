@@ -1,151 +1,111 @@
-import type { Ref } from 'react'
 import { motion } from 'framer-motion'
-import { Bot, Check, Copy, RotateCcw, ThumbsDown, ThumbsUp, User } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Separator } from '@/components/ui/separator'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { Check, Copy, RotateCcw, ThumbsDown, ThumbsUp } from 'lucide-react'
+import { useReduceMotion } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import type { AISponsorMessage } from '@/store/types'
 import { Markdown } from './Markdown'
 
 export type Feedback = 'up' | 'down'
 
+// One ink: bold text stays the text colour (no accent), lists and headings sit tight to the paragraph rhythm.
 const ASSISTANT_PROSE =
-  'prose prose-sm dark:prose-invert max-w-none prose-p:leading-relaxed prose-p:my-1 prose-pre:bg-muted prose-pre:text-foreground prose-headings:mt-4 prose-headings:mb-2 prose-ul:my-2 prose-ol:my-2 prose-li:my-1 prose-strong:text-primary'
+  'prose prose-sm max-w-none text-[0.9375rem] leading-relaxed text-foreground dark:prose-invert prose-p:my-2 prose-p:leading-relaxed prose-headings:mb-2 prose-headings:mt-4 prose-headings:text-foreground prose-strong:text-foreground prose-ul:my-2 prose-ol:my-2 prose-li:my-0.5 prose-pre:bg-foreground/[0.06] prose-pre:text-foreground'
+
+const ACTION =
+  'flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-muted-foreground transition-colors duration-150 hover:bg-foreground/[0.05] hover:text-foreground active:bg-foreground/[0.08] disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
 interface ChatMessageProps {
-  ref?: Ref<HTMLDivElement>
   message: AISponsorMessage
-  isHovered: boolean
-  isCopied: boolean
-  feedback?: Feedback
-  isLoading: boolean
-  onHoverChange: (messageId: string | null) => void
-  onCopy: (content: string, messageId: string) => void
-  onFeedback: (messageId: string, feedback: Feedback) => void
-  onRegenerate: () => void
+  /** Only the latest answer carries actions, always visible, so they work on touch. */
+  actions?: {
+    copied: boolean
+    feedback?: Feedback
+    busy: boolean
+    onCopy: () => void
+    onFeedback: (feedback: Feedback) => void
+    onRetry: () => void
+  }
 }
 
-function ActionTooltip({ label, children }: { label: string; children: React.ReactNode }) {
+export function ChatMessage({ message, actions }: ChatMessageProps) {
+  const reduceMotion = useReduceMotion()
+  const isUser = message.role === 'user'
+
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
+    <motion.li
+      layout={reduceMotion ? false : 'position'}
+      initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ type: 'spring', stiffness: 420, damping: 36 }}
+      className={cn('flex flex-col', isUser ? 'items-end' : 'items-start')}
+      data-testid={`ai-message-${message.role}`}
+    >
+      <span className="sr-only">{isUser ? 'You said:' : 'Writing Helper said:'}</span>
+      {isUser ? (
+        <p className="max-w-[85%] whitespace-pre-wrap break-words rounded-[1.375rem] rounded-br-md bg-foreground px-4 py-2.5 text-[0.9375rem] leading-relaxed text-background">
+          {message.content}
+        </p>
+      ) : (
+        <div className={cn(ASSISTANT_PROSE, 'w-full break-words')}>
+          <Markdown>{message.content}</Markdown>
+        </div>
+      )}
+      {actions && (
+        <div className="-ml-3 mt-1 flex flex-wrap items-center" data-testid="ai-message-actions">
+          <button type="button" onClick={actions.onCopy} className={ACTION} data-testid="button-ai-copy">
+            {actions.copied ? <Check aria-hidden="true" className="h-4 w-4" /> : <Copy aria-hidden="true" className="h-4 w-4" />}
+            {actions.copied ? 'Copied' : 'Copy'}
+          </button>
+          <button
+            type="button"
+            onClick={() => actions.onFeedback('up')}
+            aria-pressed={actions.feedback === 'up'}
+            aria-label="This helped"
+            className={cn(ACTION, 'w-11 justify-center px-0', actions.feedback === 'up' && 'bg-foreground/[0.08] text-foreground')}
+            data-testid="button-ai-helpful"
+          >
+            <ThumbsUp aria-hidden="true" className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => actions.onFeedback('down')}
+            aria-pressed={actions.feedback === 'down'}
+            aria-label="This did not help"
+            className={cn(ACTION, 'w-11 justify-center px-0', actions.feedback === 'down' && 'bg-foreground/[0.08] text-foreground')}
+            data-testid="button-ai-unhelpful"
+          >
+            <ThumbsDown aria-hidden="true" className="h-4 w-4" />
+          </button>
+          <button type="button" onClick={actions.onRetry} disabled={actions.busy} className={ACTION} data-testid="button-ai-another-answer">
+            <RotateCcw aria-hidden="true" className="h-4 w-4" />
+            Try another answer
+          </button>
+        </div>
+      )}
+    </motion.li>
   )
 }
 
-export function ChatMessage({
-  ref,
-  message,
-  isHovered,
-  isCopied,
-  feedback,
-  isLoading,
-  onHoverChange,
-  onCopy,
-  onFeedback,
-  onRegenerate,
-}: ChatMessageProps) {
-  const isUser = message.role === 'user'
+export function TypingIndicator() {
+  const reduceMotion = useReduceMotion()
   return (
-    <motion.div
-      ref={ref}
+    <motion.li
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      transition={{ duration: 0.2 }}
-      className={cn('group relative py-6 px-4', isUser ? 'bg-background' : 'bg-muted/30')}
-      onMouseEnter={() => onHoverChange(message.id)}
-      onMouseLeave={() => onHoverChange(null)}
+      exit={{ opacity: 0 }}
+      transition={{ duration: reduceMotion ? 0 : 0.18 }}
+      className="flex items-center gap-1.5 py-2"
+      data-testid="ai-typing"
     >
-      <div className="max-w-3xl mx-auto">
-        <div className="flex gap-4">
-          <div className="flex-shrink-0 w-8 h-8 rounded-sm bg-primary/10 flex items-center justify-center">
-            {isUser ? <User className="h-5 w-5 text-primary" /> : <Bot className="h-5 w-5 text-primary" />}
-          </div>
-          <div className="flex-1 min-w-0">
-            <div className="font-semibold mb-2">{isUser ? 'You' : 'AI Sponsor'}</div>
-            {isUser ? (
-              <div className="text-sm leading-relaxed whitespace-pre-wrap break-words">{message.content}</div>
-            ) : (
-              <div className={ASSISTANT_PROSE}>
-                <Markdown>{message.content}</Markdown>
-              </div>
-            )}
-            {!isUser && (
-              // focus-within keeps the hover-only actions visible for keyboard users.
-              <div
-                className={cn(
-                  'flex items-center gap-2 mt-3 transition-opacity focus-within:opacity-100',
-                  isHovered ? 'opacity-100' : 'opacity-0',
-                )}
-              >
-                <ActionTooltip label="Copy message">
-                  <Button variant="ghost" size="sm" className="h-8 px-2 text-xs" onClick={() => onCopy(message.content, message.id)}>
-                    {isCopied ? <Check className="h-3.5 w-3.5 mr-1" /> : <Copy className="h-3.5 w-3.5 mr-1" />}
-                    {isCopied ? 'Copied' : 'Copy'}
-                  </Button>
-                </ActionTooltip>
-                <ActionTooltip label="Good response">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className={cn('h-8 px-2', feedback === 'up' && 'bg-accent')}
-                    onClick={() => onFeedback(message.id, 'up')}
-                    aria-label="Good response"
-                  >
-                    <ThumbsUp className="h-3.5 w-3.5" />
-                  </Button>
-                </ActionTooltip>
-                <ActionTooltip label="Poor response">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className={cn('h-8 px-2', feedback === 'down' && 'bg-accent')}
-                    onClick={() => onFeedback(message.id, 'down')}
-                    aria-label="Poor response"
-                  >
-                    <ThumbsDown className="h-3.5 w-3.5" />
-                  </Button>
-                </ActionTooltip>
-                <Separator orientation="vertical" className="h-4" />
-                <ActionTooltip label="Generate new response">
-                  <Button variant="ghost" size="sm" className="h-8 px-2 text-xs" onClick={onRegenerate} disabled={isLoading}>
-                    <RotateCcw className="h-3.5 w-3.5 mr-1" />
-                    Regenerate
-                  </Button>
-                </ActionTooltip>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-    </motion.div>
-  )
-}
-
-export function TypingIndicator({ ref }: { ref?: Ref<HTMLDivElement> }) {
-  return (
-    <motion.div ref={ref} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="py-6 px-4 bg-muted/30">
-      <div className="max-w-3xl mx-auto">
-        <div className="flex gap-4">
-          <div className="flex-shrink-0 w-8 h-8 rounded-sm bg-primary/10 flex items-center justify-center">
-            <Bot className="h-5 w-5 text-primary" />
-          </div>
-          <div className="flex-1">
-            <div className="font-semibold mb-2">AI Sponsor</div>
-            <div className="flex gap-1">
-              {[0, 150, 300].map((delay) => (
-                <div
-                  key={delay}
-                  className="w-2 h-2 rounded-full bg-muted-foreground/40 animate-bounce"
-                  style={{ animationDelay: `${delay}ms` }}
-                />
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-    </motion.div>
+      <span className="sr-only">Writing an answer</span>
+      {[0, 150, 300].map((delay) => (
+        <span
+          key={delay}
+          aria-hidden="true"
+          className="h-2 w-2 rounded-full bg-foreground/40 motion-safe:animate-bounce"
+          style={{ animationDelay: `${delay}ms` }}
+        />
+      ))}
+    </motion.li>
   )
 }

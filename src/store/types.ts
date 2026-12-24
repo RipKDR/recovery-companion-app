@@ -38,11 +38,17 @@ export interface SponsorLink {
   writeToken: string
   createdAtISO: ISODateString
   publishedAtISO?: ISODateString
+  /** Block fresh uploads across restarts until Stop sharing succeeds. */
+  stopRequested?: boolean
   publishedFingerprint?: string
   tooLargeFingerprint?: string
   lastError?: SponsorLinkError
   publishDay?: string
   publishCount?: number
+  /** New links send only an explicitly selected, previewed and confirmed subset. Legacy links omit this. */
+  reviewedOnly?: true
+  /** Store keys ("step:questionId") in the last confirmed upload for a reviewed link. */
+  sharedAnswerKeys?: string[]
 }
 
 export interface MiddayPulseCheck {
@@ -68,6 +74,21 @@ export interface DailyCard {
   eveningImprovement?: string
   gratitudeItems?: string[]
   updatedAtISO: ISODateString
+  /** Unfinished edits, kept separate from saved check-ins and their summaries. */
+  checkInDrafts?: Partial<Record<'morning' | 'midday' | 'evening', CheckInDraft>>
+}
+
+export interface CheckInDraft {
+  morningIntention?: string
+  morningIntentionCustom?: string
+  morningReminder?: string
+  middayMood?: number
+  middayCraving?: number
+  middayContext?: string[]
+  eveningStayedClean?: StayedCleanAnswer
+  eveningStayedConnected?: StayedConnected
+  eveningGratitude?: string
+  eveningImprovement?: string
 }
 
 export interface JournalEntry {
@@ -162,6 +183,9 @@ export interface AnalyticsSettings {
   retentionDays: number
 }
 
+/** What the Home keyring does when it is handled or a keytag arrives: sound and haptics, haptics only, or nothing. */
+export type KeyringFeedback = 'jingle' | 'touch' | 'silent'
+
 export interface Settings {
   theme: 'system' | 'light' | 'dark'
   highContrast: boolean
@@ -170,6 +194,45 @@ export interface Settings {
   notifications: NotificationSettings
   enableVoiceRecording: boolean
   analytics: AnalyticsSettings
+  /** Shared-phone mode: plain shapes instead of keytags and no recovery words on Home. */
+  discreetMode: boolean
+  keyringFeedback: KeyringFeedback
+  /** Optional next action pinned above the member’s chosen sections. */
+  homeAction?: 'contacts' | 'meetings' | 'none'
+  /** Absent until the member arranges Home. */
+  homeSections?: HomeSectionPref[]
+  /** Keep the shared-phone arrangement independent of the member’s personal one. */
+  discreetSections?: HomeSectionPref[]
+  homeCover?: 'keyring' | 'pocket' | 'today'
+  ink?: 'graphite' | 'jade' | 'berry' | 'ocean'
+  /** References a contact rather than keeping a second copy of their details. */
+  talkContactId?: string
+  talkWords?: string
+  talkRegion?: string
+  /** Absent until the member changes the keyring's look. */
+  keyringMetal?: string
+  keyringStrap?: string
+  /** The share timer's chosen buzzer and share length, for whoever keeps time at a meeting. */
+  shareTimerBuzzer?: string
+  shareTimerSeconds?: number
+}
+
+/** One part of Home and whether it shows. The order of the list is the order on the screen. */
+export interface HomeSectionPref {
+  id: string
+  shown: boolean
+}
+
+/** What the member wrote on the back of a keytag: where they got it, who was there. */
+export interface KeytagNote {
+  text: string
+  updatedAtISO: ISODateString
+}
+
+/** The first name and number behind the member's own code on Contacts. Never shown until they open it. */
+export interface ShareCard {
+  name: string
+  phone: string
 }
 
 export type StreakType = 'journaling' | 'dailyCards' | 'meetings' | 'stepWork' | 'recoveryRhythm'

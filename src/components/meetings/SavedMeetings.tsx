@@ -1,0 +1,101 @@
+import { useMemo, useState } from 'react'
+import { Bell, BellOff } from 'lucide-react'
+import { useRecoveryStore } from '@/store'
+import { haptics } from '@/lib/haptics'
+import { cn } from '@/lib/utils'
+import { Section } from '@/components/ui/section'
+import { getNextReminder, untilReminder } from '@/components/home/meetings'
+import { DAY_NAMES, formatLabel, nextOccurrence } from './meeting-utils'
+import { StartTime } from './StartTime'
+import { canScheduleReminders, ensureNotificationPermission } from '@/components/settings/notification-manager'
+import type { MeetingRecord } from './types'
+
+const DEFAULT_REMINDER = 30
+
+interface SavedMeetingsProps {
+  meetings: MeetingRecord[]
+  onOpen: (meeting: MeetingRecord) => void
+}
+
+/**
+ * The meetings a member keeps: their home group, the ones they go to. Soonest first. The bell turns the meeting's
+ * reminder on or off, on the phone and on Home; how long before is set on the meeting itself.
+ */
+export function SavedMeetings({ meetings, onOpen }: SavedMeetingsProps) {
+  const setMeetingReminder = useRecoveryStore((s) => s.setMeetingReminder)
+  const updateNotificationPermission = useRecoveryStore((s) => s.updateNotificationPermission)
+  // Read once when the screen opens, so a render never reads the clock.
+  const [now] = useState(() => new Date())
+
+  const sorted = useMemo(
+    () => [...meetings].sort((a, b) => nextOccurrence(a, now).getTime() - nextOccurrence(b, now).getTime()),
+    [meetings, now],
+  )
+  const next = useMemo(() => getNextReminder(meetings), [meetings])
+
+  const toggleReminder = (meeting: MeetingRecord) => {
+    const on = !meeting.reminderEnabled
+    setMeetingReminder(meeting.id, on, on ? meeting.reminderMinutesBefore || DEFAULT_REMINDER : 0)
+    if (on) {
+      haptics.success()
+      // The phone asks once; if it says no, the reminder still shows on Home.
+      if (canScheduleReminders()) void ensureNotificationPermission().then(updateNotificationPermission)
+    } else haptics.light()
+  }
+
+  return (
+    <Section
+      id="meetings-mine"
+      label="Your meetings"
+      meta={next ? untilReminder(next.minutesUntil) : meetings.length}
+      className="scroll-mt-6"
+      testId="meetings-mine"
+    >
+      <ul>
+        {sorted.map((meeting) => {
+          const reminder = meeting.reminderEnabled ? `Reminder ${meeting.reminderMinutesBefore} min before` : ''
+          const detail = [`${DAY_NAMES[meeting.dayOfWeek] ?? ''}s`, meeting.program, formatLabel(meeting.format), reminder]
+            .filter(Boolean)
+            .join(' · ')
+          return (
+            <li key={meeting.id} className="-mx-3 flex items-center gap-2 rounded-2xl px-3" data-testid={`saved-meeting-${meeting.id}`}>
+              <button
+                type="button"
+                onClick={() => onOpen(meeting)}
+                className="group flex min-h-16 min-w-0 flex-1 items-center gap-3.5 rounded-2xl py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2"
+                data-testid={`button-open-saved-${meeting.id}`}
+              >
+                <StartTime time={meeting.time} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[0.9375rem] font-semibold leading-snug text-foreground group-hover:underline group-hover:underline-offset-4">
+                    {meeting.name || 'Meeting'}
+                  </span>
+                  <span className="mt-0.5 block truncate text-sm leading-snug text-muted-foreground">{detail}</span>
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => toggleReminder(meeting)}
+                aria-pressed={meeting.reminderEnabled}
+                aria-label={`Reminder for ${meeting.name || 'this meeting'}`}
+                className={cn(
+                  'flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-[background-color,transform] duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  meeting.reminderEnabled
+                    ? 'bg-foreground text-background'
+                    : 'bg-foreground/[0.07] text-muted-foreground hover:bg-foreground/[0.11] hover:text-foreground',
+                )}
+                data-testid={`button-reminder-${meeting.id}`}
+              >
+                {meeting.reminderEnabled ? (
+                  <Bell className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" />
+                ) : (
+                  <BellOff className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" />
+                )}
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+    </Section>
+  )
+}

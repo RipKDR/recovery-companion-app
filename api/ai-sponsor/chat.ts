@@ -1,44 +1,14 @@
 // AI Sponsor chat endpoint (Vercel function). Port of the original Express route
 // (docs/reference/original-server-routes.ts) from Gemini to OpenCode Zen free models
 // (OpenAI-compatible chat completions). Env: OPENCODE_API_KEY, optional AI_MODELS (comma list, tried in order).
-// Request: { message, conversationHistory, userContext, contextWindow, promptType }
-// Response: { response: string } on success and on error (the client shows `response`).
-
-const MAX_CONTEXT_LENGTH = 500
-const MAX_TRIGGERS = 50
-const MAX_JOURNALS = 3
+// Only the message the member saw is forwarded. Never reassemble private history for older app versions.
 const MAX_MESSAGE_LENGTH = 20000 // digest and pattern prompts embed user data and run past 5k
-const MAX_HISTORY = 10
-
-import { getCrisisResources, type Region } from '../../src/components/safety-plan/crisis-resources.ts'
-
-// Same lists the Emergency screen shows, so the AI never gives numbers that don't work where the user is.
-// The original prompt hard-coded US numbers (988, 911, SAMHSA labelled as an NA/AA hotline).
-const EMERGENCY_NUMBER: Record<Region, string> = { AU: '000', US: '911', UK: '999' }
-const isRegion = (v: unknown): v is Region => v === 'AU' || v === 'US' || v === 'UK'
-
-function crisisBlock(region: Region): string {
-  const lines = getCrisisResources(region).map((r) => {
-    const how = [r.phone && `call ${r.phone}`, r.text && `text ${r.text}`].filter(Boolean).join(' or ')
-    return `- ${r.name}${how ? `: ${how}` : ''}${r.description ? ` (${r.description})` : ''}`
-  })
-  return `
-
-EMERGENCY RESOURCES TO SHARE IN CRISIS (user's region: ${region}):
-- ${EMERGENCY_NUMBER[region]} - Immediate emergency
-${lines.join('\n')}
-- Their sponsor (encourage them to call NOW)
-- Go to a meeting immediately
-- Text a fellowship friend right now
-
-Only give the numbers listed above.`
-}
 
 const API_URL = 'https://opencode.ai/inference/openai/v1/chat/completions'
 const MODELS = (process.env.AI_MODELS || 'deepseek-v4.1-flash,glm-5.3-flash').split(',').map((m) => m.trim()).filter(Boolean)
 const TIMEOUT_MS = 30_000
 
-type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string }
+type ChatMessage = { role: 'system' | 'user'; content: string }
 
 // Tries each model in order; a 429/5xx/timeout moves on to the next one.
 async function complete(messages: ChatMessage[]): Promise<{ status: number; text: string }> {
@@ -60,7 +30,7 @@ async function complete(messages: ChatMessage[]): Promise<{ status: number; text
           : ''
         if (typeof text === 'string' && text.trim()) return { status: 200, text: text.trim() }
       }
-      status = res.status
+      status = res.ok ? 502 : res.status
       console.error('ai-sponsor model failed', model, res.status)
       if (res.status === 400 || res.status === 401 || res.status === 403) break
     } catch (error) {
@@ -84,106 +54,32 @@ function cors(origin: string | null): Record<string, string> {
   }
 }
 
-function sanitize(text: unknown, max = MAX_CONTEXT_LENGTH): string {
-  if (typeof text !== 'string') return ''
-  return text.replace(/[\r\n]+/g, ' ').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max)
-}
-
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
-const strArr = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
-const numArr = (v: unknown): number[] => (Array.isArray(v) ? v.filter((x): x is number => typeof x === 'number' && Number.isFinite(x)) : [])
-const avg = (a: number[]) => a.reduce((s, n) => s + n, 0) / a.length
-
-function buildContextWindow(cw: Record<string, unknown>): string {
-  let out = '\n\n--- RECOVERY CONTEXT ---\n'
-  const list = (title: string, items: string[], max: number) => {
-    if (items.length) out += `\n${title}:\n` + items.map((s, i) => `${i + 1}. ${sanitize(s, max)}\n`).join('')
-  }
-  list('Recent Step Work', strArr(cw.recentStepWork), 300)
-  list('Recent Journal Entries', strArr(cw.recentJournals), 300)
-  list('Active Recovery Scenes', strArr(cw.activeScenes), 200)
-  if (isObj(cw.currentStreaks)) {
-    const lines = Object.entries(cw.currentStreaks).filter(([, n]) => typeof n === 'number' && n > 0)
-    if (lines.length) out += `\nCurrent Streaks:\n` + lines.map(([t, n]) => `- ${sanitize(t, 50)}: ${n} days\n`).join('')
-  }
-  const mood = numArr(cw.recentMoodTrend)
-  if (mood.length) out += `\nMood Trend (Last 7 Days): Average ${avg(mood).toFixed(1)}/5\n`
-  const cravings = numArr(cw.recentCravingsTrend)
-  if (cravings.length) out += `\nCravings Trend (Last 7 Days): Average ${avg(cravings).toFixed(1)}/10\n`
-  return out + '--- END CONTEXT ---\n'
-}
-
-function buildUserContext(uc: Record<string, unknown>): string {
-  let out = '\n\n--- PERSONAL CONTEXT ---\n'
-  if (uc.name) out += `Name: ${sanitize(uc.name, 100)}\n`
-  if (typeof uc.sobrietyDate === 'string') {
-    const d = new Date(uc.sobrietyDate)
-    if (!Number.isNaN(d.getTime()) && d <= new Date()) {
-      const days = Math.max(0, Math.floor((Date.now() - d.getTime()) / 86_400_000))
-      out += `Clean Date: ${d.toLocaleDateString()} (${days} days clean)\n`
-    }
-  }
-  if (Array.isArray(uc.triggers) && uc.triggers.length) {
-    out += `\nKnown Triggers:\n`
-    for (const t of uc.triggers.slice(0, MAX_TRIGGERS)) {
-      if (!isObj(t)) continue
-      const sev = Number.isInteger(t.severity) && Number(t.severity) >= 1 && Number(t.severity) <= 10 ? ` (Severity: ${t.severity}/10)` : ''
-      const desc = t.description ? `: ${sanitize(t.description, 200)}` : ''
-      out += `- ${sanitize(t.name, 100)}${sev}${desc}\n`
-    }
-  }
-  if (Array.isArray(uc.recentJournals) && uc.recentJournals.length) {
-    const entries = uc.recentJournals.slice(0, MAX_JOURNALS).filter(isObj)
-    out += `\nRecent Journal Entries (Last ${entries.length}):\n`
-    for (const e of entries) {
-      const content = sanitize(e.content, 200)
-      if (!content) continue
-      const date = typeof e.date === 'string' ? new Date(e.date).toLocaleDateString() : 'Unknown date'
-      out += `- ${date}: ${content}${typeof e.content === 'string' && e.content.length > 200 ? '...' : ''}\n`
-    }
-  }
-  if (isObj(uc.stepProgress)) {
-    const sp = uc.stepProgress
-    const done = Object.keys(sp).filter((k) => isObj(sp[k]) && sp[k].completed === true)
-    if (done.length) out += `\nCompleted Steps: ${done.map((s) => `Step ${sanitize(s, 3)}`).join(', ')}\n`
-    const current = Object.keys(sp).find((k) => {
-      const s = sp[k]
-      return isObj(s) && !s.completed && isObj(s.answers) && Object.keys(s.answers).length > 0
-    })
-    if (current) out += `Currently Working On: Step ${sanitize(current, 3)}\n`
-  }
-  const summary = sanitize(uc.conversationSummary, 500)
-  if (summary) out += `\nPrevious Conversation Summary:\n${summary}\n`
-  return out + '--- END CONTEXT ---\n'
-}
-
 const SYSTEM_PROMPT = `You are a recovery companion helping someone in 12-step recovery.
 
 YOUR ROLE:
 - You are NOT a therapist or sponsor - you're a digital companion
 - Always encourage human connection (sponsor, meetings, recovery friends)
 - Never quote copyrighted recovery literature - paraphrase and summarize only
-- Ground your responses in the user's own data (step work, journals, scenes, daily check-ins)
+- Use only the message provided. Never claim to know earlier conversations, personal records, a location, or someone's history.
 - Be supportive, empathetic, and recovery-focused
 - Help users process their own thoughts, not give medical advice
 
 COMMUNICATION STYLE:
-- Warm but real - like talking to a trusted friend who's been there
+- Use plain, warm language without claiming lived experience
 - Direct when needed - recovery companions give honest feedback
-- Reference their personal data to show you know them
-- Ask follow-up questions about previous conversations
-- Use "we" and "us" language (the recovery community)
+- If needed, ask one question rather than guessing. Do not imply fellowship membership or affiliation.
 - Be conversational, not clinical
 
 CRISIS DETECTION:
-If you detect any of these, provide an immediate action plan:
+Never infer location or give phone numbers. For immediate danger direct the person to local emergency services. For the following, encourage contacting a trusted person or using Talk to someone. Do not attempt crisis management:
 - Mention of using or strong cravings
 - Suicidal thoughts or self-harm
 - Extreme isolation or hopelessness
 - Talk of giving up on recovery
 - Dangerous situations
 
-Remember: You're their recovery companion. You know their journey. Reference it. Build on it. Help them grow.`
+When a person asks for a reflection or draft, keep it grounded in their words. Do not make medical claims.`
 
 export function OPTIONS(request: Request): Response {
   return new Response(null, { status: 204, headers: cors(request.headers.get('origin')) })
@@ -205,7 +101,7 @@ function rateLimited(ip: string): boolean {
 }
 
 export async function POST(request: Request): Promise<Response> {
-  const headers = { 'Content-Type': 'application/json', ...cors(request.headers.get('origin')) }
+  const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...cors(request.headers.get('origin')) }
   const reply = (status: number, response: string) => new Response(JSON.stringify({ response }), { status, headers })
 
   const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'
@@ -222,22 +118,9 @@ export async function POST(request: Request): Promise<Response> {
   if (!isObj(body) || typeof body.message !== 'string' || !body.message.trim()) return reply(400, 'Message is required.')
   if (body.message.length > MAX_MESSAGE_LENGTH) return reply(400, `Message must be under ${MAX_MESSAGE_LENGTH} characters.`)
 
-  const context = isObj(body.contextWindow)
-    ? buildContextWindow(body.contextWindow)
-    : isObj(body.userContext)
-      ? buildUserContext(body.userContext)
-      : ''
-
-  const history: ChatMessage[] = (Array.isArray(body.conversationHistory) ? body.conversationHistory : [])
-    .slice(-MAX_HISTORY)
-    .filter(isObj)
-    .map((m): ChatMessage => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: sanitize(m.content, MAX_MESSAGE_LENGTH) }))
-    .filter((m) => m.content)
-
   const { status, text } = await complete([
-    { role: 'system', content: SYSTEM_PROMPT + crisisBlock(isRegion(body.region) ? body.region : 'AU') + context },
-    ...history,
-    { role: 'user', content: sanitize(body.message, MAX_MESSAGE_LENGTH) },
+    { role: 'system', content: SYSTEM_PROMPT },
+    { role: 'user', content: body.message },
   ])
   if (status === 200) return reply(200, text)
   if (status === 429) {

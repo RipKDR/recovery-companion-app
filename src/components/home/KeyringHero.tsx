@@ -1,21 +1,77 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { Link } from 'wouter'
-import { getCleanDays, parseCleanDate } from '@/lib/time'
+import { metalFor } from './keyring-style'
+import { formatDateTime, getCleanDays, getTodayDateKey, parseCleanDate } from '@/lib/time'
+import { useRecoveryStore } from '@/store'
 import { Keyring } from './Keyring'
-import { earnedKeytags, formatCleanDuration, nextKeytag } from './keytags'
+import { earnedKeytags, formatCleanDuration, keytagLabel, keytagToPickUp, nextKeytag, pickupId, type KeytagSpec } from './keytags'
+
+const KeytagSheet = lazy(() => import('./KeytagSheet'))
 
 interface KeyringHeroProps {
   cleanDate: string
+  now: Date
+  timezone: string
 }
 
-/** Home's top: the keyring, then clean time said plainly. No streaks, no score. */
-export function KeyringHero({ cleanDate }: KeyringHeroProps) {
-  const [now, setNow] = useState(() => new Date())
+interface PickupProps {
+  tag: KeytagSpec
+  discreet: boolean
+}
 
-  useEffect(() => {
-    const interval = setInterval(() => setNow(new Date()), 60_000)
-    return () => clearInterval(interval)
-  }, [])
+/**
+ * Said once, as the tag catches on the ring. Points at the room, where the real keytag is handed over, instead of
+ * cheering. Discreet mode says only that something was added.
+ */
+function Pickup({ tag, discreet }: PickupProps) {
+  if (discreet) {
+    return <p className="text-base font-medium text-foreground">Something new on your keyring.</p>
+  }
+  return (
+    <div className="flex gap-3">
+      <span
+        aria-hidden="true"
+        className="mt-[0.3rem] h-3 w-3 shrink-0 rounded-full shadow-[inset_0_0_0_1px_rgba(0,0,0,.25)]"
+        style={{ background: tag.colour }}
+      />
+      <div>
+        <p className="text-[0.8125rem] font-semibold text-muted-foreground">
+          {keytagLabel(tag)}
+        </p>
+        <p className="mt-1 text-base font-semibold text-foreground">Your {tag.name} keytag is on the ring.</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {tag.id === 'welcome'
+            ? 'Any meeting will hand you one, new or coming back.'
+            : 'Pick up the real one at your next meeting.'}{' '}
+          <Link
+            href="/meetings"
+            className="inline-flex min-h-11 items-center font-semibold text-foreground underline decoration-foreground/30 underline-offset-4 hover:decoration-foreground"
+          >
+            Find a meeting
+          </Link>
+        </p>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Home's top: the keyring, then clean time said plainly. No streaks, no score. A newly earned keytag drops onto
+ * the ring instead of opening a pop-up.
+ */
+export function KeyringHero({ cleanDate, now, timezone }: KeyringHeroProps) {
+  const discreet = useRecoveryStore((state) => state.settings.discreetMode)
+  const cover = useRecoveryStore((state) => state.settings.homeCover)
+  const feedback = useRecoveryStore((state) => state.settings.keyringFeedback)
+  const reducedMotion = useRecoveryStore((state) => state.settings.reducedMotion)
+  const metal = useRecoveryStore((state) => state.settings.keyringMetal)
+  const strap = useRecoveryStore((state) => state.settings.keyringStrap)
+  // null until first opened, so the sheet's code loads only when it is wanted and it can animate closed.
+  const [sheetOpen, setSheetOpen] = useState<boolean | null>(null)
+  const pickedUp = useRecoveryStore((state) => state.celebratedMilestones)
+  const celebrateMilestone = useRecoveryStore((state) => state.celebrateMilestone)
+  // The tag picked up during this visit. Kept after the store records it, so the caption stays while Home is open.
+  const [pickup, setPickup] = useState<KeytagSpec | null>(null)
 
   const clean = parseCleanDate(cleanDate, now.getTime())
   // A clean date the app can't read (in the future, or malformed) gets a way to fix it, not an empty hero.
@@ -23,7 +79,7 @@ export function KeyringHero({ cleanDate }: KeyringHeroProps) {
     return (
       <div className="pt-16" data-testid="clean-time-hero">
         <h2 id="sobriety-heading" className="text-xl font-semibold tracking-[-0.01em] text-foreground">
-          Your clean date needs a look
+          {discreet ? 'Your start date needs a look' : 'Your clean date needs a look'}
         </h2>
         <p className="mt-1 text-base text-muted-foreground">
           It's in the future or unreadable, so your time can't be counted. Fix it in{' '}
@@ -36,30 +92,120 @@ export function KeyringHero({ cleanDate }: KeyringHeroProps) {
     )
   }
   // The keyring keys its physics on this string, so it only rebuilds when a tag is earned, not every minute.
-  const tagIds = earnedKeytags(clean, now)
-    .map((tag) => tag.id)
-    .join(',')
+  const tags = earnedKeytags(clean, now)
+  const tagIds = tags.map((tag) => tag.id).join(',')
+  const arriving = discreet ? null : keytagToPickUp(clean, now, pickedUp || {})
 
   const days = getCleanDays(cleanDate, now.getTime()) ?? 0
   const next = nextKeytag(clean, now)
+  // The first 24 hours read as a beginning, not a zero. They can start on yesterday's date, so "today" is checked.
+  const dayOne = days === 0
+  const countingFrom =
+    getTodayDateKey(timezone, clean) === getTodayDateKey(timezone, now)
+      ? 'today'
+      : formatDateTime(clean, timezone, { weekday: undefined, year: undefined })
+
+  const onArrive = () => {
+    if (!arriving) return
+    celebrateMilestone({
+      id: pickupId(arriving),
+      type: 'keytag',
+      milestone: arriving.id,
+      celebratedAtISO: new Date().toISOString(),
+    })
+    setPickup(arriving)
+  }
+
+  if (!discreet && cover === 'pocket') {
+    const trim = metalFor(metal)
+    return (
+      <div className="pt-5" data-testid="clean-time-hero">
+        <button type="button" className="flex min-h-28 w-full items-center gap-4 rounded-xl text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring" onClick={() => setSheetOpen(true)} data-testid="button-keytags">
+          <svg className="w-[30%] max-w-[7rem] shrink-0" viewBox="0 0 110 124" aria-hidden="true" data-testid="pocket-tags">
+            <circle cx="55" cy="24" r="19" fill="none" stroke={trim.deep} strokeWidth="7" />
+            <circle cx="55" cy="23" r="19" fill="none" stroke={trim.light} strokeWidth="3" />
+            {tags.slice(-3).map((tag, index, stack) => (
+              <g key={tag.id} transform={`rotate(${((stack.length - 1) / 2 - index) * 22} 55 42)`}>
+                <path d="M32 55a23 23 0 0 1 46 0v46q0 10-10 10H42q-10 0-10-10Z" fill={tag.colour} stroke="#1115" />
+                <path d="M35 56a20 20 0 0 1 40 0" fill="none" stroke="#fff5" strokeWidth="2" />
+                <circle cx="55" cy="43" r="5" fill={trim.deep} stroke={trim.mid} strokeWidth="2" />
+                <text x="55" y="80" textAnchor="middle" fontSize="23" fontWeight="800" fill={tag.ink}>{tag.figure}</text>
+                <text x="55" y="94" textAnchor="middle" fontSize="7" fontWeight="700" fill={tag.ink}>{tag.unit}</text>
+              </g>
+            ))}
+            <path d="M36 24a19 19 0 0 0 19 19" fill="none" stroke={trim.mid} strokeWidth="5" strokeLinecap="round" />
+          </svg>
+          <span className="min-w-0 [overflow-wrap:anywhere]">
+            <span id="sobriety-heading" className="block text-lg font-semibold leading-tight">
+              <span className="block font-serif text-[clamp(2rem,12vw,3.25rem)] font-medium leading-none tracking-tight text-primary" data-testid="clean-days">{dayOne ? 'Day one' : days.toLocaleString()}</span>
+              {!dayOne && (days === 1 ? 'day clean' : 'days clean')}
+            </span>
+            {dayOne && <span className="mt-1 block text-sm text-muted-foreground">Counting from {countingFrom}</span>}
+            <span className="mt-1 block text-sm font-medium underline decoration-foreground/30 underline-offset-4">Open keytags</span>
+          </span>
+        </button>
+        {sheetOpen !== null && <Suspense fallback={null}><KeytagSheet tagIds={tagIds} open={sheetOpen} onOpenChange={setSheetOpen} /></Suspense>}
+      </div>
+    )
+  }
 
   return (
     <div data-testid="clean-time-hero">
-      <Keyring tagIds={tagIds} className="-mx-6 rounded-none focus-visible:outline-offset-[-2px]" />
-      <h2 id="sobriety-heading" className="mt-1 text-foreground">
-        <span className="block text-[4.5rem] leading-[0.9] font-extrabold tracking-[-0.035em]" data-testid="clean-days">
-          {days.toLocaleString()}
-        </span>{' '}
-        <span className="mt-2 block text-xl font-semibold tracking-[-0.01em]">{days === 1 ? 'day clean' : 'days clean'}</span>
-      </h2>
-      <p className="mt-1 text-base text-muted-foreground">{formatCleanDuration(clean, now)}</p>
-      {next && (
-        <p className="mt-4 text-sm text-muted-foreground">
-          <span className="font-semibold text-foreground">
-            {next.daysLeft} {next.daysLeft === 1 ? 'day' : 'days'}
-          </span>{' '}
-          to your {next.tag.name} keytag
-        </p>
+      <Keyring
+        tagIds={tagIds}
+        arriving={arriving?.id ?? null}
+        onArrive={onArrive}
+        discreet={discreet}
+        feedback={discreet ? 'silent' : feedback}
+        reduceMotion={reducedMotion}
+        metal={discreet ? undefined : metal}
+        strap={discreet ? undefined : strap}
+        className="-mx-[min(1.5rem,6vw)] rounded-none focus-visible:outline-offset-[-2px]"
+      />
+      {discreet ? <h2 id="sobriety-heading" className="sr-only">Home</h2> : (
+        <>
+          <h2 id="sobriety-heading" className="mt-1 text-foreground">
+            <span className="block font-serif text-[clamp(2.75rem,19vw,5rem)] font-medium leading-[0.9] text-primary tracking-[-0.035em] [font-optical-sizing:auto]" data-testid="clean-days">
+              {dayOne ? 'Day one' : days.toLocaleString()}
+            </span>
+            {!dayOne && (
+              <>
+                {' '}
+                <span className="mt-2 block text-xl font-semibold tracking-[-0.01em]">
+                  {days === 1 ? 'day clean' : 'days clean'}
+                </span>
+              </>
+            )}
+          </h2>
+          <p className={dayOne ? 'mt-3 text-base text-muted-foreground' : 'mt-1 text-base text-muted-foreground'}>
+            {dayOne ? `Counting from ${countingFrom}` : formatCleanDuration(clean, now)}
+          </p>
+          {/* Always mounted, so a screen reader hears the pickup when it lands. */}
+          <div aria-live="polite" className="empty:hidden mt-5 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 motion-safe:duration-500" data-testid="keytag-pickup">
+            {pickup && <Pickup tag={pickup} discreet={discreet} />}
+          </div>
+          {next && !pickup && (
+            <p className="mt-4 text-sm text-muted-foreground" data-testid="next-keytag">
+              <span className="font-semibold text-foreground">
+                {next.daysLeft} {next.daysLeft === 1 ? 'day' : 'days'}
+              </span>{' '}
+              {`to your ${next.tag.unit === 'YEARS' ? `${next.tag.figure}-year` : next.tag.name} keytag`}
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={() => setSheetOpen(true)}
+            className="mt-3 min-h-11 text-sm font-semibold text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            data-testid="button-keytags"
+          >
+            {pickup ? 'Write on the back of it' : 'Turn your keytags over'}
+          </button>
+        </>
+      )}
+      {!discreet && sheetOpen !== null && (
+        <Suspense fallback={null}>
+          <KeytagSheet tagIds={tagIds} open={sheetOpen} onOpenChange={setSheetOpen} />
+        </Suspense>
       )}
     </div>
   )

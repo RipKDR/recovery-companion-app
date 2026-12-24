@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { motion, useMotionValue, useSpring, useTransform, type PanInfo } from 'framer-motion'
 import { Archive, Trash2 } from 'lucide-react'
 import { haptics } from '@/lib/haptics'
@@ -15,7 +15,10 @@ interface SwipeableCardProps {
   disabled?: boolean
 }
 
-/** Swipe left to delete, right to archive (when given). Delete key and "a" do the same from the keyboard. */
+/**
+ * Swipe left to delete, right to archive (when given). Delete and "a" do the same from the keyboard: the keys bubble up
+ * from the focused row inside, so this wrapper is not itself a second, nested button.
+ */
 export function SwipeableCard({
   children,
   onDelete,
@@ -26,6 +29,8 @@ export function SwipeableCard({
 }: SwipeableCardProps) {
   const swipeable = !!(onDelete || onArchive)
   const [dragging, setDragging] = useState(false)
+  // A drag ends with a pointerup over the row, which the browser also reports as a click: that click must not open it.
+  const dragged = useRef(false)
   const offsetX = useMotionValue(0)
   const springX = useSpring(offsetX, { stiffness: 500, damping: 40, mass: 0.5 })
   const deleteOpacity = useTransform(springX, (x) => Math.max(0, Math.min(1, -x / deleteThreshold)))
@@ -52,6 +57,7 @@ export function SwipeableCard({
 
   const handleDragStart = () => {
     if (disabled) return
+    dragged.current = true
     setDragging(true)
     haptics.light()
   }
@@ -61,7 +67,7 @@ export function SwipeableCard({
       <div className="absolute inset-y-0 right-0 flex items-center gap-2 pr-4">
         <motion.div
           style={{ opacity: deleteOpacity }}
-          className="flex items-center justify-center w-16 h-16 rounded-full bg-destructive text-destructive-foreground"
+          className="flex h-12 w-12 items-center justify-center rounded-full bg-destructive text-destructive-foreground"
           aria-hidden="true"
         >
           <Trash2 className="h-5 w-5" aria-hidden="true" />
@@ -85,10 +91,16 @@ export function SwipeableCard({
         onDragStart={handleDragStart}
         onDragEnd={handleDragEnd}
         style={{ x: springX }}
-        className={cn('relative bg-card', dragging && 'cursor-grabbing')}
-        role={swipeable ? 'button' : undefined}
-        aria-label={swipeable ? (onDelete ? 'Swipe left to delete' : 'Swipe to archive') : undefined}
-        tabIndex={swipeable && !disabled ? 0 : undefined}
+        className={cn('relative bg-background', dragging && 'cursor-grabbing')}
+        onPointerDownCapture={() => {
+          dragged.current = false
+        }}
+        onClickCapture={(event) => {
+          if (!dragged.current) return
+          dragged.current = false
+          event.preventDefault()
+          event.stopPropagation()
+        }}
         onKeyDown={(event) => {
           if (!swipeable || disabled) return
           if (event.key === 'Delete' && onDelete) {

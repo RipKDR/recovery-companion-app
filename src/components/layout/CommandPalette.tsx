@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import { useLocation } from 'wouter'
 import {
   BookMarked,
@@ -9,6 +8,7 @@ import {
   House,
   MapPin,
   Settings,
+  Phone,
   Trophy,
   Users,
 } from 'lucide-react'
@@ -42,29 +42,12 @@ const NAVIGATION_COMMANDS = [
   { path: '/more', label: 'More', icon: Ellipsis, keywords: ['more', 'menu'] },
 ]
 
-/** Ctrl/Cmd+K toggles the palette; Escape closes it. */
-export function useCommandPalette() {
-  const [open, setOpen] = useState(false)
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'k' && (event.metaKey || event.ctrlKey)) {
-        event.preventDefault()
-        setOpen((current) => !current)
-      }
-      if (event.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [])
-  return { open, setOpen }
-}
-
 interface CommandPaletteProps {
   open: boolean
   onOpenChange: (open: boolean) => void
 }
 
-export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
+export default function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   const [, navigate] = useLocation()
   const profile = useRecoveryStore((state) => state.profile)
 
@@ -96,26 +79,17 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
           <>
             <CommandSeparator role="separator" />
             <CommandGroup heading="Quick Actions" role="group" aria-label="Quick action commands">
-              {/* Both quick actions only close the palette in the original. */}
-              <CommandItem
-                value="new journal entry"
-                onSelect={() => onOpenChange(false)}
-                role="option"
-                aria-label="Create new journal entry"
-              >
+              <CommandItem value="new journal entry write" onSelect={() => goTo('/journal?write=new')}>
                 <BookMarked className="mr-2 h-4 w-4" aria-hidden="true" />
-                <span>New Journal Entry</span>
+                Write in journal
               </CommandItem>
-              <CommandItem
-                value="gratitude"
-                onSelect={() => onOpenChange(false)}
-                role="option"
-                aria-label="Add gratitude entry"
-              >
-                <span className="mr-2" aria-hidden="true">
-                  🙏
-                </span>
-                <span>Add Gratitude</span>
+              <CommandItem value="check in now" onSelect={() => goTo('/?checkin=now')}>
+                <House className="mr-2 h-4 w-4" aria-hidden="true" />
+                Check in now
+              </CommandItem>
+              <CommandItem value="talk to someone support call" onSelect={() => goTo('/emergency')}>
+                <Phone className="mr-2 h-4 w-4" aria-hidden="true" />
+                Talk to someone
               </CommandItem>
             </CommandGroup>
           </>

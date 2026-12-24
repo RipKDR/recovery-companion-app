@@ -1,173 +1,186 @@
 import { useMemo, useState } from 'react'
-import { Calendar, Heart, Smile, TrendingUp } from 'lucide-react'
-import { Card, CardContent } from '@/components/ui/card'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { StatCard } from '@/components/analytics/StatCard'
+import { format } from 'date-fns'
+import { NotebookPen } from 'lucide-react'
+import { Link } from 'wouter'
+import { cn } from '@/lib/utils'
 import {
   EntryFrequencyChart,
-  MoodDistributionChart,
+  MoodSpread,
   MoodTrendChart,
-  type DistributionSlice,
+  type MoodBucket,
   type MoodPoint,
   type WeeklyCount,
 } from '@/components/analytics/charts'
+import { StatCard } from '@/components/analytics/StatCard'
 import { useRecoveryStore } from '@/store'
 
 const DAY_MS = 24 * 60 * 60 * 1000
-const SHORT_DATE: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' }
+const RANGES = [
+  { days: 7, label: '7 days', testId: 'tab-7-days' },
+  { days: 30, label: '30 days', testId: 'tab-30-days' },
+  { days: 90, label: '90 days', testId: 'tab-90-days' },
+] as const
+type RangeDays = (typeof RANGES)[number]['days']
+
+/** Monday 00:00 of the week the date falls in, local time. */
+function weekStartOf(date: Date): Date {
+  const start = new Date(date)
+  start.setHours(0, 0, 0, 0)
+  start.setDate(start.getDate() - ((start.getDay() + 6) % 7))
+  return start
+}
 
 export default function Analytics() {
   const journalEntriesById = useRecoveryStore((s) => s.journalEntries)
-  const [timeRange, setTimeRange] = useState('30')
+  const [range, setRange] = useState<RangeDays>(30)
+  // The range counts back from when the screen opened, so it doesn't shift while it's being read.
+  const [openedAt] = useState(() => Date.now())
 
   const allEntries = useMemo(
-    () => Object.values(journalEntriesById).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()),
+    () => Object.values(journalEntriesById).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()),
     [journalEntriesById],
   )
 
-  const entriesInRange = useMemo(() => {
-    const cutoff = new Date(Date.now() - parseInt(timeRange) * DAY_MS)
-    return allEntries.filter((entry) => new Date(entry.date) >= cutoff)
-  }, [allEntries, timeRange])
+  const inRange = useMemo(() => {
+    const cutoff = openedAt - range * DAY_MS
+    return allEntries.filter((entry) => new Date(entry.date).getTime() >= cutoff)
+  }, [allEntries, range, openedAt])
+
+  const moods = useMemo(() => inRange.flatMap((entry) => (entry.mood === undefined ? [] : [entry.mood])), [inRange])
+  const average = moods.length > 0 ? moods.reduce((sum, mood) => sum + mood, 0) / moods.length : null
 
   const moodTrend = useMemo<MoodPoint[]>(
     () =>
-      entriesInRange
-        .flatMap((entry) => (entry.mood === undefined ? [] : [{ dateISO: entry.date, mood: entry.mood }]))
-        .sort((a, b) => new Date(a.dateISO).getTime() - new Date(b.dateISO).getTime())
-        .map(({ dateISO, mood }) => ({ date: new Date(dateISO).toLocaleDateString('en-AU', SHORT_DATE), mood })),
-    [entriesInRange],
+      inRange.flatMap((entry) => {
+        if (entry.mood === undefined) return []
+        const date = new Date(entry.date)
+        return [{ key: entry.id, label: format(date, 'd MMM'), fullLabel: format(date, 'EEE d MMM, h:mm aaa'), mood: entry.mood }]
+      }),
+    [inRange],
   )
 
-  const moodDistribution = useMemo<DistributionSlice[]>(() => {
-    const buckets: Record<string, number> = { 'Great (8-10)': 0, 'Good (6-7)': 0, 'Okay (4-5)': 0, 'Struggling (1-3)': 0 }
-    for (const { mood } of entriesInRange) {
-      if (mood === undefined) continue
-      if (mood >= 8) buckets['Great (8-10)']++
-      else if (mood >= 6) buckets['Good (6-7)']++
-      else if (mood >= 4) buckets['Okay (4-5)']++
-      else buckets['Struggling (1-3)']++
-    }
-    return Object.entries(buckets)
-      .filter(([, count]) => count > 0)
-      .map(([name, value]) => ({ name, value }))
-  }, [entriesInRange])
+  const buckets = useMemo<MoodBucket[]>(
+    () => [
+      { name: 'Great', range: '8–10', count: moods.filter((mood) => mood >= 8).length },
+      { name: 'Good', range: '6–7', count: moods.filter((mood) => mood >= 6 && mood < 8).length },
+      { name: 'Okay', range: '4–5', count: moods.filter((mood) => mood >= 4 && mood < 6).length },
+      { name: 'Struggling', range: '1–3', count: moods.filter((mood) => mood < 4).length },
+    ],
+    [moods],
+  )
 
+  // Entries per week, oldest week first, keyed by the week's start so the order never depends on how entries arrive.
   const weeklyCounts = useMemo<WeeklyCount[]>(() => {
-    const counts = new Map<string, number>()
-    for (const entry of entriesInRange) {
-      const date = new Date(entry.date)
-      const weekStart = new Date(date)
-      weekStart.setDate(date.getDate() - date.getDay())
-      const label = weekStart.toLocaleDateString('en-AU', SHORT_DATE)
-      counts.set(label, (counts.get(label) || 0) + 1)
+    const counts = new Map<number, number>()
+    for (const entry of inRange) {
+      const key = weekStartOf(new Date(entry.date)).getTime()
+      counts.set(key, (counts.get(key) ?? 0) + 1)
     }
     return Array.from(counts.entries())
-      .map(([week, count]) => ({ week, count }))
+      .sort(([a], [b]) => a - b)
       .slice(-8)
-  }, [entriesInRange])
+      .map(([start, count]) => ({ week: format(start, 'd MMM'), fullLabel: `Week of ${format(start, 'd MMMM')}`, count }))
+  }, [inRange])
 
-  const stats = useMemo(() => {
-    const moods = entriesInRange.flatMap((entry) => (entry.mood === undefined ? [] : [entry.mood]))
-    return {
-      totalEntries: entriesInRange.length,
-      avgMood: moods.length > 0 ? (moods.reduce((sum, mood) => sum + mood, 0) / moods.length).toFixed(1) : 'N/A',
-      highMoodDays: moods.filter((mood) => mood >= 8).length,
-      lowMoodDays: moods.filter((mood) => mood <= 3).length,
-    }
-  }, [entriesInRange])
+  const header = (
+    <header className="mb-6">
+      <h1 className="text-[0.8125rem] font-semibold text-muted-foreground">
+        Mood analytics
+      </h1>
+      <p className="mt-3 font-serif text-[1.875rem] font-medium leading-[1.1] tracking-[-0.02em] [font-optical-sizing:auto] text-foreground">How you've been</p>
+      <p className="mt-1 text-base text-muted-foreground">From the moods in your journal. Only on this phone.</p>
+    </header>
+  )
 
   if (allEntries.length === 0) {
     return (
-      <div className="max-w-6xl mx-auto px-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-8">
-        <header className="mb-8">
-          <h1 className="text-3xl font-semibold text-foreground mb-2">Mood Analytics</h1>
-          <p className="text-base text-muted-foreground">Track your mood patterns and journal activity</p>
-        </header>
-        <Card>
-          <CardContent className="flex flex-col items-center justify-center py-16 text-center">
-            <Smile className="h-12 w-12 text-muted-foreground mb-4" />
-            <h2 className="text-xl font-semibold mb-2">No Journal Entries Yet</h2>
-            <p className="text-muted-foreground mb-6 max-w-md">
-              Start journaling to track your mood and see insights about your recovery journey
-            </p>
-          </CardContent>
-        </Card>
+      <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8">
+        {header}
+        <div className="border-t border-border/80 pt-6" data-testid="analytics-empty">
+          <p className="text-[0.9375rem] font-semibold text-foreground">Nothing to show yet</p>
+          <p className="mt-1 text-[0.9375rem] text-muted-foreground">
+            Patterns show up here once your journal has a few entries with a mood.
+          </p>
+          <Link
+            href="/journal"
+            className="mt-5 inline-flex min-h-12 items-center gap-2 rounded-full bg-foreground px-6 text-[0.9375rem] font-semibold text-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          >
+            <NotebookPen className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            Open your journal
+          </Link>
+        </div>
       </div>
     )
   }
 
   return (
-    <div className="max-w-6xl mx-auto px-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-8">
-      <header className="mb-8">
-        <h1 className="text-3xl font-semibold text-foreground mb-2">Mood Analytics</h1>
-        <p className="text-base text-muted-foreground">Track your mood patterns and journal activity over time</p>
-      </header>
+    <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8">
+      {header}
 
-      <Tabs value={timeRange} onValueChange={setTimeRange} className="mb-8">
-        <TabsList data-testid="tabs-time-range">
-          <TabsTrigger value="7" data-testid="tab-7-days">
-            7 Days
-          </TabsTrigger>
-          <TabsTrigger value="30" data-testid="tab-30-days">
-            30 Days
-          </TabsTrigger>
-          <TabsTrigger value="90" data-testid="tab-90-days">
-            90 Days
-          </TabsTrigger>
-        </TabsList>
-      </Tabs>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-        <StatCard
-          title="Total Entries"
-          icon={Calendar}
-          value={stats.totalEntries}
-          caption={`Last ${timeRange} days`}
-          testId="card-total-entries"
-          valueTestId="text-total-entries"
-        />
-        <StatCard
-          title="Average Mood"
-          icon={Smile}
-          value={stats.avgMood}
-          caption="Out of 10"
-          testId="card-avg-mood"
-          valueTestId="text-avg-mood"
-        />
-        <StatCard
-          title="Great Days"
-          icon={TrendingUp}
-          value={stats.highMoodDays}
-          caption="Mood 8-10"
-          testId="card-high-mood-days"
-          valueTestId="text-high-mood-days"
-          valueClassName="text-green-600 dark:text-green-400"
-        />
-        <StatCard
-          title="Tough Days"
-          icon={Heart}
-          value={stats.lowMoodDays}
-          caption="Mood 1-3"
-          testId="card-low-mood-days"
-          valueTestId="text-low-mood-days"
-          valueClassName="text-orange-600 dark:text-orange-400"
-        />
+      {/* One range for everything below it. */}
+      <div
+        role="radiogroup"
+        aria-label="Range"
+        className="mb-7 grid grid-cols-3 gap-1 rounded-full bg-foreground/[0.06] p-1"
+        data-testid="tabs-time-range"
+      >
+        {RANGES.map((option) => {
+          const chosen = option.days === range
+          return (
+            <button
+              key={option.days}
+              type="button"
+              role="radio"
+              aria-checked={chosen}
+              onClick={() => setRange(option.days)}
+              className={cn(
+                'min-h-10 rounded-full text-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                chosen ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground',
+              )}
+              data-testid={option.testId}
+            >
+              {option.label}
+            </button>
+          )
+        })}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {moodTrend.length > 0 && <MoodTrendChart data={moodTrend} />}
-        {moodDistribution.length > 0 && <MoodDistributionChart data={moodDistribution} />}
-        {weeklyCounts.length > 0 && <EntryFrequencyChart data={weeklyCounts} />}
-      </div>
+      <div className="space-y-8">
+        <section aria-label="Summary" className="space-y-5">
+          <StatCard
+            hero
+            title="Average mood"
+            value={average === null ? '–' : average.toFixed(1)}
+            unit={average === null ? undefined : 'out of 10'}
+            caption={average === null ? 'No moods recorded in this range' : `From ${moods.length} ${moods.length === 1 ? 'entry' : 'entries'} with a mood`}
+            testId="card-avg-mood"
+            valueTestId="text-avg-mood"
+          />
+          <div className="grid grid-cols-3 gap-4">
+            <StatCard title="Entries" value={inRange.length} caption={`Last ${range} days`} testId="card-total-entries" valueTestId="text-total-entries" />
+            <StatCard title="At 8–10" value={buckets[0].count} caption="Entries" testId="card-high-mood-days" valueTestId="text-high-mood-days" />
+            <StatCard title="At 1–3" value={buckets[3].count} caption="Entries" testId="card-low-mood-days" valueTestId="text-low-mood-days" />
+          </div>
+        </section>
 
-      {entriesInRange.length === 0 && (
-        <Card className="mt-6">
-          <CardContent className="flex flex-col items-center justify-center py-12 text-center">
-            <p className="text-muted-foreground">No journal entries in the last {timeRange} days. Try a longer time range.</p>
-          </CardContent>
-        </Card>
-      )}
+        {inRange.length === 0 ? (
+          <p className="border-t border-border/80 pt-4 text-[0.9375rem] text-muted-foreground" data-testid="analytics-range-empty">
+            No journal entries in the last {range} days. A longer range shows older ones.
+          </p>
+        ) : (
+          <>
+            {moodTrend.length > 0 ? (
+              <MoodTrendChart data={moodTrend} average={average} />
+            ) : (
+              <p className="border-t border-border/80 pt-4 text-[0.9375rem] text-muted-foreground">
+                None of these entries has a mood yet, so there's no line to draw.
+              </p>
+            )}
+            {moods.length > 0 && <MoodSpread buckets={buckets} />}
+            <EntryFrequencyChart data={weeklyCounts} />
+          </>
+        )}
+      </div>
     </div>
   )
 }

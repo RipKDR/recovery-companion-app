@@ -38,13 +38,15 @@ function zonedWallTimeToUTCMs(
   })
   const targetUTC = Date.UTC(year, month - 1, day, hour, minute, 0)
   let guess = targetUTC
-  for (let pass = 0; pass < 2; pass++) {
+  for (let pass = 0; pass < 3; pass++) {
     const parts = formatter.formatToParts(new Date(guess))
     const get = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((p) => p.type === type)?.value ?? 0)
     const asUTC = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'))
+    if (asUTC === targetUTC) return guess
     guess += targetUTC - asUTC
   }
-  return guess
+  // A missing spring-forward time oscillates between offsets and never round-trips.
+  return Number.NaN
 }
 
 /** e.g. "Thu, 4 Dec 2026, 09:30 am" in the given timezone (en-AU). */
@@ -75,6 +77,22 @@ export function getTodayDateKey(timeZone = DEFAULT_TIMEZONE, now: Date = new Dat
     month: '2-digit',
     day: '2-digit',
   }).format(now)
+}
+
+/** The hour of the day, 0 to 23, in the given timezone. */
+export function getHourIn(timeZone = DEFAULT_TIMEZONE, now: Date = new Date()): number {
+  const hour = new Intl.DateTimeFormat('en-US', { timeZone: safeTimeZone(timeZone), hour: 'numeric', hourCycle: 'h23' })
+    .formatToParts(now)
+    .find((part) => part.type === 'hour')?.value
+  const parsed = Number(hour)
+  return Number.isInteger(parsed) && parsed >= 0 && parsed <= 23 ? parsed : now.getHours()
+}
+
+/** e.g. "Sat 12 Dec" in the given timezone (en-AU), for a heading that names today. */
+export function formatDayLabel(timeZone = DEFAULT_TIMEZONE, now: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-AU', { timeZone: safeTimeZone(timeZone), weekday: 'short', day: 'numeric', month: 'short' })
+    .format(now)
+    .replace(',', '')
 }
 
 export function detectTimezone(): string {
@@ -139,6 +157,7 @@ export function buildCleanDateISO(
   const tz = safeTimeZone(timeZone)
   if (dateInput.trim() > getTodayDateKey(tz, now)) return null
   const utcMs = zonedWallTimeToUTCMs(year, month, day, hour, minute, tz)
+  if (!Number.isFinite(utcMs)) return null
   return new Date(Math.min(utcMs, now.getTime())).toISOString()
 }
 

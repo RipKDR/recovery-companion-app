@@ -17,7 +17,11 @@ export interface StepSummary {
   number: number
   title: string
   completed: boolean
+  /** 0 to 100. */
   progress: number
+  answered: number
+  /** Questions in the step; 0 until the content has loaded. */
+  total: number
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

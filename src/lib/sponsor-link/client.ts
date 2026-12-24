@@ -10,17 +10,20 @@ function classify(status: number): SponsorLinkError {
   return 'server'
 }
 
-export function buildSnapshot(memberName: string | null, answers: readonly SnapshotAnswer[]): SnapshotV1 {
-  const kept = answers.filter((answer) => answer.answer.trim())
+export function buildSnapshot(answers: readonly SnapshotAnswer[]): SnapshotV1 {
+  // Pick fields explicitly: legacy and imported objects can carry extra private properties.
+  const kept = answers
+    .filter(({ answer }) => answer.trim())
+    .map(({ questionId, stepNumber, answer, updatedAtISO }) => ({ questionId, stepNumber, answer, updatedAtISO }))
   let lastActivityISO: string | null = null
   for (const answer of kept) {
     if (!lastActivityISO || answer.updatedAtISO > lastActivityISO) lastActivityISO = answer.updatedAtISO
   }
-  return { v: 1, publishedAtISO: new Date().toISOString(), lastActivityISO, memberName, answers: kept }
+  return { v: 1, publishedAtISO: new Date().toISOString(), lastActivityISO, memberName: null, answers: kept }
 }
 
 export async function uploadSponsorSnapshot(
-  link: Pick<SponsorLink, 'id' | 'key' | 'writeToken'>,
+  link: Pick<SponsorLink, 'id' | 'key' | 'writeToken' | 'reviewedOnly'>,
   snapshot: SnapshotV1,
 ): Promise<SponsorLinkError | null> {
   const keyBytes = base64UrlToBytes(link.key)
@@ -28,12 +31,15 @@ export async function uploadSponsorSnapshot(
   try {
     const body = await seal(keyBytes, link.id, snapshot)
     if (body.byteLength > MAX_BLOB_BYTES) return 'too-large'
+    const headers: Record<string, string> = { Authorization: `Bearer ${link.writeToken}`, 'Content-Type': 'application/octet-stream' }
+    // The server pins this link against legacy clients, which cannot send this header.
+    if (link.reviewedOnly === true) headers['X-Sponsor-Consent'] = 'reviewed-v1'
     const res = await fetch(`${API_BASE}/api/sponsor-link?id=${encodeURIComponent(link.id)}`, {
       method: 'PUT',
-      headers: { Authorization: `Bearer ${link.writeToken}`, 'Content-Type': 'application/octet-stream' },
+      headers,
       body: new Blob([bytesToBuffer(body)]),
     })
-    return res.ok ? null : classify(res.status)
+    return res.status === 204 ? null : classify(res.status)
   } catch {
     return navigator.onLine ? 'server' : 'offline'
   }
@@ -47,7 +53,8 @@ export async function deleteSponsorSnapshot(
       method: 'DELETE',
       headers: { Authorization: `Bearer ${link.writeToken}` },
     })
-    if (res.ok || res.status === 404) return null
+    // The API acknowledges an idempotent delete with 204. A missing route or HTML fallback is not proof.
+    if (res.status === 204) return null
     return classify(res.status)
   } catch {
     return navigator.onLine ? 'server' : 'offline'

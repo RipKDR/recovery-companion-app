@@ -1,208 +1,175 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Clock, Sparkles } from 'lucide-react'
-import { useLocation } from 'wouter'
-import { MilestoneDialog } from '@/components/MilestoneDialog'
-import { ChallengeCompleteDialog } from '@/components/home/ChallengeCompleteDialog'
-import { CollapsibleSection } from '@/components/home/CollapsibleSection'
-import { EveningInventoryCard, type StayedCleanAnswer, type StayedConnected } from '@/components/home/EveningInventoryCard'
+import { useLocalClock } from '@/hooks/use-local-clock'
+import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { BookOpen, MapPin, Phone, SlidersHorizontal } from 'lucide-react'
+import { Link, useLocation, useSearch } from 'wouter'
+import type { StayedCleanAnswer, StayedConnected } from '@/components/home/check-in-data'
 import { KeyringHero } from '@/components/home/KeyringHero'
-import { MeetingRow } from '@/components/home/MeetingRow'
-import { MiddayPulseCheck } from '@/components/home/MiddayPulseCheck'
-import { MorningIntentionCard } from '@/components/home/MorningIntentionCard'
-import { PullToRefresh } from '@/components/home/PullToRefresh'
-import { RiskSignalCard } from '@/components/home/RiskSignalCard'
-import { RiskSuggestionsSheet } from '@/components/home/RiskSuggestionsSheet'
-import { StepProgressCards } from '@/components/home/StepProgressCards'
-import { TodayCheckIn } from '@/components/home/TodayCheckIn'
-import { TodayShortcuts } from '@/components/home/TodayShortcuts'
-import { getTodaysChallenge, type Challenge } from '@/components/home/challenges'
+import { MeetingsSection } from '@/components/home/MeetingsSection'
 import { getMeetingsStartingSoon, getNextReminder } from '@/components/home/meetings'
-import { SceneQuickAccess } from '@/components/scenes/SceneQuickAccess'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { checkNewAchievements, checkSobrietyMilestone, type Achievement, type Milestone } from '@/lib/achievements'
-import { loadAllSteps } from '@/lib/content-loader'
-import { getTodayDateKey } from '@/lib/time'
+import { canReach } from '@/components/home/one-to-call'
+import { dial } from '@/lib/phone'
+import { meetingCacheAge } from '@/components/meetings/bmlt-client'
+import { toSearchCache } from '@/components/meetings/types'
+import { NoticedNote } from '@/components/home/NoticedNote'
+import { PeopleSection } from '@/components/home/PeopleSection'
+import { PullToRefresh } from '@/components/home/PullToRefresh'
+import { StepTrack } from '@/components/home/StepTrack'
+import { homeLayout, type HomeSectionId } from '@/components/home/home-layout'
+import { partOfDay } from '@/components/home/check-in-data'
+import { TodayRhythm, type Part } from '@/components/home/TodayRhythm'
+import { useAchievementUnlocks } from '@/hooks/use-achievement-unlocks'
+import { useStepProgress } from '@/components/steps/use-step-progress'
+import { formatDayLabel, getHourIn, getTodayDateKey } from '@/lib/time'
 import { useRecoveryStore } from '@/store'
+import type { InterventionActionType } from '@/store/types'
 
-const TOTAL_STEPS = 12
+const RiskSuggestionsSheet = lazy(() => import('@/components/home/RiskSuggestionsSheet').then(({ RiskSuggestionsSheet }) => ({ default: RiskSuggestionsSheet })))
+const ArrangeHomeSheet = lazy(() => import('@/components/home/ArrangeHomeSheet'))
 
-function achievementText(achievement: Achievement, key: 'title' | 'description'): string {
-  const value = achievement[key]
-  return typeof value === 'string' ? value : ''
-}
+const readPart = (value: string | null): Part | undefined =>
+  value === 'morning' || value === 'midday' || value === 'evening' ? value : undefined
 
-function achievementPoints(achievement: Achievement) {
-  const points = achievement.recoveryPoints
-  if (typeof points !== 'object' || points === null || !('amount' in points) || typeof points.amount !== 'number') {
-    return null
-  }
-  return {
-    amount: points.amount,
-    behavior: 'behavior' in points ? points.behavior : undefined,
-    trigger: 'trigger' in points ? points.trigger : undefined,
-  }
-}
+const DEFAULT_TIMEZONE = 'Australia/Melbourne'
 
 export default function Home() {
   const profile = useRecoveryStore((state) => state.profile)
   const dailyCards = useRecoveryStore((state) => state.dailyCards)
-  const updateDailyCard = useRecoveryStore((state) => state.updateDailyCard)
+  const discreet = useRecoveryStore((state) => state.settings.discreetMode)
   const setMorningIntention = useRecoveryStore((state) => state.setMorningIntention)
   const setMiddayPulseCheck = useRecoveryStore((state) => state.setMiddayPulseCheck)
   const setEveningInventory = useRecoveryStore((state) => state.setEveningInventory)
-  const getStepAnswers = useRecoveryStore((state) => state.getStepAnswers)
-  const stepAnswers = useRecoveryStore((state) => state.stepAnswers)
-  const streaks = useRecoveryStore((state) => state.streaks)
+  const { steps, current } = useStepProgress()
   const checkAllStreaks = useRecoveryStore((state) => state.checkAllStreaks)
-  const celebratedMilestones = useRecoveryStore((state) => state.celebratedMilestones)
-  const celebrateMilestone = useRecoveryStore((state) => state.celebrateMilestone)
-  const unlockAchievement = useRecoveryStore((state) => state.unlockAchievement)
-  const completeChallenge = useRecoveryStore((state) => state.completeChallenge)
   const trackAnalyticsEvent = useRecoveryStore((state) => state.trackAnalyticsEvent)
-  const awardPoints = useRecoveryStore((state) => state.awardPoints)
   const detectRiskSignals = useRecoveryStore((state) => state.detectRiskSignals)
   const dismissRiskSignal = useRecoveryStore((state) => state.dismissRiskSignal)
   const riskSignals = useRecoveryStore((state) => state.riskSignals)
   const meetingCache = useRecoveryStore((state) => state.meetingCache)
   const meetings = useRecoveryStore((state) => state.meetings)
+  const fellowshipContacts = useRecoveryStore((state) => state.fellowshipContacts)
   const getFavoriteMeetings = useRecoveryStore((state) => state.getFavoriteMeetings)
   const getMeetingsWithReminders = useRecoveryStore((state) => state.getMeetingsWithReminders)
   const [, navigate] = useLocation()
+  const homeSections = useRecoveryStore((state) => discreet ? state.settings.discreetSections : state.settings.homeSections)
+  const cover = useRecoveryStore((state) => discreet ? 'keyring' : state.settings.homeCover)
+  const storedHomeWords = useRecoveryStore((state) => state.homeWords)
+  const homeWords = typeof storedHomeWords === 'string' ? storedHomeWords : ''
+  const homeAction = useRecoveryStore((state) => state.settings.homeAction)
+  const talkContactId = useRecoveryStore((state) => state.settings.talkContactId)
+  const pinnedContact = useMemo(() => {
+    const reachable = Object.values(fellowshipContacts || {}).filter(canReach)
+    const preferred = talkContactId
+    return reachable.find((p) => p.id === preferred) ?? reachable.find((p) => p.isEmergencyContact || p.relationshipType === 'sponsor') ?? reachable[0] ?? null
+  }, [fellowshipContacts, talkContactId])
+  // null until first opened, so its code only loads when it is wanted.
+  const [arranging, setArranging] = useState<boolean | null>(null)
+  // A reminder links to /?checkin=evening. The address is cleaned once the sheet opens, so going back does not reopen it.
+  const checkin = new URLSearchParams(useSearch()).get('checkin')
+  // A reminder still opens its check-in when Today is hidden; it stays on Home for this visit.
+  const [askedForToday, setAskedForToday] = useState(false)
+  const clearRequest = useCallback(() => {
+    setAskedForToday(true)
+    navigate('/', { replace: true })
+  }, [navigate])
 
-  const [questionCounts, setQuestionCounts] = useState<Map<number, number>>(new Map())
-  const [isRiskSheetOpen, setIsRiskSheetOpen] = useState(false)
-  const [milestone, setMilestone] = useState<Milestone | null>(null)
-  const [challenge, setChallenge] = useState<Challenge | null>(null)
-  // The original never opens this dialog (no setter sets it true); kept wired for parity.
-  const [isChallengeDialogOpen, setIsChallengeDialogOpen] = useState(false)
+  const [openSuggestions, setOpenSuggestions] = useState<boolean | null>(null)
 
+  const timezone = profile?.timezone || DEFAULT_TIMEZONE
   const activeSignals = useMemo(
     () => Object.values(riskSignals || {}).filter((signal) => !signal.dismissedAtISO),
     [riskSignals],
   )
-  const today = useMemo(() => getTodayDateKey(profile?.timezone || 'Australia/Melbourne'), [profile?.timezone])
+  const now = useLocalClock()
+  const hour = getHourIn(timezone, now)
+  const requestedPart = checkin === 'now' ? partOfDay(hour) : readPart(checkin)
+  const today = getTodayDateKey(timezone, now)
   const dailyCard = dailyCards[today]
 
+  // Keep Talk and the member's current check-in available. Suggestions never open over either one.
   useEffect(() => {
-    loadAllSteps().then((steps) => {
-      const counts = new Map<number, number>()
-      steps.forEach((content, stepNumber) => {
-        const questions = content.questions
-        counts.set(stepNumber, Array.isArray(questions) ? questions.length : 0)
-      })
-      setQuestionCounts(counts)
-    })
-  }, [])
-
-  useEffect(() => {
-    if (detectRiskSignals().filter((signal) => signal.severity >= 70).length > 0) setIsRiskSheetOpen(true)
+    detectRiskSignals()
   }, [detectRiskSignals, dailyCard?.updatedAtISO])
-
-  useEffect(() => {
-    getTodaysChallenge().then((todaysChallenge) => {
-      if (todaysChallenge) setChallenge(todaysChallenge)
-    })
-  }, [])
 
   useEffect(() => {
     checkAllStreaks()
     trackAnalyticsEvent('app_opened')
   }, [checkAllStreaks, trackAnalyticsEvent])
 
-  useEffect(() => {
-    if (!profile?.cleanDate) return
-    const celebrated = celebratedMilestones || {}
-    // Home celebrates clean time only. Streak milestones stay out of it (PRODUCT.md: no streaks that break).
-    const sobriety = checkSobrietyMilestone(profile.cleanDate, celebrated)
-    if (sobriety) setMilestone(sobriety)
-  }, [profile?.cleanDate, celebratedMilestones])
-
-  useEffect(() => {
-    checkNewAchievements(useRecoveryStore.getState()).then((achievements) => {
-      achievements.forEach((achievement) => {
-        const title = achievementText(achievement, 'title')
-        unlockAchievement({
-          id: `unlock_${achievement.id}_${Date.now()}`,
-          achievementId: achievement.id,
-          unlockedAtISO: new Date().toISOString(),
-        })
-        trackAnalyticsEvent('achievement_unlocked', {
-          achievementCategory: achievement.category,
-          rarity: achievement.rarity,
-        })
-        const points = achievementPoints(achievement)
-        if (points) {
-          awardPoints({
-            amount: points.amount,
-            reason: `Achievement unlocked: ${title}`,
-            source: 'achievement',
-            relatedId: achievement.id,
-            metadata: { behavior: points.behavior, trigger: points.trigger },
-          })
-        }
-      })
-    })
-    // Achievements and points still record for the Achievements page in More; Home no longer announces them.
-    // Re-checks when streaks, clean date or step answers change, as in the original.
-  }, [streaks, profile?.cleanDate, stepAnswers, unlockAchievement, trackAnalyticsEvent, awardPoints])
-
-  const closeMilestone = () => {
-    if (!milestone) return
-    celebrateMilestone({
-      id: milestone.id,
-      type: milestone.type,
-      milestone: milestone.milestone,
-      celebratedAtISO: new Date().toISOString(),
-    })
-    trackAnalyticsEvent('milestone_celebrated', { type: milestone.type, milestone: milestone.milestone })
-    setMilestone(null)
-  }
-
-  const stepProgress = useMemo(() => {
-    let currentStep = 1
-    for (let step = 1; step <= TOTAL_STEPS; step++) {
-      const answered = getStepAnswers(step).filter((answer) => answer.answer.trim()).length
-      if (answered < (questionCounts.get(step) || 0)) {
-        currentStep = step
-        break
-      }
-      currentStep = step + 1
-    }
-    const stepsDone = Array.from({ length: TOTAL_STEPS }, (_, index) => index + 1).filter((step) => {
-      const total = questionCounts.get(step) || 0
-      return total > 0 && getStepAnswers(step).filter((answer) => answer.answer.trim()).length === total
-    }).length
-    return { currentStep: Math.min(currentStep, TOTAL_STEPS), stepsDone }
-    // stepAnswers is a dependency so progress refreshes when answers change; getStepAnswers reads the latest state.
-  }, [getStepAnswers, questionCounts, stepAnswers])
+  // Achievements and points still record for the Achievements page in More; Home doesn't announce them.
+  useAchievementUnlocks()
 
   const completeMorning = useCallback(
-    (intention: string, custom?: string, reminder?: string) => setMorningIntention(today, intention, custom, reminder),
-    [today, setMorningIntention],
+    (date: string, intention: string, custom?: string, reminder?: string) => setMorningIntention(date, intention, custom, reminder),
+    [setMorningIntention],
   )
   const completeMidday = useCallback(
-    (mood: number, craving: number, context: string[]) => setMiddayPulseCheck(today, mood, craving, context),
-    [today, setMiddayPulseCheck],
+    (date: string, mood: number, craving: number, context: string[]) => setMiddayPulseCheck(date, mood, craving, context),
+    [setMiddayPulseCheck],
   )
   const completeEvening = useCallback(
-    (stayedClean: StayedCleanAnswer, connected: StayedConnected, gratitude?: string, improvement?: string) =>
-      setEveningInventory(today, stayedClean, connected, gratitude, improvement),
-    [today, setEveningInventory],
+    (date: string, stayedClean: StayedCleanAnswer, connected: StayedConnected, gratitude?: string, improvement?: string) =>
+      setEveningInventory(date, stayedClean, connected, gratitude, improvement),
+    [setEveningInventory],
   )
 
-  const saveChallenge = (notes?: string) => {
-    if (!challenge) return
-    completeChallenge(challenge.id, notes)
-    trackAnalyticsEvent('daily_challenge_completed', { theme: challenge.theme })
+  const actOnNotice = (action: InterventionActionType) => {
+    navigate(action === 'suggest-meeting' ? '/meetings?tab=finder' : '/contacts')
   }
 
+  const cacheAge = meetingCache ? meetingCacheAge(toSearchCache(meetingCache), now) : null
   const meetingsSoon = useMemo(
-    () => getMeetingsStartingSoon(meetingCache, getFavoriteMeetings()),
-    [meetingCache, getFavoriteMeetings, meetings],
+    () => getMeetingsStartingSoon(meetingCache, getFavoriteMeetings(), now),
+    [meetingCache, getFavoriteMeetings, meetings, now],
   )
-  const nextReminder = useMemo(() => getNextReminder(getMeetingsWithReminders()), [getMeetingsWithReminders, meetings])
+  const nextReminder = useMemo(() => getNextReminder(getMeetingsWithReminders(), now), [getMeetingsWithReminders, meetings, now])
+
+  const contacts = useMemo(() => Object.values(fellowshipContacts || {}), [fellowshipContacts])
+
+  const layout = homeLayout(homeSections)
+  const sections: Record<HomeSectionId, ReactNode> = {
+    words:
+      homeWords.trim() && !discreet ? (
+        <blockquote className="whitespace-pre-line py-1 font-serif text-[1.7rem] leading-[1.22] tracking-tight text-primary [overflow-wrap:anywhere]" data-testid="home-words">
+          {homeWords.trim()}
+        </blockquote>
+      ) : null,
+    today: (
+      <TodayRhythm
+        dailyCard={dailyCard}
+        today={today}
+        requested={requestedPart}
+        onRequestDone={clearRequest}
+        dateLabel={cover === 'today' ? '' : formatDayLabel(timezone, now)}
+        hour={hour}
+        discreet={discreet}
+        onMorning={completeMorning}
+        onMidday={completeMidday}
+        onEvening={completeEvening}
+      />
+    ),
+    meetings: (
+      <MeetingsSection
+        soon={meetingsSoon}
+        nextReminder={nextReminder}
+        now={now}
+        cacheNote={meetingsSoon.length > 0 && cacheAge ? `${cacheAge}. Check before you go.` : null}
+        discreet={discreet}
+      />
+    ),
+    people: <PeopleSection contacts={contacts} today={today} />,
+    steps: discreet ? (
+      <Link href="/steps" className="flex min-h-14 items-center gap-3 border-t border-border py-3 font-semibold">
+        <BookOpen className="size-5" aria-hidden="true" /> Continue writing
+      </Link>
+    ) : (
+      <StepTrack
+        currentStep={current.number}
+        done={steps.map((step) => step.completed)}
+        answered={current.answered}
+        questions={current.total}
+      />
+    ),
+  }
 
   return (
     <div className="min-h-screen pb-[calc(6rem+env(safe-area-inset-bottom))]">
@@ -215,130 +182,95 @@ export default function Home() {
       <PullToRefresh
         onRefresh={async () => {
           checkAllStreaks()
-          await new Promise((resolve) => setTimeout(resolve, 500))
+          detectRiskSignals()
         }}
       >
-        <main id="main-content" role="main" className="max-w-2xl mx-auto px-6 py-8 space-y-6" aria-live="polite" aria-atomic="true">
-          {profile?.cleanDate ? (
-            <section aria-labelledby="sobriety-heading" className="-mt-8">
+        <main id="main-content" className="relative mx-auto max-w-2xl px-[min(1.5rem,6vw)] pb-8 pt-[env(safe-area-inset-top)]">
+          <button
+            type="button"
+            onClick={() => setArranging(true)}
+            aria-label="Arrange Home"
+            className="absolute right-3 top-[calc(0.75rem+env(safe-area-inset-top))] z-10 grid size-11 place-items-center rounded-full bg-card text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+            data-testid="button-arrange-top"
+          >
+            <SlidersHorizontal className="size-[1.125rem]" aria-hidden="true" />
+          </button>
+          {profile?.cleanDate && cover !== 'today' ? (
+            <section aria-labelledby="sobriety-heading" className={cover === 'pocket' ? 'pr-10' : undefined}>
               <h1 className="sr-only">Home</h1>
-              <KeyringHero cleanDate={profile.cleanDate} />
+              <KeyringHero cleanDate={profile.cleanDate} now={now} timezone={timezone} />
             </section>
           ) : (
-            <h1 className="sr-only">Home</h1>
+            <h1 className="pr-12 pt-5 font-serif text-[min(2.5rem,11vw)] leading-tight tracking-tight text-primary [text-wrap:balance] [overflow-wrap:anywhere]" data-testid="today-cover">
+              {new Intl.DateTimeFormat('en-AU', { weekday: 'long', day: 'numeric', month: 'long', timeZone: timezone }).format(now)}
+            </h1>
           )}
 
-          {activeSignals.length > 0 && (
-            <div className="space-y-3">
-              {activeSignals.map((signal) => (
-                <RiskSignalCard key={signal.id} signal={signal} onDismiss={() => dismissRiskSignal(signal.id)} />
-              ))}
-            </div>
-          )}
+          <div className="mt-6 space-y-9">
+            {activeSignals.length > 0 && (
+              <div className="space-y-6">
+                {activeSignals.map((signal) => (
+                  <NoticedNote
+                    key={signal.id}
+                    signal={signal}
+                    onDismiss={() => dismissRiskSignal(signal.id)}
+                    onAction={actOnNotice}
+                    discreet={discreet}
+                  />
+                ))}
+                {!discreet && activeSignals.some((signal) => signal.severity >= 70) && (
+                  <button type="button" onClick={() => setOpenSuggestions(true)} className="min-h-11 font-semibold underline underline-offset-4">
+                    See support options
+                  </button>
+                )}
+              </div>
+            )}
 
-          <section aria-labelledby="step-progress-heading">
-            <h2 id="step-progress-heading" className="sr-only">
-              Step Progress
-            </h2>
-            <StepProgressCards currentStep={stepProgress.currentStep} totalSteps={TOTAL_STEPS} stepsDone={stepProgress.stepsDone} />
-          </section>
+            {!discreet && homeAction && homeAction !== 'none' && (
+              <section aria-label="Pinned next action" data-testid="pinned-action">
+                {homeAction === 'contacts' ? (
+                  pinnedContact ? (
+                    <a href={`tel:${dial(pinnedContact.phone)}`} className="flex min-h-12 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 font-semibold focus-visible:outline-2 focus-visible:outline-ring">
+                      <Phone size={19} aria-hidden="true" /> {discreet ? 'Call a saved contact' : `Call ${pinnedContact.name}`}
+                    </a>
+                  ) : (
+                    <Link href="/contacts" className="flex min-h-12 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 font-semibold focus-visible:outline-2 focus-visible:outline-ring">
+                      <Phone size={19} aria-hidden="true" /> {discreet ? 'Add a contact' : 'Add someone you can call'}
+                    </Link>
+                  )
+                ) : (
+                  <Link href="/meetings" className="flex min-h-12 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 font-semibold focus-visible:outline-2 focus-visible:outline-ring">
+                    <MapPin size={19} aria-hidden="true" /> {discreet ? 'Open groups' : 'Find a meeting'}
+                  </Link>
+                )}
+              </section>
+            )}
+            {layout.map(({ id, shown }) => (shown || (id === 'today' && (askedForToday || requestedPart))) && <Fragment key={id}>{sections[id]}</Fragment>)}
 
-          <section aria-labelledby="shortcuts-heading">
-            <h2 id="shortcuts-heading" className="sr-only">
-              Today Shortcuts
-            </h2>
-            <TodayShortcuts currentStep={stepProgress.currentStep} />
-          </section>
-
-          {meetingsSoon.length > 0 && (
-            <section aria-labelledby="meetings-soon-heading">
-              <h2 id="meetings-soon-heading" className="sr-only">
-                Meetings Starting Soon
-              </h2>
-              <Card className="border-primary/20 bg-primary/5">
-                <CardHeader>
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <CardTitle className="flex items-center gap-2">
-                        <Clock className="h-5 w-5 text-primary" />
-                        Meetings Starting Soon
-                      </CardTitle>
-                      <CardDescription>
-                        {meetingsSoon.length} meeting{meetingsSoon.length !== 1 ? 's' : ''} in the next hour
-                      </CardDescription>
-                    </div>
-                    <Badge variant="secondary">{meetingsSoon.length}</Badge>
-                  </div>
-                </CardHeader>
-                <CardContent className="space-y-2">
-                  {meetingsSoon.slice(0, 3).map((meeting) => (
-                    <MeetingRow key={meeting.id} meeting={meeting} onClick={() => navigate('/meetings?tab=finder')} />
-                  ))}
-                  {meetingsSoon.length > 3 && (
-                    <Button variant="ghost" size="sm" className="w-full" onClick={() => navigate('/meetings?tab=finder')}>
-                      View all ({meetingsSoon.length})
-                    </Button>
-                  )}
-                </CardContent>
-              </Card>
-            </section>
-          )}
-
-          {nextReminder && (
-            <section aria-labelledby="next-reminder-heading">
-              <h2 id="next-reminder-heading" className="sr-only">
-                Next Meeting Reminder
-              </h2>
-              <Card className="border-primary/20">
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2 text-sm">
-                    <Clock className="h-4 w-4" />
-                    Next Reminder
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-2">
-                    <div className="font-medium">{nextReminder.meeting.name}</div>
-                    <div className="text-sm text-muted-foreground">
-                      Reminder in {Math.floor(nextReminder.minutesUntil / 60)}h {nextReminder.minutesUntil % 60}m
-                    </div>
-                    <Button variant="outline" size="sm" onClick={() => navigate('/meetings?tab=reminders')} className="w-full">
-                      Manage Reminders
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            </section>
-          )}
-
-          <CollapsibleSection
-            title="Recovery Rhythm"
-            defaultOpen
-            icon={<Sparkles className="h-4 w-4" />}
-          >
-            <div className="space-y-4">
-              <p className="text-sm text-muted-foreground">Three quick check-ins to build your daily recovery habit</p>
-              <MorningIntentionCard dailyCard={dailyCard} onComplete={completeMorning} />
-              <MiddayPulseCheck dailyCard={dailyCard} onComplete={completeMidday} />
-              <EveningInventoryCard dailyCard={dailyCard} onComplete={completeEvening} />
-            </div>
-          </CollapsibleSection>
-
-          <CollapsibleSection title="Today's Check-in" icon={<Sparkles className="h-4 w-4" />}>
-            <TodayCheckIn
-              morningCompleted={dailyCard?.morningCompleted || false}
-              eveningCompleted={dailyCard?.eveningCompleted || false}
-              onMorningClick={() => updateDailyCard(today, { morningCompleted: !dailyCard?.morningCompleted })}
-              onEveningClick={() => updateDailyCard(today, { eveningCompleted: !dailyCard?.eveningCompleted })}
-            />
-          </CollapsibleSection>
+            <button
+              type="button"
+              onClick={() => setArranging(true)}
+              className="mx-auto flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+              data-testid="button-arrange-home"
+            >
+              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+              Arrange Home
+            </button>
+          </div>
         </main>
       </PullToRefresh>
 
-      <MilestoneDialog open={Boolean(milestone)} onOpenChange={(open) => !open && closeMilestone()} milestone={milestone} />
-      <ChallengeCompleteDialog open={isChallengeDialogOpen} onOpenChange={setIsChallengeDialogOpen} onSave={saveChallenge} />
-      <RiskSuggestionsSheet signals={activeSignals} open={isRiskSheetOpen} onOpenChange={setIsRiskSheetOpen} />
-      <SceneQuickAccess variant="fab" />
+      {arranging !== null && (
+        <Suspense fallback={null}>
+          <ArrangeHomeSheet open={arranging} onOpenChange={setArranging} />
+        </Suspense>
+      )}
+
+      {!discreet && openSuggestions !== null && (
+        <Suspense fallback={null}>
+          <RiskSuggestionsSheet signals={activeSignals} open={openSuggestions} onOpenChange={setOpenSuggestions} />
+        </Suspense>
+      )}
     </div>
   )
 }

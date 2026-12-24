@@ -1,45 +1,74 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { CircleAlert, Clock, Filter, LoaderCircle, MapPin, Navigation, RefreshCw, Search, Star, WifiOff } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { CircleAlert, ExternalLink, LoaderCircle, Map as MapIcon, Navigation, Settings2, Star, WifiOff } from 'lucide-react'
 import { useRecoveryStore } from '@/store'
-import { useToast } from '@/hooks/use-toast'
-import { formatDistance, getCurrentLocation, requestLocationPermission, type Coordinates } from '@/lib/location'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Skeleton } from '@/components/ui/skeleton'
-import { createMeetingCache, getCachedMeetingsFor, isCacheValid, searchMeetings } from './bmlt-client'
-import { MeetingDetailDialog } from './MeetingDetailDialog'
-import { DAY_NAMES, formatMeetingTime, openMeetingGuide } from './meeting-utils'
-import { toMeetingRecord, toSearchCache, toSearchFilters, type MeetingRecord, type SearchFilters } from './types'
+import { useLocalClock } from '@/hooks/use-local-clock'
+import { haptics } from '@/lib/haptics'
+import { formatDistance, locateForSearch, type Coordinates } from '@/lib/location'
+import { cn } from '@/lib/utils'
+import { RowAnchor, RowButton, RowGlyph, RowLink, Section } from '@/components/ui/section'
+import { Choice, Submit } from '@/components/home/check-in-kit'
+import { applyFilters, createMeetingCache, latestMeetingCache, meetingCacheAge, searchMeetings, withSavedChoices } from './bmlt-client'
+import { AA_FINDER_URL, NA_AUSTRALIA_MEETINGS, dayLabel, formatLabel, nextOccurrence } from './meeting-utils'
+import { StartTime } from './StartTime'
+import { toSearchCache, toSearchFilters, type MeetingRecord, type SearchFilters } from './types'
 
-function useDebouncedValue<T>(value: T, delay = 500): T {
-  const [debounced, setDebounced] = useState(value)
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), delay)
-    return () => clearTimeout(timer)
-  }, [value, delay])
-  return debounced
+const RADII = [5, 10, 25, 50, 100]
+const DEFAULT_RADIUS = 25
+/** Results shown before "Show all": enough for tonight and tomorrow without a wall of rows. */
+const SHOWN = 12
+const GLYPH = 'h-[1.125rem] w-[1.125rem]'
+
+interface DayGroup {
+  label: string
+  meetings: MeetingRecord[]
+}
+
+/** Results by when they next start, under Today, Tomorrow, then the weekday. */
+function groupByDay(meetings: MeetingRecord[], now: Date): DayGroup[] {
+  const groups: DayGroup[] = []
+  const sorted = [...meetings].sort((a, b) => nextOccurrence(a, now).getTime() - nextOccurrence(b, now).getTime())
+  for (const meeting of sorted) {
+    const label = dayLabel(nextOccurrence(meeting, now), now)
+    const last = groups[groups.length - 1]
+    if (last?.label === label) last.meetings.push(meeting)
+    else groups.push({ label, meetings: [meeting] })
+  }
+  return groups
+}
+
+function placeOf(meeting: MeetingRecord): string {
+  if (meeting.format === 'online') return ''
+  if (meeting.distanceKm) return formatDistance(meeting.distanceKm)
+  return typeof meeting.location === 'string' ? meeting.location : meeting.location?.city || ''
+}
+
+function searchErrorMessage(error: unknown): string {
+  if (error instanceof Error && /unusable meeting data|invalid bmlt meeting data/i.test(error.message)) return 'The meeting list sent unusable data.'
+  if (error instanceof Error && /authentication|401|403|api key/i.test(error.message)) return 'The meeting list refused the search. Check its key in Settings.'
+  if (error instanceof Error && /HTTPS meeting list/i.test(error.message)) return error.message
+  return "Couldn't refresh the meeting list."
 }
 
 interface MeetingFinderProps {
-  onMeetingSelect?: (meeting: MeetingRecord) => void
-  initialFilters?: SearchFilters
+  onOpen: (meeting: MeetingRecord) => void
+  savedCount?: number
 }
 
-export function MeetingFinder({ onMeetingSelect, initialFilters }: MeetingFinderProps) {
-  const [meetings, setMeetings] = useState<MeetingRecord[]>([])
+/**
+ * Meetings from the last search show offline with the time they were checked. Location is requested once, only
+ * when the member taps, and sent only to their meeting list. Nothing here searches in the background.
+ */
+export function MeetingFinder({ onOpen, savedCount = 0 }: MeetingFinderProps) {
+  const [empty, setEmpty] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
+  const [locating, setLocating] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [userLocation, setUserLocation] = useState<Coordinates | null>(null)
-  // An id, not a snapshot, so the detail dialog shows reminder and favourite changes (the original kept a stale copy).
-  const [selectedMeetingId, setSelectedMeetingId] = useState<string | null>(null)
-  const [radiusKm, setRadiusKm] = useState(25)
+  const [radiusKm, setRadiusKm] = useState(DEFAULT_RADIUS)
   const [isOffline, setIsOffline] = useState(!navigator.onLine)
   const [hasSearched, setHasSearched] = useState(false)
-  const debouncedRadius = useDebouncedValue(radiusKm, 500)
-  const lastSearchedRadius = useRef(radiusKm)
-  const { toast } = useToast()
+  const [showAll, setShowAll] = useState(false)
+  const now = useLocalClock()
 
   const apiRoot = useRecoveryStore((s) => s.bmltApiRoot)
   const apiKey = useRecoveryStore((s) => s.bmltApiKey)
@@ -49,20 +78,18 @@ export function MeetingFinder({ onMeetingSelect, initialFilters }: MeetingFinder
   const setMeetingCache = useRecoveryStore((s) => s.setMeetingCache)
   const addFavoriteMeeting = useRecoveryStore((s) => s.addFavoriteMeeting)
   const removeFavoriteMeeting = useRecoveryStore((s) => s.removeFavoriteMeeting)
-  const isFavoriteMeeting = useRecoveryStore((s) => s.isFavoriteMeeting)
-  const profile = useRecoveryStore((s) => s.profile)
 
   const cache = useMemo(() => toSearchCache(rawCache), [rawCache])
-  const selectedMeeting = meetings.find((meeting) => meeting.id === selectedMeetingId)
   const filters = useMemo(() => toSearchFilters(rawFilters), [rawFilters])
-  const cachedFor = useCallback(
-    (location: Coordinates, radius: number) => getCachedMeetingsFor(cache, location, radius)?.map(toMeetingRecord) ?? null,
+  const stored = useMemo(() => latestMeetingCache(cache), [cache])
+  const cachedResults = useMemo(() => applyFilters(stored, filters, now), [stored, filters, now])
+  const results = useMemo(() => (empty ? [] : cachedResults), [empty, cachedResults])
+  const filteredEmpty = !empty && !isLoading && !error && stored.length > 0 && cachedResults.length === 0
+  const cacheAge = meetingCacheAge(cache, now)
+  const starred = useMemo(
+    () => new Set((cache?.meetings ?? []).filter((meeting) => meeting.isFavorite).map((meeting) => meeting.id)),
     [cache],
   )
-
-  useEffect(() => {
-    if (initialFilters) updateMeetingSearchFilters(initialFilters)
-  }, [initialFilters, updateMeetingSearchFilters])
 
   useEffect(() => {
     const goOnline = () => setIsOffline(false)
@@ -75,319 +102,307 @@ export function MeetingFinder({ onMeetingSelect, initialFilters }: MeetingFinder
     }
   }, [])
 
-  // Picks up the location silently when permission was already granted.
-  useEffect(() => {
-    let cancelled = false
-    void (async () => {
-      if (!(await requestLocationPermission()).granted) return
-      const location = await getCurrentLocation()
-      if (location && !cancelled) setUserLocation(location)
-    })()
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
-  // After a first manual search, changing the radius re-runs the search (debounced).
-  // The original compared the debounced radius with the live one, so this never fired; compare with the last searched radius.
-  useEffect(() => {
-    if (!hasSearched || !userLocation || !apiRoot || isOffline || debouncedRadius <= 0) return
-    if (debouncedRadius === lastSearchedRadius.current) return
-    lastSearchedRadius.current = debouncedRadius
-    setIsLoading(true)
-    searchMeetings({ apiRoot, apiKey }, userLocation, debouncedRadius, filters)
-      .then((results) => {
-        setMeetings(results)
-        if (results.length > 0) setMeetingCache(createMeetingCache(results, userLocation, debouncedRadius))
-      })
-      .catch(() => {})
-      .finally(() => setIsLoading(false))
-  }, [debouncedRadius, userLocation, apiRoot, apiKey, filters, setMeetingCache, hasSearched, isOffline])
-
-  // Shows still-valid cached results for the current location and radius.
-  useEffect(() => {
-    if (!userLocation || !isCacheValid(cache)) return
-    const cached = cachedFor(userLocation, radiusKm)
-    if (cached) setMeetings(cached)
-  }, [userLocation, cache, radiusKm, cachedFor])
+  const hasCache = useCallback(() => latestMeetingCache(toSearchCache(useRecoveryStore.getState().meetingCache)).length > 0, [])
 
   const runSearch = useCallback(
-    async (location: Coordinates | null = userLocation) => {
-      if (!apiRoot) {
-        setError('BMLT API not configured. Please set up your BMLT API root in Settings.')
-        return
-      }
-      if (!location) {
-        setError('Location is required to search for meetings. Please enable location access.')
-        return
-      }
+    async (location: Coordinates, radius: number, searchFilters: SearchFilters) => {
+      if (!apiRoot) return
+      setError(null)
+      setEmpty(false)
+      setShowAll(false)
       if (isOffline) {
-        const cached = cachedFor(location, radiusKm)
-        if (cached && cached.length > 0) {
-          setMeetings(cached)
-          toast({ title: 'Showing cached meetings', description: "You're offline. Showing previously cached results." })
-        } else {
-          setError("You're offline and no cached meetings are available. Please connect to the internet to search.")
-        }
+        setError(
+          hasCache()
+            ? "You're offline. Showing your last saved results; check before you travel."
+            : "You're offline, and there are no earlier results saved on this phone. Use your saved meetings or text lookup below.",
+        )
         return
       }
       setIsLoading(true)
-      setError(null)
       try {
-        const results = await searchMeetings({ apiRoot, apiKey }, location, radiusKm, filters)
-        lastSearchedRadius.current = radiusKm
-        setMeetings(results)
-        if (results.length > 0) setMeetingCache(createMeetingCache(results, location, radiusKm))
-        if (results.length === 0)
-          toast({ title: 'No meetings found', description: 'Try expanding your search radius or adjusting filters.' })
+        // Save every result. "Starting soon" only narrows what is shown, so turning it off brings the rest back.
+        const found = await searchMeetings({ apiRoot, apiKey }, location, radius, { ...searchFilters, startsSoon: false })
         setHasSearched(true)
-      } catch (searchError) {
-        const message = searchError instanceof Error ? searchError.message : 'Failed to search meetings'
-        setError(message)
-        const cached = cachedFor(location, radiusKm)
-        if (cached && cached.length > 0) {
-          setMeetings(cached)
-          toast({
-            title: 'Showing cached meetings',
-            description: 'Search failed, but showing previously cached results.',
-            variant: 'default',
-          })
+        if (found.length > 0) {
+          const merged = withSavedChoices(found, useRecoveryStore.getState().meetingCache?.meetings)
+          setMeetingCache(createMeetingCache(merged, location, radius))
         } else {
-          toast({ title: 'Search failed', description: message, variant: 'destructive' })
+          setEmpty(true)
         }
+      } catch (caught) {
+        setError(
+          `${searchErrorMessage(caught)} ${
+            hasCache()
+              ? 'Showing your last saved results; check before you travel.'
+              : 'Try again, check the meeting list in Settings, or use your saved meetings and text lookup below.'
+          }`,
+        )
       } finally {
         setIsLoading(false)
       }
     },
-    [apiRoot, apiKey, userLocation, radiusKm, filters, setMeetingCache, toast, isOffline, cachedFor],
+    [apiRoot, apiKey, isOffline, hasCache, setMeetingCache],
   )
 
-  const enableLocation = async () => {
-    const permission = await requestLocationPermission()
-    if (!permission.granted) {
-      toast({
-        title: 'Location permission denied',
-        description: permission.error || 'Please enable location access to search for meetings.',
-        variant: 'destructive',
-      })
+  const searchNearMe = async () => {
+    haptics.light()
+    setError(null)
+    if (isOffline) {
+      setError(
+        hasCache()
+          ? "You're offline. Showing your last saved results; check before you travel."
+          : "You're offline, and there are no earlier results saved on this phone. Use your saved meetings or text lookup below.",
+      )
       return
     }
-    const location = await getCurrentLocation()
-    if (location) {
-      setUserLocation(location)
-      // The original searched with the stale (null) location here; pass the fresh one.
-      await runSearch(location)
-    } else {
-      toast({
-        title: 'Location unavailable',
-        description: 'Could not determine your location. Please try again.',
-        variant: 'destructive',
-      })
+    setLocating(true)
+    const found = await locateForSearch()
+    setLocating(false)
+    if (!found.coordinates) {
+      setError(
+        found.reason === 'denied'
+          ? 'Location was not shared. Your saved meetings and text lookup below still work.'
+          : found.reason === 'unsupported'
+            ? "This browser can't share location. Use your saved meetings or text lookup below."
+            : "Couldn't find where you are. Try again, or use your saved meetings or text lookup below.",
+      )
+      return
     }
+    setUserLocation(found.coordinates)
+    await runSearch(found.coordinates, radiusKm, filters)
   }
 
-  const toggleFavorite = (meeting: MeetingRecord) => {
-    if (isFavoriteMeeting(meeting.id)) {
+  const chooseRadius = (radius: number) => {
+    setRadiusKm(radius)
+    setEmpty(false)
+    if (userLocation && hasSearched) void runSearch(userLocation, radius, filters)
+  }
+
+  const toggleStartsSoon = () => {
+    updateMeetingSearchFilters({ startsSoon: !filters.startsSoon })
+    setEmpty(false)
+    setError(null)
+  }
+
+  const toggleStar = (meeting: MeetingRecord) => {
+    if (starred.has(meeting.id)) {
       removeFavoriteMeeting(meeting.id)
-      toast({ title: 'Removed from favorites', description: `${meeting.name} removed from favorites` })
+      haptics.light()
     } else {
       addFavoriteMeeting(meeting.id)
-      toast({ title: 'Added to favorites', description: `${meeting.name} added to favorites` })
+      haptics.success()
     }
   }
 
-  const openAAMeetingGuide = () => {
-    openMeetingGuide(undefined, profile?.timezone)
-    toast({
-      title: 'Opening AA Meeting Guide',
-      description: 'If the app is not installed, you will be redirected to the website.',
-    })
-  }
+  const groups = useMemo(() => groupByDay(results, now), [results, now])
+  const visible = useMemo(() => {
+    if (showAll) return groups
+    let left = SHOWN
+    const trimmed: DayGroup[] = []
+    for (const group of groups) {
+      if (left <= 0) break
+      trimmed.push({ ...group, meetings: group.meetings.slice(0, left) })
+      left -= group.meetings.length
+    }
+    return trimmed
+  }, [groups, showAll])
 
-  return (
-    <div className="space-y-4">
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <CardTitle className="flex items-center gap-2">
-              <Search className="h-5 w-5" />
-              Find Meetings
-            </CardTitle>
-            {isOffline && (
-              <Badge variant="secondary" className="flex items-center gap-1">
-                <WifiOff className="h-3 w-3" />
-                Offline
-              </Badge>
-            )}
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex gap-2">
-            <Button
-              onClick={enableLocation}
-              variant={userLocation ? 'default' : 'outline'}
-              className="flex-1"
-              disabled={isLoading}
-            >
-              <Navigation className="h-4 w-4 mr-2" />
-              {userLocation ? 'Use Current Location' : 'Enable Location'}
-            </Button>
-            <Button onClick={() => void runSearch()} disabled={!userLocation || !apiRoot || isLoading}>
-              {isLoading ? <LoaderCircle className="h-4 w-4 mr-2 animate-spin" /> : <Search className="h-4 w-4 mr-2" />}
-              Search
-            </Button>
-          </div>
+  const meta = isOffline ? (
+    <span className="inline-flex items-center gap-1.5">
+      <WifiOff className="h-3 w-3" aria-hidden="true" />
+      Offline
+    </span>
+  ) : results.length > 0 ? (
+    `${results.length} found`
+  ) : undefined
 
-          <div className="space-y-2">
-            <label htmlFor="search-radius" className="text-sm font-medium">
-              Search Radius: {radiusKm} km
-            </label>
-            <input
-              id="search-radius"
-              type="range"
-              min="5"
-              max="100"
-              step="5"
-              value={radiusKm}
-              onChange={(event) => setRadiusKm(Number(event.target.value))}
-              className="w-full"
-              aria-label={`Search radius: ${radiusKm} kilometers`}
-            />
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => updateMeetingSearchFilters({ program: filters.program === 'NA' ? 'both' : 'NA' })}
-            >
-              <Filter className="h-3 w-3 mr-1" />
-              {filters.program === 'both' ? 'NA & AA' : 'NA Only'}
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => updateMeetingSearchFilters({ startsSoon: !filters.startsSoon })}>
-              {filters.startsSoon ? '✓ Starts Soon' : 'Starts Soon'}
-            </Button>
-          </div>
-
-          <Button variant="outline" onClick={openAAMeetingGuide} className="w-full">
-            <MapPin className="h-4 w-4 mr-2" />
-            Open AA Meeting Guide
-          </Button>
-        </CardContent>
-      </Card>
-
-      {error && (
-        <Alert variant="destructive">
-          <CircleAlert className="h-4 w-4" />
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
-
-      {isLoading && (
-        <div className="space-y-2">
-          {[1, 2, 3].map((key) => (
-            <Card key={key}>
-              <CardContent className="p-4">
-                <Skeleton className="h-4 w-3/4 mb-2" />
-                <Skeleton className="h-3 w-1/2" />
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      )}
-
-      {!isLoading && meetings.length > 0 && (
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <p className="text-sm text-muted-foreground">
-              Found {meetings.length} meeting{meetings.length !== 1 ? 's' : ''}
-            </p>
-            <Button variant="ghost" size="sm" onClick={() => void runSearch()} disabled={isLoading}>
-              <RefreshCw className="h-4 w-4 mr-1" />
-              Refresh
-            </Button>
-          </div>
-          {meetings.map((meeting) => {
-            const location = typeof meeting.location === 'string' ? undefined : meeting.location
-            const isFavorite = isFavoriteMeeting(meeting.id)
-            return (
-              <Card
-                key={meeting.id}
-                className="cursor-pointer hover:bg-accent transition-colors"
-                role="button"
-                tabIndex={0}
-                onClick={() => {
-                  setSelectedMeetingId(meeting.id)
-                  onMeetingSelect?.(meeting)
-                }}
-                onKeyDown={(event) => {
-                  if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return
-                  event.preventDefault()
-                  setSelectedMeetingId(meeting.id)
-                  onMeetingSelect?.(meeting)
-                }}
-              >
-                <CardHeader className="pb-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-1">
-                        <Badge variant="outline">{meeting.program}</Badge>
-                        <Badge variant={meeting.format === 'online' ? 'secondary' : 'default'}>{meeting.format}</Badge>
-                        <CardTitle className="text-base">{meeting.name}</CardTitle>
-                      </div>
-                      <div className="space-y-1 text-sm text-muted-foreground">
-                        <div className="flex items-center gap-2">
-                          <Clock className="h-3 w-3" />
-                          {DAY_NAMES[meeting.dayOfWeek]} at {formatMeetingTime(meeting)}
-                        </div>
-                        {location && (
-                          <div className="flex items-center gap-2">
-                            <MapPin className="h-3 w-3" />
-                            {location.city}, {location.state || location.country}
-                            {!!meeting.distanceKm && <span className="ml-1">• {formatDistance(meeting.distanceKm)}</span>}
-                          </div>
-                        )}
-                        {meeting.onlineDetails && (
-                          <div className="text-xs text-muted-foreground">Online meeting available</div>
-                        )}
-                      </div>
-                    </div>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8"
-                      aria-label={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
-                      onClick={(event) => {
-                        event.stopPropagation()
-                        toggleFavorite(meeting)
-                      }}
-                    >
-                      <Star className={`h-4 w-4 ${isFavorite ? 'fill-yellow-400 text-yellow-400' : ''}`} />
-                    </Button>
-                  </div>
-                </CardHeader>
-              </Card>
-            )
-          })}
-        </div>
-      )}
-
-      {!isLoading && !error && meetings.length === 0 && userLocation && apiRoot && (
-        <Alert>
-          <CircleAlert className="h-4 w-4" />
-          <AlertDescription>No meetings found. Try expanding your search radius or adjusting filters.</AlertDescription>
-        </Alert>
-      )}
-
-      {selectedMeeting && (
-        <MeetingDetailDialog
-          meeting={selectedMeeting}
-          open={!!selectedMeeting}
-          onOpenChange={(open) => {
-            if (!open) setSelectedMeetingId(null)
-          }}
+  const noLocationLinks = (
+    <div className="mt-2">
+      {savedCount > 0 && (
+        <RowLink
+          href="/meetings?tab=mine"
+          leading={<RowGlyph><Star className={GLYPH} strokeWidth={1.75} aria-hidden="true" /></RowGlyph>}
+          title="Your saved meetings"
+          detail={`${savedCount} saved without sharing location`}
+          testId="button-finder-saved"
         />
       )}
+      <RowLink
+        href="/meetings?tab=text"
+        leading={<RowGlyph><Navigation className={GLYPH} strokeWidth={1.75} aria-hidden="true" /></RowGlyph>}
+        title="Text for meetings"
+        detail="Postcode and state. No location needed."
+        testId="button-finder-text"
+      />
     </div>
+  )
+
+  return (
+    <Section id="meetings-find" label="Find a meeting" meta={meta} className="scroll-mt-6" testId="meetings-find">
+      {!apiRoot ? (
+        <>
+          <RowAnchor
+            href={NA_AUSTRALIA_MEETINGS.url}
+            external
+            leading={<RowGlyph><MapIcon className={GLYPH} strokeWidth={1.75} aria-hidden="true" /></RowGlyph>}
+            title={NA_AUSTRALIA_MEETINGS.title}
+            detail={NA_AUSTRALIA_MEETINGS.detail}
+            testId="link-finder-na-map"
+          />
+          <RowLink
+            href="/settings?section=meeting-search"
+            leading={<RowGlyph><Settings2 className={GLYPH} strokeWidth={1.75} aria-hidden="true" /></RowGlyph>}
+            title="Set up meeting search"
+            detail="Add your region's meeting list in Settings"
+            testId="button-setup-meeting-search"
+          />
+          {noLocationLinks}
+        </>
+      ) : !userLocation ? (
+        <>
+          <RowButton
+            onClick={() => void searchNearMe()}
+            disabled={locating || isLoading}
+            leading={<RowGlyph strong><Navigation className={GLYPH} aria-hidden="true" /></RowGlyph>}
+            title={locating ? 'Finding where you are' : 'Search meetings near me'}
+            detail={locating ? 'Your phone may ask for permission' : 'Asks for location only when you tap. Sent only to your meeting list.'}
+            testId="button-use-location"
+          />
+          <div className="flex flex-wrap gap-2 py-2">
+            <Choice shape="chip" pressed={!!filters.startsSoon} onPress={toggleStartsSoon} testId="filter-starts-soon">
+              Starting soon
+            </Choice>
+          </div>
+          {noLocationLinks}
+        </>
+      ) : (
+        <div className="space-y-3 pb-1 pt-2">
+          <div className="-mx-6 overflow-x-auto px-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="flex w-max gap-2" role="group" aria-label="How far">
+              {RADII.map((radius) => (
+                <Choice key={radius} shape="chip" pressed={radiusKm === radius} onPress={() => chooseRadius(radius)} testId={`radius-${radius}`}>
+                  {radius} km
+                </Choice>
+              ))}
+              <Choice shape="chip" pressed={!!filters.startsSoon} onPress={toggleStartsSoon} testId="filter-starts-soon">
+                Starting soon
+              </Choice>
+            </div>
+          </div>
+          <Submit onPress={() => void runSearch(userLocation, radiusKm, filters)} disabled={isLoading} testId="button-search-meetings">
+            {isLoading ? (
+              <span className="inline-flex items-center gap-2">
+                <LoaderCircle className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                Searching
+              </span>
+            ) : hasSearched ? (
+              'Search again'
+            ) : (
+              'Search near me'
+            )}
+          </Submit>
+        </div>
+      )}
+
+      {error && (
+        <p className="mt-2 flex items-start gap-2.5 rounded-2xl bg-foreground/[0.04] px-4 py-3 text-sm leading-snug text-foreground" role="alert" data-testid="finder-error">
+          <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          {error}
+        </p>
+      )}
+
+      {isOffline && !isLoading && stored.length === 0 && !error && (
+        <p className="mt-2 rounded-2xl bg-foreground/[0.04] px-4 py-3 text-sm leading-snug text-foreground" role="status" data-testid="finder-offline-empty">
+          Offline. No earlier results are saved on this phone. Your saved meetings and text lookup still work.
+        </p>
+      )}
+
+      {isOffline && userLocation && !isLoading && noLocationLinks}
+
+      {isLoading && results.length === 0 && (
+        <ul className="mt-2" aria-label="Searching for meetings">
+          {[0, 1, 2].map((key) => (
+            <li key={key} className="flex min-h-16 items-center gap-3.5 py-2.5">
+              <span className="h-9 w-12 rounded-lg bg-foreground/[0.06] motion-safe:animate-pulse" />
+              <span className="flex-1 space-y-2">
+                <span className="block h-3.5 w-2/3 rounded bg-foreground/[0.06] motion-safe:animate-pulse" />
+                <span className="block h-3 w-1/3 rounded bg-foreground/[0.05] motion-safe:animate-pulse" />
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {results.length > 0 && cacheAge && (
+        <p className="mt-2 px-1 text-[0.8125rem] leading-snug text-muted-foreground" role="status" data-testid="meeting-cache-age">
+          {isOffline ? 'Offline. ' : ''}{cacheAge}. Check times before you travel.
+        </p>
+      )}
+
+      {results.length > 0 && (
+        <div className={cn('mt-2 space-y-3 transition-opacity duration-150', isLoading && 'opacity-50')} aria-busy={isLoading}>
+          {visible.map((group) => (
+            <div key={group.label}>
+              <h3 className="pb-0.5 pt-2 text-[0.8125rem] font-semibold text-muted-foreground">{group.label}</h3>
+              <ul>
+                {group.meetings.map((meeting) => {
+                  const isStarred = starred.has(meeting.id)
+                  const detail = [meeting.program, formatLabel(meeting.format), placeOf(meeting)].filter(Boolean).join(' · ')
+                  return (
+                    <li key={meeting.id} className="-mx-3 flex items-center gap-2 rounded-2xl px-3">
+                      <button
+                        type="button"
+                        onClick={() => onOpen(meeting)}
+                        className="group flex min-h-16 min-w-0 flex-1 items-center gap-3.5 rounded-2xl py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2"
+                        data-testid={`meeting-result-${meeting.id}`}
+                      >
+                        <StartTime time={meeting.time} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[0.9375rem] font-semibold leading-snug text-foreground group-hover:underline group-hover:underline-offset-4">
+                            {meeting.name || 'Meeting'}
+                          </span>
+                          <span className="mt-0.5 block truncate text-sm leading-snug text-muted-foreground">{detail}</span>
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleStar(meeting)}
+                        aria-pressed={isStarred}
+                        aria-label={`Save ${meeting.name || 'this meeting'} to your meetings`}
+                        className={cn(
+                          'flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-[background-color,color,transform] duration-150 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                          isStarred ? 'text-foreground' : 'text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground',
+                        )}
+                        data-testid={`button-star-${meeting.id}`}
+                      >
+                        <Star className={cn(GLYPH, isStarred && 'fill-current')} aria-hidden="true" />
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+          ))}
+          {!showAll && results.length > SHOWN && (
+            <RowButton onClick={() => setShowAll(true)} title={`Show all ${results.length}`} testId="button-show-all-meetings" />
+          )}
+        </div>
+      )}
+
+      {(empty || filteredEmpty) && !isLoading && !error && (
+        <p className="mt-2 rounded-2xl bg-foreground/[0.04] px-4 py-3 text-sm leading-snug text-foreground" data-testid="finder-empty">
+          No meetings found within {radiusKm} km{filters.startsSoon ? ' starting soon' : ''}. Try a wider radius or your saved meetings below.
+        </p>
+      )}
+
+      <RowAnchor
+        href={AA_FINDER_URL}
+        external
+        leading={<RowGlyph><ExternalLink className={GLYPH} strokeWidth={1.75} aria-hidden="true" /></RowGlyph>}
+        title="AA meeting finder"
+        detail="Opens aa.org in your browser"
+        testId="button-aa-meeting-guide"
+      />
+    </Section>
   )
 }

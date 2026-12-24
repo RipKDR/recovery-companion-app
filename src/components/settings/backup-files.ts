@@ -1,5 +1,5 @@
 import { decryptData } from '@/lib/export'
-import type { RecoveryData } from '@/store/state'
+import { STORE_VERSION, type RecoveryData } from '@/store/state'
 
 function readFileText(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -13,7 +13,7 @@ function readFileText(file: File): Promise<string> {
 export async function readJSONBackup(file: File): Promise<unknown> {
   const text = await readFileText(file)
   try {
-    return JSON.parse(text)
+    return repairLegacyDraftCards(JSON.parse(text))
   } catch {
     throw new Error('Invalid JSON file')
   }
@@ -22,19 +22,121 @@ export async function readJSONBackup(file: File): Promise<unknown> {
 export async function readEncryptedBackup(file: File, passphrase: string): Promise<unknown> {
   const text = await readFileText(file)
   try {
-    return JSON.parse(await decryptData(text, passphrase))
+    return repairLegacyDraftCards(JSON.parse(await decryptData(text, passphrase)))
   } catch {
     throw new Error('Failed to decrypt file. Check your passphrase.')
   }
 }
 
-/** Same checks as the original: an object, a numeric version if present, and a profile with a clean date if present. */
+function record(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+/** Repair only the exact empty/draft-only card shape emitted before draft timestamps were added.
+ * Unknown timestamps sort before saved cards; never invent a recent completion or relax validation.
+ */
+function repairLegacyDraftCards(data: unknown): unknown {
+  if (!record(data) || !record(data.dailyCards)) return data
+  const allowed = ['id', 'date', 'morningCompleted', 'middayCompleted', 'eveningCompleted', 'checkInDrafts']
+  const cards = Object.entries(data.dailyCards).map(([key, card]) => {
+    if (record(card) && card.id === key && card.date === key && /^\d{4}-\d{2}-\d{2}$/.test(key)
+      && card.morningCompleted === false && card.middayCompleted === false && card.eveningCompleted === false
+      && Object.keys(card).every((field) => allowed.includes(field))) {
+      return [key, { ...card, updatedAtISO: '1970-01-01T00:00:00.000Z' }]
+    }
+    return [key, card]
+  })
+  return { ...data, dailyCards: Object.fromEntries(cards) }
+}
+
+function numeric(value: unknown, min: number, max: number): boolean {
+  return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max
+}
+
+function validConnected(value: unknown): boolean {
+  return record(value) && ['meetings', 'sponsor', 'recoveryFriends'].every((key) => value[key] === undefined || typeof value[key] === 'boolean')
+}
+
+function validDraftFields(draft: Record<string, unknown>): boolean {
+  return ['morningIntention', 'morningIntentionCustom', 'morningReminder', 'eveningGratitude', 'eveningImprovement'].every((key) => draft[key] === undefined || typeof draft[key] === 'string')
+    && (draft.eveningStayedClean === undefined || ['yes', 'no', 'close-call'].includes(String(draft.eveningStayedClean)))
+    && (draft.middayMood === undefined || numeric(draft.middayMood, 1, 5))
+    && (draft.middayCraving === undefined || numeric(draft.middayCraving, 0, 10))
+    && (draft.middayContext === undefined || (Array.isArray(draft.middayContext) && draft.middayContext.length <= 25 && draft.middayContext.every((v) => typeof v === 'string')))
+    && (draft.eveningStayedConnected === undefined || validConnected(draft.eveningStayedConnected))
+}
+
+function validDailyCard(card: unknown): boolean {
+  if (!record(card) || typeof card.id !== 'string' || typeof card.date !== 'string' || typeof card.updatedAtISO !== 'string') return false
+  if (!['morningCompleted', 'middayCompleted', 'eveningCompleted'].every((key) => card[key] === undefined || typeof card[key] === 'boolean')) return false
+  if (!['morningIntention', 'morningIntentionCustom', 'morningReminder', 'eveningGratitude', 'eveningImprovement'].every((key) => card[key] === undefined || typeof card[key] === 'string')) return false
+  if (card.morningReminder !== undefined && typeof card.morningReminder !== 'string') return false
+  if (card.gratitudeItems !== undefined && (!Array.isArray(card.gratitudeItems) || !card.gratitudeItems.every((v) => typeof v === 'string'))) return false
+  if (card.eveningStayedClean !== undefined && !['yes', 'no', 'close-call'].includes(String(card.eveningStayedClean))) return false
+  if (card.eveningStayedConnected !== undefined && !validConnected(card.eveningStayedConnected)) return false
+  if (card.middayPulseCheck !== undefined) {
+    const pulse = card.middayPulseCheck
+    if (!record(pulse) || !numeric(pulse.mood, 1, 5) || !numeric(pulse.craving, 0, 10)
+      || !Array.isArray(pulse.context) || pulse.context.length > 25 || !pulse.context.every((v) => typeof v === 'string')
+      || typeof pulse.timestampISO !== 'string') return false
+  }
+  if (card.checkInDrafts !== undefined) {
+    if (!record(card.checkInDrafts)) return false
+    const allowed = ['morning', 'midday', 'evening']
+    if (!Object.entries(card.checkInDrafts).every(([part, draft]) => allowed.includes(part) && record(draft) && validDraftFields(draft))) return false
+  }
+  return true
+}
+
+function validDraft(value: unknown) {
+  if (!record(value) || typeof value.content !== 'string' || typeof value.tagsText !== 'string') return false
+  return (value.isTrigger === undefined || typeof value.isTrigger === 'boolean') &&
+    ['copingActions', 'triggerType', 'audioData'].every((key) => value[key] === undefined || typeof value[key] === 'string') &&
+    ['mood', 'triggerIntensity', 'audioDuration'].every((key) => value[key] === undefined || Number.isFinite(value[key]))
+}
+
+/** Validate editor fields before they can replace a usable profile. Older backups may omit drafts. */
 export function isImportableBackup(data: unknown): data is Partial<RecoveryData> {
-  if (typeof data !== 'object' || data === null) return false
-  if ('version' in data && typeof data.version !== 'number') return false
+  if (!record(data) || !['profile', 'stepAnswers', 'journalEntries', 'journalDrafts', 'dailyCards', 'settings'].some((key) => key in data)) return false
+  if ('version' in data && (typeof data.version !== 'number' || !Number.isInteger(data.version) || data.version > STORE_VERSION || data.version < 0)) return false
+  if ('dailyCards' in data && (!record(data.dailyCards) || !Object.values(data.dailyCards).every(validDailyCard))) return false
+  if ('journalDrafts' in data && (!record(data.journalDrafts) || !Object.entries(data.journalDrafts).every(([key, draft]) =>
+    (key === 'new' || key.startsWith('edit:')) && validDraft(draft)))) return false
+  if ('journalEntries' in data && (!record(data.journalEntries) || !Object.values(data.journalEntries).every((entry) =>
+    record(entry) && typeof entry.content === 'string' && typeof entry.date === 'string' && Number.isFinite(Date.parse(entry.date)) &&
+    typeof entry.id === 'string' && Array.isArray(entry.tags) && entry.tags.every((tag) => typeof tag === 'string')))) return false
+  if ('stepAnswers' in data && (!record(data.stepAnswers) || !Object.values(data.stepAnswers).every((answer) =>
+    record(answer) && typeof answer.answer === 'string' && typeof answer.questionId === 'string' && Number.isInteger(answer.stepNumber)))) return false
+  if ('fellowshipContacts' in data && (!record(data.fellowshipContacts) || !Object.values(data.fellowshipContacts).every((contact) =>
+    record(contact) && typeof contact.id === 'string' && typeof contact.name === 'string' &&
+    ['phone', 'email', 'notes'].every((key) => contact[key] === undefined || contact[key] === null || typeof contact[key] === 'string')))) return false
+  if ('meetings' in data && (!Array.isArray(data.meetings) || !data.meetings.every((meeting) =>
+    record(meeting) && typeof meeting.id === 'string' && meeting.id.length > 0 && meeting.id.length < 180
+    && (meeting.name === undefined || typeof meeting.name === 'string')
+    && (meeting.notes === undefined || typeof meeting.notes === 'string')
+    && (meeting.isFavorite === undefined || typeof meeting.isFavorite === 'boolean')
+    && (meeting.reminderEnabled === undefined || typeof meeting.reminderEnabled === 'boolean')
+    && (meeting.time === undefined || typeof meeting.time === 'string')
+    && (meeting.dayOfWeek === undefined || (typeof meeting.dayOfWeek === 'number' && Number.isInteger(meeting.dayOfWeek) && meeting.dayOfWeek >= 0 && meeting.dayOfWeek <= 6))
+    && (meeting.reminderMinutesBefore === undefined || (typeof meeting.reminderMinutesBefore === 'number' && Number.isFinite(meeting.reminderMinutesBefore) && meeting.reminderMinutesBefore >= 0 && meeting.reminderMinutesBefore < 10080))
+    && (typeof meeting.updatedAtISO === 'string' || typeof meeting.date === 'string')))) return false
+  if ('settings' in data) {
+    const settings = data.settings
+    if (!record(settings)) return false
+    if (settings.talkWords !== undefined && (typeof settings.talkWords !== 'string' || settings.talkWords.length > 160)) return false
+    if (settings.talkContactId !== undefined && typeof settings.talkContactId !== 'string') return false
+    if (settings.talkRegion !== undefined && typeof settings.talkRegion !== 'string') return false
+    if (settings.discreetMode !== undefined && typeof settings.discreetMode !== 'boolean') return false
+    if (settings.notifications !== undefined && !record(settings.notifications)) return false
+  }
   if ('profile' in data && data.profile !== undefined) {
     const profile = data.profile
-    if (typeof profile !== 'object' || profile === null || !('cleanDate' in profile) || !profile.cleanDate) return false
+    if (!record(profile) || typeof profile.cleanDate !== 'string' || !profile.cleanDate) return false
+    if (profile.name !== undefined && typeof profile.name !== 'string') return false
+    if (profile.timezone !== undefined) {
+      if (typeof profile.timezone !== 'string') return false
+      try { new Intl.DateTimeFormat('en', { timeZone: profile.timezone }) } catch { return false }
+    }
   }
   return true
 }

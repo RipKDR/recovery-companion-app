@@ -1,0 +1,32 @@
+// Vite supplies a versioned allowlist of build files, never member data or API responses.
+const prefix = 'recovery-shell-'
+const cacheName = prefix + self.shell.version
+const files = new Set(self.shell.files)
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(caches.open(cacheName).then((cache) =>
+    cache.addAll([...files].map((path) => new Request(path, { cache: 'reload', credentials: 'same-origin' }))),
+  ))
+})
+
+// Let open tabs finish with their original build before collecting its chunks.
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    for (const key of await caches.keys()) {
+      if (key.startsWith(prefix) && key !== cacheName) await caches.delete(key)
+    }
+    await self.clients.claim()
+  })())
+})
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event
+  const url = new URL(request.url)
+  if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return
+  const page = request.mode === 'navigate' && !url.pathname.includes('.')
+  if (!page && (url.search || !files.has(url.pathname))) return
+  event.respondWith((async () => {
+    const cache = await caches.open(cacheName)
+    return (await cache.match(page ? '/index.html' : url.pathname)) || fetch(request)
+  })())
+})

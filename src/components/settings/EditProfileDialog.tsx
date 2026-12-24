@@ -1,17 +1,8 @@
-import { useState } from 'react'
-import { useRecoveryStore } from '@/store'
+import { useLocalClock } from '@/hooks/use-local-clock'
+import { useId, useState } from 'react'
+import { useRecoveryStore, waitForSave } from '@/store'
 import { useToast } from '@/hooks/use-toast'
-import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { Question } from '@/components/home/check-in-kit'
 import {
   buildCleanDateISO,
   cleanDateInputValue,
@@ -19,6 +10,8 @@ import {
   detectTimezone,
   getTodayDateKey,
 } from '@/lib/time'
+import { FIELD } from '@/components/ui/field-styles'
+import { FieldProblem, FormSheet } from '@/components/ui/form-sheet'
 
 interface EditProfileDialogProps {
   open: boolean
@@ -31,74 +24,76 @@ export function EditProfileDialog({ open, onOpenChange }: EditProfileDialogProps
   const updateProfile = useRecoveryStore((s) => s.updateProfile)
   const { toast } = useToast()
   const timezone = profile?.timezone || detectTimezone()
-  const [todayKey] = useState(() => getTodayDateKey(timezone))
-  // The parent remounts this dialog (via key) each time it opens, so the fields start from the current profile.
+  const todayKey = getTodayDateKey(timezone, useLocalClock())
+  // The parent remounts this sheet (via key) each time it opens, so the fields start from the current profile.
   const [name, setName] = useState(profile?.name ?? '')
   const [cleanDate, setCleanDate] = useState(() => cleanDateInputValue(profile?.cleanDate, timezone))
+  const [problem, setProblem] = useState<string | null>(null)
+  const nameId = useId()
+  const dateId = useId()
+  const problemId = useId()
 
-  const save = () => {
-    if (!name.trim() || !cleanDate) {
-      toast({ title: 'Missing fields', description: 'Please enter your name and clean date', variant: 'destructive' })
-      return
-    }
-    const nextCleanDate = buildCleanDateISO(
-      cleanDate,
-      cleanTimeInputValue(profile?.cleanDate, timezone),
-      timezone,
-    )
+  const save = async () => {
+    const nextCleanDate = profile?.cleanDate && cleanDate === cleanDateInputValue(profile.cleanDate, timezone)
+      ? profile.cleanDate
+      : buildCleanDateISO(cleanDate, cleanTimeInputValue(profile?.cleanDate, timezone), timezone)
     if (!nextCleanDate) {
-      toast({
-        title: 'Invalid clean date',
-        description: 'Please enter a valid date on or before today.',
-        variant: 'destructive',
-      })
+      setProblem('Check your date. It must not be in the future or skip your start time when clocks change.')
       return
     }
     updateProfile({ name: name.trim(), cleanDate: nextCleanDate })
-    toast({ title: 'Profile updated', description: 'Your profile has been saved.' })
+    if (!(await waitForSave())) {
+      setProblem('Not saved. Check free space and try again before closing the app.')
+      return
+    }
+    toast({ title: 'Saved' })
     onOpenChange(false)
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Edit Profile</DialogTitle>
-          <DialogDescription>Update your name and clean date</DialogDescription>
-        </DialogHeader>
-        <div className="space-y-4 py-4">
-          <div className="space-y-2">
-            <Label htmlFor="profile-name">Name</Label>
-            <Input
-              id="profile-name"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              placeholder="Your name"
-              data-testid="input-profile-name"
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="profile-clean-date">Clean Date</Label>
-            <Input
-              id="profile-clean-date"
-              type="date"
-              value={cleanDate}
-              min="1900-01-01"
-              max={todayKey}
-              onChange={(event) => setCleanDate(event.target.value)}
-              data-testid="input-profile-clean-date"
-            />
-          </div>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button onClick={save} data-testid="button-save-profile">
-            Save
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <FormSheet
+      open={open}
+      onOpenChange={onOpenChange}
+      eyebrow="You"
+      title="Your name and clean date"
+      description="Your keyring counts from your clean date."
+      submitLabel="Save"
+      onSubmit={save}
+      submitDisabled={!name.trim() || !cleanDate}
+      submitTestId="button-save-profile"
+      cancelTestId="button-cancel-profile"
+    >
+      <div className="space-y-2.5">
+        <Question htmlFor={nameId}>Name</Question>
+        <input
+          id={nameId}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          placeholder="First name is enough"
+          autoComplete="given-name"
+          className={FIELD}
+          data-testid="input-profile-name"
+        />
+      </div>
+      <div className="space-y-2.5">
+        <Question htmlFor={dateId}>Clean date</Question>
+        <input
+          id={dateId}
+          type="date"
+          value={cleanDate}
+          min="1900-01-01"
+          max={todayKey}
+          onChange={(event) => {
+            setCleanDate(event.target.value)
+            setProblem(null)
+          }}
+          aria-invalid={problem !== null}
+          aria-describedby={problem ? problemId : undefined}
+          className={FIELD}
+          data-testid="input-profile-clean-date"
+        />
+        {problem && <FieldProblem id={problemId}>{problem}</FieldProblem>}
+      </div>
+    </FormSheet>
   )
 }

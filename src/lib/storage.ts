@@ -6,87 +6,28 @@ interface StorageAdapter {
   removeItem(key: string): Promise<void>
 }
 
-class LocalStorageAdapter implements StorageAdapter {
-  async getItem(key: string) {
-    try {
-      return localStorage.getItem(key)
-    } catch (error) {
-      console.error('LocalStorage getItem failed:', error)
-      return null
-    }
-  }
-  async setItem(key: string, value: string) {
-    try {
-      localStorage.setItem(key, value)
-    } catch (error) {
-      console.error('LocalStorage setItem failed:', error)
-      throw error
-    }
-  }
-  async removeItem(key: string) {
-    try {
-      localStorage.removeItem(key)
-    } catch (error) {
-      console.error('LocalStorage removeItem failed:', error)
-      throw error
-    }
-  }
+// A failed read is not an empty account. Let hydration fail rather than overwrite existing work.
+const webStorage: StorageAdapter = {
+  getItem: async (key) => localStorage.getItem(key),
+  setItem: async (key, value) => localStorage.setItem(key, value),
+  removeItem: async (key) => localStorage.removeItem(key),
 }
 
-/** idb-keyval's default store is the same "keyval-store"/"keyval" database the original used. */
-class IndexedDbAdapter implements StorageAdapter {
-  async getItem(key: string) {
-    try {
-      return (await get<string>(key)) ?? null
-    } catch (error) {
-      console.error('IndexedDB getItem failed:', error)
-      return null
-    }
-  }
-  async setItem(key: string, value: string) {
-    try {
-      await set(key, value)
-    } catch (error) {
-      console.error('IndexedDB setItem failed:', error)
-      throw error
-    }
-  }
-  async removeItem(key: string) {
-    try {
-      await del(key)
-    } catch (error) {
-      console.error('IndexedDB removeItem failed:', error)
-      throw error
-    }
-  }
+const database: StorageAdapter = {
+  getItem: async (key) => (await get<string>(key)) ?? null,
+  setItem: (key, value) => set(key, value),
+  removeItem: (key) => del(key),
 }
 
-/**
- * IndexedDB first (no ~5 MB cap, so voice notes fit); localStorage only when IndexedDB is missing.
- * Deliberate change from the web original, which was localStorage-first: the app has no legacy data to migrate.
- */
 class StorageManager {
-  private adapter: StorageAdapter
-  private quotaWarningShown = false
-
-  constructor() {
-    this.adapter = typeof indexedDB !== 'undefined' ? new IndexedDbAdapter() : new LocalStorageAdapter()
-  }
+  private adapter = typeof indexedDB !== 'undefined' ? database : webStorage
 
   getItem(key: string) {
     return this.adapter.getItem(key)
   }
 
-  async setItem(key: string, value: string) {
-    try {
-      await this.adapter.setItem(key, value)
-    } catch (error) {
-      if (!this.quotaWarningShown) {
-        this.quotaWarningShown = true
-        console.warn('Storage quota exceeded. Consider exporting your data.')
-      }
-      throw error
-    }
+  setItem(key: string, value: string) {
+    return this.adapter.setItem(key, value)
   }
 
   removeItem(key: string) {

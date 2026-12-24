@@ -1,178 +1,141 @@
-import { AIConsentGate } from '@/components/ai-sponsor/AIConsentGate'
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { AnimatePresence } from 'framer-motion'
-import { Bot, Calendar, LoaderCircle, Send, Settings, Sparkles, Trash2, TrendingUp } from 'lucide-react'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
-import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { ScrollArea } from '@/components/ui/scroll-area'
-import { Textarea } from '@/components/ui/textarea'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
-import { useToast } from '@/hooks/use-toast'
-import { useRecoveryStore } from '@/store'
-import { createDefaultCopilotSettings } from '@/store/state'
-import type { AISponsorMessage, CopilotSettings, RecoveryScene } from '@/store/types'
+import { format } from 'date-fns'
+import { ArrowUp, CalendarDays, ChevronLeft, Eye, Quote, Repeat, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { useLocation } from 'wouter'
+import { AIConsentGate } from '@/components/ai-sponsor/AIConsentGate'
 import { postChat } from '@/components/ai-sponsor/api'
 import { ChatMessage, TypingIndicator, type Feedback } from '@/components/ai-sponsor/ChatMessage'
-import { ContextPanel } from '@/components/ai-sponsor/ContextPanel'
-import { CopilotSettingsCard } from '@/components/ai-sponsor/CopilotSettingsCard'
-import { DetectedPatternsCard } from '@/components/ai-sponsor/DetectedPatternsCard'
+import { withdrawAIConsent } from '@/components/ai-sponsor/consent'
+import { buildContextWindow, isWeeklyDigest, toDetectedPatterns, type DetectedPattern } from '@/components/ai-sponsor/context'
+import { DigestView } from '@/components/ai-sponsor/DigestView'
 import { EmptyState } from '@/components/ai-sponsor/EmptyState'
-import { MeetingPrepCard } from '@/components/ai-sponsor/MeetingPrepCard'
-import { WeeklyDigestCard } from '@/components/ai-sponsor/WeeklyDigestCard'
-import {
-  buildChatPrompt,
-  buildContextWindow,
-  buildDigestPrompt,
-  buildPatternPrompt,
-  getCurrentWeekRange,
-  isWeeklyDigest,
-  parseDigestResponse,
-  parsePatternResponse,
-  toDetectedPatterns,
-  type WeeklyDigest,
-} from '@/components/ai-sponsor/context'
+import { MeetingPrepView } from '@/components/ai-sponsor/MeetingPrepView'
+import { PatternsView } from '@/components/ai-sponsor/PatternsView'
+import { SourcesView } from '@/components/ai-sponsor/SourcesView'
+import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
+import { RowButton, RowGlyph } from '@/components/ui/section'
+import { UndoBar } from '@/components/ui/undo-bar'
+import { useDeferredRemoval } from '@/hooks/use-deferred-removal'
+import { useReduceMotion } from '@/lib/motion'
+import { cn } from '@/lib/utils'
+import { useRecoveryStore } from '@/store'
+import { createDefaultCopilotSettings } from '@/store/state'
+import type { AISponsorMessage, CopilotSettings } from '@/store/types'
 
-const TEXTAREA_MAX_HEIGHT = 200
-const SEND_COOLDOWN_MS = 2000
-const INITIAL_MESSAGE_KEY = 'copilot_initial_message'
-const GREETING =
-  "Hi! I'm your Recovery Copilot. I'm here to listen and support you through difficult moments. I have access to your step work, journals, recovery scenes, and daily check-ins to provide personalized guidance. How can I help you today?"
-const CONNECTION_FALLBACK =
-  "I'm having trouble connecting right now. Please try again in a moment, or reach out to a human sponsor if you need immediate support."
+const TEXTAREA_MAX_HEIGHT = 160
+// Journal, Steps, scene editor and evening inventory hand a message over here. It is put in the box, never sent on
+// its own: the member reads it first, and can change it. Session storage only, never a URL, log or analytics event.
+const HANDOVER_KEY = 'copilot_initial_message'
 
 // Stable fallbacks: selectors must never build a new object per call (that was the original's React #185 loop).
 const NO_MESSAGES: Record<string, AISponsorMessage> = {}
-const NO_SCENES: Record<string, RecoveryScene> = {}
 
-function HeaderAction({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
-  )
+type View = 'menu' | 'digest' | 'prep' | 'patterns' | 'sources'
+
+const VIEW_TITLES: Record<View, string> = {
+  menu: 'Options',
+  digest: 'This week',
+  prep: 'Prepare a share',
+  patterns: 'Patterns',
+  sources: 'What gets sent',
+}
+
+const VIEW_DESCRIPTIONS: Record<View, string> = {
+  menu: 'More you can do with the Writing Helper',
+  digest: 'A summary of your week, checked by you before it is sent',
+  prep: 'Help finding the words for a share',
+  patterns: 'Things that keep coming up',
+  sources: 'What leaves your phone',
+}
+
+interface Failure {
+  text: string
+  offline: boolean
+  /** Set when asking for another answer: the answer it would have replaced, still on screen. */
+  replaceId?: string
+}
+
+function readHandover(): string {
+  try {
+    return sessionStorage.getItem(HANDOVER_KEY)?.trim() ?? ''
+  } catch {
+    return ''
+  }
+}
+
+function Glyph({ children }: { children: ReactNode }) {
+  return <RowGlyph>{children}</RowGlyph>
 }
 
 function AISponsorScreen() {
-  const [input, setInput] = useState('')
-  const [isLoading, setIsLoading] = useState(false)
-  const [isClearDialogOpen, setIsClearDialogOpen] = useState(false)
-  const [hoveredMessageId, setHoveredMessageId] = useState<string | null>(null)
-  const [copiedMessageId, setCopiedMessageId] = useState<string | null>(null)
+  const [, navigate] = useLocation()
+  const reduceMotion = useReduceMotion()
+  const [input, setInput] = useState(readHandover)
+  const handedOver = useRef(input !== '')
+  const [busy, setBusy] = useState(false)
+  const [failure, setFailure] = useState<Failure | null>(null)
+  const [copiedId, setCopiedId] = useState<string | null>(null)
   const [feedbackById, setFeedbackById] = useState<Record<string, Feedback>>({})
-  const [lastSentAt, setLastSentAt] = useState(0)
-  const [isDigestOpen, setIsDigestOpen] = useState(false)
-  const [isMeetingPrepOpen, setIsMeetingPrepOpen] = useState(false)
-  const [isPatternsOpen, setIsPatternsOpen] = useState(false)
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false)
-  const [isGeneratingDigest, setIsGeneratingDigest] = useState(false)
-  const [isDetectingPatterns, setIsDetectingPatterns] = useState(false)
-  const endRef = useRef<HTMLDivElement>(null)
+  const [optionsOpen, setOptionsOpen] = useState(false)
+  const [view, setView] = useState<View>('menu')
+  const logRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
-  const { toast } = useToast()
+  const backRef = useRef<HTMLButtonElement>(null)
+  const rowRefs = useRef<Partial<Record<View, HTMLButtonElement | null>>>({})
+  const lastView = useRef<View>('menu')
+  const focusComposerOnClose = useRef(false)
 
   const storedMessages = useRecoveryStore((s) => s.aiSponsorChat?.messages ?? NO_MESSAGES)
-  const isTyping = useRecoveryStore((s) => s.aiSponsorChat?.isTyping ?? false)
   const storedSettings = useRecoveryStore((s) => s.aiSponsorChat?.settings)
   const storedDigest = useRecoveryStore((s) => s.aiSponsorChat?.weeklyDigest)
   const storedPatterns = useRecoveryStore((s) => s.aiSponsorChat?.detectedPatterns)
   const addMessage = useRecoveryStore((s) => s.addAISponsorMessage)
-  const clearChat = useRecoveryStore((s) => s.clearAISponsorChat)
-  const setTyping = useRecoveryStore((s) => s.setAISponsorTyping)
+  const removeMessage = useRecoveryStore((s) => s.removeAISponsorMessage)
+  const clearMessagesThrough = useRecoveryStore((s) => s.clearAISponsorMessagesThrough)
   const trackAnalyticsEvent = useRecoveryStore((s) => s.trackAnalyticsEvent)
-  const setWeeklyDigest = useRecoveryStore((s) => s.setWeeklyDigest)
-  const setDetectedPatterns = useRecoveryStore((s) => s.setDetectedPatterns)
-  const clearDetectedPatterns = useRecoveryStore((s) => s.clearDetectedPatterns)
-  const profile = useRecoveryStore((s) => s.profile)
   const journalEntries = useRecoveryStore((s) => s.journalEntries)
   const stepAnswers = useRecoveryStore((s) => s.stepAnswers)
   const dailyCards = useRecoveryStore((s) => s.dailyCards)
-  const recoveryScenes = useRecoveryStore((s) => s.recoveryScenes ?? NO_SCENES)
-  const streaks = useRecoveryStore((s) => s.streaks)
 
-  const messages = useMemo(
-    () => Object.values(storedMessages).sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()),
-    [storedMessages],
-  )
-  // The store's addAISponsorMessage drops `settings`; fall back to defaults so the page keeps working.
+  // The store's addAISponsorMessage can leave `settings` partial; fall back to defaults so the page keeps working.
   const settings = useMemo<CopilotSettings>(() => ({ ...createDefaultCopilotSettings(), ...storedSettings }), [storedSettings])
   const contextWindow = useMemo(
-    () => buildContextWindow(settings, { stepAnswers, journalEntries, recoveryScenes, dailyCards, streaks }),
-    [settings, stepAnswers, journalEntries, recoveryScenes, dailyCards, streaks],
+    () => buildContextWindow(settings, { stepAnswers, journalEntries, dailyCards }),
+    [settings, stepAnswers, journalEntries, dailyCards],
   )
-  const weeklyDigest = isWeeklyDigest(storedDigest) ? storedDigest : undefined
-  const detectedPatterns = toDetectedPatterns(storedPatterns)
+  const digest = isWeeklyDigest(storedDigest) ? storedDigest : undefined
+  const patternCount = toDetectedPatterns(storedPatterns)?.length ?? 0
 
-  const requestResponse = useCallback(
-    (text: string) =>
-      postChat(
-        {
-          message: buildChatPrompt(text, contextWindow),
-          conversationHistory: messages.slice(-10),
-          contextWindow,
-          promptType: 'chat',
-        },
-        'Failed to get response from AI Sponsor',
-      ),
-    [contextWindow, messages],
-  )
-  const requestResponseRef = useRef(requestResponse)
-  useEffect(() => {
-    requestResponseRef.current = requestResponse
-  }, [requestResponse])
-
-  useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [messages, isTyping])
+  const clearing = useDeferredRemoval(clearMessagesThrough)
+  const clearCutoff = clearing.pending
+  const messages = useMemo(() => {
+    const sorted = Object.values(storedMessages).sort(
+      (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime(),
+    )
+    // While the clear can still be undone, the cleared messages are hidden but not yet gone from the store.
+    return clearCutoff ? sorted.filter((message) => message.timestamp > clearCutoff) : sorted
+  }, [storedMessages, clearCutoff])
+  const lastMessage = messages.at(-1)
+  const latestAnswer = lastMessage?.role === 'assistant' ? lastMessage : undefined
 
   useEffect(() => {
     trackAnalyticsEvent('ai_sponsor_chat_opened')
   }, [trackAnalyticsEvent])
 
-  // Empty chat: auto-send a message handed over via sessionStorage (after 1 s), otherwise post the greeting.
-  // Runs again after "Clear conversation", which re-posts the greeting.
-  const hasMessages = messages.length > 0
+  // A handed-over message is in the box already (useState above); take it out of storage and put the caret after it.
   useEffect(() => {
-    if (hasMessages) return
-    const initialMessage = sessionStorage.getItem(INITIAL_MESSAGE_KEY)?.trim()
-    if (!initialMessage) {
-      addMessage({ role: 'assistant', content: GREETING })
-      return
+    if (!handedOver.current) return
+    try {
+      sessionStorage.removeItem(HANDOVER_KEY)
+    } catch {
+      // Nothing to clean up.
     }
-    sessionStorage.removeItem(INITIAL_MESSAGE_KEY)
-    setInput(initialMessage)
-    const timer = setTimeout(() => {
-      addMessage({ role: 'user', content: initialMessage })
-      setInput('')
-      setIsLoading(true)
-      setTyping(true)
-      requestResponseRef
-        .current(initialMessage)
-        .then((response) => addMessage({ role: 'assistant', content: response }))
-        .catch((error: unknown) => {
-          toast({
-            title: 'Failed to send message',
-            description: (error instanceof Error && error.message) || 'Please try again.',
-            variant: 'destructive',
-          })
-        })
-        .finally(() => {
-          setIsLoading(false)
-          setTyping(false)
-        })
-    }, 1000)
-    return () => clearTimeout(timer)
-  }, [hasMessages, addMessage, setTyping, toast])
+    const textarea = textareaRef.current
+    if (!textarea) return
+    textarea.focus()
+    textarea.setSelectionRange(textarea.value.length, textarea.value.length)
+  }, [])
 
   useEffect(() => {
     const textarea = textareaRef.current
@@ -181,352 +144,338 @@ function AISponsorScreen() {
     textarea.style.height = `${Math.min(textarea.scrollHeight, TEXTAREA_MAX_HEIGHT)}px`
   }, [input])
 
-  const handleSend = async () => {
+  // Keep the newest message in view as the conversation grows; jump there on arrival.
+  const isFirstScroll = useRef(true)
+  useEffect(() => {
+    const log = logRef.current
+    // An empty chat reads from the top; there is nothing to follow yet.
+    if (!log || (messages.length === 0 && !busy)) return
+    const behavior = isFirstScroll.current || reduceMotion ? 'auto' : 'smooth'
+    isFirstScroll.current = false
+    log.scrollTo({ top: log.scrollHeight, behavior })
+  }, [messages.length, busy, failure, reduceMotion])
+
+  // Inside the sheet, move focus with the view: to Back when a view opens, to the row it came from when it closes.
+  useEffect(() => {
+    const previous = lastView.current
+    lastView.current = view
+    if (view === previous) return
+    if (view === 'menu') rowRefs.current[previous]?.focus()
+    else backRef.current?.focus()
+  }, [view])
+
+  const ask = useCallback(
+    async (text: string, replaceId?: string) => {
+      setBusy(true)
+      setFailure(null)
+      const offline = !navigator.onLine
+      try {
+        const response = await postChat(text, 'chat')
+        if (!response.trim()) throw new Error('Empty response')
+        if (replaceId) removeMessage(replaceId)
+        addMessage({ role: 'assistant', content: response })
+      } catch {
+        setFailure({ text, offline, replaceId })
+      } finally {
+        setBusy(false)
+      }
+    },
+    [addMessage, removeMessage],
+  )
+
+  const send = () => {
     const text = input.trim()
-    if (!text || isLoading) return
-    const now = Date.now()
-    if (now - lastSentAt < SEND_COOLDOWN_MS) {
-      toast({ title: 'Please wait', description: 'Slow down a bit. Take a breath.', variant: 'default' })
-      return
-    }
-    setLastSentAt(now)
+    if (!text || busy) return
     addMessage({ role: 'user', content: text })
     setInput('')
-    setIsLoading(true)
-    setTyping(true)
-    if (textareaRef.current) textareaRef.current.style.height = 'auto'
-    try {
-      addMessage({ role: 'assistant', content: await requestResponse(text) })
-    } catch (error) {
-      console.error('Error sending message:', error)
-      const description = error instanceof Error ? error.message : 'Unable to reach AI Sponsor. Please try again.'
-      toast({ title: 'Connection Error', description, variant: 'destructive' })
-      addMessage({ role: 'assistant', content: CONNECTION_FALLBACK })
-    } finally {
-      setIsLoading(false)
-      setTyping(false)
-      textareaRef.current?.focus()
-    }
+    void ask(text)
+  }
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    send()
   }
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === 'Enter' && !event.shiftKey) {
+    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault()
-      void handleSend()
+      send()
     }
   }
 
-  const handleClear = () => {
-    clearChat()
-    setIsClearDialogOpen(false)
-    setFeedbackById({})
-    toast({ title: 'Chat cleared', description: 'Your conversation has been cleared.' })
-    setTimeout(() => textareaRef.current?.focus(), 100)
+  const anotherAnswer = () => {
+    if (!latestAnswer || busy) return
+    const userIndex = messages.findLastIndex((message) => message.role === 'user')
+    if (userIndex < 0) return
+    void ask(messages[userIndex].content, latestAnswer.id)
   }
 
-  const handleCopy = async (content: string, messageId: string) => {
+  const copy = async (message: AISponsorMessage) => {
     try {
-      await navigator.clipboard.writeText(content)
-      setCopiedMessageId(messageId)
-      setTimeout(() => setCopiedMessageId(null), 2000)
+      await navigator.clipboard.writeText(message.content)
+      setCopiedId(message.id)
+      setTimeout(() => setCopiedId((current) => (current === message.id ? null : current)), 2000)
     } catch {
-      toast({ title: 'Copy failed', description: 'Unable to copy message.', variant: 'destructive' })
+      setCopiedId(null)
     }
   }
 
-  const handleFeedback = (messageId: string, feedback: Feedback) => {
+  const giveFeedback = (messageId: string, feedback: Feedback) => {
+    if (feedbackById[messageId] === feedback) return
     setFeedbackById((previous) => ({ ...previous, [messageId]: feedback }))
     trackAnalyticsEvent(feedback === 'up' ? 'ai_sponsor_feedback_positive' : 'ai_sponsor_feedback_negative')
   }
 
-  const handleRegenerate = async () => {
-    if (messages.length < 2 || isLoading) return
-    const lastUserMessage = [...messages].reverse().find((message) => message.role === 'user')
-    if (!lastUserMessage) return
-    setIsLoading(true)
-    setTyping(true)
-    try {
-      addMessage({ role: 'assistant', content: await requestResponse(lastUserMessage.content) })
-      toast({ title: 'Response regenerated', description: 'A new response has been generated.' })
-    } catch {
-      toast({ title: 'Regeneration failed', description: 'Unable to regenerate response.', variant: 'destructive' })
-    } finally {
-      setIsLoading(false)
-      setTyping(false)
-    }
+  const fillComposer = (text: string) => {
+    setInput(text)
+    requestAnimationFrame(() => {
+      const textarea = textareaRef.current
+      if (!textarea) return
+      textarea.focus()
+      textarea.setSelectionRange(text.length, text.length)
+    })
   }
 
-  const handleGenerateDigest = async () => {
-    setIsGeneratingDigest(true)
-    try {
-      const { start, end } = getCurrentWeekRange()
-      const response = await postChat(
-        {
-          message: buildDigestPrompt(contextWindow, start, end),
-          conversationHistory: [],
-          userContext: {},
-          promptType: 'digest',
-          contextWindow,
-        },
-        'Failed to generate weekly digest',
-      )
-      const digest: WeeklyDigest = {
-        generatedAtISO: new Date().toISOString(),
-        ...parseDigestResponse(response),
-        readyToShare: false,
-      }
-      setWeeklyDigest(digest)
-      setIsDigestOpen(true)
-      toast({ title: 'Weekly digest generated', description: 'Your weekly recovery summary is ready.' })
-    } catch (error) {
-      console.error('Error generating weekly digest:', error)
-      toast({ title: 'Failed to generate digest', description: 'Please try again later.', variant: 'destructive' })
-    } finally {
-      setIsGeneratingDigest(false)
-    }
+  const openOptions = () => {
+    setView('menu')
+    lastView.current = 'menu'
+    setOptionsOpen(true)
   }
 
-  const handleDetectPatterns = async () => {
-    setIsDetectingPatterns(true)
-    try {
-      const response = await postChat(
-        {
-          message: buildPatternPrompt(contextWindow),
-          conversationHistory: [],
-          userContext: {},
-          promptType: 'pattern-detection',
-          contextWindow,
-        },
-        'Failed to detect patterns',
-      )
-      const patterns = parsePatternResponse(response)
-      setDetectedPatterns(patterns)
-      if (patterns.length > 0) {
-        setIsPatternsOpen(true)
-        toast({
-          title: 'Patterns detected',
-          description: `Found ${patterns.length} pattern${patterns.length > 1 ? 's' : ''} in your recovery journey.`,
-        })
-      } else {
-        toast({ title: 'No patterns found', description: 'Keep tracking your recovery to detect patterns.' })
-      }
-    } catch (error) {
-      console.error('Error detecting patterns:', error)
-      toast({ title: 'Failed to detect patterns', description: 'Please try again later.', variant: 'destructive' })
-    } finally {
-      setIsDetectingPatterns(false)
-    }
+  const clearChat = () => {
+    const last = messages.at(-1)
+    if (!last || busy) return
+    setOptionsOpen(false)
+    setFailure(null)
+    clearing.remove(last.timestamp)
   }
 
-  const handleDismissPattern = (patternId: string) => {
-    const remaining = (detectedPatterns ?? []).filter((pattern) => pattern.id !== patternId)
-    if (remaining.length === 0) {
-      clearDetectedPatterns()
-      setIsPatternsOpen(false)
-    } else {
-      setDetectedPatterns(remaining)
-    }
+  const talkAbout = (pattern: DetectedPattern) => {
+    const description = /[.!?]$/.test(pattern.description) ? pattern.description : `${pattern.description}.`
+    setInput(`Something keeps coming up for me: ${description} Can we talk about it?`)
+    focusComposerOnClose.current = true
+    setOptionsOpen(false)
   }
 
-  const activeSources = [
-    settings.includeStepWork && 'Step Work',
-    settings.includeJournals && 'Journals',
-    settings.includeScenes && 'Scenes',
-    settings.includeDailyCards && 'Daily Check-ins',
-  ].filter(Boolean)
+  const withdraw = () => {
+    withdrawAIConsent()
+    setOptionsOpen(false)
+    navigate('/more')
+  }
+
+  const menuRow = (target: Exclude<View, 'menu'>, icon: ReactNode, title: string, detail: string) => (
+    <RowButton
+      ref={(node: HTMLButtonElement | null) => {
+        rowRefs.current[target] = node
+      }}
+      leading={<Glyph>{icon}</Glyph>}
+      title={title}
+      detail={detail}
+      onClick={() => setView(target)}
+      testId={`button-ai-${target}`}
+    />
+  )
+
+  const iconClass = 'h-[1.125rem] w-[1.125rem]'
 
   return (
-    <TooltipProvider>
-      {/* Bottom padding keeps the input bar clear of the fixed bottom nav. */}
-      <div className="flex flex-col h-screen pb-[calc(5.5rem+env(safe-area-inset-bottom))]">
-        <div className="border-b px-4 py-3 flex items-center justify-between bg-background">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-sm bg-primary/10 flex items-center justify-center">
-              <Bot className="h-5 w-5 text-primary" />
-            </div>
-            <div>
-              <h1 className="font-semibold">AI Sponsor</h1>
-              <p className="text-xs text-muted-foreground">Personal recovery companion</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <ContextPanel settings={settings} context={contextWindow} cleanDate={profile?.cleanDate} />
-            <div className="flex items-center gap-1">
-              <HeaderAction label="Generate Weekly Digest">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleGenerateDigest}
-                  disabled={isGeneratingDigest}
-                  aria-label="Generate Weekly Digest"
-                >
-                  {isGeneratingDigest ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Calendar className="h-4 w-4" />}
-                </Button>
-              </HeaderAction>
-              <HeaderAction label="Meeting Prep">
-                <Button variant="ghost" size="sm" onClick={() => setIsMeetingPrepOpen(true)} aria-label="Meeting Prep">
-                  <Sparkles className="h-4 w-4" />
-                </Button>
-              </HeaderAction>
-              <HeaderAction label="Detect Patterns">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleDetectPatterns}
-                  disabled={isDetectingPatterns}
-                  aria-label="Detect Patterns"
-                >
-                  {isDetectingPatterns ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <TrendingUp className="h-4 w-4" />}
-                </Button>
-              </HeaderAction>
-              <HeaderAction label="Copilot Settings">
-                <Button variant="ghost" size="sm" onClick={() => setIsSettingsOpen(true)} aria-label="Copilot Settings">
-                  <Settings className="h-4 w-4" />
-                </Button>
-              </HeaderAction>
-              <HeaderAction label="Clear conversation">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setIsClearDialogOpen(true)}
-                  disabled={messages.length === 0}
-                  aria-label="Clear conversation"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              </HeaderAction>
-            </div>
-          </div>
+    <div className="mx-auto flex h-[100dvh] max-w-2xl flex-col">
+      <header className="flex shrink-0 items-start justify-between gap-4 px-6 pb-3 pt-8">
+        <div className="min-w-0">
+          <h1 className="font-serif text-[1.75rem] font-medium leading-none tracking-[-0.02em] text-foreground [font-optical-sizing:auto]">Writing Helper</h1>
+          <p className="mt-2 text-[0.875rem] leading-snug text-muted-foreground" data-testid="text-ai-not-a-person">
+            Not a person, and not your sponsor.
+          </p>
         </div>
+        <button
+          type="button"
+          onClick={openOptions}
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-foreground/[0.07] text-foreground transition-[transform,background-color] duration-150 hover:bg-foreground/[0.1] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          aria-label="Options"
+          aria-haspopup="dialog"
+          data-testid="button-ai-options"
+        >
+          <SlidersHorizontal aria-hidden="true" className="h-[1.125rem] w-[1.125rem]" />
+        </button>
+      </header>
 
-        <ScrollArea className="flex-1">
-          <div className="min-h-full">
-            {messages.length === 0 ? (
-              <EmptyState onPickPrompt={setInput} />
-            ) : (
-              <AnimatePresence mode="popLayout">
-                {messages.map((message) => (
-                  <ChatMessage
-                    key={message.id}
-                    message={message}
-                    isHovered={hoveredMessageId === message.id}
-                    isCopied={copiedMessageId === message.id}
-                    feedback={feedbackById[message.id]}
-                    isLoading={isLoading}
-                    onHoverChange={setHoveredMessageId}
-                    onCopy={handleCopy}
-                    onFeedback={handleFeedback}
-                    onRegenerate={handleRegenerate}
-                  />
-                ))}
-                {isTyping && <TypingIndicator key="typing" />}
-              </AnimatePresence>
-            )}
-            <div ref={endRef} />
-          </div>
-        </ScrollArea>
-
-        <div className="border-t p-4 bg-background">
-          <div className="max-w-3xl mx-auto">
-            <div className="flex gap-3 items-end">
-              <Textarea
-                ref={textareaRef}
-                value={input}
-                onChange={(event) => setInput(event.target.value)}
-                onKeyDown={handleKeyDown}
-                placeholder="Share what's on your mind..."
-                className="min-h-[60px] max-h-[200px] resize-none"
-                disabled={isLoading}
-                rows={1}
-                aria-label="Message"
+      <div
+        ref={logRef}
+        role="log"
+        aria-label="Conversation"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pt-3 [mask-image:linear-gradient(to_bottom,transparent,black_1.25rem)]"
+        data-testid="list-ai-messages"
+      >
+        {messages.length === 0 && !busy ? (
+          <EmptyState onPickPrompt={fillComposer} />
+        ) : (
+          <ul className="space-y-5 pb-6">
+            {messages.map((message) => (
+              <ChatMessage
+                key={message.id}
+                message={message}
+                actions={
+                  message.id === latestAnswer?.id
+                    ? {
+                        copied: copiedId === message.id,
+                        feedback: feedbackById[message.id],
+                        busy,
+                        onCopy: () => void copy(message),
+                        onFeedback: (feedback) => giveFeedback(message.id, feedback),
+                        onRetry: anotherAnswer,
+                      }
+                    : undefined
+                }
               />
-              <Button
-                onClick={handleSend}
-                disabled={!input.trim() || isLoading}
-                size="icon"
-                className="h-[60px] w-[60px] flex-shrink-0"
-                aria-label="Send message"
-              >
-                {isLoading ? <LoaderCircle className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}
-              </Button>
-            </div>
-            <div className="flex items-center justify-between mt-2">
-              <p className="text-xs text-muted-foreground">
-                {activeSources.length > 0
-                  ? `Using: ${activeSources.join(', ')}`
-                  : 'Enable data sharing in settings for personalized support'}
-              </p>
-              <p className="text-xs text-muted-foreground">For crisis, call 988 or your sponsor immediately.</p>
-            </div>
+            ))}
+            <AnimatePresence>{busy && <TypingIndicator key="typing" />}</AnimatePresence>
+          </ul>
+        )}
+        {failure && (
+          <div
+            role="alert"
+            className="mb-6 flex items-center justify-between gap-3 rounded-2xl bg-foreground/[0.05] py-2 pl-4 pr-2"
+            data-testid="ai-send-failed"
+          >
+            <p className="text-sm leading-snug text-foreground">
+              {failure.offline
+                ? 'You are offline. Nothing was sent. Your message is saved.'
+                : failure.replaceId
+                  ? 'No new answer came back.'
+                  : 'It did not answer. Your message is saved.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => void ask(failure.text, failure.replaceId)}
+              className="flex min-h-11 shrink-0 items-center rounded-full bg-foreground px-4 text-sm font-semibold text-background transition-transform duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              data-testid="button-ai-retry"
+            >
+              Try again
+            </button>
           </div>
-        </div>
-
-        <AlertDialog open={isClearDialogOpen} onOpenChange={setIsClearDialogOpen}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Clear conversation?</AlertDialogTitle>
-              <AlertDialogDescription>
-                This will delete all messages in this conversation. This action cannot be undone.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction onClick={handleClear}>Clear</AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-
-        <Dialog open={isDigestOpen} onOpenChange={setIsDigestOpen}>
-          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-            <DialogHeader>
-              <DialogTitle>Weekly Recovery Digest</DialogTitle>
-              <DialogDescription>A summary of your recovery journey this week</DialogDescription>
-            </DialogHeader>
-            {weeklyDigest && (
-              <WeeklyDigestCard
-                digest={weeklyDigest}
-                onRegenerate={handleGenerateDigest}
-                onDismiss={() => setIsDigestOpen(false)}
-              />
-            )}
-          </DialogContent>
-        </Dialog>
-
-        <Dialog open={isMeetingPrepOpen} onOpenChange={setIsMeetingPrepOpen}>
-          <DialogContent className="max-w-2xl">
-            <DialogHeader>
-              <DialogTitle>Meeting Prep</DialogTitle>
-              <DialogDescription>Get help phrasing your share for meetings</DialogDescription>
-            </DialogHeader>
-            <MeetingPrepCard context={contextWindow} />
-          </DialogContent>
-        </Dialog>
-
-        <Dialog open={isPatternsOpen} onOpenChange={setIsPatternsOpen}>
-          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-            <DialogHeader>
-              <DialogTitle>Detected Patterns</DialogTitle>
-              <DialogDescription>Patterns noticed in your recovery journey</DialogDescription>
-            </DialogHeader>
-            {detectedPatterns && detectedPatterns.length > 0 ? (
-              <DetectedPatternsCard patterns={detectedPatterns} onDismiss={handleDismissPattern} />
-            ) : (
-              <p className="text-sm text-muted-foreground">No patterns detected yet.</p>
-            )}
-          </DialogContent>
-        </Dialog>
-
-        <Dialog open={isSettingsOpen} onOpenChange={setIsSettingsOpen}>
-          <DialogContent className="max-w-2xl">
-            <DialogHeader>
-              <DialogTitle>Recovery Copilot Settings</DialogTitle>
-              <DialogDescription>Control what data Recovery Copilot uses</DialogDescription>
-            </DialogHeader>
-            <CopilotSettingsCard settings={settings} />
-          </DialogContent>
-        </Dialog>
+        )}
       </div>
-    </TooltipProvider>
+
+      {/* Bottom padding keeps the box clear of the fixed bottom nav. */}
+      <form
+        onSubmit={handleSubmit}
+        className="shrink-0 px-4 pb-[calc(5.75rem+env(safe-area-inset-bottom))] pt-2"
+        data-testid="form-ai-message"
+      >
+        <div className="flex items-end gap-2 rounded-[1.625rem] bg-foreground/[0.06] p-1.5 pl-4 transition-shadow duration-150 focus-within:ring-2 focus-within:ring-ring">
+          <label htmlFor="ai-message" className="sr-only">
+            Message
+          </label>
+          <textarea
+            id="ai-message"
+            ref={textareaRef}
+            value={input}
+            onChange={(event) => setInput(event.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder="Write what's on your mind"
+            rows={1}
+            enterKeyHint="send"
+            className="max-h-40 min-h-11 flex-1 resize-none bg-transparent py-2.5 text-[0.9375rem] leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none"
+            data-testid="input-ai-message"
+          />
+          <button
+            type="submit"
+            disabled={!input.trim() || busy}
+            aria-label="Send"
+            className={cn(
+              'flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-foreground text-background transition-[transform,opacity] duration-150 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+              (!input.trim() || busy) && 'opacity-30',
+            )}
+            data-testid="button-ai-send"
+          >
+            <ArrowUp aria-hidden="true" className="h-5 w-5" strokeWidth={2.25} />
+          </button>
+        </div>
+        <p className="mt-2 px-2 text-xs leading-snug text-muted-foreground" data-testid="text-ai-emergency">
+          Only the message you send goes out. Not for emergencies. Call local emergency services.
+        </p>
+      </form>
+
+      <UndoBar removal={clearing} message="Chat cleared" testId="undo-clear-ai-chat" undoTestId="button-undo-clear-ai-chat" />
+
+      <Drawer open={optionsOpen} onOpenChange={setOptionsOpen}>
+        <DrawerContent
+          className="max-h-[94dvh] rounded-t-[1.75rem] border-border/80 bg-background"
+          onCloseAutoFocus={(event) => {
+            if (!focusComposerOnClose.current) return
+            focusComposerOnClose.current = false
+            event.preventDefault()
+            const textarea = textareaRef.current
+            if (!textarea) return
+            textarea.focus({ preventScroll: true })
+            textarea.setSelectionRange(textarea.value.length, textarea.value.length)
+          }}
+        >
+          <div className="overflow-y-auto px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5" data-testid="ai-options-sheet">
+            <div className="flex items-start gap-1">
+              {view !== 'menu' && (
+                <button
+                  ref={backRef}
+                  type="button"
+                  onClick={() => setView('menu')}
+                  aria-label="Back to options"
+                  className="-ml-3 mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-foreground transition-colors hover:bg-foreground/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  data-testid="button-ai-options-back"
+                >
+                  <ChevronLeft aria-hidden="true" className="h-5 w-5" />
+                </button>
+              )}
+              <div className="min-w-0">
+                <p className="text-[0.8125rem] font-semibold text-muted-foreground">Writing Helper</p>
+                <DrawerTitle className="mt-1 font-serif text-[1.875rem] font-medium leading-[1.1] tracking-[-0.02em] [font-optical-sizing:auto] text-foreground" data-testid="text-ai-options-title">
+                  {VIEW_TITLES[view]}
+                </DrawerTitle>
+                <DrawerDescription className="sr-only">{VIEW_DESCRIPTIONS[view]}</DrawerDescription>
+              </div>
+            </div>
+
+            <div className="mt-5">
+              {view === 'menu' && (
+                <div className="space-y-0.5" data-testid="ai-options-menu">
+                  {menuRow(
+                    'digest',
+                    <CalendarDays aria-hidden="true" className={iconClass} />,
+                    'This week',
+                    digest ? `Written ${format(new Date(digest.generatedAtISO), 'EEEE d MMMM')}` : 'A summary of your week',
+                  )}
+                  {menuRow('prep', <Quote aria-hidden="true" className={iconClass} />, 'Prepare a share', 'Find the words before a meeting')}
+                  {menuRow(
+                    'patterns',
+                    <Repeat aria-hidden="true" className={iconClass} />,
+                    'Patterns',
+                    patternCount > 0 ? `${patternCount} found` : 'What keeps coming up',
+                  )}
+                  {menuRow('sources', <Eye aria-hidden="true" className={iconClass} />, 'What gets sent', 'Chat sends only your message')}
+                  <RowButton
+                    leading={
+                      <Glyph>
+                        <Trash2 aria-hidden="true" className={iconClass} />
+                      </Glyph>
+                    }
+                    title="Clear the chat"
+                    detail={messages.length === 0 ? 'Nothing to clear' : 'You can undo it for a few seconds'}
+                    trailing={<span />}
+                    onClick={clearChat}
+                    disabled={messages.length === 0 || busy}
+                    className="disabled:pointer-events-none disabled:opacity-50"
+                    testId="button-ai-clear"
+                  />
+                </div>
+              )}
+              {view === 'digest' && <DigestView context={contextWindow} />}
+              {view === 'prep' && <MeetingPrepView />}
+              {view === 'patterns' && <PatternsView context={contextWindow} onTalk={talkAbout} />}
+              {view === 'sources' && <SourcesView settings={settings} onWithdraw={withdraw} />}
+            </div>
+          </div>
+        </DrawerContent>
+      </Drawer>
+    </div>
   )
 }
 

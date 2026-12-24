@@ -1,15 +1,23 @@
 import { useToast } from '@/hooks/use-toast'
+import { useReduceMotion } from '@/lib/motion'
 import { Toast, ToastClose, ToastDescription, ToastProvider, ToastTitle, ToastViewport } from '@/components/ui/toast'
 
 export function Toaster() {
   const { toasts } = useToast()
+  const reduceMotion = useReduceMotion()
+
   return (
     <ToastProvider>
-      {toasts.map(({ id, title, description, action, ...props }) => (
-        <Toast key={id} {...props}>
-          <div className="grid gap-1">
-            {title && <ToastTitle>{title}</ToastTitle>}
-            {description && <ToastDescription>{description}</ToastDescription>}
+      {toasts.map(({ id, title, description, action, variant, ...props }) => (
+        <Toast key={id} variant={variant} motion={reduceMotion ? 'reduced' : 'full'} {...props}>
+          <div className="flex min-w-0 flex-1 items-start gap-2.5">
+            {variant === 'destructive' && (
+              <span className="mt-[0.4375rem] h-2 w-2 shrink-0 rounded-full bg-destructive" aria-hidden="true" />
+            )}
+            <div className="grid min-w-0 gap-0.5">
+              {title && <ToastTitle>{title}</ToastTitle>}
+              {description && <ToastDescription>{description}</ToastDescription>}
+            </div>
           </div>
           {action}
           <ToastClose />
