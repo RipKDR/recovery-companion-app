@@ -18,6 +18,8 @@ Only these features send member data over the network, and each one starts with 
 | Sponsor link | Only the step answers the member picks, previews and confirms, with their question ids and edit and send times. Encrypted on the phone; the key stays in the link and is never sent to our server |
 | Writing Helper (AI) | After consent, the text the member sends or confirms, through `/api/ai-sponsor/chat` to an AI provider |
 
+Meeting reflections and the daily page stay on the phone. The Writing Helper and sponsor link never read them. They are included in backup files. No fellowship reading ships with the app; the daily page links to NA World Services.
+
 Calls, texts, maps, web links and backup files the member shares open other apps, which have their own policies.
 
 Every send on a new sponsor link needs its own confirmation: no background upload, retry or send on reconnect. Older links, labelled in the app, still send new answers automatically until sharing is stopped.
@@ -57,7 +59,7 @@ pnpm check:sponsor                              # sponsor link format and encryp
 pnpm check:clean-time                           # clean date and day counting
 pnpm check:ai-budget                            # shared Writing Helper daily budget and CAS retries
 node scripts/backup-roundtrip-self-check.mjs    # backup and restore
-pnpm check:browser                              # all 13 browser suites; build first, applies vercel.json security headers
+pnpm check:browser                              # all browser suites; build first, applies vercel.json security headers
 pnpm check:live-headers                         # after deploy: read-only check that production serves those headers
 ```
 
