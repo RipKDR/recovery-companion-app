@@ -240,13 +240,26 @@ async function runLegacySuite() {
   check(/older link/i.test(copy) && /automatic/i.test(copy), 'legacy label missing')
   check(events.length === 0, 'legacy write before automatic update')
   const firstPut = member.waitForResponse((r) => r.request().method() === 'PUT' && r.status() === 204)
+  const uploading = holdNextUpload()
   await member.clock.fastForward(310000)
+  await uploading
+  // Something else is saved while the answers are on their way. They must not go a second time.
+  await member.evaluate(async () => {
+    const { useRecoveryStore, waitForSave } = await import('/src/store/index.ts')
+    useRecoveryStore.getState().setHomeWords('')
+    await waitForSave()
+  })
+  await member.clock.runFor(1000)
+  release.resolve()
   await firstPut
   const link = await until(
     async () => (await state(member)).sponsorLink,
     (value) => Boolean(value?.publishedAtISO),
     'legacy link save',
   )
+  await member.waitForTimeout(500)
+  assert.equal(events.length, 1, 'the same answers were sent twice')
+  assert.equal((await state(member)).sponsorLink.publishCount, 1)
   await checkSnapshot(link, original)
   check(await member.getByRole('img', { name: 'Sponsor link code' }).count() === 0, 'QR exposed automatically')
   console.log('PASS legacy fixture keeps automatic updates, labelled as older link')
