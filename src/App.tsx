@@ -20,6 +20,7 @@ const CommandPalette = lazy(() => import('@/components/layout/CommandPalette'))
 const Home = lazy(() => import('@/pages/Home'))
 const Steps = lazy(() => import('@/pages/Steps'))
 const Journal = lazy(() => import('@/pages/Journal'))
+const TodayReflection = lazy(() => import('@/pages/TodayReflection'))
 const More = lazy(() => import('@/pages/More'))
 const Worksheets = lazy(() => import('@/pages/Worksheets'))
 const Meetings = lazy(() => import('@/pages/Meetings'))
@@ -85,6 +86,7 @@ function AppRouter() {
             <Route path="/" component={Home} />
             <Route path="/steps" component={Steps} />
             <Route path="/journal" component={Journal} />
+            <Route path="/today-reflection" component={TodayReflection} />
             <Route path="/more" component={More} />
             <Route path="/worksheets" component={Worksheets} />
             <Route path="/meetings" component={Meetings} />
