@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useSearch } from 'wouter'
-import { Search, TriangleAlert, X } from 'lucide-react'
+import { NotebookPen, Quote, Search, TriangleAlert, X } from 'lucide-react'
 import { finishJournalEntry, useRecoveryStore } from '@/store'
 import type { JournalEntry } from '@/store/types'
 import { haptics } from '@/lib/haptics'
+import { RowButton, RowGlyph, RowGroup, RowLink } from '@/components/ui/section'
 import { UndoBar } from '@/components/ui/undo-bar'
 import { useDeferredRemoval } from '@/hooks/use-deferred-removal'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -11,6 +12,9 @@ import { JournalEmptyState } from '@/components/journal/JournalEmptyState'
 import { JournalEntryCard } from '@/components/journal/JournalEntryCard'
 import { JournalEntryEditor, type JournalEntryChanges } from '@/components/journal/JournalEntryEditor'
 import { NewEntryDialog } from '@/components/journal/NewEntryDialog'
+import { ReflectionList } from '@/components/journal/ReflectionList'
+import { ReflectionSheet } from '@/components/journal/ReflectionSheet'
+import { hasWords, startReflection } from '@/components/journal/reflection-draft'
 import { ToggleChip } from '@/components/journal/ToggleChip'
 import { TodayPage } from '@/components/journal/TodayPage'
 import { WeekStrip } from '@/components/journal/WeekStrip'
@@ -42,7 +46,8 @@ interface EntryGroup {
 export default function Journal() {
   const [search, setSearch] = useState('')
   const [, navigate] = useLocation()
-  const requested = new URLSearchParams(useSearch()).get('write') === 'new'
+  const query = new URLSearchParams(useSearch())
+  const requested = query.get('write') === 'new'
   const [newEntryOpen, setNewEntryOpen] = useState(requested)
   const [handledRequest, setHandledRequest] = useState(requested)
   if (requested !== handledRequest) {
@@ -52,6 +57,23 @@ export default function Journal() {
   useEffect(() => {
     if (requested) navigate('/journal', { replace: true })
   }, [requested, navigate])
+
+  // The reflection sheet: opened from its row, from an edit, or from a meeting with ?reflect=new.
+  const reflectRow = useRef<HTMLButtonElement>(null)
+  const [reflecting, setReflecting] = useState({ open: false, key: 'new', otherMeeting: false })
+  const openReflection = (meetingId: string | null = null) =>
+    setReflecting({ open: true, key: 'new', otherMeeting: startReflection(meetingId) })
+  const reflectRequested = query.get('reflect') === 'new'
+  const reflectMeeting = query.get('meeting')
+  useEffect(() => {
+    if (!reflectRequested) return
+    navigate('/journal', { replace: true })
+    // The row that asked is on another screen, so closing the sheet comes back to this one.
+    reflectRow.current?.focus({ preventScroll: true })
+    // The address asked once and is gone, so this cannot repeat.
+    // eslint-disable-next-line react/set-state-in-effect
+    openReflection(reflectMeeting)
+  }, [reflectRequested, reflectMeeting, navigate])
   const [tagFilter, setTagFilter] = useState('')
   const [triggerFilter, setTriggerFilter] = useState<boolean | null>(null)
   const [sortOrder, setSortOrder] = useState<SortOrder>('newest')
@@ -62,7 +84,14 @@ export default function Journal() {
   const journalEntries = useRecoveryStore((s) => s.journalEntries)
   const hasDraft = useRecoveryStore((s) => Boolean(s.journalDrafts.new))
   const deleteJournalEntry = useRecoveryStore((s) => s.deleteJournalEntry)
-  const removal = useDeferredRemoval(deleteJournalEntry)
+  const reflections = useRecoveryStore((s) => s.reflections)
+  const reflectionDraft = useRecoveryStore((s) => s.reflectionDrafts.new)
+  const deleteReflection = useRecoveryStore((s) => s.deleteReflection)
+  const discreet = useRecoveryStore((s) => s.settings.discreetMode)
+  const [shown, setShown] = useState(false)
+  const covered = discreet && !shown
+  // One undo for the page: removing a second thing settles the first.
+  const removal = useDeferredRemoval((id) => (Object.hasOwn(reflections, id) ? deleteReflection(id) : deleteJournalEntry(id)))
   const pendingDelete = removal.pending
 
   // Newest first, as the store's getJournalEntries, derived from the raw field so edits and deletes re-render. An entry
@@ -74,6 +103,19 @@ export default function Journal() {
         .sort((a, b) => time(b.date) - time(a.date)),
     [journalEntries, pendingDelete],
   )
+
+  // Tags and triggers belong to entries, so those filters leave reflections out. Covered words are never searched: the
+  // section looks the same whatever was typed.
+  const visibleReflections = useMemo(() => {
+    const kept = Object.values(reflections)
+      .filter((item) => item.id !== pendingDelete)
+      .sort((a, b) => b.date.localeCompare(a.date) || b.createdAtISO.localeCompare(a.createdAtISO))
+    const query = search.trim().toLowerCase()
+    if (covered || !query) return kept
+    return kept.filter((item) =>
+      [item.spoke, item.share, item.label, item.meetingName].some((text) => text?.toLowerCase().includes(query)),
+    )
+  }, [reflections, pendingDelete, search, covered])
 
   const allTags = useMemo(() => Array.from(new Set(entries.flatMap((entry) => entry.tags))).sort(), [entries])
 
@@ -124,6 +166,7 @@ export default function Journal() {
   }, [visibleEntries, sortOrder])
 
   const filtering = search.trim() !== '' || tagFilter !== '' || triggerFilter !== null
+  const showReflections = visibleReflections.length > 0 && !tagFilter && triggerFilter === null
 
   const clearFilters = () => {
     setTagFilter('')
@@ -159,7 +202,7 @@ export default function Journal() {
 
   return (
     <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8">
-      <header className="mb-6 flex items-end justify-between gap-4">
+      <header className="mb-6 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <h1 className="font-serif text-[2.5rem] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]">
           Journal
         </h1>
@@ -181,9 +224,42 @@ export default function Journal() {
         }}
       />
 
+      <RowGroup className="mt-4" label="Other pages">
+        <li>
+          <RowLink
+            href="/today-reflection"
+            leading={
+              <RowGlyph>
+                <NotebookPen className="h-[1.125rem] w-[1.125rem]" strokeWidth={1.75} aria-hidden="true" />
+              </RowGlyph>
+            }
+            title="Today’s reflection"
+            detail="A quiet page beside the day’s reading"
+            testId="link-today-reflection"
+          />
+        </li>
+        <li>
+          <RowButton
+            ref={reflectRow}
+            onClick={() => {
+              openReflection()
+              haptics.light()
+            }}
+            leading={
+              <RowGlyph>
+                <Quote className="h-[1.125rem] w-[1.125rem]" strokeWidth={1.75} aria-hidden="true" />
+              </RowGlyph>
+            }
+            title="Write what spoke to you"
+            detail={hasWords(reflectionDraft) ? 'Carry on with what you started' : 'Something from a meeting, worth keeping'}
+            testId="button-new-reflection"
+          />
+        </li>
+      </RowGroup>
+
       {entries.length > 0 && <WeekStrip entries={entries} today={today} />}
 
-      {entries.length > 0 && (
+      {(entries.length > 0 || Object.keys(reflections).length > 0) && (
         <div className="mt-8 space-y-3">
           <div className="relative">
             <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
@@ -208,75 +284,88 @@ export default function Journal() {
             )}
           </div>
 
-          <div
-            className="-mx-6 flex gap-2 overflow-x-auto px-6 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-            role="group"
-            aria-label="Sort and filter"
-          >
-            <Select value={sortOrder} onValueChange={(value) => isSortOrder(value) && setSortOrder(value)}>
-              <SelectTrigger
-                className="h-10 w-auto shrink-0 gap-1.5 rounded-full border-0 bg-foreground/[0.06] px-3.5 text-[0.8125rem] font-medium"
-                data-testid="select-sort"
-                aria-label="Sort entries"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {SORT_OPTIONS.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <ToggleChip
-              selected={triggerFilter === true}
-              onToggle={() => setTriggerFilter(triggerFilter === true ? null : true)}
-              data-testid="badge-filter-triggers"
+          {entries.length > 0 && (
+            <div
+              className="-mx-6 flex gap-2 overflow-x-auto px-6 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              role="group"
+              aria-label="Sort and filter"
             >
-              <TriangleAlert className="h-3.5 w-3.5" aria-hidden="true" />
-              Triggers
-            </ToggleChip>
+              <Select value={sortOrder} onValueChange={(value) => isSortOrder(value) && setSortOrder(value)}>
+                <SelectTrigger
+                  className="h-10 w-auto shrink-0 gap-1.5 rounded-full border-0 bg-foreground/[0.06] px-3.5 text-[0.8125rem] font-medium"
+                  data-testid="select-sort"
+                  aria-label="Sort entries"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {SORT_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
 
-            {allTags.map((tag) => (
               <ToggleChip
-                key={tag}
-                selected={tagFilter === tag}
-                onToggle={() => setTagFilter(tagFilter === tag ? '' : tag)}
-                data-testid={`badge-filter-${tag}`}
+                selected={triggerFilter === true}
+                onToggle={() => setTriggerFilter(triggerFilter === true ? null : true)}
+                data-testid="badge-filter-triggers"
               >
-                #{tag}
+                <TriangleAlert className="h-3.5 w-3.5" aria-hidden="true" />
+                Triggers
               </ToggleChip>
-            ))}
 
-            {(tagFilter || triggerFilter !== null) && (
-              <button
-                type="button"
-                onClick={clearFilters}
-                className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-full px-3 text-[0.8125rem] font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                data-testid="button-clear-filters"
-              >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
-                Clear
-              </button>
-            )}
-          </div>
+              {allTags.map((tag) => (
+                <ToggleChip
+                  key={tag}
+                  selected={tagFilter === tag}
+                  onToggle={() => setTagFilter(tagFilter === tag ? '' : tag)}
+                  data-testid={`badge-filter-${tag}`}
+                >
+                  #{tag}
+                </ToggleChip>
+              ))}
+
+              {(tagFilter || triggerFilter !== null) && (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-full px-3 text-[0.8125rem] font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  data-testid="button-clear-filters"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  Clear
+                </button>
+              )}
+            </div>
+          )}
         </div>
       )}
 
+      {showReflections && (
+        <ReflectionList
+          reflections={visibleReflections}
+          searching={search.trim() !== ''}
+          covered={covered}
+          onShow={() => setShown(true)}
+          onEdit={(id) => setReflecting({ open: true, key: `edit:${id}`, otherMeeting: false })}
+          onDelete={(id) => removal.remove(id)}
+        />
+      )}
+
       <div className="mt-9 space-y-10" aria-label="Journal entries" role="region">
-        {entries.length === 0 ? (
-          <JournalEmptyState variant="empty" />
-        ) : visibleEntries.length === 0 ? (
-          <JournalEmptyState variant="no-match" onClear={clearAll} />
+        {visibleEntries.length === 0 && filtering ? (
+          (!showReflections || covered) && <JournalEmptyState variant="no-match" onClear={clearAll} />
+        ) : entries.length === 0 ? (
+          !showReflections && <JournalEmptyState variant="empty" />
         ) : (
           groups.map((group) => {
             const headingId = `journal-${group.key}`
             const byMood = sortOrder === 'mood-high' || sortOrder === 'mood-low'
             return (
               <section key={group.key} aria-labelledby={headingId}>
-                <div className="flex items-baseline justify-between gap-4 border-b border-border/80 pb-2">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 border-b border-border/80 pb-2">
                   <h2
                     id={headingId}
                     className="font-serif text-[1.5rem] font-medium leading-tight tracking-[-0.015em] text-foreground [font-optical-sizing:auto]"
@@ -328,9 +417,22 @@ export default function Journal() {
         )}
       </div>
 
-      <UndoBar removal={removal} message="Entry deleted" testId="journal-undo" undoTestId="button-undo-delete" />
+      <UndoBar
+        removal={removal}
+        message={pendingDelete && Object.hasOwn(reflections, pendingDelete) ? 'Reflection deleted' : 'Entry deleted'}
+        testId="journal-undo"
+        undoTestId="button-undo-delete"
+      />
 
       <NewEntryDialog open={newEntryOpen} onOpenChange={setNewEntryOpen} today={today} prompt={prompt} />
+      <ReflectionSheet
+        open={reflecting.open}
+        onClose={() => setReflecting((current) => ({ ...current, open: false }))}
+        draftKey={reflecting.key}
+        otherMeeting={reflecting.otherMeeting}
+        covered={covered}
+        onShow={() => setShown(true)}
+      />
     </div>
   )
 }
