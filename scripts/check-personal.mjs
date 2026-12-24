@@ -267,6 +267,7 @@ try {
 
     await page.goto(`${url}settings`)
     await page.getByRole('switch', { name: /discreet|shared/i }).first().click()
+    await until(async () => (await state()).settings.discreetMode === true, 'discreet mode saved')
     await page.goto(url)
     await id('keyring').waitFor()
     assert.equal(await id('button-keytags').count(), 0)
@@ -353,6 +354,7 @@ try {
 
     await page.goto(`${url}settings`)
     await id('switch-discreet-mode').click()
+    await until(async () => (await state()).settings.discreetMode === true, 'day-one discreet setting saved')
     await home()
     assert.doesNotMatch(await page.locator('body').innerText(), /day one|days? clean|counting from/i)
     await shot(`day-one-discreet-${width}`)
@@ -360,6 +362,7 @@ try {
     if (width === 360) {
       await page.goto(`${url}settings`)
       await id('switch-discreet-mode').click()
+      await until(async () => (await state()).settings.discreetMode === false, 'day-one personal setting restored')
       // Started at 8pm last night: still inside the first 24 hours, but not "today".
       await page.evaluate(
         () =>

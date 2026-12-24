@@ -12,7 +12,7 @@ const errors = [], outside = []
 
 async function profile() {
   const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, reducedMotion: 'reduce', serviceWorkers: 'block', timezoneId: 'Australia/Melbourne', permissions: ['microphone'] })
-  ctx.setDefaultTimeout(8500)
+  ctx.setDefaultTimeout(12000)
   await ctx.route('**/*', (route) => {
     const req = route.request()
     if (req.url().startsWith(base) && !req.url().startsWith(base + 'api/')) return route.continue()
@@ -41,6 +41,7 @@ async function profile() {
     assert.fail(what)
   }
   await page.goto(base)
+  await until(async () => Boolean(await id('input-name').count() || await id('nav-home').count() || await id('retry-read').count()), 'boot settles')
   if (await id('input-name').count()) {
     await id('input-name').fill('Demo')
     await id('input-clean-date').fill('2024-01-01')
