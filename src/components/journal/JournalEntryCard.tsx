@@ -60,11 +60,12 @@ export function JournalEntryCard({ entry, onClick, onDelete, onEdit, onShare, da
       }}
       role="button"
       tabIndex={0}
-      aria-label={`Entry from ${stamp}${entry.isTrigger ? ', marked as a trigger' : ''}. Open to edit.`}
       aria-keyshortcuts={onDelete ? 'Delete' : undefined}
       data-testid="journal-entry-card"
       data-entry-id={entry.id}
     >
+      {/* Said before the words rather than instead of them, so the entry itself is read out too. */}
+      <span className="sr-only">Entry from {stamp}. Open to edit.</span>
       <div aria-hidden="true" className="pt-0.5 text-center">
         {dateColumn !== 'none' && (
           <>

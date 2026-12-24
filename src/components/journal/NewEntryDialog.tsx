@@ -12,6 +12,7 @@ import {
   startSpeechRecognition,
 } from '@/lib/voice'
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
+import { RULED_PAGE } from '@/components/ui/field-styles'
 import { Slider } from '@/components/ui/slider'
 import { Choice, Question, Submit } from '@/components/home/check-in-kit'
 import { formatLongDay, moodWord } from './mood'
@@ -214,7 +215,7 @@ export function NewEntryDialog({ open, onOpenChange, today, prompt = 'What actua
                 onChange={(e) => update({ content: e.target.value })}
                 placeholder={isTrigger ? 'What was the situation?' : prompt}
                 rows={5}
-                className="block min-h-40 w-full resize-none rounded-2xl border border-border/80 bg-foreground/[0.035] bg-[repeating-linear-gradient(to_bottom,transparent_0,transparent_1.6875rem,hsl(var(--border)/0.7)_1.6875rem,hsl(var(--border)/0.7)_1.75rem)] bg-[length:100%_1.75rem] bg-local px-4 pb-3 pt-[0.4rem] font-serif text-[1.125rem] leading-[1.75rem] text-foreground [field-sizing:content] [font-optical-sizing:auto] placeholder:text-muted-foreground focus-visible:border-foreground/40 focus-visible:outline-none"
+                className={`${RULED_PAGE} min-h-40`}
                 data-testid="input-content"
               />
               {draft && <WritingStatus draft />}

@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react'
-import { Bot, ChartColumn, FileText, Library, Phone, Settings, Timer, Trophy, UserCheck, UserRound, Users } from 'lucide-react'
+import { Bot, ChartColumn, FileText, Library, NotebookPen, Phone, Settings, Timer, Trophy, UserCheck, UserRound, Users } from 'lucide-react'
 import { useRecoveryStore } from '@/store'
 import { RowGlyph, RowGroup, RowLink } from '@/components/ui/section'
 
@@ -70,6 +70,13 @@ export default function More() {
       id: 'more-work',
       label: 'Working it',
       items: [
+        {
+          title: 'Today’s reflection',
+          detail: 'A quiet page beside the day’s reading',
+          icon: NotebookPen,
+          path: '/today-reflection',
+          testId: 'more-today-reflection',
+        },
         {
           title: 'Worksheets',
           detail: worksheetCount > 0 ? `Exercises to work through, ${worksheetCount} filled in` : 'Guided exercises to fill in',

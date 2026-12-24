@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { format } from 'date-fns'
 import { BookOpen, ExternalLink, Map as MapIcon, Plus, Timer, Trash2 } from 'lucide-react'
-import { useSearch } from 'wouter'
+import { Link, useSearch } from 'wouter'
 import { useRecoveryStore } from '@/store'
 import { haptics } from '@/lib/haptics'
 import { RowAnchor, RowButton, RowGlyph, RowLink, Section } from '@/components/ui/section'
@@ -11,11 +11,13 @@ import { LogMeetingDialog } from '@/components/meetings/LogMeetingDialog'
 import { emptyLogMeetingForm, type LogMeetingForm } from '@/components/meetings/meeting-log-form'
 import { MeetingDetailDialog } from '@/components/meetings/MeetingDetailDialog'
 import { MeetingFinder } from '@/components/meetings/MeetingFinder'
+import { MeetingReflections } from '@/components/meetings/MeetingReflections'
 import { SavedMeetings } from '@/components/meetings/SavedMeetings'
 import { SmsMeetingLookup } from '@/components/meetings/SmsMeetingLookup'
 import { ShareTimer } from '@/components/meetings/timer/ShareTimer'
 import { appendLoggedMeeting, removeLoggedMeeting } from '@/components/meetings/meeting-log-store'
 import { AA_FINDER_URL, NA_AUSTRALIA_MEETINGS, createLoggedMeetingId, describeLocation, parseMeetingDate } from '@/components/meetings/meeting-utils'
+import { reflectOn } from '@/components/meetings/reflect-on'
 import { toMeetingRecord, type MeetingRecord } from '@/components/meetings/types'
 import { useFavoriteMeetings } from '@/components/meetings/use-favorite-meetings'
 
@@ -71,7 +73,7 @@ export default function Meetings() {
   const [showAllLog, setShowAllLog] = useState(false)
   // "Last 30 days" counts back from when the screen opened, read once so a render never reads the clock.
   const [openedAt] = useState(() => Date.now())
-  const [status, setStatus] = useState('')
+  const [status, setStatus] = useState<ReactNode>('')
   const favorites = useFavoriteMeetings()
   const rawMeetings = useRecoveryStore((s) => s.meetings)
   const removal = useDeferredRemoval(removeLoggedMeeting)
@@ -135,8 +137,9 @@ export default function Meetings() {
     if (!name || !attended) return
     const nowISO = new Date().toISOString()
     const place = form.location.trim()
+    const id = createLoggedMeetingId()
     appendLoggedMeeting({
-      id: createLoggedMeetingId(),
+      id,
       name,
       dayOfWeek: attended.getDay(),
       time: form.time ?? '00:00',
@@ -153,7 +156,18 @@ export default function Meetings() {
       location: place ? { name: '', address: place, city: '', country: '' } : undefined,
     })
     haptics.success()
-    setStatus(`Logged ${name}, ${format(attended, 'EEEE d MMMM')}.`)
+    setStatus(
+      <>
+        Logged {name}, {format(attended, 'EEEE d MMMM')}.{' '}
+        <Link
+          href={reflectOn(id)}
+          className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          data-testid="link-reflect-logged"
+        >
+          Write what spoke to you
+        </Link>
+      </>,
+    )
     setLogOpen(false)
     setForm(emptyLogMeetingForm())
   }
@@ -263,6 +277,7 @@ export default function Meetings() {
                                 {meeting.notes}
                               </p>
                             )}
+                            <MeetingReflections meetingId={meeting.id} name={meeting.name || 'this meeting'} />
                           </div>
                           <button
                             type="button"

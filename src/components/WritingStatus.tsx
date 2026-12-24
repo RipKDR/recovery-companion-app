@@ -1,7 +1,7 @@
 import { retrySave, useStorageStatus } from '@/store'
 
-/** The status applies to the whole local snapshot, including all open drafts. */
-export function WritingStatus({ draft = false }: { draft?: boolean }) {
+/** The status applies to the whole local snapshot, including all open drafts. "pending": words typed, not yet handed to storage. */
+export function WritingStatus({ draft = false, pending = false }: { draft?: boolean; pending?: boolean }) {
   const status = useStorageStatus()
   if (status === 'failed') {
     return (
@@ -15,7 +15,7 @@ export function WritingStatus({ draft = false }: { draft?: boolean }) {
   }
   return (
     <span role="status" className="text-sm text-muted-foreground" data-testid="write-status">
-      {status !== 'saved' ? 'Saving…' : draft ? 'Draft saved on this phone' : 'Saved on this phone'}
+      {pending || status !== 'saved' ? 'Saving…' : draft ? 'Draft saved on this phone' : 'Saved on this phone'}
     </span>
   )
 }

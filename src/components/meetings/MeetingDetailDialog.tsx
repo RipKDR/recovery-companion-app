@@ -1,12 +1,12 @@
 import { useId, useState } from 'react'
-import { CalendarPlus, ExternalLink, MapPin, Phone, Star, Video } from 'lucide-react'
+import { CalendarPlus, ExternalLink, MapPin, Phone, Quote, Star, Video } from 'lucide-react'
 import { useRecoveryStore } from '@/store'
 import { haptics } from '@/lib/haptics'
 import { formatDistance } from '@/lib/location'
 import { dial } from '@/lib/phone'
 import { cn } from '@/lib/utils'
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
-import { RowAnchor, RowButton, RowGlyph } from '@/components/ui/section'
+import { RowAnchor, RowButton, RowGlyph, RowLink } from '@/components/ui/section'
 import { Choice, Question, Submit } from '@/components/home/check-in-kit'
 import {
   DAY_NAMES,
@@ -24,6 +24,7 @@ import {
   zoneNote,
   AA_FINDER_URL,
 } from './meeting-utils'
+import { reflectOn } from './reflect-on'
 import type { MeetingRecord } from './types'
 import { useLiveMeeting } from './use-favorite-meetings'
 import { canScheduleReminders, ensureNotificationPermission } from '@/components/settings/notification-manager'
@@ -268,6 +269,16 @@ export function MeetingDetailDialog({ meeting: passed, open, onOpenChange, onLog
           </div>
 
           <div className="mt-3">
+            <RowLink
+              href={reflectOn(meeting.id)}
+              leading={
+                <RowGlyph>
+                  <Quote className={GLYPH} strokeWidth={1.75} aria-hidden="true" />
+                </RowGlyph>
+              }
+              title="Write what spoke to you"
+              testId="link-reflect-meeting"
+            />
             <RowButton
               onClick={exportCalendar}
               leading={
