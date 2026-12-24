@@ -19,6 +19,7 @@ const browser = await chromium.launch({ channel: process.env.RC_BROWSER || 'chro
 
 const records = new Map()
 const events = []
+const consentHeaders = []
 const findings = []
 const external = []
 let release = Promise.withResolvers()
@@ -45,6 +46,7 @@ const check = (value, label) => {
 
 function resetTransport() {
   records.clear()
+  consentHeaders.length = 0
   events.length = 0
   findings.length = 0
   external.length = 0
@@ -110,6 +112,7 @@ async function profile(role, width) {
       const bytes = request.postDataBuffer()
       check(secretMarkers.every((marker) => !bytes.includes(marker)), 'unencrypted answer')
       records.set(id, bytes)
+      consentHeaders.push(request.headers()['x-sponsor-consent'] ?? null)
       events.push('PUT')
       return route.fulfill({ status: 204 })
     }
@@ -349,6 +352,7 @@ async function runLegacySuite() {
   await until(async () => (await state(member)).sponsorLink, (value) => !value, 'legacy failed delete retry')
   assert.ok(Object.values((await state(member)).stepAnswers).some((a) => a.answer === afterStop))
   check(external.length === 0, 'unexpected external request')
+  check(consentHeaders.every((header) => header === null), 'legacy link unexpectedly sent reviewed policy header')
   assert.deepEqual([...new Set(findings)], [])
   console.log('PASS legacy consent fixture, exact fields, hidden QR, failed DELETE retry, member work intact; no external requests')
   await member.context().close()
@@ -593,6 +597,7 @@ async function runNewSuite() {
   check(!records.has(link.id), 'online copy remains after stop')
   check(Object.values((await state(member)).stepAnswers).some((a) => a.answer === offlineEdit), 'answers not retained')
   check(external.length === 0, 'unexpected external request')
+  check(consentHeaders.length > 0 && consentHeaders.every((header) => header === 'reviewed-v1'), 'reviewed upload missing policy header')
   assert.deepEqual([...new Set(findings)], [])
   console.log('PASS new link stop removes online copy, keeps local work, no external requests')
   await member.context().close()

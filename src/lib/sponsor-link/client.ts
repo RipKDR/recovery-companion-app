@@ -23,7 +23,7 @@ export function buildSnapshot(answers: readonly SnapshotAnswer[]): SnapshotV1 {
 }
 
 export async function uploadSponsorSnapshot(
-  link: Pick<SponsorLink, 'id' | 'key' | 'writeToken'>,
+  link: Pick<SponsorLink, 'id' | 'key' | 'writeToken' | 'reviewedOnly'>,
   snapshot: SnapshotV1,
 ): Promise<SponsorLinkError | null> {
   const keyBytes = base64UrlToBytes(link.key)
@@ -31,9 +31,12 @@ export async function uploadSponsorSnapshot(
   try {
     const body = await seal(keyBytes, link.id, snapshot)
     if (body.byteLength > MAX_BLOB_BYTES) return 'too-large'
+    const headers: Record<string, string> = { Authorization: `Bearer ${link.writeToken}`, 'Content-Type': 'application/octet-stream' }
+    // The server pins this link against legacy clients, which cannot send this header.
+    if (link.reviewedOnly === true) headers['X-Sponsor-Consent'] = 'reviewed-v1'
     const res = await fetch(`${API_BASE}/api/sponsor-link?id=${encodeURIComponent(link.id)}`, {
       method: 'PUT',
-      headers: { Authorization: `Bearer ${link.writeToken}`, 'Content-Type': 'application/octet-stream' },
+      headers,
       body: new Blob([bytesToBuffer(body)]),
     })
     return res.status === 204 ? null : classify(res.status)

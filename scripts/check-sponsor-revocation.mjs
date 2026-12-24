@@ -36,15 +36,21 @@ mock.module('@vercel/blob', {
     },
   },
 })
-const { GET, PUT, DELETE } = await import('../api/sponsor-link.ts')
+const { GET, PUT, DELETE, OPTIONS } = await import('../api/sponsor-link.ts')
 const token = new Uint8Array(32).fill(7)
 const id = await deriveLinkId(token)
 process.env.SPONSOR_LINK_IDS = id
 const url = `https://fixture.invalid/api/sponsor-link?id=${id}`
 const headers = { Authorization: `Bearer ${bytesToBase64Url(token)}` }
-const body = new Uint8Array(MIN_BLOB_BYTES).fill(2)
-body[0] = BLOB_FORMAT_VERSION
+const reviewedHeaders = { ...headers, 'X-Sponsor-Consent': 'reviewed-v1' }
+const makeBody = () => {
+  const b = new Uint8Array(MIN_BLOB_BYTES).fill(2)
+  b[0] = BLOB_FORMAT_VERSION
+  return b
+}
+const body = makeBody()
 const send = () => PUT(new Request(url, { method: 'PUT', headers, body }))
+const reviewedSend = (content = makeBody()) => PUT(new Request(url, { method: 'PUT', headers: reviewedHeaders, body: content }))
 const stop = () => DELETE(new Request(url, { method: 'DELETE', headers }))
 const read = () => GET(new Request(url))
 
@@ -82,4 +88,21 @@ async function raceStop() {
 await raceStop()
 store.clear() // Repeat with a PUT that saw no previous snapshot.
 await raceStop()
+store.clear()
+{
+  const first = makeBody()
+  assert.equal((await reviewedSend(first)).status, 204, 'reviewed link first upload')
+  const legacy = await send()
+  assert.equal(legacy.status, 403, 'legacy client blocked from overwriting reviewed link')
+  assert.equal((await legacy.json()).error, 'review_required')
+  assert.deepEqual(new Uint8Array(await (await read()).arrayBuffer()), first)
+  const revised = makeBody(); revised[1] = 9
+  assert.equal((await reviewedSend(revised)).status, 204, 'explicit reviewed update allowed')
+  assert.deepEqual(new Uint8Array(await (await read()).arrayBuffer()), revised)
+  const options = OPTIONS(new Request(url, { method: 'OPTIONS', headers: { origin: 'https://localhost' } }))
+  assert.match(options.headers.get('Access-Control-Allow-Headers') ?? '', /X-Sponsor-Consent/)
+  assert.equal((await DELETE(new Request(url, { method: 'DELETE', headers }))).status, 204)
+  assert.equal((await reviewedSend()).status, 403, 'policy does not revive stopped link')
+  console.log('PASS reviewed-link policy blocks legacy overwrite, allows explicit update and respects Stop')
+}
 console.log('PASS sponsor update, outage, retry, delayed write and stale tab rejection')
