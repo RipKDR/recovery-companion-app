@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from 'react'
+import type { ComponentProps, ReactNode, Ref } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { Link } from 'wouter'
 import { cn } from '@/lib/utils'
@@ -17,10 +17,12 @@ interface SectionProps {
    * is a hairline and a plain heading, with no card.
    */
   card?: boolean
+  /** Lets a control elsewhere on the screen move focus to this heading. Not used with card. */
+  headingRef?: Ref<HTMLHeadingElement>
 }
 
 /** A part of a screen: a hairline and a plain heading then content, or a small label then a card of rows. */
-export function Section({ id, label, meta, children, className, testId, card = false }: SectionProps) {
+export function Section({ id, label, meta, children, className, testId, card = false, headingRef }: SectionProps) {
   if (card) {
     return (
       <section aria-labelledby={id} className={className} data-testid={testId}>
@@ -37,7 +39,12 @@ export function Section({ id, label, meta, children, className, testId, card = f
   return (
     <section aria-labelledby={id} className={cn('border-t border-border/70 pt-5', className)} data-testid={testId}>
       <div className="mb-1.5 flex min-h-6 items-baseline justify-between gap-4">
-        <h2 id={id} className="text-[1.0625rem] font-semibold tracking-[-0.01em] text-foreground">
+        <h2
+          id={id}
+          ref={headingRef}
+          tabIndex={headingRef ? -1 : undefined}
+          className="scroll-mt-6 text-[1.0625rem] font-semibold tracking-[-0.01em] text-foreground"
+        >
           {label}
         </h2>
         {meta !== undefined && <div className="text-[0.8125rem] text-muted-foreground">{meta}</div>}

@@ -111,7 +111,7 @@ try {
    await ctx.addInitScript(() => {
     if (sessionStorage.getItem('arm') !== '1') return
     sessionStorage.removeItem('arm')
-    const open = IDBFactory.prototype.open, orig = window.calls
+    const open = IDBFactory.prototype.open
     let held = false
     IDBFactory.prototype.open = function (...args) {
      const r = open.apply(this, args)

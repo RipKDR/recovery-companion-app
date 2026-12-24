@@ -114,7 +114,7 @@ try {
       const dialog = page.getByRole('dialog')
       assert.equal(await dialog.getByRole('link', { name: 'Call Robin', exact: true }).getAttribute('href'), 'tel:0400000003')
       assert.equal(await dialog.getByRole('link', { name: 'Text Robin' }).getAttribute('href'), 'sms:0400000003')
-      assert.equal(await dialog.locator('a[href^="tel:"]').nth(1).getAttribute('href'), 'tel:1737')
+      assert.equal(await dialog.locator('a[href^="tel:"]').nth(0).getAttribute('href'), 'tel:1737')
       assert.equal(await dialog.locator('a[href^="tel:"]').count(), 8)
       assert.doesNotMatch(await dialog.innerText(), /Example/)
       await shot('talk')

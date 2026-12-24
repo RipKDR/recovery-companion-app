@@ -387,6 +387,10 @@ async function runNewSuite() {
   check(await m('checkbox-share-1:q1').isChecked() === false, 'answer preselected')
   check(await m('checkbox-share-1:q2').isChecked() === false, 'second answer preselected')
   check(await m('button-create-sponsor-link').isDisabled(), 'create enabled without an answer')
+  await m('button-choose-answers').click()
+  check(events.length === 0, 'write on opening the choices')
+  check(await member.locator('input[type=checkbox]:checked').count() === 0, 'opening the choices selected an answer')
+  check(await m('button-create-sponsor-link').isDisabled(), 'opening the choices enabled create')
   let preview = await m('preview-selected').innerText()
   check(!preview.includes(original) && !preview.includes(second), 'preview shows answers before selection')
 

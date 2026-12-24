@@ -1,32 +1,93 @@
-# React + TypeScript + Vite
+# Recovery Companion
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+A private, offline-first companion for people in twelve-step recovery (NA first). It keeps clean time, step work, a journal, check-ins, meetings, contacts and a safety plan on the member's own phone, and keeps a person to call one tap away. It runs as a web app (PWA) and as iOS and Android apps through Capacitor.
 
-Currently, two official plugins are available:
+It is not medical care, not an emergency service, and not affiliated with or endorsed by any fellowship. It does not replace meetings, a sponsor or emergency help.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Privacy and offline design
 
-## React Compiler
+- No accounts, ads or third-party tracking. Optional usage counts stay on the device.
+- Recovery data is stored on the device in IndexedDB (Zustand store, `idb-keyval`). It is not encrypted at rest by the app. Discreet mode changes what is shown; it is not a lock.
+- In production web builds, a service worker caches the app shell and step content, so it opens offline. Native builds bundle the same files.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Only these features send member data over the network, and each one starts with the member:
 
-## Expanding the Oxlint configuration
+| Feature | What leaves the phone |
+| --- | --- |
+| Meeting search | Search coordinates, sent to the meeting directory (BMLT) server set in Settings |
+| Sponsor link | Only the step answers the member picks, previews and confirms, with their question ids and edit and send times. Encrypted on the phone; the key stays in the link and is never sent to our server |
+| Writing Helper (AI) | After consent, the text the member sends or confirms, through `/api/ai-sponsor/chat` to an AI provider |
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
+Calls, texts, maps, web links and backup files the member shares open other apps, which have their own policies.
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+Every send on a new sponsor link needs its own confirmation: no background upload, retry or send on reconnect. Older links, labelled in the app, still send new answers automatically until sharing is stopped.
+
+The full policy is in [`public/privacy.html`](public/privacy.html). Update it whenever what leaves the phone changes.
+
+## Local development
+
+Needs Node 24 and pnpm 10.
+
+```sh
+pnpm install
+pnpm dev        # Vite dev server
+pnpm build      # type-check, then build to dist/
+pnpm preview    # serve the production build, including the service worker
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+`pnpm dev` and `pnpm preview` do not run the functions in `api/`, so sending a sponsor link or using the Writing Helper fails locally. The browser checks mock what they need.
+
+**Native builds call the deployed API** unless `VITE_API_BASE` is set at build time. Point it at a test server before trying the sponsor link or Writing Helper on a device.
+
+```sh
+pnpm build
+pnpm exec cap sync           # copy the build into android/ and ios/
+pnpm exec cap open android   # or: ios
+```
+
+Server functions read `OPENCODE_API_KEY` and, optionally, `AI_MODELS` and `SPONSOR_LINK_IDS`. Sponsor link storage uses Vercel Blob. Keep secrets out of the repository.
+
+## Checks
+
+```sh
+pnpm lint
+pnpm build
+pnpm exec tsc -p api/tsconfig.json --noEmit
+pnpm check:sponsor                              # sponsor link format and encryption
+pnpm check:clean-time                           # clean date and day counting
+node scripts/backup-roundtrip-self-check.mjs    # backup and restore
+pnpm check:browser                              # all 13 browser suites; build first
+```
+
+Run chosen browser suites by name, for example `node scripts/run-browser.mjs walk personal`. The Pocket suite covers the Pocket cover, install and offline use.
+
+Browser checks use installed Chrome. To use Playwright's headless build, as CI does:
+
+```sh
+pnpm exec playwright-core install chromium-headless-shell
+RC_BROWSER=chromium-headless-shell pnpm check:browser
+```
+
+In PowerShell, set `$env:RC_BROWSER = 'chromium-headless-shell'` first. `RC_SCREENSHOTS` sets the folder for screenshots, which otherwise go to the system temp folder.
+
+### Safe test data
+
+- Use invented names, dates, numbers and answers only. Never use a real member's data in checks, screenshots, logs or bug reports.
+- Checks run on `127.0.0.1` in throwaway browser profiles, and block or mock outside requests. Keep it that way: no real calls, messages, uploads or location.
+- Do not test against the deployed API.
+
+## Directory map
+
+| Path | Contents |
+| --- | --- |
+| `src/pages/` | One file per screen |
+| `src/components/` | Components by feature; shared pieces in `ui/` |
+| `src/store/` | Zustand store, slices, types and migrations |
+| `src/lib/` | Time, storage, native bridges, sponsor link encryption and publishing |
+| `api/` | Vercel functions: sponsor link storage and Writing Helper |
+| `public/content/` | Step, worksheet and achievement content |
+| `scripts/` | Checks, browser runner and offline worker source |
+| `android/`, `ios/` | Capacitor projects |
+| `docs/` | Vision, foundation and design notes |
+
+Start with [`PRODUCT.md`](PRODUCT.md) for who this is for and its principles, and [`.github/copilot-instructions.md`](.github/copilot-instructions.md) for working agreements.

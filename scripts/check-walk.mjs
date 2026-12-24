@@ -55,6 +55,38 @@ try {
  for (const [name, path] of [['day-one', ''], ['steps', 'steps'], ['journal', 'journal'], ['contacts', 'contacts'], ['more', 'more'], ['worksheets', 'worksheets'], ['resources', 'resources'], ['analytics', 'analytics'], ['achievements', 'achievements'], ['usage-insights', 'usage-insights'], ['ai-sponsor', 'ai-sponsor'], ['sponsor-connection', 'sponsor-connection'], ['settings', 'settings'], ['emergency', 'emergency'], ['sponsor', 'sponsor'], ['meetings', 'meetings?tab=timer']]) {
   await p.goto(base + path); await p.waitForLoadState('networkidle'); await shot(name)
  }
+ // Sponsor link: the first thing to do is on the first screen, and every disclosure still comes before the choices.
+ const sizes = [[320, 680], [360, 740], [390, 844]]
+ const sponsorPage = async (action, name) => {
+  for (const [width, height] of sizes) {
+   await p.setViewportSize({ width, height }); await p.goto(base + 'sponsor-connection'); await id(action).waitFor(); await p.evaluate(() => document.fonts.ready)
+   const seen = await p.evaluate(key => {
+    const el = document.querySelector(`[data-testid=${key}]`), r = el.getBoundingClientRect(), list = document.querySelector('[data-testid=sponsor-promises]')
+    const choose = document.querySelector('[data-testid=sponsor-choose]'), before = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+    return { tall: r.height, clear: r.top >= 0 && [r.top + 2, r.bottom - 2].every(y => el.contains(document.elementFromPoint(r.x + r.width / 2, y))), promises: [...list.children].filter(li => li.checkVisibility() && li.getClientRects().length).map(li => li.innerText), ordered: before(list, choose) }
+   }, action)
+   assert.ok(seen.tall >= 44 && seen.clear, `${width} ${name}: first action is a full target clear of the nav`)
+   assert.equal(seen.promises.length, 5); assert.ok(seen.ordered, 'disclosures come before the choices')
+   for (const said of [/Nothing is sent until you preview/, /Every send needs its own confirmation/, /Anyone with the link can read/, /encrypted on this phone/, /cannot erase copies/]) assert.ok(seen.promises.some(x => said.test(x)), String(said))
+   assert.ok(await id('button-create-sponsor-link').isDisabled()); await shot(`${name}-${width}`)
+  }
+ }
+ await sponsorPage('link-write-answer', 'sponsor-empty')
+ assert.equal(await id('button-choose-answers').count(), 0)
+ await id('link-write-answer').click(); await p.waitForURL(url => url.pathname === '/steps')
+ await id('step-card-1').click(); await p.locator('textarea[data-testid^=answer-]').first().fill('Synthetic answer'); await id('write-status').filter({ hasText: 'Saved on this phone' }).waitFor()
+ await sponsorPage('button-choose-answers', 'sponsor-ready')
+ assert.equal(await id('link-write-answer').count(), 0)
+ for (const [width, height] of sizes) {
+  await p.setViewportSize({ width, height }); await p.goto(base + 'sponsor-connection'); await id('button-choose-answers').focus(); await p.keyboard.press('Enter')
+  const heading = p.getByRole('heading', { name: 'Choose what to share' }), box = p.locator('[data-testid^=checkbox-share-]').first()
+  assert.ok(await heading.evaluate(el => el === document.activeElement), 'focus lands on the section heading')
+  assert.ok(await heading.evaluate(el => { const r = el.getBoundingClientRect(); return r.top >= 0 && el.contains(document.elementFromPoint(r.x + 4, r.y + r.height / 2)) }), `${width}: heading in view`)
+  assert.ok(await box.evaluate(el => { const r = el.getBoundingClientRect(); return el === document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) }), `${width}: first choice in view`)
+  assert.equal(await p.locator('input[type=checkbox]:checked').count(), 0); assert.ok(await id('button-create-sponsor-link').isDisabled()); assert.equal(new URL(p.url()).hash, '')
+  await p.keyboard.press('Tab'); assert.ok(await box.evaluate(el => el === document.activeElement), 'next tab stop is the first answer')
+ }
+ await shot('sponsor-choose-390'); await p.setViewportSize({ width: 360, height: 740 })
  await p.goto(base + 'settings'); await p.getByRole('switch', { name: /discreet/i }).click(); await p.waitForTimeout(350); await p.goto(base); await id('nav-home').waitFor(); await shot('discreet')
  await id('nav-emergency').click(); await dialog.waitFor(); await shot('discreet-talk'); await p.keyboard.press('Escape')
  assert.equal(seen.size, snapshots.length)

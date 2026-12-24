@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { formatDistanceToNow } from 'date-fns'
 import { QRCodeSVG } from 'qrcode.react'
-import { Lock, QrCode, Unlink } from 'lucide-react'
+import { ArrowDown, ArrowRight, Lock, QrCode, Unlink } from 'lucide-react'
+import { Link } from 'wouter'
 import { useRecoveryStore } from '@/store'
 import { stepAnswerKey } from '@/store/step-answer-key'
 import { loadStepContent } from '@/lib/content-loader'
@@ -24,6 +25,10 @@ import { SendSponsorLink } from '@/components/sponsor-link/SendSponsorLink'
 import type { SponsorLink, SponsorLinkError, StepAnswer } from '@/store/types'
 
 const GLYPH = 'h-[1.125rem] w-[1.125rem]'
+
+// Outlined, so the filled button stays the one that opens the send review.
+const NEXT_STEP =
+  'mt-4 flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 text-left text-base font-semibold text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
 
 const SEND_ERROR_TEXT: Record<SponsorLinkError, string> = {
   offline: "Waiting to send. Your latest answers go to your sponsor when you're back online.",
@@ -138,6 +143,7 @@ export default function SponsorConnection() {
   const [sendDraft, setSendDraft] = useState<SendDraft | null>(null)
   const [sendError, setSendError] = useState<string | undefined>()
   const headingRef = useRef<HTMLHeadingElement>(null)
+  const chooseRef = useRef<HTMLHeadingElement>(null)
   const stoppedRef = useRef(false)
 
   const answerList = reviewAnswers(stepAnswers)
@@ -190,6 +196,11 @@ export default function SponsorConnection() {
 
   const toggleAnswer = (key: string) => {
     setSelectedKeys((keys) => (keys.includes(key) ? keys.filter((selected) => selected !== key) : [...keys, key]))
+  }
+
+  const goToChoices = () => {
+    chooseRef.current?.scrollIntoView({ block: 'start' })
+    chooseRef.current?.focus({ preventScroll: true })
   }
 
   const openSendSheet = () => {
@@ -342,7 +353,20 @@ export default function SponsorConnection() {
                 : 'Let your sponsor read your step work'}
         </h1>
         {!sponsorLink && (
-          <p className="mt-1 text-base text-muted-foreground">Show them a code in person, or send them the link.</p>
+          <>
+            <p className="mt-1 text-base text-muted-foreground">Show them a code in person, or send them the link.</p>
+            {answerList.length ? (
+              <button type="button" onClick={goToChoices} className={NEXT_STEP} data-testid="button-choose-answers">
+                Choose what to share
+                <ArrowDown className={cn(GLYPH, 'shrink-0')} strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            ) : (
+              <Link href="/steps" className={NEXT_STEP} data-testid="link-write-answer">
+                Write a step answer first
+                <ArrowRight className={cn(GLYPH, 'shrink-0')} strokeWidth={1.75} aria-hidden="true" />
+              </Link>
+            )}
+          </>
         )}
         {legacy && (
           <p className="mt-2 text-sm font-medium text-foreground" data-testid="text-legacy-link">
@@ -361,7 +385,7 @@ export default function SponsorConnection() {
 
       {!sponsorLink ? (
         <div className="space-y-7">
-          <ul className="space-y-3">
+          <ul className="space-y-3" data-testid="sponsor-promises">
             {PROMISES.map((promise) => (
               <li key={promise} className="flex items-start gap-3 text-[0.9375rem] leading-snug text-foreground">
                 <Lock className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
@@ -369,7 +393,7 @@ export default function SponsorConnection() {
               </li>
             ))}
           </ul>
-          <Section id="sponsor-choose" label="Choose what to share" testId="sponsor-choose">
+          <Section id="sponsor-choose" label="Choose what to share" testId="sponsor-choose" headingRef={chooseRef}>
             {selector}
           </Section>
         </div>

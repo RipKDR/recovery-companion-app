@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState } from 'react'
 import { Link } from 'wouter'
 import { metalFor } from './keyring-style'
-import { getCleanDays, parseCleanDate } from '@/lib/time'
+import { formatDateTime, getCleanDays, getTodayDateKey, parseCleanDate } from '@/lib/time'
 import { useRecoveryStore } from '@/store'
 import { Keyring } from './Keyring'
 import { earnedKeytags, formatCleanDuration, keytagLabel, keytagToPickUp, nextKeytag, pickupId, type KeytagSpec } from './keytags'
@@ -11,6 +11,7 @@ const KeytagSheet = lazy(() => import('./KeytagSheet'))
 interface KeyringHeroProps {
   cleanDate: string
   now: Date
+  timezone: string
 }
 
 interface PickupProps {
@@ -58,7 +59,7 @@ function Pickup({ tag, discreet }: PickupProps) {
  * Home's top: the keyring, then clean time said plainly. No streaks, no score. A newly earned keytag drops onto
  * the ring instead of opening a pop-up.
  */
-export function KeyringHero({ cleanDate, now }: KeyringHeroProps) {
+export function KeyringHero({ cleanDate, now, timezone }: KeyringHeroProps) {
   const discreet = useRecoveryStore((state) => state.settings.discreetMode)
   const cover = useRecoveryStore((state) => state.settings.homeCover)
   const feedback = useRecoveryStore((state) => state.settings.keyringFeedback)
@@ -97,6 +98,12 @@ export function KeyringHero({ cleanDate, now }: KeyringHeroProps) {
 
   const days = getCleanDays(cleanDate, now.getTime()) ?? 0
   const next = nextKeytag(clean, now)
+  // The first 24 hours read as a beginning, not a zero. They can start on yesterday's date, so "today" is checked.
+  const dayOne = days === 0
+  const countingFrom =
+    getTodayDateKey(timezone, clean) === getTodayDateKey(timezone, now)
+      ? 'today'
+      : formatDateTime(clean, timezone, { weekday: undefined, year: undefined })
 
   const onArrive = () => {
     if (!arriving) return
@@ -130,9 +137,10 @@ export function KeyringHero({ cleanDate, now }: KeyringHeroProps) {
           </svg>
           <span className="min-w-0 [overflow-wrap:anywhere]">
             <span id="sobriety-heading" className="block text-lg font-semibold leading-tight">
-              <span className="block font-serif text-[clamp(2rem,12vw,3.25rem)] font-medium leading-none tracking-tight text-primary" data-testid="clean-days">{days.toLocaleString()}</span>
-              {days === 1 ? 'day clean' : 'days clean'}
+              <span className="block font-serif text-[clamp(2rem,12vw,3.25rem)] font-medium leading-none tracking-tight text-primary" data-testid="clean-days">{dayOne ? 'Day one' : days.toLocaleString()}</span>
+              {!dayOne && (days === 1 ? 'day clean' : 'days clean')}
             </span>
+            {dayOne && <span className="mt-1 block text-sm text-muted-foreground">Counting from {countingFrom}</span>}
             <span className="mt-1 block text-sm font-medium underline decoration-foreground/30 underline-offset-4">Open keytags</span>
           </span>
         </button>
@@ -158,13 +166,20 @@ export function KeyringHero({ cleanDate, now }: KeyringHeroProps) {
         <>
           <h2 id="sobriety-heading" className="mt-1 text-foreground">
             <span className="block font-serif text-[clamp(2.75rem,19vw,5rem)] font-medium leading-[0.9] text-primary tracking-[-0.035em] [font-optical-sizing:auto]" data-testid="clean-days">
-              {days.toLocaleString()}
-            </span>{' '}
-            <span className="mt-2 block text-xl font-semibold tracking-[-0.01em]">
-              {days === 1 ? 'day clean' : 'days clean'}
+              {dayOne ? 'Day one' : days.toLocaleString()}
             </span>
+            {!dayOne && (
+              <>
+                {' '}
+                <span className="mt-2 block text-xl font-semibold tracking-[-0.01em]">
+                  {days === 1 ? 'day clean' : 'days clean'}
+                </span>
+              </>
+            )}
           </h2>
-          <p className="mt-1 text-base text-muted-foreground">{formatCleanDuration(clean, now)}</p>
+          <p className={dayOne ? 'mt-3 text-base text-muted-foreground' : 'mt-1 text-base text-muted-foreground'}>
+            {dayOne ? `Counting from ${countingFrom}` : formatCleanDuration(clean, now)}
+          </p>
           {/* Always mounted, so a screen reader hears the pickup when it lands. */}
           <div aria-live="polite" className="empty:hidden mt-5 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 motion-safe:duration-500" data-testid="keytag-pickup">
             {pickup && <Pickup tag={pickup} discreet={discreet} />}

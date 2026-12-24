@@ -1,13 +1,13 @@
 // Built production preview only. pnpm build && pnpm exec playwright-core install chromium-headless-shell
 // Quoted custom tests or defaults. RC_SCREENSHOTS: optional output directory. No real data, external routing or device deployment.
 import {spawn} from 'node:child_process'
-import {existsSync,mkdirSync} from 'node:fs'
+import {existsSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {join} from 'node:path'
 import os from 'node:os'
 const root=fileURLToPath(new URL('..',import.meta.url))
 if(!existsSync(join(root,'dist','index.html'))) throw Error('Run pnpm build first')
-const defaults=['talk-load','first-contact','support','personal','resilience','meetings','drafts','guide-privacy','sponsor-privacy','sponsor-separation','sponsor-revocation','walk']
+const defaults=['talk-load','first-contact','support','personal','pocket','resilience','meetings','drafts','guide-privacy','sponsor-privacy','sponsor-separation','sponsor-revocation','walk']
 const names=process.argv.slice(2).length?process.argv.slice(2):defaults
 const out=process.env.RC_SCREENSHOTS||join(os.tmpdir(),'recovery-audit-'+Date.now())
 const queue=[...names], results=[]

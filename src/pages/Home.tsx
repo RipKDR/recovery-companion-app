@@ -198,7 +198,7 @@ export default function Home() {
           {profile?.cleanDate && cover !== 'today' ? (
             <section aria-labelledby="sobriety-heading" className={cover === 'pocket' ? 'pr-10' : undefined}>
               <h1 className="sr-only">Home</h1>
-              <KeyringHero cleanDate={profile.cleanDate} now={now} />
+              <KeyringHero cleanDate={profile.cleanDate} now={now} timezone={timezone} />
             </section>
           ) : (
             <h1 className="pr-12 pt-5 font-serif text-[min(2.5rem,11vw)] leading-tight tracking-tight text-primary [text-wrap:balance] [overflow-wrap:anywhere]" data-testid="today-cover">

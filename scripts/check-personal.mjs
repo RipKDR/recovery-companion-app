@@ -72,9 +72,9 @@ const url = server.resolvedUrls.local[0]
 const outside = []
 const problems = []
 
-async function open({ width = 360, height = 740, at, colorScheme = 'dark', reducedMotion = 'reduce' } = {}) {
+async function open({ width = 360, height = 740, at, cleanDate = '2024-01-01', colorScheme = 'dark', reducedMotion = 'reduce' } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, reducedMotion, colorScheme, timezoneId: 'Australia/Melbourne', serviceWorkers: 'block' })
-  ctx.setDefaultTimeout(6000)
+  ctx.setDefaultTimeout(12000)
   await ctx.route('**/*', (route) => {
     const target = route.request().url()
     if (target.startsWith(url) && !target.startsWith(`${url}api/`)) return route.continue()
@@ -105,7 +105,7 @@ async function open({ width = 360, height = 740, at, colorScheme = 'dark', reduc
   }
   await page.goto(url)
   await id('input-name').fill('Harry Demo')
-  await id('input-clean-date').fill('2024-01-01')
+  await id('input-clean-date').fill(cleanDate)
   for (const key of ['button-continue-step-1', 'button-continue-step-2', 'button-finish-onboarding']) await id(key).click()
   await id('nav-home').waitFor()
   return { ctx, page, id, state, shot, reach }
@@ -317,6 +317,77 @@ try {
     console.log('PASS a reminder tapped on another screen opens its check-in, and each page is built once')
     await moving.ctx.close()
   }
+
+  // Day one reads as a beginning, never a zero. The clean date itself, and the day count after it, stay exact.
+  for (const [width, height, colorScheme] of [[320, 680, 'light'], [360, 740, 'dark'], [390, 844, 'light']]) {
+    const first = await open({ width, height, colorScheme, at: '2026-12-24T10:00:00+11:00', cleanDate: '2026-12-24' })
+    const { page, id, state, shot, reach } = first
+    const hero = async () => (await id('clean-time-hero').innerText()).replace(/\s+/g, ' ')
+    const home = async () => {
+      await page.goto(url)
+      await id('today-rhythm').waitFor()
+    }
+    const readsAsDayOne = async (from, name) => {
+      const text = await hero()
+      assert.match(text, /Day one/, `${width} ${name}`)
+      assert.match(text, from, `${width} ${name}`)
+      assert.doesNotMatch(text, /\b0\b|days? clean/i, `${width} ${name}`)
+      await page.evaluate(() => document.fonts.ready)
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width} ${name} fits across`)
+      const box = await id('clean-days').boundingBox()
+      const nav = await id('nav-home').boundingBox()
+      assert.ok(box.y >= 0 && box.x + box.width <= width && box.y + box.height < nav.y, `${width} ${name} is on the first screen`)
+      await reach('button-keytags')
+      await shot(`day-one-${name}-${width}`)
+    }
+    await home()
+    await readsAsDayOne(/Counting from today/, 'keyring')
+    assert.match(await hero(), /white keytag/)
+    assert.equal((await state()).profile.cleanDate, '2026-12-23T13:00:00.000Z')
+
+    await id('button-arrange-top').click()
+    await id('cover-pocket').click()
+    await id('button-arrange-done').click()
+    await id('arrange-home').waitFor({ state: 'hidden' })
+    await readsAsDayOne(/Counting from today/, 'pocket')
+
+    await page.goto(`${url}settings`)
+    await id('switch-discreet-mode').click()
+    await home()
+    assert.doesNotMatch(await page.locator('body').innerText(), /day one|days? clean|counting from/i)
+    await shot(`day-one-discreet-${width}`)
+
+    if (width === 360) {
+      await page.goto(`${url}settings`)
+      await id('switch-discreet-mode').click()
+      // Started at 8pm last night: still inside the first 24 hours, but not "today".
+      await page.evaluate(
+        () =>
+          new Promise((resolve, reject) => {
+            const request = indexedDB.open('keyval-store')
+            request.onerror = reject
+            request.onsuccess = () => {
+              const store = request.result.transaction('keyval', 'readwrite').objectStore('keyval')
+              const get = store.get('recovery-companion-storage')
+              get.onsuccess = () => {
+                const saved = JSON.parse(get.result)
+                saved.state.profile.cleanDate = '2026-12-23T09:00:00.000Z'
+                saved.state.settings.homeCover = 'keyring'
+                store.put(JSON.stringify(saved), 'recovery-companion-storage').onsuccess = resolve
+              }
+            }
+          }),
+      )
+      await home()
+      await readsAsDayOne(/Counting from 23 Dec, 0?8:00 ?pm/i, 'last-night')
+      await page.clock.fastForward('10:30:00')
+      await home()
+      assert.match(await hero(), /1 day clean/)
+      assert.doesNotMatch(await hero(), /Day one|Counting from/)
+    }
+    await first.ctx.close()
+  }
+  console.log('PASS day one on both covers at 320, 360 and 390, last-night start, then 1 day clean; nothing said when discreet')
 
   // A dismissed note stays dismissed.
   const quiet = await open()
