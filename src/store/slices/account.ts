@@ -37,15 +37,22 @@ function mergeDailyCards(local: Record<string, DailyCard>, incoming: Record<stri
     }
     const newest = stamp(record) > stamp(mine) ? record : mine
     const older = newest === record ? mine : record
-    const card: DailyCard = { ...newest, checkInDrafts: mine.checkInDrafts }
+    const card: DailyCard = { ...newest, gratitudeItems: newest.gratitudeItems ?? older.gratitudeItems }
     if (!card.morningCompleted && older.morningCompleted) Object.assign(card, {
       morningCompleted: true, morningIntention: older.morningIntention, morningIntentionCustom: older.morningIntentionCustom, morningReminder: older.morningReminder,
     })
     if (!card.middayCompleted && older.middayCompleted) Object.assign(card, { middayCompleted: true, middayPulseCheck: older.middayPulseCheck })
     if (!card.eveningCompleted && older.eveningCompleted) Object.assign(card, {
       eveningCompleted: true, eveningStayedClean: older.eveningStayedClean, eveningStayedConnected: older.eveningStayedConnected,
-      eveningGratitude: older.eveningGratitude, eveningImprovement: older.eveningImprovement, gratitudeItems: older.gratitudeItems,
+      eveningGratitude: older.eveningGratitude, eveningImprovement: older.eveningImprovement,
     })
+    // Local drafts win. A draft from the backup only returns for a part that isn't saved yet.
+    const drafts = { ...record.checkInDrafts }
+    if (card.morningCompleted) delete drafts.morning
+    if (card.middayCompleted) delete drafts.midday
+    if (card.eveningCompleted) delete drafts.evening
+    Object.assign(drafts, mine.checkInDrafts)
+    card.checkInDrafts = Object.keys(drafts).length ? drafts : undefined
     merged[id] = card
   }
   return merged

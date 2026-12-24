@@ -269,6 +269,97 @@ try {
   assert.ok(await d.id('nav-emergency').isVisible())
   await d.ctx.close()
 
+  // A day with only unfinished check-ins survives a full backup and restore.
+  const from = await profile()
+  await from.page.goto(base + '?checkin=morning')
+  await from.id('intention-custom').click()
+  await from.id('custom-intention-input').fill('Morning unfinished')
+  await from.page.keyboard.press('Escape')
+  await from.id('morning-intention-card').waitFor({ state: 'hidden' })
+  await from.page.goto(base + '?checkin=evening')
+  await from.id('evening-gratitude-input').fill('Evening unfinished')
+  await from.page.keyboard.press('Escape')
+  await from.id('evening-inventory-card').waitFor({ state: 'hidden' })
+  await from.page.goto(base + 'settings')
+  await from.id('button-backup').click()
+  await from.id('input-passphrase').fill('synthetic-passphrase')
+  await from.id('input-confirm-passphrase').fill('synthetic-passphrase')
+  const [backup] = await Promise.all([from.page.waitForEvent('download'), from.id('button-create-backup').click()])
+  const parts = []
+  for await (const chunk of await backup.createReadStream()) parts.push(chunk)
+  const [unfinished] = Object.values((await from.state()).dailyCards)
+  await from.ctx.close()
+  const to = await profile()
+  await to.page.goto(base + 'settings')
+  await to.id('button-import').click()
+  await to.id('input-file').setInputFiles({ name: 'synthetic.enc', mimeType: 'application/octet-stream', buffer: Buffer.concat(parts) })
+  await to.id('input-import-passphrase').fill('synthetic-passphrase')
+  await to.id('button-import-confirm').click()
+  await to.until(async () => Object.keys((await to.state()).dailyCards).length === 1, 'backup with only unfinished check-ins was refused')
+  assert.deepEqual((await to.state()).dailyCards[unfinished.date], unfinished)
+  assert.equal(unfinished.checkInDrafts.morning.morningIntentionCustom, 'Morning unfinished')
+  assert.equal(unfinished.checkInDrafts.evening.eveningGratitude, 'Evening unfinished')
+  assert.ok(Number.isFinite(Date.parse(unfinished.updatedAtISO)))
+  await to.ctx.close()
+
+  // Backups made before draft-only days had a timestamp still restore.
+  const legacy = await profile()
+  await legacy.page.goto(base + 'settings')
+  await legacy.id('button-import').click()
+  await legacy.id('input-file').setInputFiles({ name: 'legacy.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({
+    version: 13,
+    dailyCards: { '2026-12-23': { id: '2026-12-23', date: '2026-12-23', morningCompleted: false, middayCompleted: false, eveningCompleted: false, checkInDrafts: { evening: { eveningGratitude: 'Older draft' } } } },
+  })) })
+  await legacy.id('button-import-confirm').click()
+  await legacy.until(async () => (await legacy.state()).dailyCards['2026-12-23']?.checkInDrafts?.evening?.eveningGratitude === 'Older draft', 'older backup without a timestamp was refused')
+  await legacy.ctx.close()
+  console.log('PASS unfinished check-ins survive backup and restore, including older files')
+
+  // Restoring onto a day already in use keeps both sides' unfinished parts, and older gratitude notes.
+  const sameDay = await profile()
+  await sameDay.writeState(`
+    const base = { middayCompleted: false, eveningCompleted: false };
+    s.dailyCards = {
+      '2026-12-20': { ...base, id: '2026-12-20', date: '2026-12-20', morningCompleted: true, morningIntention: 'Local saved', updatedAtISO: '2026-12-20T09:00:00.000Z', checkInDrafts: { midday: { middayMood: 4 } } },
+      '2026-12-21': { ...base, id: '2026-12-21', date: '2026-12-21', morningCompleted: false, updatedAtISO: '2026-12-21T09:00:00.000Z', checkInDrafts: { evening: { eveningGratitude: 'Local draft' } } },
+      '2026-12-22': { ...base, id: '2026-12-22', date: '2026-12-22', morningCompleted: false, updatedAtISO: '2026-12-22T09:00:00.000Z', checkInDrafts: { morning: { morningIntentionCustom: 'New draft' } } },
+    };
+  `)
+  await sameDay.page.goto(base + 'settings')
+  await sameDay.id('button-import').click()
+  const blank = { morningCompleted: false, middayCompleted: false, eveningCompleted: false }
+  await sameDay.id('input-file').setInputFiles({ name: 'same-day.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({
+    version: 13,
+    dailyCards: {
+      '2026-12-20': { ...blank, id: '2026-12-20', date: '2026-12-20', updatedAtISO: '2026-12-20T08:00:00.000Z', checkInDrafts: { morning: { morningIntentionCustom: 'Stale' }, midday: { middayMood: 1 }, evening: { eveningGratitude: 'From backup' } } },
+      '2026-12-21': { ...blank, id: '2026-12-21', date: '2026-12-21', updatedAtISO: '2026-12-21T10:00:00.000Z', checkInDrafts: { evening: { eveningGratitude: 'Backup draft' } } },
+      '2026-12-22': { ...blank, id: '2026-12-22', date: '2026-12-22', updatedAtISO: '2026-12-22T08:00:00.000Z', gratitudeItems: ['Older note'] },
+    },
+  })) })
+  await sameDay.id('button-import-confirm').click()
+  await sameDay.id('input-file').waitFor({ state: 'hidden' })
+  await sameDay.until(async () => (await sameDay.state()).dailyCards['2026-12-20'].checkInDrafts?.evening, 'backup draft was dropped on a day already in use')
+  const days = (await sameDay.state()).dailyCards
+  assert.equal(days['2026-12-20'].morningIntention, 'Local saved')
+  assert.deepEqual(days['2026-12-20'].checkInDrafts, { midday: { middayMood: 4 }, evening: { eveningGratitude: 'From backup' } })
+  assert.deepEqual(days['2026-12-21'].checkInDrafts, { evening: { eveningGratitude: 'Local draft' } })
+  assert.deepEqual(days['2026-12-22'].gratitudeItems, ['Older note'])
+  assert.equal(days['2026-12-22'].checkInDrafts.morning.morningIntentionCustom, 'New draft')
+  await sameDay.ctx.close()
+
+  // The app always dates a completed check-in, so an undated one is a damaged file.
+  const undated = await profile()
+  await undated.page.goto(base + 'settings')
+  await undated.id('button-import').click()
+  await undated.id('input-file').setInputFiles({ name: 'undated.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({
+    version: 13, dailyCards: { '2026-12-23': { ...blank, id: '2026-12-23', date: '2026-12-23', morningCompleted: true } },
+  })) })
+  await undated.id('button-import-confirm').click()
+  await undated.page.waitForTimeout(1000)
+  assert.equal(Object.keys((await undated.state()).dailyCards).length, 0, 'undated completed check-in was accepted')
+  await undated.ctx.close()
+  console.log('PASS same-day restore keeps both drafts and gratitude; undated completed check-ins refused')
+
   // A backup with impossible midday values is refused before replacing anything.
   const bad = await profile()
   await bad.page.goto(base + 'settings')
