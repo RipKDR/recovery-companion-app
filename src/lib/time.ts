@@ -146,7 +146,7 @@ export function buildCleanDateISO(
   now: Date = new Date(),
 ): string | null {
   const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateInput.trim())
-  const timeMatch = /^(\d{2}):(\d{2})$/.exec(timeInput.trim())
+  const timeMatch = /^(\d{2}):(\d{2})$/.exec((timeInput.trim() || '00:00'))
   if (!dateMatch || !timeMatch) return null
   const year = Number(dateMatch[1])
   const month = Number(dateMatch[2])

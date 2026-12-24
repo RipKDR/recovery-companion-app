@@ -44,6 +44,8 @@ const SponsorView = lazy(() => import('@/pages/SponsorView'))
 
 function AppRouter() {
   const [location] = useLocation()
+  const pathname = location.split(/[?#]/, 1)[0]
+  useEffect(() => { window.scrollTo(0, 0) }, [pathname])
   const unreadable = useStorageStatus((status) => status === 'unreadable')
   const hydrated = useStorageStatus((status) => status !== 'loading' && status !== 'unreadable') && useRecoveryStore.persist.hasHydrated()
   const onboardingComplete = useRecoveryStore((state) => state.onboardingComplete)

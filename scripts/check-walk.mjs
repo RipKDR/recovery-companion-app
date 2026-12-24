@@ -41,11 +41,13 @@ try {
  }
  await p.goto(base + 'meetings')
  await id('guest-meetings').waitFor()
+ assert.equal(await p.evaluate(() => getComputedStyle(document.documentElement).colorScheme), 'dark', 'native controls follow the dark theme')
  assert.equal(await p.locator('input[type=date],#input-clean-date').count(), 0)
  assert.deepEqual(await p.evaluate(() => window.location.pathname), '/meetings')
  await shot('01-guest-meetings')
  await p.getByRole('button', { name: 'Talk to someone' }).click(); await dialog.waitFor(); await shot('02-guest-talk'); await p.keyboard.press('Escape'); await dialog.waitFor({ state: 'hidden' })
  await id('link-guest-setup').click(); await id('input-name').waitFor()
+ assert.equal(await p.evaluate(() => window.scrollY), 0, 'a new route starts at the top')
  assert.ok(await p.getByRole('button', { name: 'Talk to someone' }).count() > 0)
  await id('input-name').fill('River'); await id('input-clean-date').fill('2026-12-24')
  await id('button-continue-step-1').click(); await id('button-continue-step-2').waitFor(); await shot('03-gratitude')

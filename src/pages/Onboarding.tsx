@@ -100,7 +100,7 @@ export default function Onboarding() {
   const [step, setStep] = useState(1)
   const [name, setName] = useState('')
   const [cleanDate, setCleanDate] = useState('')
-  const [cleanTime, setCleanTime] = useState('00:00')
+  const [cleanTime, setCleanTime] = useState('')
   const [timezone] = useState(detectTimezone)
   const todayKey = getTodayDateKey(timezone, useLocalClock())
   const [gratitude, setGratitude] = useState('')
@@ -178,8 +178,8 @@ export default function Onboarding() {
   const countingFrom = cleanDateISO
     ? formatDateTime(cleanDateISO, timezone, {
         weekday: undefined,
-        hour: cleanTime === '00:00' ? undefined : '2-digit',
-        minute: cleanTime === '00:00' ? undefined : '2-digit',
+        hour: !cleanTime || cleanTime === '00:00' ? undefined : '2-digit',
+        minute: !cleanTime || cleanTime === '00:00' ? undefined : '2-digit',
       })
     : ''
 
@@ -273,7 +273,7 @@ export default function Onboarding() {
                 <legend className="block text-[0.9375rem] font-semibold leading-snug text-foreground">
                   When did your clean time start?
                 </legend>
-                <div className="grid grid-cols-[minmax(0,1fr)_9rem] gap-2.5">
+                <div className="grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-[minmax(0,1fr)_9rem]">
                   <div className="space-y-1.5">
                     <label htmlFor={`${baseId}-date`} className="block text-sm text-muted-foreground">
                       Date
@@ -299,7 +299,7 @@ export default function Onboarding() {
                       id={`${baseId}-time`}
                       type="time"
                       value={cleanTime}
-                      onChange={(event) => setCleanTime(event.target.value || '00:00')}
+                      onChange={(event) => setCleanTime(event.target.value)}
                       className={FIELD}
                       data-testid="input-clean-time"
                     />

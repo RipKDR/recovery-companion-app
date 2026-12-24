@@ -68,6 +68,8 @@ const builtToday = buildCleanDateISO('2026-12-12', '06:00', 'Australia/Melbourne
 assert.ok(builtToday, 'expected today in Australia/Melbourne to be accepted')
 assert.equal(getCleanDays(builtToday, nowMs), 0)
 assert.equal(cleanDateInputValue(builtToday, 'Australia/Melbourne'), '2026-12-12')
+// Leaving "Time, if known" blank uses midnight, the same as the old default value.
+assert.equal(buildCleanDateISO('2026-12-12', '', 'Australia/Melbourne', now), buildCleanDateISO('2026-12-12', '00:00', 'Australia/Melbourne', now))
 
 // If today's date is paired with a later wall-clock time (e.g. preserving a 21:00 time during Edit Profile),
 // buildCleanDateISO clamps to `now` so cleanDate is never stored in the future.
