@@ -301,18 +301,6 @@ export function meetingToICS(meeting: MeetingRecord, now: Date = new Date()): st
     .join('\r\n')
 }
 
-export function downloadICS(content: string, filename = 'meetings.ics') {
-  const blob = new Blob([content], { type: 'text/calendar;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = filename
-  document.body.appendChild(link)
-  link.click()
-  document.body.removeChild(link)
-  URL.revokeObjectURL(url)
-}
-
 /**
  * Today's date as YYYY-MM-DD, in the member's own time zone. The log used toISOString(), which is UTC: before 10 or 11
  * in the morning in Australia that gave yesterday's date.

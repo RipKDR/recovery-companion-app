@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import { CalendarPlus, ExternalLink, MapPin, Phone, Quote, Star, Video } from 'lucide-react'
 import { useRecoveryStore } from '@/store'
+import { downloadBlob } from '@/lib/export'
 import { haptics } from '@/lib/haptics'
 import { formatDistance } from '@/lib/location'
 import { dial } from '@/lib/phone'
@@ -11,7 +12,6 @@ import { Choice, Question, Submit } from '@/components/home/check-in-kit'
 import {
   DAY_NAMES,
   dayLabel,
-  downloadICS,
   formatLabel,
   formatTime,
   hasOpenVenue,
@@ -129,9 +129,14 @@ export function MeetingDetailDialog({ meeting: passed, open, onOpenChange, onLog
         ? 'Notifications are off for this app, so the reminder shows on Home only. Turn them on in your phone settings.'
         : `Your phone reminds you ${reminder === 60 ? 'an hour' : `${reminder} minutes`} before, and it shows on Home.`
 
-  const exportCalendar = () => {
-    downloadICS(meetingToICS(meeting), `${meeting.name.replace(/[^a-z0-9]/gi, '_') || 'meeting'}.ics`)
-    setCalendarSavedFor(meeting.id)
+  const exportCalendar = async () => {
+    const file = new Blob([meetingToICS(meeting)], { type: 'text/calendar;charset=utf-8' })
+    try {
+      await downloadBlob(file, `${meeting.name.replace(/[^a-z0-9]/gi, '_') || 'meeting'}.ics`)
+      setCalendarSavedFor(meeting.id)
+    } catch {
+      // The phone's share sheet was closed without choosing, so no file was saved and the row does not say one was.
+    }
   }
 
   return (
