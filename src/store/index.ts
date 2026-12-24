@@ -19,14 +19,19 @@ let latestWrite = Promise.resolve(true)
 
 function write(value: { state: PersistedRecoveryState; version?: number }) {
   const current = ++revision
-  useStorageStatus.setState('saving')
+  // An older record is written back while the app is still opening. Saying "saved" then would be heard before the store
+  // counts as open, and never again: the app would wait on its opening screen. onRehydrateStorage speaks for that write.
+  const report = (status: 'saving' | 'saved' | 'failed') => {
+    if (useRecoveryStore.persist.hasHydrated()) useStorageStatus.setState(status)
+  }
+  report('saving')
   const save = async () => {
     try {
       await storageManager.setItem(STORE_NAME, JSON.stringify(value))
-      if (current === revision) useStorageStatus.setState('saved')
+      if (current === revision) report('saved')
       return true
     } catch {
-      if (current === revision) useStorageStatus.setState('failed')
+      if (current === revision) report('failed')
       return false
     }
   }
