@@ -132,6 +132,7 @@ try {
 
   // Unfinished check-in edits remain local through closing and navigation, and never count as a saved check-in.
   const draft = await profile()
+  await draft.page.clock.install({ time: new Date('2026-12-24T12:00:00+11:00') })
   await draft.page.goto(base + '?checkin=evening')
   await draft.id('evening-inventory-card').waitFor()
   await draft.page.locator('#clean-yes').click()
