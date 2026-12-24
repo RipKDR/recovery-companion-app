@@ -208,6 +208,7 @@ try {
   const c = await profile()
   await c.page.goto(base + 'settings')
   await c.id('switch-voice-recording').click()
+  await c.until(async () => (await c.state()).settings.enableVoiceRecording === true, 'voice recording setting persisted')
   await c.page.goto(base + 'journal')
   await c.id('button-new-entry').click()
   await c.page.evaluate(() => {

@@ -88,7 +88,11 @@ async function runContext({geo='grant',onboard=true,path=''}={}){
     const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('keyval-store');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(new Error('fixture database'))})
     try{return await new Promise((resolve,reject)=>{const r=db.transaction('keyval').objectStore('keyval').get('recovery-companion-storage');r.onsuccess=()=>resolve(JSON.parse(r.result).state);r.onerror=()=>reject(new Error('fixture state'))})}finally{db.close()}
   })
-  return {context,page,id,pageErrors,state}
+  const until = async (check, what) => {
+    for (let i = 0; i < 100; i++) { if (await check()) return; await new Promise((resolve) => setTimeout(resolve, 100)) }
+    assert.fail(what)
+  }
+  return {context,page,id,pageErrors,state,until}
 }
 async function finishSetup(page,id){
   await id('input-name').fill('Test')
@@ -115,6 +119,7 @@ try {
   await id('input-bmlt-api-root').fill(BMLT.replace('/client_interface/json/',''))
   await id('button-save-bmlt-config').click()
   await id('button-save-bmlt-config').filter({hasText:'Saved'}).waitFor()
+  await a.until(async()=> ((await a.state()).bmltApiRoot || '').startsWith('https://bmlt.fixture.invalid'), 'BMLT config persisted')
   console.log('PASS insecure list address refused; HTTPS address saved')
   await page.goto(base+'meetings')
   await id('button-use-location').waitFor()
@@ -217,6 +222,7 @@ try {
   await bid('input-bmlt-api-root').fill(BMLT.replace('/client_interface/json/',''))
   await bid('button-save-bmlt-config').click()
   await bid('button-save-bmlt-config').filter({hasText:'Saved'}).waitFor()
+  await b.until(async()=> ((await b.state()).bmltApiRoot || '').startsWith('https://bmlt.fixture.invalid'), 'BMLT config persisted for denied-location context')
   await bp.goto(base+'meetings')
   await bid('button-use-location').click()
   await bid('finder-error').filter({hasText:/Location was not shared/}).waitFor()
