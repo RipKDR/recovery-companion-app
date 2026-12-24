@@ -8,6 +8,7 @@ import { getRiskSignalExplanation } from '@/lib/risk-signals'
 import { useRecoveryStore } from '@/store'
 import type { InterventionActionType, RiskSignal } from '@/store/types'
 import { useLocalClock } from '@/hooks/use-local-clock'
+import { meetingWarnings } from '@/components/meetings/meeting-utils'
 import { formatMeetingTime, getMeetingsStartingSoon, minutesUntilStart } from './meetings'
 import { offeredActions, riskActionLabel } from './risk-actions'
 
@@ -111,7 +112,7 @@ export function RiskSuggestionsSheet({ signals, open, onOpenChange }: RiskSugges
                                       <RowButton
                                         onClick={() => goTo('/meetings?tab=finder')}
                                         title={meeting.name}
-                                        detail={`${meeting.program} · ${formatMeetingTime(meeting)} · ${minutes === 0 ? 'starting now' : `in ${minutes} min`}${distance}`}
+                                        detail={[`${meeting.program} · ${formatMeetingTime(meeting, now)} · ${minutes === 0 ? 'starting now' : `in ${minutes} min`}${distance}`, ...meetingWarnings(meeting.record, now)].join(' · ')}
                                       />
                                     </li>
                                   )

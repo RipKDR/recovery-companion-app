@@ -59,7 +59,7 @@ const recoveryStorage: PersistStorage<PersistedRecoveryState> = {
     if (!Number.isInteger(version) || typeof version !== 'number' || version < 0 || version > STORE_VERSION) {
       throw new Error('Unsupported data version')
     }
-    return { state: record.state, version }
+    return { state: withoutExactDistances(record.state), version }
   },
   setItem: async (_name, value) => {
     const migrating = !useRecoveryStore.persist.hasHydrated()
@@ -68,6 +68,17 @@ const recoveryStorage: PersistStorage<PersistedRecoveryState> = {
   removeItem: async (name) => {
     await storageManager.removeItem(name)
   },
+}
+
+/**
+ * Earlier versions measured distances from the member's exact position, to 0.1 km, which gives that position away. Whole
+ * kilometres are measured from a rounded one. Not a migration: the same store version wrote both.
+ */
+function withoutExactDistances(state: PersistedRecoveryState): PersistedRecoveryState {
+  const cache = state.meetingCache
+  if (!Array.isArray(cache?.meetings)) return state
+  if (cache.meetings.every((meeting) => meeting.distanceKm === undefined || Number.isInteger(meeting.distanceKm))) return state
+  return { ...state, meetingCache: { ...cache, meetings: cache.meetings.map((meeting) => ({ ...meeting, distanceKm: undefined })) } }
 }
 
 function isPersistedState(value: unknown): value is PersistedRecoveryState {

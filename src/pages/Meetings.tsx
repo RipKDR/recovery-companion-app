@@ -94,8 +94,12 @@ export default function Meetings() {
   useEffect(() => {
     const targets = TAB_TARGETS[new URLSearchParams(search).get('tab') ?? '']
     if (!targets) return
-    const heading = targets.map((id) => document.getElementById(id)).find((element) => element !== null)
-    heading?.closest('section')?.scrollIntoView({ block: 'start' })
+    // A new route scrolls to the top in an effect that runs after this one, so wait a frame or it wins.
+    const frame = requestAnimationFrame(() => {
+      const heading = targets.map((id) => document.getElementById(id)).find((element) => element !== null)
+      heading?.closest('section')?.scrollIntoView({ block: 'start' })
+    })
+    return () => cancelAnimationFrame(frame)
   }, [search])
 
   const openMeeting = (meeting: MeetingRecord) => {
@@ -156,7 +160,7 @@ export default function Meetings() {
 
   return (
     <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8">
-      <header className="mb-5 flex items-center justify-between gap-4">
+      <header className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <h1
           className="font-serif text-[2.5rem] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]"
           data-testid="text-meetings-title"

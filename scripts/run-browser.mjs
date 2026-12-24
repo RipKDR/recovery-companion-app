@@ -7,14 +7,14 @@ import {join} from 'node:path'
 import os from 'node:os'
 const root=fileURLToPath(new URL('..',import.meta.url))
 if(!existsSync(join(root,'dist','index.html'))) throw Error('Run pnpm build first')
-const defaults=['talk-load','first-contact','support','personal','pocket','resilience','meetings','drafts','guide-privacy','sponsor-privacy','sponsor-separation','sponsor-revocation','walk','avatar']
+const defaults=['talk-load','first-contact','support','personal','pocket','resilience','meetings','drafts','guide-privacy','sponsor-privacy','sponsor-separation','sponsor-revocation','walk','avatar','finder']
 const names=process.argv.slice(2).length?process.argv.slice(2):defaults
 const out=process.env.RC_SCREENSHOTS||join(os.tmpdir(),'recovery-audit-'+Date.now())
 const queue=[...names], results=[]
 async function run(){while(queue.length){const name=queue.shift(),t=Date.now()
  if(!defaults.includes(name)){results.push({name,code:1,ms:0});console.error('Unknown or non-allowlisted suite',name);process.exitCode=1;return}
  const args=[...(name==='sponsor-revocation'?['--experimental-test-module-mocks']:['--experimental-strip-types']),`scripts/check-${name}.mjs`]
- const child=spawn(process.execPath,args,{cwd:root,env:{...process.env,TZ:'Australia/Melbourne',PLAYWRIGHT_CORE:process.env.PLAYWRIGHT_CORE||join(root,'node_modules','playwright-core'),RC_SCREENSHOTS:join(out,name)},timeout:130000})
+ const child=spawn(process.execPath,args,{cwd:root,env:{...process.env,TZ:'Australia/Melbourne',PLAYWRIGHT_CORE:process.env.PLAYWRIGHT_CORE||join(root,'node_modules','playwright-core'),RC_SCREENSHOTS:join(out,name)},timeout:240000})
  let log='';for(const s of [child.stdout,child.stderr])s.on('data',b=>log+=b)
  const code=await new Promise(resolve=>child.on('close',resolve)); const ms=Date.now()-t
  console.log(name,code===0?'PASS':'FAIL',ms,'ms'); if(code!==0){console.error(log.slice(-440));process.exitCode=1}

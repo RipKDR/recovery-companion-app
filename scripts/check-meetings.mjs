@@ -40,7 +40,7 @@ const templateRows=()=>{
     weekday_tinyint:String(((idx+offset)%7)+1),start_time:offset===1?'20:00:00':offset===2?'10:00':'09:00:00',
     latitude:'-37.81',longitude:'144.96',location_text:'Sample Hall',location_street:'1 Sample Street',
     location_municipality:'Sampletown',location_province:'VIC',location_postal_code_1:'3000',location_nation:'AU',
-    format_shared_id_list:'20',comments:'Synthetic test fixture only',
+    venue_type:'1',formats:'O,D',format_shared_id_list:'7,8',comments:'Synthetic test fixture only',
     ...(mode==='soon'&&offset===1?soonRow:{})
   }))
 }
@@ -131,7 +131,7 @@ try {
   assert.ok(await id('meeting-cache-age').innerText().then(t=>/Checked just now/.test(t)&&/Check times before you travel/.test(t)))
   const request=requests.at(-1)
   const query=new URL(request.url).searchParams
-  assert.equal(query.get('geo_lat'),'-37.8136');assert.equal(query.get('key'),null);assert.equal(request.headers.authorization,`Bearer ${key}`)
+  assert.equal(query.get('lat_val'),'-37.8136');assert.equal(query.get('long_val'),'144.9631');assert.equal(query.get('geo_width_km'),'25');assert.equal(query.get('geo_lat'),null);assert.equal(query.get('geo_width'),null);assert.equal(query.get('key'),null);assert.equal(request.headers.authorization,`Bearer ${key}`)
   assert.ok(requests.every(r=>!r.url.includes(key)&&r.headers.authorization===`Bearer ${key}`))
   console.log('PASS one tap makes one location request; HTTPS header carries key, URL never does')
   const beforeFilter=requests.length
@@ -182,7 +182,11 @@ try {
   await id('finder-empty').waitFor()
   assert.equal(await page.locator('[data-testid^="meeting-result-"]').count(),0)
   mode='ok'
+  // The saved results come back as soon as a search starts, so wait for its reply, not for a row.
+  const reply=page.waitForResponse(r=>r.url().startsWith(BMLT))
   await id('button-search-meetings').click()
+  await reply
+  await page.waitForTimeout(500)
   await id('meeting-result-bmlt_101').waitFor()
   console.log('PASS empty reply says no meetings, not an error; next good search restores results')
   await page.evaluate(async()=>{

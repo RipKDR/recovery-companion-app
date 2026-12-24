@@ -14,7 +14,7 @@ Only these features send member data over the network, and each one starts with 
 
 | Feature | What leaves the phone |
 | --- | --- |
-| Meeting search | Search coordinates, sent to the meeting directory (BMLT) server set in Settings |
+| Meeting search | The words typed in search, or, after tapping Near me, search coordinates and distance, or a request for online meetings. Sent to the meeting directory (BMLT) server the member chose. Filters stay on the phone |
 | Sponsor link | Only the step answers the member picks, previews and confirms, with their question ids and edit and send times. Encrypted on the phone; the key stays in the link and is never sent to our server |
 | Writing Helper (AI) | After consent, the text the member sends or confirms, through `/api/ai-sponsor/chat` to an AI provider |
 

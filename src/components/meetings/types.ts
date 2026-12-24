@@ -40,6 +40,10 @@ export interface MeetingRecord extends Meeting {
   location?: MeetingLocation | string
   distanceKm?: number
   onlineDetails?: OnlineDetails
+  /** The list's own format keys, such as "O" or "St". Read them through kindsOf and isVenueClosed. */
+  formatKeys?: string[]
+  /** Where the start time is a wall time, such as "Australia/Perth", when the list says. */
+  timeZone?: string
   notes?: string
   /**
    * Starred or reminded, and missing from the latest search. Kept in the cache so the star outlives that search; never
@@ -52,6 +56,10 @@ export interface MeetingSearchCache extends MeetingCache {
   cachedAtISO?: string
   location?: Coordinates
   radiusKm?: number
+  /** The reply was full, so some meetings on the list are missing from these. */
+  more?: boolean
+  /** No result had all the words in its name or place; these are what the list matched instead. */
+  inexact?: boolean
 }
 
 export type SearchFilters = {
@@ -59,6 +67,7 @@ export type SearchFilters = {
   startsSoon?: boolean
   dayOfWeek?: number[]
   timeRange?: { start: string; end: string }
+  /** Kinds in the words the screen shows, from kindsOf. */
   type?: string[]
   maxDistanceKm?: number
   format?: string[]
@@ -95,11 +104,24 @@ function readLocation(value: unknown): MeetingLocation | string | undefined {
   }
 }
 
+/** Lists are typed in by hand. Only a web address is ever offered as a link, and always over https. */
+function readWebLink(value: unknown): string | undefined {
+  const text = readString(value)?.trim() ?? ''
+  try {
+    // Often typed as "zoom.us/j/123". An address starts with a dotted name, so "Nil" and other words are not one.
+    const url = new URL(/^([\w-]+\.)+[a-z]{2,}(?=[/?#:]|$)/i.test(text) ? `https://${text}` : text)
+    if (url.protocol === 'http:') url.protocol = 'https:'
+    return url.protocol === 'https:' ? url.href : undefined
+  } catch {
+    return undefined
+  }
+}
+
 function readOnlineDetails(value: unknown): OnlineDetails | undefined {
   if (!isRecord(value)) return undefined
   return {
     platform: readString(value.platform) ?? 'other',
-    link: readString(value.link),
+    link: readWebLink(value.link),
     phone: readString(value.phone),
     accessCode: readString(value.accessCode),
   }
@@ -125,6 +147,8 @@ export function toMeetingRecord(meeting: Meeting): MeetingRecord {
     location: readLocation(meeting.location),
     distanceKm: readNumber(meeting.distanceKm),
     onlineDetails: readOnlineDetails(meeting.onlineDetails),
+    formatKeys: readStringArray(meeting.formatKeys),
+    timeZone: readString(meeting.timeZone),
     notes: readString(meeting.notes),
     keptAfterSearch: meeting.keptAfterSearch === true,
   }
@@ -140,6 +164,8 @@ export function toSearchCache(cache: MeetingCache | undefined): MeetingSearchCac
     cachedAtISO: readString(cache.cachedAtISO),
     location: lat !== undefined && lng !== undefined ? { lat, lng } : undefined,
     radiusKm: readNumber(cache.radiusKm),
+    more: cache.more === true,
+    inexact: cache.inexact === true,
   }
 }
 
