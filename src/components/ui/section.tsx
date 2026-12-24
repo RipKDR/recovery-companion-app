@@ -56,14 +56,15 @@ export function Section({ id, label, meta, children, className, testId, card = f
 
 /**
  * The leading mark of a row: a 40px disc in a 48px slot, the same slot a meeting's start time uses, so row text lines
- * up down the whole of Home. "strong" fills it, for the one row in a section that matters most.
+ * up down the whole of Home. Both stop growing at a share of the screen, so large text keeps room for its words.
+ * "strong" fills it, for the one row in a section that matters most.
  */
 export function RowGlyph({ children, strong = false }: { children: ReactNode; strong?: boolean }) {
   return (
-    <span className="flex w-12 items-center">
+    <span className="flex w-[min(3rem,15vw)] items-center">
       <span
         className={cn(
-          'flex h-10 w-10 items-center justify-center rounded-full',
+          'flex size-[min(2.5rem,12.5vw)] items-center justify-center rounded-full',
           strong ? 'bg-foreground text-background' : 'bg-foreground/[0.06] text-foreground',
         )}
       >
@@ -88,7 +89,7 @@ function RowContent({ leading, title, detail, trailing }: RowContentProps) {
   return (
     <>
       {leading !== undefined && <span className="flex shrink-0 items-center justify-center">{leading}</span>}
-      <span className="min-w-0 flex-1">
+      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
         <span className="block text-[0.9375rem] font-semibold leading-snug text-foreground">{title}</span>
         {detail !== undefined && <span className="mt-0.5 block text-sm leading-snug text-muted-foreground">{detail}</span>}
       </span>
