@@ -1,8 +1,69 @@
+import { BlobPreconditionFailedError, get, put } from '@vercel/blob'
+import {
+  AiBudgetConflictError,
+  aiBudgetDay,
+  consumeAiBudget,
+  type AiBudgetRecord,
+  type AiBudgetStore,
+} from '../../src/lib/ai-budget.ts'
+
 // AI Sponsor chat endpoint (Vercel function). Port of the original Express route
 // (docs/reference/original-server-routes.ts) from Gemini to OpenCode Zen free models
-// (OpenAI-compatible chat completions). Env: OPENCODE_API_KEY, optional AI_MODELS (comma list, tried in order).
+// (OpenAI-compatible chat completions). Env: OPENCODE_API_KEY, optional AI_MODELS (comma list, tried in order),
+// optional AI_DAILY_REQUEST_LIMIT (shared daily request cap, default 500; 0 disables Writing Helper).
 // Only the message the member saw is forwarded. Never reassemble private history for older app versions.
 const MAX_MESSAGE_LENGTH = 20000 // digest and pattern prompts embed user data and run past 5k
+const DEFAULT_DAILY_REQUEST_LIMIT = 500
+
+const BUDGET_WRITE_OPTIONS = {
+  access: 'private',
+  addRandomSuffix: false,
+  contentType: 'application/json',
+  cacheControlMaxAge: 60,
+} as const
+
+// Shared daily budget in private Vercel Blob; conditional writes make the last slot atomic across instances.
+const budgetStore: AiBudgetStore = {
+  async read(path) {
+    const result = await get(path, { access: 'private', useCache: false })
+    if (!result) return null
+    if (result.statusCode !== 200) {
+      throw new Error('Unexpected budget response')
+    }
+    const stream = result.stream
+    if (!stream) throw new Error('Missing budget stream')
+    const text = await new Response(stream).text()
+    return { record: JSON.parse(text) as unknown, etag: result.blob.etag }
+  },
+  async create(path, record: AiBudgetRecord) {
+    try {
+      await put(path, JSON.stringify(record), { ...BUDGET_WRITE_OPTIONS, allowOverwrite: false })
+    } catch (error) {
+      throw budgetWriteError(error)
+    }
+  },
+  async update(path, record: AiBudgetRecord, etag: string) {
+    try {
+      await put(path, JSON.stringify(record), { ...BUDGET_WRITE_OPTIONS, ifMatch: etag })
+    } catch (error) {
+      throw budgetWriteError(error)
+    }
+  },
+}
+
+function budgetWriteError(error: unknown): unknown {
+  if (error instanceof BlobPreconditionFailedError) return new AiBudgetConflictError()
+  if (error instanceof Error && error.name === 'BlobPreconditionFailedError') return new AiBudgetConflictError()
+  return error
+}
+
+function dailyLimit(): number {
+  const raw = process.env.AI_DAILY_REQUEST_LIMIT
+  if (raw === undefined || raw === '') return DEFAULT_DAILY_REQUEST_LIMIT
+  const parsed = Number(raw)
+  return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : DEFAULT_DAILY_REQUEST_LIMIT
+}
+
 
 const API_URL = 'https://opencode.ai/inference/openai/v1/chat/completions'
 const MODELS = (process.env.AI_MODELS || 'deepseek-v4.1-flash,glm-5.3-flash').split(',').map((m) => m.trim()).filter(Boolean)
@@ -85,8 +146,7 @@ export function OPTIONS(request: Request): Response {
   return new Response(null, { status: 204, headers: cors(request.headers.get('origin')) })
 }
 
-// Per-IP limit, same as the original's unauthenticated limit (10/min).
-// ponytail: in-memory, so it is per warm function instance, not global. Swap for Vercel KV/Upstash if abuse shows up.
+// Per-IP limit as a fast first line of defence. The shared daily budget below is the global cap.
 const RATE_LIMIT = 10
 const RATE_WINDOW_MS = 60_000
 const hits = new Map<string, number[]>()
@@ -117,6 +177,16 @@ export async function POST(request: Request): Promise<Response> {
   }
   if (!isObj(body) || typeof body.message !== 'string' || !body.message.trim()) return reply(400, 'Message is required.')
   if (body.message.length > MAX_MESSAGE_LENGTH) return reply(400, `Message must be under ${MAX_MESSAGE_LENGTH} characters.`)
+
+  try {
+    const budget = await consumeAiBudget(budgetStore, aiBudgetDay(), dailyLimit())
+    if (!budget.allowed) {
+      return reply(429, "Writing Helper has reached today's shared limit. Please try again tomorrow, or reach out to your sponsor or a trusted person now.")
+    }
+  } catch (error) {
+    console.error('ai-sponsor budget', error instanceof Error ? error.name : 'Error')
+    return reply(503, "I'm having trouble responding right now. Please try again in a moment, or reach out to your sponsor or a trusted person if you need immediate support.")
+  }
 
   const { status, text } = await complete([
     { role: 'system', content: SYSTEM_PROMPT },
