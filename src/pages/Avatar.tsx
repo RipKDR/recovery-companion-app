@@ -3,7 +3,8 @@ import * as RadioGroupPrimitive from '@radix-ui/react-radio-group'
 import * as TabsPrimitive from '@radix-ui/react-tabs'
 import { Check } from 'lucide-react'
 import { WritingStatus } from '@/components/WritingStatus'
-import { describeFigure, Figure, KeepsakePicture } from '@/components/avatar/Figure'
+import { describeFigure } from '@/components/avatar/describe'
+import { Figure, KeepsakePicture } from '@/components/avatar/Figure'
 import {
   CLOTHES,
   CLOTHES_COLOURS,
@@ -127,9 +128,10 @@ export default function Avatar() {
   // Seen as soon as the page opens, as the app may be closed from here. What arrived since the last visit says so until
   // this one ends; on a first visit nothing does, or everything would.
   const [openedAt] = useState(() => new Date().toISOString())
+  // Discreet mode does not say what is new, so a visit then leaves it to be said later.
   useEffect(() => {
-    markKeepsakesSeen()
-  }, [keepsakes, markKeepsakesSeen])
+    if (!discreet) markKeepsakesSeen()
+  }, [keepsakes, discreet, markKeepsakesSeen])
 
   const change = (part: Part, id: string) => setAvatar({ ...avatar, [part]: id })
   const found = KEEPSAKES.filter(({ id }) => Object.hasOwn(keepsakes, id))
@@ -153,7 +155,7 @@ export default function Avatar() {
       </header>
 
       {/* Stays in view while the member tries things on, where there is height for it. */}
-      <div className="z-10 -mx-6 mt-3 flex justify-center bg-background py-3 [@media(min-height:600px)]:sticky [@media(min-height:600px)]:top-0">
+      <div data-sticky-figure className="z-10 -mx-6 mt-3 flex justify-center bg-background py-3 [@media(min-height:600px)]:sticky [@media(min-height:600px)]:top-0">
         <Figure avatar={avatar} label={`Your avatar: ${describeFigure(avatar)}`} className="h-[clamp(140px,28vh,208px)] w-auto" />
       </div>
 

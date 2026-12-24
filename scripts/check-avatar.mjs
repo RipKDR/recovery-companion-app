@@ -60,6 +60,12 @@ async function open({ width = 360, height = 740, cleanDate = '2024-01-01', theme
   await context.addInitScript((theme) => {
     localStorage.setItem('theme', theme)
     window.csp = []
+    window.writes = 0
+    const put = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function (...args) {
+      window.writes++
+      return put.apply(this, args)
+    }
     document.addEventListener('securitypolicyviolation', (event) => window.csp.push(event.violatedDirective))
   }, theme)
   await context.addInitScript({ path: axePath })
@@ -228,11 +234,43 @@ try {
   {
     const { context, page, id, until } = await open({ cleanDate: '2026-11-25', at: '2026-12-24T10:00:00+11:00' })
     await until((s) => s.keepsakes.pin && !s.keepsakes.scarf, '29 days')
+    await id('nav-more').click()
+    await id('more-avatar').click()
+    await until((s) => s.keepsakes.pin.seenAtISO, 'the first visit is remembered')
+    await page.goto(`${url}settings`)
+    await id('switch-discreet-mode').click()
+    await until((s) => s.settings.discreetMode, 'discreet saved')
+    await id('nav-more').click()
     await page.clock.runFor(15 * 3600_000)
     await until((s) => s.keepsakes.scarf, 'the scarf arrives on day 30 with the app left open')
     assert.equal(await page.getByRole('dialog').count(), 0)
-    assert.equal(await id('toast').count(), 0)
-    console.log('PASS a keepsake arrives quietly on its day')
+    assert.equal(await page.locator('.toast-viewport > *').count(), 0)
+    // With nothing found, nothing is written: an idle window must not put its old copy over what another one saved.
+    await page.evaluate(() => { window.writes = 0 })
+    await page.clock.runFor(10 * 60_000)
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await page.clock.runFor(60_000)
+    assert.equal(await page.evaluate(() => window.writes), 0, 'no writes while idle')
+    // Discreet mode says nothing of the scarf, and a visit then does not use up the news.
+    assert.doesNotMatch(await id('more-avatar').innerText(), /new/i)
+    await id('more-avatar').click()
+    await id('keepsake-scarf').waitFor()
+    assert.doesNotMatch(await id('avatar-drawer').innerText(), /New here/)
+    await page.goto(`${url}settings`)
+    await id('switch-discreet-mode').click()
+    await until((s) => !s.settings.discreetMode, 'discreet off')
+    await id('nav-more').click()
+    await id('more-avatar').filter({ hasText: 'Something new in the drawer' }).click()
+    await id('keepsake-scarf').filter({ hasText: 'New here' }).waitFor()
+    await until((s) => s.keepsakes.scarf.seenAtISO, 'seen now')
+    // Looking again writes nothing either.
+    await id('nav-more').click()
+    await page.evaluate(() => { window.writes = 0 })
+    await id('more-avatar').click()
+    await id('avatar-drawer').waitFor()
+    await page.clock.runFor(2 * 60_000)
+    assert.equal(await page.evaluate(() => window.writes), 0, 'no writes for looking')
+    console.log('PASS a keepsake arrives quietly on its day, stays quiet when discreet, and idle time writes nothing')
     await context.close()
   }
 
@@ -249,6 +287,25 @@ try {
     for (const key of ['jacket', 'scarf', 'beanie', 'pin']) await id(`keepsake-${key}`).click()
     await id('keepsake-jacket').scrollIntoViewIfNeeded()
     await audit(`avatar-drawer-${width}-${theme}`)
+    // Going back up by keyboard, nothing focused is left behind the figure that stays in view (WCAG 2.4.11).
+    await id('switch-avatar-home').focus()
+    let stops = 0
+    for (; stops < 20; stops++) {
+      await page.keyboard.press('Shift+Tab', { delay: 30 })
+      await page.waitForTimeout(80)
+      const stop = await page.evaluate(() => {
+        const el = document.activeElement
+        const figure = document.querySelector('[data-sticky-figure]')
+        if (!figure.parentElement.contains(el)) return null
+        const box = el.getBoundingClientRect()
+        const edge = getComputedStyle(figure).position === 'sticky' ? figure.getBoundingClientRect().bottom : 0
+        // A whole tab panel is taller than the space: some of it showing is enough.
+        return { name: el.dataset.testid || el.getAttribute('role'), hidden: box.height > 200 ? box.bottom <= edge : box.top < edge - 1 }
+      })
+      if (!stop) break
+      assert.equal(stop.hidden, false, `${width}x${height}: ${stop.name} is behind the figure`)
+    }
+    assert.ok(stops >= 6, `walked back through the page (${stops})`)
     await page.evaluate(() => { document.documentElement.style.fontSize = '200%' })
     await page.evaluate(() => scrollTo(0, 0))
     await audit(`avatar-200pc-${width}-${theme}`)

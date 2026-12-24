@@ -129,6 +129,18 @@ mine().setDailyNote(date, { share: 'Newer and local' })
 mine().importData(kept)
 assert.equal(mine().avatar.hair, 'mine')
 assert.equal(mine().dailyNotes[date].share, 'Newer and local')
+// A new phone has already found these again, today and unseen. The backup's older dates and its visits come back.
+const earlier = '2025-01-02T00:00:00.000Z'
+const again = profile()
+again().findKeepsakes(['scarf', 'pin'])
+const pinAt = again().keepsakes.pin.foundAtISO
+again().importData({ keepsakes: { scarf: { id: 'scarf', foundAtISO: earlier, seenAtISO: earlier }, pin: { id: 'pin', foundAtISO: '2099-01-01T00:00:00.000Z' }, tote: { id: 'tote', foundAtISO: earlier } } })
+assert.deepEqual(again().keepsakes.scarf, { id: 'scarf', foundAtISO: earlier, seenAtISO: earlier })
+assert.equal(again().keepsakes.pin.foundAtISO, pinAt, 'the earlier local date stays')
+assert.equal(again().keepsakes.pin.seenAtISO, undefined)
+assert.equal(again().keepsakes.tote.foundAtISO, earlier)
+assert.equal(isImportableBackup({ settings: {}, avatar: figure }), true, 'a figure saved before facial hair')
+assert.equal(isImportableBackup({ settings: {}, avatar: { ...figure, facialHair: 5 } }), false)
 mine().importData({ settings: {} })
 assert.equal(Object.keys(mine().reflections).length, 1, 'a backup without these fields removes nothing')
 for (const [field, bad] of [['reflections', { x: { id: 'x', date, spoke: 5 } }], ['reflectionDrafts', { other: { date, spoke: '' } }], ['dailyNotes', { [date]: { date, share: 1, updatedAtISO: created } }], ['avatar', { skin: 'a' }], ['keepsakes', { a: { id: 'b', foundAtISO: created } }]]) {
