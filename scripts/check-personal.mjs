@@ -256,9 +256,11 @@ try {
     // A new clean date takes tags off the ring. The words stay.
     await page.goto(`${url}settings`)
     await id('button-edit-profile').click()
+    const previousCleanDate = (await state()).profile.cleanDate
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Melbourne' }).format(new Date())
     await page.locator('input[type=date]').fill(today)
     await page.getByRole('button', { name: /save/i }).click()
+    await until(async () => (await state()).profile.cleanDate !== previousCleanDate, 'new clean date saved')
     await page.goto(url)
     await id('button-keytags').click()
     await page.getByText('Written before').waitFor()
