@@ -179,6 +179,35 @@ async function returningMember() {
     console.log('PASS two local contacts appeared without moving the public number; focus returned to Talk')
   } finally {scripts.resolve();await p.context().close()}
 }
+/** Just after a release the server may not have the app's script yet, and may answer with the home page instead. */
+async function appNotThereYet() {
+  const entry='/'+entryFiles.find(name=>name.endsWith('.js'))
+  const visit=async(missing)=>{
+    const p=await fresh(390), seen={asked:0}
+    await p.context().route((target)=>target.pathname===entry,(route)=>{
+      seen.asked++
+      return seen.asked<=missing ? route.fulfill({status:200,contentType:'text/html',body:html}) : route.continue()
+    })
+    await p.goto(url)
+    return {p,seen}
+  }
+  const soon=await visit(2)
+  await soon.p.getByTestId('input-name').waitFor({timeout:12000})
+  assert.equal(soon.seen.asked,3)
+  assert.equal(await soon.p.evaluate(()=>sessionStorage.getItem('app-start-tries')),null)
+  await soon.p.context().close()
+
+  const reading=await visit(99)
+  await reading.p.locator(open).click()
+  await reading.p.waitForTimeout(4000)
+  assert.equal(reading.seen.asked,1,'the page was replaced while the numbers were open')
+  await reading.p.locator('#first-contact > summary').click()
+  await reading.p.waitForTimeout(13000)
+  assert.equal(reading.seen.asked,5,'it stops asking')
+  assert.equal(await reading.p.locator('#first-contact').count(),1)
+  await reading.p.context().close()
+  console.log('PASS an app script that is not there yet is asked for again, never while the numbers are open, and not for ever')
+}
 try {
   const samples=[]
   for (let i=0;i<5;i++) samples.push(await sample())
@@ -187,6 +216,7 @@ try {
   await htmlOnly(360)
   await htmlOnly(390)
   if (!baseline) await returningMember()
+  if (!baseline) await appNotThereYet()
   assert.equal(external.length,0)
 } finally {
   await browser.close()

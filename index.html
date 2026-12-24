@@ -9,6 +9,8 @@
     <link rel="apple-touch-icon" href="/companion-180.png" />
     <meta name="apple-mobile-web-app-title" content="Companion" />
     <title>Recovery Companion</title>
+    <!-- Deferred, and before the app's script, so it is listening when that one fails. -->
+    <script defer src="/start.js"></script>
     <style>
       #first-contact{--ink:#eef0f3;--paper:#151719;--rule:#474c52;position:fixed;inset:0;background:var(--paper);color:var(--ink);font:1rem/1.4 system-ui,sans-serif}
       @media(prefers-color-scheme:light){#first-contact{--ink:#151719;--paper:#f8f7f2;--rule:#bbb9b2}}

@@ -1,4 +1,5 @@
 import { format, subDays } from 'date-fns'
+import { downloadBlob } from '@/lib/export'
 import { getCleanDays } from '@/lib/time'
 import type { AnalyticsEvent, AnalyticsSettings, DailyCard, JournalEntry, Meeting, Profile, Streaks } from '@/store/types'
 
@@ -143,12 +144,6 @@ export function getDailyEventCounts(events: Record<string, AnalyticsEvent>, days
 export function downloadAnalyticsExport(metrics: UsageMetrics, events: Record<string, AnalyticsEvent>, settings: AnalyticsSettings) {
   const payload = { metrics, events: Object.values(events), settings }
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = `analytics-export-${format(new Date(), 'yyyy-MM-dd')}.json`
-  document.body.appendChild(link)
-  link.click()
-  link.remove()
-  URL.revokeObjectURL(url)
+  // Closing the phone's share sheet rejects. The member chose that, so there is nothing to say.
+  downloadBlob(blob, `analytics-export-${format(new Date(), 'yyyy-MM-dd')}.json`).catch(() => {})
 }
