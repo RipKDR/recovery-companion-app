@@ -182,7 +182,11 @@ try {
   await id('finder-empty').waitFor()
   assert.equal(await page.locator('[data-testid^="meeting-result-"]').count(),0)
   mode='ok'
+  // The saved results come back as soon as a search starts, so wait for its reply, not for a row.
+  const reply=page.waitForResponse(r=>r.url().startsWith(BMLT))
   await id('button-search-meetings').click()
+  await reply
+  await page.waitForTimeout(500)
   await id('meeting-result-bmlt_101').waitFor()
   console.log('PASS empty reply says no meetings, not an error; next good search restores results')
   await page.evaluate(async()=>{
