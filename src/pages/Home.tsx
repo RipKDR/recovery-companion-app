@@ -3,6 +3,8 @@ import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useState, ty
 import { BookOpen, MapPin, Phone, SlidersHorizontal } from 'lucide-react'
 import { Link, useLocation, useSearch } from 'wouter'
 import type { StayedCleanAnswer, StayedConnected } from '@/components/home/check-in-data'
+import { DEFAULT_AVATAR } from '@/components/avatar/catalogue'
+import { Figure } from '@/components/avatar/Figure'
 import { KeyringHero } from '@/components/home/KeyringHero'
 import { MeetingsSection } from '@/components/home/MeetingsSection'
 import { getMeetingsStartingSoon, getNextReminder } from '@/components/home/meetings'
@@ -54,6 +56,7 @@ export default function Home() {
   const cover = useRecoveryStore((state) => discreet ? 'keyring' : state.settings.homeCover)
   const storedHomeWords = useRecoveryStore((state) => state.homeWords)
   const homeWords = typeof storedHomeWords === 'string' ? storedHomeWords : ''
+  const avatar = useRecoveryStore((state) => (state.settings.avatarOnHome && !discreet ? (state.avatar ?? DEFAULT_AVATAR) : null))
   const homeAction = useRecoveryStore((state) => state.settings.homeAction)
   const talkContactId = useRecoveryStore((state) => state.settings.talkContactId)
   const pinnedContact = useMemo(() => {
@@ -128,6 +131,16 @@ export default function Home() {
 
   const contacts = useMemo(() => Object.values(fellowshipContacts || {}), [fellowshipContacts])
 
+  const figure = avatar && (
+    <Link
+      href="/avatar"
+      aria-label="Your avatar"
+      className="grid min-h-14 w-16 shrink-0 place-items-center rounded-2xl transition-transform duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      data-testid="home-avatar"
+    >
+      <Figure avatar={avatar} className="w-full" />
+    </Link>
+  )
   const layout = homeLayout(homeSections)
   const sections: Record<HomeSectionId, ReactNode> = {
     words:
@@ -201,12 +214,15 @@ export default function Home() {
           {profile?.cleanDate && cover !== 'today' ? (
             <section aria-labelledby="sobriety-heading" className={cover === 'pocket' ? 'pr-10' : undefined}>
               <h1 className="sr-only">Home</h1>
-              <KeyringHero cleanDate={profile.cleanDate} now={now} timezone={timezone} />
+              <KeyringHero cleanDate={profile.cleanDate} now={now} timezone={timezone} figure={figure} />
             </section>
           ) : (
-            <h1 className="pr-12 pt-5 font-serif text-[min(2.5rem,11vw)] leading-tight tracking-tight text-primary [text-wrap:balance] [overflow-wrap:anywhere]" data-testid="today-cover">
-              {new Intl.DateTimeFormat('en-AU', { weekday: 'long', day: 'numeric', month: 'long', timeZone: timezone }).format(now)}
-            </h1>
+            <>
+              <h1 className="pr-12 pt-5 font-serif text-[min(2.5rem,11vw)] leading-tight tracking-tight text-primary [text-wrap:balance] [overflow-wrap:anywhere]" data-testid="today-cover">
+                {new Intl.DateTimeFormat('en-AU', { weekday: 'long', day: 'numeric', month: 'long', timeZone: timezone }).format(now)}
+              </h1>
+              {figure && <div className="mt-4">{figure}</div>}
+            </>
           )}
 
           <div className="mt-6 space-y-9">

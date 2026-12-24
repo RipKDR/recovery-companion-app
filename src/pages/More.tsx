@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react'
-import { Bot, ChartColumn, FileText, Library, Phone, Settings, Timer, Trophy, UserCheck, Users } from 'lucide-react'
+import { Bot, ChartColumn, FileText, Library, Phone, Settings, Timer, Trophy, UserCheck, UserRound, Users } from 'lucide-react'
 import { useRecoveryStore } from '@/store'
 import { RowGlyph, RowGroup, RowLink } from '@/components/ui/section'
 
@@ -23,6 +23,11 @@ export default function More() {
   const contactCount = useRecoveryStore((s) => Object.keys(s.fellowshipContacts).length)
   const worksheetCount = useRecoveryStore((s) => Object.keys(s.worksheetResponses).length)
   const meetingCount = useRecoveryStore((s) => s.meetings.length)
+  // Only once they have looked in the drawer: before that, everything in it is new.
+  const newKeepsake = useRecoveryStore((s) => {
+    const all = Object.values(s.keepsakes)
+    return !s.settings.discreetMode && all.some((item) => item.seenAtISO) && all.some((item) => !item.seenAtISO)
+  })
   const sponsorLinked = useRecoveryStore((s) => s.sponsorLink !== undefined)
 
   // People first: the reason most members open this screen is to reach someone. Progress sits low, by design.
@@ -93,7 +98,16 @@ export default function More() {
     {
       id: 'more-app',
       label: 'App',
-      items: [{ title: 'Settings', detail: 'Privacy, discreet mode, sound, your data', icon: Settings, path: '/settings', testId: 'more-settings' }],
+      items: [
+        {
+          title: 'Avatar',
+          detail: newKeepsake ? 'A small paper you. Something new in the drawer.' : 'A small paper you, and a drawer of keepsakes',
+          icon: UserRound,
+          path: '/avatar',
+          testId: 'more-avatar',
+        },
+        { title: 'Settings', detail: 'Privacy, discreet mode, sound, your data', icon: Settings, path: '/settings', testId: 'more-settings' },
+      ],
     },
   ]
 

@@ -112,6 +112,7 @@ function validKeeping(data: Record<string, unknown>): boolean {
     && everyEntry(data.keepsakes, (item, key) => item.id === key && stamped(item.foundAtISO) && (item.seenAtISO === undefined || stamped(item.seenAtISO)))
     && (avatar === undefined || (record(avatar)
       && ['skin', 'hair', 'hairColour', 'face', 'glasses', 'clothing', 'clothingColour'].every((key) => typeof avatar[key] === 'string')
+      && optionalText(avatar, ['facialHair'])
       && Array.isArray(avatar.wearing) && avatar.wearing.every((id) => typeof id === 'string')))
 }
 
