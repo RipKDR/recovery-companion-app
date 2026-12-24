@@ -169,14 +169,14 @@ const CASES = {
     await id('input-reflection-spoke').fill('RC-private-first')
     assert.equal(await day.inputValue(), '2026-12-26', 'the field says the day it was written')
     await until(async () => (await stored()).reflectionDrafts.new?.date === '2026-12-26', 'the draft has the day it was written')
-    await page.clock.runFor(DAY)
+    await page.clock.fastForward(DAY)
     await id('input-reflection-spoke').fill('RC-private-first and more')
     assert.equal(await day.inputValue(), '2026-12-26', 'words already begun keep their day')
     await discard()
 
     await id('button-new-reflection').click()
     await day.fill('2026-12-20')
-    await page.clock.runFor(DAY)
+    await page.clock.fastForward(DAY)
     await id('input-reflection-spoke').fill('RC-private-chosen')
     assert.equal(await day.inputValue(), '2026-12-20', 'a day the member chose stays')
     await discard()
@@ -184,7 +184,7 @@ const CASES = {
     for (const [meeting, date] of [['m1', '2026-12-22'], ['m2', '2026-12-26']]) {
       await visit(`journal?reflect=new&meeting=${meeting}`, 'input-reflection-spoke')
       assert.equal(await day.inputValue(), date, 'the reflection takes the day of the logged meeting')
-      await page.clock.runFor(DAY)
+      await page.clock.fastForward(DAY)
       await id('input-reflection-spoke').fill('RC-private-meeting')
       assert.equal(await day.inputValue(), date, 'and keeps it overnight')
       await until(async () => (await stored()).reflectionDrafts.new?.date === date, 'saved with the meeting’s day')
@@ -450,7 +450,13 @@ try {
     await page.keyboard.press('Escape')
     await id('reflection-sheet').waitFor({ state: 'hidden' })
     assert.equal(await focused(page), 'button-new-reflection', 'arriving from a meeting, focus lands on the journal’s own row')
-    await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 20000 }).catch(async () => {
+      const worker = await page.evaluate(async () => {
+        const found = await navigator.serviceWorker.getRegistration()
+        return found ? { installing: found.installing?.state, waiting: found.waiting?.state, active: found.active?.state } : 'not registered'
+      })
+      assert.fail(`the offline worker did not take over: ${JSON.stringify(worker)}`)
+    })
     await ctx.setOffline(true)
     await page.reload()
     await id('button-new-reflection').click()
@@ -733,12 +739,12 @@ try {
 
     // 9:30 pm in Perth. A blank page turns over at midnight; one with words keeps its day.
     await visit('today-reflection', 'daily-heading')
-    await page.clock.runFor(2 * 3_600_000 + 29 * 60_000)
+    await page.clock.fastForward(2 * 3_600_000 + 29 * 60_000)
     assert.match(await heading(), /Friday 25 December/)
     await page.clock.runFor(2 * 60_000)
     await id('daily-heading').filter({ hasText: 'Saturday 26 December' }).waitFor()
     assert.equal(await id('button-daily-today').count(), 0)
-    await page.clock.runFor(23 * 3_600_000 + 58 * 60_000 + 30_000)
+    await page.clock.fastForward(23 * 3_600_000 + 58 * 60_000 + 30_000)
     assert.match(await heading(), /Saturday 26 December/)
     await id('input-daily-share').pressSequentially('Begun before mid')
     await page.clock.runFor(2 * 60_000)
