@@ -42,11 +42,16 @@ export const createDailyPracticeSlice: Slice<
 > = (set, get) => ({
   setCheckInDraft: (date, part, draft) =>
     set((state) => {
-      const existing = state.dailyCards[date] ?? emptyDailyCard(date)
-      const drafts = { ...existing.checkInDrafts }
+      const existing = state.dailyCards[date]
+      const drafts = { ...existing?.checkInDrafts }
       if (draft) drafts[part] = draft
       else delete drafts[part]
-      const card: DailyCard = { ...existing, checkInDrafts: Object.keys(drafts).length ? drafts : undefined }
+      const card: DailyCard = {
+        ...(existing ?? emptyDailyCard(date)),
+        // Draft edits must not change an existing saved card's restore ordering.
+        updatedAtISO: existing?.updatedAtISO ?? new Date().toISOString(),
+        checkInDrafts: Object.keys(drafts).length ? drafts : undefined,
+      }
       return { dailyCards: { ...state.dailyCards, [date]: card } }
     }),
 

@@ -13,7 +13,7 @@ function readFileText(file: File): Promise<string> {
 export async function readJSONBackup(file: File): Promise<unknown> {
   const text = await readFileText(file)
   try {
-    return JSON.parse(text)
+    return repairLegacyDraftCards(JSON.parse(text))
   } catch {
     throw new Error('Invalid JSON file')
   }
@@ -22,7 +22,7 @@ export async function readJSONBackup(file: File): Promise<unknown> {
 export async function readEncryptedBackup(file: File, passphrase: string): Promise<unknown> {
   const text = await readFileText(file)
   try {
-    return JSON.parse(await decryptData(text, passphrase))
+    return repairLegacyDraftCards(JSON.parse(await decryptData(text, passphrase)))
   } catch {
     throw new Error('Failed to decrypt file. Check your passphrase.')
   }
@@ -30,6 +30,23 @@ export async function readEncryptedBackup(file: File, passphrase: string): Promi
 
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+/** Repair only the exact empty/draft-only card shape emitted before draft timestamps were added.
+ * Unknown timestamps sort before saved cards; never invent a recent completion or relax validation.
+ */
+function repairLegacyDraftCards(data: unknown): unknown {
+  if (!record(data) || !record(data.dailyCards)) return data
+  const allowed = ['id', 'date', 'morningCompleted', 'middayCompleted', 'eveningCompleted', 'checkInDrafts']
+  const cards = Object.entries(data.dailyCards).map(([key, card]) => {
+    if (record(card) && card.id === key && card.date === key && /^\d{4}-\d{2}-\d{2}$/.test(key)
+      && card.morningCompleted === false && card.middayCompleted === false && card.eveningCompleted === false
+      && Object.keys(card).every((field) => allowed.includes(field))) {
+      return [key, { ...card, updatedAtISO: '1970-01-01T00:00:00.000Z' }]
+    }
+    return [key, card]
+  })
+  return { ...data, dailyCards: Object.fromEntries(cards) }
 }
 
 function numeric(value: unknown, min: number, max: number): boolean {
