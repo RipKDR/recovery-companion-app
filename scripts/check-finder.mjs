@@ -787,6 +787,8 @@ try{
       const look=async(c,name)=>{
         await c.page.evaluate(light=>document.documentElement.classList.toggle('light',light),theme==='light')
         await c.page.waitForTimeout(150)
+        // Colours fade when the theme or a button changes. Half way through, they are nobody's colours to measure.
+        await c.page.waitForFunction(()=>!document.getAnimations().some(a=>a instanceof CSSTransition&&a.playState==='running'))
         const report=await c.page.evaluate(async()=>{
           const audit=await window.axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}})
           const low=[...document.querySelectorAll('[data-testid=meetings-find] :is(a,button,input),[data-testid=meeting-sheet] :is(a,button,input)')]

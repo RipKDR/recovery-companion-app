@@ -89,6 +89,8 @@ function upload(
     if (creating ? state.sponsorLink : state.sponsorLink?.id !== link.id || state.sponsorLink.stopRequested) {
       return { link, error: 'rejected' as const }
     }
+    // Any save while an upload runs schedules another. By its turn, these answers may have just been sent.
+    if (automatic && state.sponsorLink?.publishedFingerprint === currentFingerprint()) return { link: state.sponsorLink, error: null }
     if (link.reviewedOnly) {
       if (!selection || !validSelection(selection)) return { link, error: 'rejected' as const }
       // The member may have edited an answer while the preview or confirmation was open.

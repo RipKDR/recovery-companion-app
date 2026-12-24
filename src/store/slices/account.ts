@@ -4,7 +4,7 @@ import { sanitizeCleanDateISO } from '@/lib/time'
 import { initialRecoveryData, longIdSuffix } from '../state'
 import { rekeyStepAnswers } from '../step-answer-key'
 import type { Slice } from '../slice-types'
-import type { DailyCard, DailyNote, FoundKeepsake, RecoveryPoints, ReflectionDraft, StreakType, Streaks } from '../types'
+import type { DailyCard, DailyNote, FoundKeepsake, RecoveryPoints, Reflection, ReflectionDraft, StreakType, Streaks } from '../types'
 
 interface Timestamped {
   updatedAtISO?: string
@@ -67,6 +67,23 @@ function mergeDailyNotes(local: Record<string, DailyNote>, incoming: Record<stri
           updatedAtISO: Date.parse(theirs.updatedAtISO) > Date.parse(mine.updatedAtISO) ? theirs.updatedAtISO : mine.updatedAtISO,
         }
       : theirs
+  }
+  return merged
+}
+
+/**
+ * The newer version stays in its place. When the older has words the newer does not, it stays too, beside it. Its id comes
+ * from when it was written, so restoring a file again adds nothing.
+ */
+function mergeReflections(local: Record<string, Reflection>, incoming: Record<string, Reflection>): Record<string, Reflection> {
+  const merged = mergeByUpdatedAt(local, incoming)
+  for (const [id, theirs] of Object.entries(incoming)) {
+    const mine = local[id], newer = merged[id]
+    if (!mine || !newer) continue
+    const older = newer === mine ? theirs : mine
+    const copyId = `${id}_${Date.parse(older.updatedAtISO)}`
+    const nothingLost = (['spoke', 'share', 'label'] as const).every((part) => holds(newer[part] ?? '', older[part] ?? ''))
+    if (!nothingLost && !merged[copyId]) merged[copyId] = { ...older, id: copyId }
   }
   return merged
 }
@@ -293,7 +310,7 @@ export const createAccountSlice: Slice<
         ? mergeByUpdatedAt(rekeyStepAnswers(state.stepAnswers), rekeyStepAnswers(data.stepAnswers))
         : state.stepAnswers,
       journalDrafts: { ...data.journalDrafts, ...state.journalDrafts },
-      reflections: mergeByUpdatedAt(state.reflections, data.reflections ?? {}),
+      reflections: mergeReflections(state.reflections, data.reflections ?? {}),
       reflectionDrafts: mergeReflectionDrafts(state.reflectionDrafts, data.reflectionDrafts ?? {}),
       dailyNotes: mergeDailyNotes(state.dailyNotes, data.dailyNotes ?? {}),
       avatar: state.avatar ?? data.avatar,

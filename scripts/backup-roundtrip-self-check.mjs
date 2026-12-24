@@ -172,6 +172,20 @@ assert.equal(Object.keys(mine().reflections).length, 1, 'a backup without these 
 for (const [field, bad] of [['reflections', { x: { id: 'x', date, spoke: 5 } }], ['reflectionDrafts', { other: { date, spoke: '' } }], ['dailyNotes', { [date]: { date, share: 1, updatedAtISO: created } }], ['avatar', { skin: 'a' }], ['keepsakes', { a: { id: 'b', foundAtISO: created } }]]) {
   assert.equal(isImportableBackup({ settings: {}, [field]: bad }), false, `malformed ${field} must be rejected`)
 }
+// A saved reflection changed on both sides: the newer stays in its place and the older beside it, whichever phone it is on.
+const reflection = (spoke, day) => ({ id: 'r', date, spoke, createdAtISO: earlier, updatedAtISO: `2026-01-0${day}T00:00:00.000Z` })
+for (const [here, there] of [[reflection('Kept here', 2), reflection('Kept there', 1)], [reflection('Kept there', 1), reflection('Kept here', 2)]]) {
+  const both = profile()
+  both().importData({ reflections: { r: here } })
+  for (let times = 0; times < 2; times++) both().importData({ reflections: { r: there } })
+  assert.deepEqual(Object.values(both().reflections).map(({ spoke }) => spoke), ['Kept here', 'Kept there'])
+  assert.equal(both().reflections.r.spoke, 'Kept here')
+  assert.ok(isImportableBackup({ settings: {}, reflections: both().reflections }))
+}
+const added = profile()
+added().importData({ reflections: { r: reflection('Two cups', 1) } })
+added().importData({ reflections: { r: reflection('Two cups in the morning', 2) } })
+assert.deepEqual(Object.values(added().reflections).map(({ spoke }) => spoke), ['Two cups in the morning'], 'nothing is lost, so there is no copy')
 reader().deleteReflection(reflectionId)
 assert.deepEqual(reader().reflections, {})
 reader().clearAllData()
