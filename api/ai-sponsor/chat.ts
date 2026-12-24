@@ -2,6 +2,7 @@ import { BlobPreconditionFailedError, get, put } from '@vercel/blob'
 import {
   AiBudgetConflictError,
   aiBudgetDay,
+  budgetConflictFromWriteError,
   consumeAiBudget,
   type AiBudgetRecord,
   type AiBudgetStore,
@@ -39,7 +40,12 @@ const budgetStore: AiBudgetStore = {
     try {
       await put(path, JSON.stringify(record), { ...BUDGET_WRITE_OPTIONS, allowOverwrite: false })
     } catch (error) {
-      throw budgetWriteError(error)
+      const mapped = budgetWriteError(error)
+      if (mapped instanceof AiBudgetConflictError) throw mapped
+      // Blob reports a competing create as a generic bad_request ("This blob already exists...").
+      // If the path exists now, another instance won; retry against the fresh counter.
+      if (await budgetBlobExists(path)) throw new AiBudgetConflictError()
+      throw mapped
     }
   },
   async update(path, record: AiBudgetRecord, etag: string) {
@@ -51,10 +57,16 @@ const budgetStore: AiBudgetStore = {
   },
 }
 
+async function budgetBlobExists(path: string): Promise<boolean> {
+  const existing = await get(path, { access: 'private', useCache: false })
+  if (!existing) return false
+  await existing.stream?.cancel()
+  return true
+}
+
 function budgetWriteError(error: unknown): unknown {
   if (error instanceof BlobPreconditionFailedError) return new AiBudgetConflictError()
-  if (error instanceof Error && error.name === 'BlobPreconditionFailedError') return new AiBudgetConflictError()
-  return error
+  return budgetConflictFromWriteError(error) ?? error
 }
 
 function dailyLimit(): number {
