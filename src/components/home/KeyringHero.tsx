@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { Link } from 'wouter'
 import { metalFor } from './keyring-style'
 import { formatDateTime, getCleanDays, getTodayDateKey, parseCleanDate } from '@/lib/time'
@@ -12,6 +12,8 @@ interface KeyringHeroProps {
   cleanDate: string
   now: Date
   timezone: string
+  /** The member's avatar, when they have asked for it on Home. */
+  figure?: ReactNode
 }
 
 interface PickupProps {
@@ -59,7 +61,7 @@ function Pickup({ tag, discreet }: PickupProps) {
  * Home's top: the keyring, then clean time said plainly. No streaks, no score. A newly earned keytag drops onto
  * the ring instead of opening a pop-up.
  */
-export function KeyringHero({ cleanDate, now, timezone }: KeyringHeroProps) {
+export function KeyringHero({ cleanDate, now, timezone, figure }: KeyringHeroProps) {
   const discreet = useRecoveryStore((state) => state.settings.discreetMode)
   const cover = useRecoveryStore((state) => state.settings.homeCover)
   const feedback = useRecoveryStore((state) => state.settings.keyringFeedback)
@@ -144,6 +146,7 @@ export function KeyringHero({ cleanDate, now, timezone }: KeyringHeroProps) {
             <span className="mt-1 block text-sm font-medium underline decoration-foreground/30 underline-offset-4">Open keytags</span>
           </span>
         </button>
+        {figure && <div className="mt-4">{figure}</div>}
         {sheetOpen !== null && <Suspense fallback={null}><KeytagSheet tagIds={tagIds} open={sheetOpen} onOpenChange={setSheetOpen} /></Suspense>}
       </div>
     )
@@ -164,22 +167,27 @@ export function KeyringHero({ cleanDate, now, timezone }: KeyringHeroProps) {
       />
       {discreet ? <h2 id="sobriety-heading" className="sr-only">Home</h2> : (
         <>
-          <h2 id="sobriety-heading" className="mt-1 text-foreground">
-            <span className="block font-serif text-[clamp(2.75rem,19vw,5rem)] font-medium leading-[0.9] text-primary tracking-[-0.035em] [font-optical-sizing:auto]" data-testid="clean-days">
-              {dayOne ? 'Day one' : days.toLocaleString()}
-            </span>
-            {!dayOne && (
-              <>
-                {' '}
-                <span className="mt-2 block text-xl font-semibold tracking-[-0.01em]">
-                  {days === 1 ? 'day clean' : 'days clean'}
+          <div className="flex items-end justify-between gap-4">
+            <div className="min-w-0">
+              <h2 id="sobriety-heading" className="mt-1 text-foreground">
+                <span className="block font-serif text-[clamp(2.75rem,19vw,5rem)] font-medium leading-[0.9] text-primary tracking-[-0.035em] [font-optical-sizing:auto]" data-testid="clean-days">
+                  {dayOne ? 'Day one' : days.toLocaleString()}
                 </span>
-              </>
-            )}
-          </h2>
-          <p className={dayOne ? 'mt-3 text-base text-muted-foreground' : 'mt-1 text-base text-muted-foreground'}>
-            {dayOne ? `Counting from ${countingFrom}` : formatCleanDuration(clean, now)}
-          </p>
+                {!dayOne && (
+                  <>
+                    {' '}
+                    <span className="mt-2 block text-xl font-semibold tracking-[-0.01em]">
+                      {days === 1 ? 'day clean' : 'days clean'}
+                    </span>
+                  </>
+                )}
+              </h2>
+              <p className={dayOne ? 'mt-3 text-base text-muted-foreground' : 'mt-1 text-base text-muted-foreground'}>
+                {dayOne ? `Counting from ${countingFrom}` : formatCleanDuration(clean, now)}
+              </p>
+            </div>
+            {figure}
+          </div>
           {/* Always mounted, so a screen reader hears the pickup when it lands. */}
           <div aria-live="polite" className="empty:hidden mt-5 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 motion-safe:duration-500" data-testid="keytag-pickup">
             {pickup && <Pickup tag={pickup} discreet={discreet} />}

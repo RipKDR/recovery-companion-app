@@ -36,6 +36,8 @@
   * { @apply border-border; }
   /* Keep what keyboard focus or scrollIntoView brings up clear of the fixed bottom nav (WCAG 2.4.11). */
   html { -webkit-tap-highlight-color: transparent; scroll-padding-bottom: calc(6.5rem + env(safe-area-inset-bottom)); }
+  /* The same at the top, below the figure that stays in view on the avatar page: its height, its padding and a little air. */
+  @media (min-height: 600px) { html:has([data-sticky-figure]) { scroll-padding-top: calc(clamp(140px, 28vh, 208px) + 2rem); } }
   body {
     @apply bg-background font-sans text-foreground antialiased;
     overscroll-behavior-y: none;

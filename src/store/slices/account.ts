@@ -4,7 +4,7 @@ import { sanitizeCleanDateISO } from '@/lib/time'
 import { initialRecoveryData, longIdSuffix } from '../state'
 import { rekeyStepAnswers } from '../step-answer-key'
 import type { Slice } from '../slice-types'
-import type { DailyCard, RecoveryPoints, StreakType, Streaks } from '../types'
+import type { DailyCard, FoundKeepsake, RecoveryPoints, StreakType, Streaks } from '../types'
 
 interface Timestamped {
   updatedAtISO?: string
@@ -21,6 +21,21 @@ function mergeByUpdatedAt<T extends Timestamped>(local: Record<string, T>, incom
     ) {
       merged[id] = record
     }
+  })
+  return merged
+}
+
+/** Found on either phone is found, on the earlier day; seen on either is seen. A new phone finds things again before a restore. */
+function mergeKeepsakes(local: Record<string, FoundKeepsake>, incoming: Record<string, FoundKeepsake>): Record<string, FoundKeepsake> {
+  const merged = { ...local }
+  Object.entries(incoming).forEach(([id, record]) => {
+    const existing = merged[id]
+    if (!existing) {
+      merged[id] = record
+      return
+    }
+    const first = Date.parse(record.foundAtISO) < Date.parse(existing.foundAtISO) ? record : existing
+    merged[id] = { ...first, seenAtISO: existing.seenAtISO ?? record.seenAtISO }
   })
   return merged
 }
@@ -234,8 +249,7 @@ export const createAccountSlice: Slice<
       reflectionDrafts: { ...data.reflectionDrafts, ...state.reflectionDrafts },
       dailyNotes: mergeByUpdatedAt(state.dailyNotes, data.dailyNotes ?? {}),
       avatar: state.avatar ?? data.avatar,
-      // Found on either phone is found. The local record wins, so its date never moves.
-      keepsakes: { ...data.keepsakes, ...state.keepsakes },
+      keepsakes: mergeKeepsakes(state.keepsakes, data.keepsakes ?? {}),
       lastStepQuestion: { ...data.lastStepQuestion, ...state.lastStepQuestion },
       celebratedMilestones: { ...data.celebratedMilestones, ...state.celebratedMilestones },
       unlockedAchievements: { ...data.unlockedAchievements, ...state.unlockedAchievements },
