@@ -150,6 +150,13 @@ const migrations: Record<number, Migration> = {
     }
     return state
   },
+  14: (state) => {
+    if (!state.reflections) state.reflections = {}
+    if (!state.reflectionDrafts) state.reflectionDrafts = {}
+    if (!state.dailyNotes) state.dailyNotes = {}
+    if (!state.keepsakes) state.keepsakes = {}
+    return state
+  },
 }
 
 /** Runs every migration after the state's own `version` field, up to STORE_VERSION. */

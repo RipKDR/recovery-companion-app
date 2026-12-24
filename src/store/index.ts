@@ -9,6 +9,7 @@ import { createAccountSlice } from './slices/account'
 import { createConnectionSlice } from './slices/connection'
 import { createDailyPracticeSlice } from './slices/daily-practice'
 import { createEngagementSlice } from './slices/engagement'
+import { createKeepingSlice } from './slices/keeping'
 import { createSupportSlice } from './slices/support'
 
 // The store updates synchronously. Only a completed storage transaction means saved.
@@ -77,6 +78,7 @@ export const useRecoveryStore = create<RecoveryStore>()(
       ...createEngagementSlice(set, get),
       ...createConnectionSlice(set, get),
       ...createSupportSlice(set, get),
+      ...createKeepingSlice(set, get),
     }),
     {
       name: STORE_NAME,

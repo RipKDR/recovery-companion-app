@@ -54,9 +54,14 @@ import type {
   WorksheetResponse,
   KeytagNote,
   ShareCard,
+  Avatar,
+  DailyNote,
+  FoundKeepsake,
+  Reflection,
+  ReflectionDraft,
 } from './types'
 
-export const STORE_VERSION = 13
+export const STORE_VERSION = 14
 export const STORE_NAME = 'recovery-companion-storage'
 
 /** Private editor state. Never an entry, sponsor answer or AI context. */
@@ -80,6 +85,16 @@ export interface RecoveryData {
   dailyCards: Record<string, DailyCard>
   journalEntries: Record<string, JournalEntry>
   journalDrafts: Record<string, JournalDraft>
+  /** Meeting reflections. Kept apart from the journal so nothing that reads entries, the Writing Helper included, sees them. */
+  reflections: Record<string, Reflection>
+  /** Unfinished reflections: "new" or "edit:<id>". */
+  reflectionDrafts: Record<string, ReflectionDraft>
+  /** By local date, YYYY-MM-DD. */
+  dailyNotes: Record<string, DailyNote>
+  /** Absent until the member makes one. */
+  avatar?: Avatar
+  /** By keepsake id. Only ever added to. */
+  keepsakes: Record<string, FoundKeepsake>
   lastStepQuestion: Record<number, string>
   worksheetResponses: Record<string, WorksheetResponse>
   meetings: Meeting[]
@@ -148,6 +163,19 @@ export interface RecoveryActions {
   setJournalDraft: (key: string, draft: JournalDraft | undefined) => void
   deleteJournalEntry: (id: string) => void
   getJournalEntries: () => JournalEntry[]
+  // Reflections and daily notes
+  setReflectionDraft: (key: string, draft: ReflectionDraft | undefined) => void
+  /** Saves the draft under this key as a reflection and clears it. Returns the id, or null when "what spoke to me" is blank. */
+  saveReflection: (key: string) => string | null
+  deleteReflection: (id: string) => void
+  /** Merges into the day's note. A note with nothing left in it is removed. */
+  setDailyNote: (date: string, updates: Partial<Pick<DailyNote, 'readingTitle' | 'share' | 'reflection'>>) => void
+  deleteDailyNote: (date: string) => void
+  // Avatar and keepsakes
+  setAvatar: (avatar: Avatar | undefined) => void
+  /** Records keepsakes not found before. Never removes one or moves its date. */
+  findKeepsakes: (ids: readonly string[]) => void
+  markKeepsakesSeen: () => void
   // Worksheets
   saveWorksheetResponse: (response: NewWorksheetResponse) => void
   updateWorksheetResponse: (id: string, responses: WorksheetResponse['responses']) => void
@@ -342,6 +370,11 @@ export const initialRecoveryData: RecoveryData = {
   dailyCards: {},
   journalEntries: {},
   journalDrafts: {},
+  reflections: {},
+  reflectionDrafts: {},
+  dailyNotes: {},
+  avatar: undefined,
+  keepsakes: {},
   lastStepQuestion: {},
   worksheetResponses: {},
   meetings: [],

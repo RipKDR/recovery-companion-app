@@ -95,10 +95,31 @@ function validDraft(value: unknown) {
     ['mood', 'triggerIntensity', 'audioDuration'].every((key) => value[key] === undefined || Number.isFinite(value[key]))
 }
 
+const DAY = /^\d{4}-\d{2}-\d{2}$/
+const optionalText = (value: Record<string, unknown>, keys: string[]) => keys.every((key) => value[key] === undefined || typeof value[key] === 'string')
+const stamped = (value: unknown) => typeof value === 'string' && Number.isFinite(Date.parse(value))
+const everyEntry = (value: unknown, valid: (item: Record<string, unknown>, key: string) => boolean) =>
+  value === undefined || (record(value) && Object.entries(value).every(([key, item]) => record(item) && valid(item, key)))
+
+/** What a member keeps for themselves (version 14). Older backups have none of these. */
+function validKeeping(data: Record<string, unknown>): boolean {
+  const words = (item: Record<string, unknown>) =>
+    typeof item.spoke === 'string' && typeof item.date === 'string' && DAY.test(item.date) && optionalText(item, ['share', 'label', 'meetingId', 'meetingName'])
+  const avatar = data.avatar
+  return everyEntry(data.reflections, (item, key) => item.id === key && words(item) && stamped(item.createdAtISO) && stamped(item.updatedAtISO))
+    && everyEntry(data.reflectionDrafts, (item, key) => (key === 'new' || key.startsWith('edit:')) && words(item))
+    && everyEntry(data.dailyNotes, (item, key) => item.date === key && DAY.test(key) && optionalText(item, ['readingTitle', 'share', 'reflection']) && stamped(item.updatedAtISO))
+    && everyEntry(data.keepsakes, (item, key) => item.id === key && stamped(item.foundAtISO) && (item.seenAtISO === undefined || stamped(item.seenAtISO)))
+    && (avatar === undefined || (record(avatar)
+      && ['skin', 'hair', 'hairColour', 'face', 'glasses', 'clothing', 'clothingColour'].every((key) => typeof avatar[key] === 'string')
+      && Array.isArray(avatar.wearing) && avatar.wearing.every((id) => typeof id === 'string')))
+}
+
 /** Validate editor fields before they can replace a usable profile. Older backups may omit drafts. */
 export function isImportableBackup(data: unknown): data is Partial<RecoveryData> {
-  if (!record(data) || !['profile', 'stepAnswers', 'journalEntries', 'journalDrafts', 'dailyCards', 'settings'].some((key) => key in data)) return false
+  if (!record(data) || !['profile', 'stepAnswers', 'journalEntries', 'journalDrafts', 'dailyCards', 'settings', 'reflections', 'dailyNotes'].some((key) => key in data)) return false
   if ('version' in data && (typeof data.version !== 'number' || !Number.isInteger(data.version) || data.version > STORE_VERSION || data.version < 0)) return false
+  if (!validKeeping(data)) return false
   if ('dailyCards' in data && (!record(data.dailyCards) || !Object.values(data.dailyCards).every(validDailyCard))) return false
   if ('journalDrafts' in data && (!record(data.journalDrafts) || !Object.entries(data.journalDrafts).every(([key, draft]) =>
     (key === 'new' || key.startsWith('edit:')) && validDraft(draft)))) return false

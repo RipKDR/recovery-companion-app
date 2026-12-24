@@ -21,6 +21,8 @@ registerHooks({
 const { initialRecoveryData } = await import('../src/store/state.ts')
 const { createDailyPracticeSlice } = await import('../src/store/slices/daily-practice.ts')
 const { createAccountSlice } = await import('../src/store/slices/account.ts')
+const { createKeepingSlice } = await import('../src/store/slices/keeping.ts')
+const { migrateState } = await import('../src/store/migrations.ts')
 const { encryptData } = await import('../src/lib/export.ts')
 const { isImportableBackup, readEncryptedBackup, readJSONBackup } = await import('../src/components/settings/backup-files.ts')
 
@@ -35,7 +37,7 @@ function profile() {
   let state = structuredClone(initialRecoveryData)
   const get = () => state
   const set = updater => { state = { ...state, ...(typeof updater === 'function' ? updater(state) : updater) } }
-  state = { ...state, ...createDailyPracticeSlice(set, get), ...createAccountSlice(set, get) }
+  state = { ...state, ...createDailyPracticeSlice(set, get), ...createAccountSlice(set, get), ...createKeepingSlice(set, get) }
   return get
 }
 const date = '2026-12-24'
@@ -86,3 +88,63 @@ assert.equal(sourceProfile().getDailyCard(completedDate).updatedAtISO, originalT
   'draft edits must not change existing completed-card merge precedence')
 assert.equal(sourceProfile().getDailyCard(completedDate).morningCompleted, true)
 console.log('PASS malformed cards rejected; existing timestamp retained')
+
+// Version 14: reflections, daily notes, the figure and its keepsakes.
+const writer = profile()
+writer().setReflectionDraft('new', { date, spoke: '   ' })
+assert.equal(writer().saveReflection('new'), null, 'a blank reflection is not saved')
+assert.equal(writer().saveReflection('missing'), null)
+writer().setReflectionDraft('new', { date, spoke: ' Synthetic words ', share: ' ', label: 'hope', meetingId: 'm1', meetingName: 'Synthetic Group' })
+const reflectionId = writer().saveReflection('new')
+assert.deepEqual(writer().reflectionDrafts, {})
+assert.equal(writer().reflections[reflectionId].spoke, 'Synthetic words')
+assert.equal(writer().reflections[reflectionId].share, undefined)
+const created = writer().reflections[reflectionId].createdAtISO
+writer().setReflectionDraft(`edit:${reflectionId}`, { ...writer().reflections[reflectionId], spoke: 'Synthetic edit' })
+assert.equal(writer().saveReflection(`edit:${reflectionId}`), reflectionId)
+assert.equal(writer().reflections[reflectionId].createdAtISO, created)
+writer().setReflectionDraft('new', { date, spoke: 'Synthetic unfinished' })
+writer().setDailyNote(date, { share: 'Synthetic share' })
+writer().setDailyNote(date, { readingTitle: 'Synthetic title' })
+writer().setDailyNote('2026-12-23', { share: 'gone' })
+writer().setDailyNote('2026-12-23', { share: ' ' })
+assert.deepEqual(Object.keys(writer().dailyNotes), [date], 'an emptied note is removed')
+const figure = { skin: 'a', hair: 'a', hairColour: 'a', face: 'a', glasses: 'a', clothing: 'a', clothingColour: 'a', wearing: ['scarf'] }
+writer().setAvatar(figure)
+writer().findKeepsakes(['scarf'])
+const foundAt = writer().keepsakes.scarf.foundAtISO
+writer().findKeepsakes(['scarf', 'beanie'])
+assert.equal(writer().keepsakes.scarf.foundAtISO, foundAt, 'finding again changes nothing')
+writer().updateProfile({ cleanDate: new Date().toISOString() })
+assert.deepEqual(Object.keys(writer().keepsakes), ['scarf', 'beanie'], 'a new clean date keeps every keepsake')
+
+const kept = await encryptedRoundTrip(writer().exportData())
+assert.ok(isImportableBackup(kept))
+const reader = profile()
+reader().importData(kept)
+for (const key of ['reflections', 'reflectionDrafts', 'dailyNotes', 'avatar', 'keepsakes']) assert.deepEqual(reader()[key], JSON.parse(JSON.stringify(writer()[key])), key)
+const mine = profile()
+mine().setAvatar({ ...figure, hair: 'mine' })
+mine().setDailyNote(date, { share: 'Newer and local' })
+mine().importData(kept)
+assert.equal(mine().avatar.hair, 'mine')
+assert.equal(mine().dailyNotes[date].share, 'Newer and local')
+mine().importData({ settings: {} })
+assert.equal(Object.keys(mine().reflections).length, 1, 'a backup without these fields removes nothing')
+for (const [field, bad] of [['reflections', { x: { id: 'x', date, spoke: 5 } }], ['reflectionDrafts', { other: { date, spoke: '' } }], ['dailyNotes', { [date]: { date, share: 1, updatedAtISO: created } }], ['avatar', { skin: 'a' }], ['keepsakes', { a: { id: 'b', foundAtISO: created } }]]) {
+  assert.equal(isImportableBackup({ settings: {}, [field]: bad }), false, `malformed ${field} must be rejected`)
+}
+reader().deleteReflection(reflectionId)
+assert.deepEqual(reader().reflections, {})
+reader().clearAllData()
+for (const key of ['reflectionDrafts', 'dailyNotes', 'keepsakes']) assert.deepEqual(reader()[key], {}, `${key} cleared`)
+assert.equal(reader().avatar, undefined)
+
+const quiet = console.log
+console.log = () => {}
+const migrated = migrateState({ version: 13, journalEntries: { a: { id: 'a' } } })
+console.log = quiet
+assert.equal(migrated.version, 14)
+assert.deepEqual([migrated.reflections, migrated.reflectionDrafts, migrated.dailyNotes, migrated.keepsakes], [{}, {}, {}, {}])
+assert.deepEqual(migrated.journalEntries, { a: { id: 'a' } })
+console.log('PASS reflections, daily notes, figure and keepsakes: save, edit, migrate, encrypted restore, merge, reject malformed, clear')

@@ -230,6 +230,12 @@ export const createAccountSlice: Slice<
         ? mergeByUpdatedAt(rekeyStepAnswers(state.stepAnswers), rekeyStepAnswers(data.stepAnswers))
         : state.stepAnswers,
       journalDrafts: { ...data.journalDrafts, ...state.journalDrafts },
+      reflections: mergeByUpdatedAt(state.reflections, data.reflections ?? {}),
+      reflectionDrafts: { ...data.reflectionDrafts, ...state.reflectionDrafts },
+      dailyNotes: mergeByUpdatedAt(state.dailyNotes, data.dailyNotes ?? {}),
+      avatar: state.avatar ?? data.avatar,
+      // Found on either phone is found. The local record wins, so its date never moves.
+      keepsakes: { ...data.keepsakes, ...state.keepsakes },
       lastStepQuestion: { ...data.lastStepQuestion, ...state.lastStepQuestion },
       celebratedMilestones: { ...data.celebratedMilestones, ...state.celebratedMilestones },
       unlockedAchievements: { ...data.unlockedAchievements, ...state.unlockedAchievements },
