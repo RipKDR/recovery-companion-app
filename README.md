@@ -45,7 +45,7 @@ pnpm exec cap sync           # copy the build into android/ and ios/
 pnpm exec cap open android   # or: ios
 ```
 
-Server functions read `OPENCODE_API_KEY` and, optionally, `AI_MODELS` and `SPONSOR_LINK_IDS`. Sponsor link storage uses Vercel Blob. Keep secrets out of the repository.
+Server functions read `OPENCODE_API_KEY` and, optionally, `AI_MODELS`, `AI_DAILY_REQUEST_LIMIT` and `SPONSOR_LINK_IDS`. Writing Helper keeps a shared daily request budget in Vercel Blob (default 500 requests, `0` disables Writing Helper) so separate serverless instances cannot each spend unbounded provider requests. Sponsor link storage uses the same Vercel Blob store. Keep secrets out of the repository.
 
 ## Checks
 
@@ -55,8 +55,10 @@ pnpm build
 pnpm exec tsc -p api/tsconfig.json --noEmit
 pnpm check:sponsor                              # sponsor link format and encryption
 pnpm check:clean-time                           # clean date and day counting
+pnpm check:ai-budget                            # shared Writing Helper daily budget and CAS retries
 node scripts/backup-roundtrip-self-check.mjs    # backup and restore
-pnpm check:browser                              # all 13 browser suites; build first
+pnpm check:browser                              # all 13 browser suites; build first, applies vercel.json security headers
+pnpm check:live-headers                         # after deploy: read-only check that production serves those headers
 ```
 
 Run chosen browser suites by name, for example `node scripts/run-browser.mjs walk personal`. The Pocket suite covers the Pocket cover, install and offline use.

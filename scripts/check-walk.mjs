@@ -1,12 +1,20 @@
 // Built production preview. Synthetic profile and local routes only; no outbound search, message or AI request.
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { preview } from 'vite'
 const req = createRequire(import.meta.url)
 const { chromium } = req(process.env.PLAYWRIGHT_CORE || 'playwright-core')
 const axeSource = req.resolve('axe-core/axe.min.js')
-const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
+const vercel = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'))
+const securityHeaders = Object.fromEntries(
+  (vercel.headers ?? []).flatMap((entry) => entry.headers.map((header) => [header.key.toLowerCase(), header.value])),
+)
+for (const key of ['content-security-policy', 'x-content-type-options', 'referrer-policy', 'x-frame-options', 'permissions-policy']) {
+  assert.ok(securityHeaders[key], `vercel.json is missing ${key}`)
+}
+const server = await preview({ preview: { host: '127.0.0.1', port: 0, headers: securityHeaders } })
 const base = server.resolvedUrls.local[0]
 assert.equal(new URL(base).hostname, '127.0.0.1')
 const browser = await chromium.launch({ channel: process.env.RC_BROWSER || 'chrome', args: ['--disable-background-networking'] })
@@ -15,13 +23,19 @@ const errors = []
 try {
  const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true, timezoneId: 'Australia/Melbourne', colorScheme: 'dark', serviceWorkers: 'block', reducedMotion: 'reduce' })
  ctx.setDefaultTimeout(8500)
+ await ctx.addInitScript(() => {
+  window.__cspViolations = []
+  document.addEventListener('securitypolicyviolation', (event) => {
+   window.__cspViolations.push(`${event.violatedDirective} ${event.blockedURI}`)
+  })
+ })
+ await ctx.addInitScript({ path: axeSource })
  await ctx.route('**/*', route => { const u=route.request().url(); if (u.startsWith(base) && !u.startsWith(base+'api/')) return route.continue(); blocked++; return route.abort() })
  const p = await ctx.newPage(); p.on('pageerror', () => errors.push(true))
  const id = x => p.getByTestId(x), dialog = p.getByRole('dialog')
  const snapshots = [], seen = new Set()
  async function shot(name) {
   await p.waitForTimeout(350)
-  if (!await p.evaluate(() => !!window.axe)) await p.addScriptTag({ path: axeSource })
   const info = await p.evaluate(async () => {
    const dialog = document.querySelector('[role=dialog]') || document.body
    const links = [...dialog.querySelectorAll('a,button,input,select,textarea,[role=switch]')].filter(e => e.getClientRects().length).map(e => {
@@ -29,18 +43,20 @@ try {
     return { label: (e.getAttribute('aria-label') || e.innerText || e.placeholder || e.dataset.testid || '').trim().slice(0, 55), y: Math.round(r.y), aboveFold: r.y >= 0 && r.bottom <= innerHeight && e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) }
    })
    const audit = await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } })
-   return { route: location.pathname, text: document.body.innerText.slice(0, 2400), overflow: document.documentElement.scrollWidth - innerWidth, links, violations: audit.violations.map(v => ({ id: v.id, impact: v.impact, nodes: v.nodes.map(n => ({ target: n.target, summary: n.failureSummary, html: n.html.slice(0, 200) })) })) }
-  })
-  assert.equal(info.overflow, 0, `${name}: horizontal overflow`)
-  assert.equal(info.violations.length, 0, `${name}: ${JSON.stringify(info.violations)}`)
+   return { route: location.pathname, text: document.body.innerText.slice(0, 2400), overflow: document.documentElement.scrollWidth - innerWidth, links, csp: window.__cspViolations || [], violations: audit.violations.map(v => ({ id: v.id, impact: v.impact, nodes: v.nodes.map(n => ({ target: n.target, summary: n.failureSummary, html: n.html.slice(0, 200) })) })) }
+   })
+   assert.equal(info.overflow, 0, `${name}: horizontal overflow`)
+   assert.deepEqual(info.csp, [], `${name}: CSP violations`)
+   assert.equal(info.violations.length, 0, `${name}: ${JSON.stringify(info.violations)}`)
   if (name !== '02-guest-talk' && name !== 'discreet-talk') await p.evaluate(() => document.body.focus?.())
   if (name !== 'sponsor') assert.equal(info.links.filter(x => x.label).length > 0, true, `${name}: interactive controls`)
   if (process.env.RC_SCREENSHOTS) await p.screenshot({ path: resolve(process.env.RC_SCREENSHOTS, `${name}.png`), animations: 'disabled' })
   seen.add(name); snapshots.push({ name, ...info })
   console.log(name, info.route, 'axe', info.violations.length)
  }
- await p.goto(base + 'meetings')
+ const response = await p.goto(base + 'meetings')
  await id('guest-meetings').waitFor()
+ for (const [key, value] of Object.entries(securityHeaders)) assert.equal(response.headers()[key], value, `${key}: configured security header`)
  assert.equal(await p.evaluate(() => getComputedStyle(document.documentElement).colorScheme), 'dark', 'native controls follow the dark theme')
  assert.equal(await p.locator('input[type=date],#input-clean-date').count(), 0)
  assert.deepEqual(await p.evaluate(() => window.location.pathname), '/meetings')
