@@ -32,6 +32,17 @@ export class AiBudgetDataError extends Error {
   }
 }
 
+export function budgetConflictFromWriteError(error: unknown): AiBudgetConflictError | null {
+  if (error instanceof AiBudgetConflictError) return error
+  if (error instanceof Error) {
+    const detail = `${error.name} ${error.message}`
+    if (/BlobPreconditionFailedError|Precondition failed|ETag mismatch|already exists/i.test(detail)) {
+      return new AiBudgetConflictError()
+    }
+  }
+  return null
+}
+
 export function aiBudgetDay(nowMs = Date.now()): string {
   return new Date(nowMs).toISOString().slice(0, 10)
 }

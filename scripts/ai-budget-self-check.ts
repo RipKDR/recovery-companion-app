@@ -4,6 +4,7 @@ import {
   AiBudgetDataError,
   aiBudgetDay,
   aiBudgetPath,
+  budgetConflictFromWriteError,
   consumeAiBudget,
   type AiBudgetRecord,
   type AiBudgetSnapshot,
@@ -81,4 +82,9 @@ assert.equal(aiBudgetDay(Date.parse('2026-12-24T23:59:59Z')), '2026-12-24')
 assert.equal(aiBudgetDay(Date.parse('2026-12-25T00:00:00Z')), '2026-12-25')
 assert.equal(aiBudgetPath('2026-12-25'), 'ops/ai-budget/2026-12-25.json')
 
-console.log('ai-budget self-check ok: shared counter, CAS retry, fail-closed errors, UTC reset')
+// Blob create collisions can surface as generic BadRequest messages, not only ETag preconditions.
+assert.ok(budgetConflictFromWriteError(new Error('This blob already exists, use allowOverwrite: true to overwrite')) instanceof AiBudgetConflictError)
+assert.ok(budgetConflictFromWriteError(new Error('Precondition failed: ETag mismatch.')) instanceof AiBudgetConflictError)
+assert.equal(budgetConflictFromWriteError(new Error('network down')), null)
+
+console.log('ai-budget self-check ok: shared counter, CAS retry, create conflict mapping, fail-closed errors, UTC reset')
