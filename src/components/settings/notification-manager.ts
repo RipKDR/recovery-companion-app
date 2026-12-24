@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core'
 import { LocalNotifications, Weekday, type LocalNotificationSchema } from '@capacitor/local-notifications'
 import { formatMeetingTime, toMeetingView } from '@/components/home/meetings'
+import { localStart, meetingWarnings } from '@/components/meetings/meeting-utils'
 import type { Meeting, NotificationSettings } from '@/store/types'
 
 // Reminders the phone itself fires, scheduled with the OS through LocalNotifications so they arrive with the app closed.
@@ -92,7 +93,7 @@ export interface ReminderPlan {
  * this app does not declare: it opened the phone's Alarms settings on every launch and scheduled nothing. A reminder
  * that lands a few minutes either side is fine here.
  */
-export function buildNotifications({ settings, meetings, discreet }: ReminderPlan): LocalNotificationSchema[] {
+export function buildNotifications({ settings, meetings, discreet }: ReminderPlan, now: Date = new Date()): LocalNotificationSchema[] {
   const daily = settings.enabled
     ? DAILY.flatMap((reminder): LocalNotificationSchema[] => {
         const setting = settings[reminder.key]
@@ -115,12 +116,15 @@ export function buildNotifications({ settings, meetings, discreet }: ReminderPla
   // A meeting reminder is one the member set on that meeting, so it fires whatever the daily switch and quiet hours say.
   const weekly = meetings.flatMap((meeting): LocalNotificationSchema[] => {
     const view = toMeetingView(meeting)
-    const starts = toMinutes(view.time)
+    // The phone repeats a reminder by its own clock. ponytail: when clocks change in only one of the two zones, a reminder
+    // for a meeting elsewhere is up to an hour out until the app is next opened. Schedule single dates if that matters.
+    const local = localStart(view, now)
+    const starts = toMinutes(local.time)
     if (!view.reminderEnabled || starts === null || !Number.isInteger(view.dayOfWeek) || view.dayOfWeek < 0 || view.dayOfWeek > 6) return []
     const before = view.reminderMinutesBefore
     if (!Number.isInteger(before) || before < 0 || before >= 7 * DAY_MINUTES) return []
     let at = starts - before
-    let day = view.dayOfWeek
+    let day = local.dayOfWeek
     // A reminder an hour before a 12:30am meeting fires the evening before.
     while (at < 0) {
       at += DAY_MINUTES
@@ -131,7 +135,7 @@ export function buildNotifications({ settings, meetings, discreet }: ReminderPla
       {
         id: meetingNotificationId(view.id),
         title: discreet ? DISCREET_TITLE : `Meeting ${beforeLabel(before)}`,
-        body: discreet ? DISCREET_BODY : `${name}, ${formatMeetingTime(view)}`,
+        body: discreet ? DISCREET_BODY : [`${name}, ${formatMeetingTime(view, now)}`, ...meetingWarnings(view.record, now)].join('. '),
         schedule: { on: { weekday: WEEKDAYS[day], hour: Math.floor(at / 60), minute: at % 60 }, allowWhileIdle: true },
         isExactNotification: false,
         extra: { route: '/meetings' },

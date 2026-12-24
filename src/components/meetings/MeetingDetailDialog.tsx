@@ -13,9 +13,11 @@ import {
   dayLabel,
   downloadICS,
   formatLabel,
-  formatMeetingTime,
+  formatTime,
+  hasOpenVenue,
   hostOf,
   kindsOf,
+  localStart,
   meetingToICS,
   nextOccurrence,
   venueClosedNote,
@@ -46,11 +48,11 @@ interface MeetingDetailDialogProps {
 
 /** "Today at 7:30 PM · every Thursday", or "Saturday at 10:00 AM · every week" when the next one is days away. */
 function whenLine(meeting: MeetingRecord): string {
-  const next = nextOccurrence(meeting)
-  const label = dayLabel(next)
-  const weekday = DAY_NAMES[meeting.dayOfWeek] ?? ''
+  const { dayOfWeek, time } = localStart(meeting)
+  const label = dayLabel(nextOccurrence(meeting))
+  const weekday = DAY_NAMES[dayOfWeek] ?? ''
   const repeat = label === weekday ? 'every week' : `every ${weekday}`
-  return `${[label, 'at', formatMeetingTime(meeting), zoneNote(meeting)].filter(Boolean).join(' ')} · ${repeat}`
+  return [`${label} at ${formatTime(time)}`, zoneNote(meeting), repeat].filter(Boolean).join(' · ')
 }
 
 /**
@@ -64,7 +66,7 @@ function dialIn(phone: string | undefined): { number: string; href: string; keys
   return {
     number: number.replace(/^(\+61)([2-478])(\d{4})(\d{4})$/, '$1 $2 $3 $4'),
     href: `tel:${number}`,
-    keys: rest.flatMap((part) => /^[\d*#]*\d[\d*#]*/.exec(part.trim())?.[0] ?? []),
+    keys: rest.flatMap((part) => /^[\d*# ]*\d[\d*# ]*/.exec(part.trim())?.[0].replaceAll(' ', '') ?? []),
   }
 }
 
@@ -89,10 +91,9 @@ export function MeetingDetailDialog({ meeting: passed, open, onOpenChange, onLog
   const kind = [meeting.program, formatLabel(meeting.format), ...kindsOf(meeting)].join(' · ')
   const closed = venueClosedNote(meeting)
   const address = location ? [location.address, location.city, location.state].filter(Boolean).join(', ') : ''
-  // Nobody should travel to an online meeting, whatever address the list still holds for it.
-  const travels = meeting.format !== 'online'
-  const canDirect = !!(travels && location?.lat && location?.lng)
-  const placeText = travels ? location?.name || place || address : ''
+  // Nobody should travel to an online meeting or a closed hall, whatever address the list still holds for it.
+  const canDirect = !!(hasOpenVenue(meeting) && location?.lat && location?.lng)
+  const placeText = meeting.format === 'in-person' || hasOpenVenue(meeting) ? location?.name || place || address : ''
   const online = meeting.format === 'in-person' ? undefined : meeting.onlineDetails
   const phone = dialIn(online?.phone)
 
@@ -205,6 +206,17 @@ export function MeetingDetailDialog({ meeting: passed, open, onOpenChange, onLog
                 trailing={<ExternalLink className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
                 testId="meeting-join-online"
               />
+            )}
+            {online?.accessCode && !online.link && (
+              <div className="flex min-h-14 items-center gap-3.5 py-2.5" data-testid="meeting-join-details">
+                <RowGlyph>
+                  <Video className={GLYPH} strokeWidth={1.75} aria-hidden="true" />
+                </RowGlyph>
+                <div className="min-w-0">
+                  <p className="text-[0.9375rem] font-semibold leading-snug text-foreground">To join online</p>
+                  <p className="mt-0.5 text-sm leading-snug text-muted-foreground [overflow-wrap:anywhere]">{online.accessCode}</p>
+                </div>
+              </div>
             )}
             {phone && (
               <RowAnchor

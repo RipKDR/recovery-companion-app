@@ -5,7 +5,7 @@ import { haptics } from '@/lib/haptics'
 import { cn } from '@/lib/utils'
 import { Section } from '@/components/ui/section'
 import { getNextReminder, untilReminder } from '@/components/home/meetings'
-import { DAY_NAMES, formatLabel, nextOccurrence } from './meeting-utils'
+import { DAY_NAMES, formatLabel, localStart, meetingWarnings, nextOccurrence } from './meeting-utils'
 import { StartTime } from './StartTime'
 import { canScheduleReminders, ensureNotificationPermission } from '@/components/settings/notification-manager'
 import type { MeetingRecord } from './types'
@@ -54,7 +54,8 @@ export function SavedMeetings({ meetings, onOpen }: SavedMeetingsProps) {
       <ul>
         {sorted.map((meeting) => {
           const reminder = meeting.reminderEnabled ? `Reminder ${meeting.reminderMinutesBefore} min before` : ''
-          const detail = [`${DAY_NAMES[meeting.dayOfWeek] ?? ''}s`, meeting.program, formatLabel(meeting.format), reminder]
+          const local = localStart(meeting, now)
+          const detail = [`${DAY_NAMES[local.dayOfWeek] ?? ''}s`, meeting.program, formatLabel(meeting.format), ...meetingWarnings(meeting, now), reminder]
             .filter(Boolean)
             .join(' · ')
           return (
@@ -65,12 +66,12 @@ export function SavedMeetings({ meetings, onOpen }: SavedMeetingsProps) {
                 className="group flex min-h-16 min-w-0 flex-1 items-center gap-3.5 rounded-2xl py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2"
                 data-testid={`button-open-saved-${meeting.id}`}
               >
-                <StartTime time={meeting.time} />
+                <StartTime time={local.time} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[0.9375rem] font-semibold leading-snug text-foreground group-hover:underline group-hover:underline-offset-4">
                     {meeting.name || 'Meeting'}
                   </span>
-                  <span className="mt-0.5 block truncate text-sm leading-snug text-muted-foreground">{detail}</span>
+                  <span className="mt-0.5 block text-sm leading-snug text-muted-foreground">{detail}</span>
                 </span>
               </button>
               <button

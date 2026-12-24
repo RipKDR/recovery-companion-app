@@ -18,7 +18,30 @@ function isValidCalendarDate(year: number, month: number, day: number): boolean 
   return check.getUTCFullYear() === year && check.getUTCMonth() === month - 1 && check.getUTCDate() === day
 }
 
-function zonedWallTimeToUTCMs(
+const clocks = new Map<string, Intl.DateTimeFormat>()
+
+/** What a clock in `timeZone` shows at `at`, as if it were UTC. Throws when the name is not a time zone. */
+export function zonedClockMs(at: number, timeZone: string): number {
+  let clock = clocks.get(timeZone)
+  if (!clock) {
+    clock = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23',
+    })
+    clocks.set(timeZone, clock)
+  }
+  const parts = clock.formatToParts(new Date(at))
+  const get = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((p) => p.type === type)?.value ?? 0)
+  return Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'))
+}
+
+export function zonedWallTimeToUTCMs(
   year: number,
   month: number,
   day: number,
@@ -26,22 +49,10 @@ function zonedWallTimeToUTCMs(
   minute: number,
   timeZone: string,
 ): number {
-  const formatter = new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hourCycle: 'h23',
-  })
   const targetUTC = Date.UTC(year, month - 1, day, hour, minute, 0)
   let guess = targetUTC
   for (let pass = 0; pass < 3; pass++) {
-    const parts = formatter.formatToParts(new Date(guess))
-    const get = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((p) => p.type === type)?.value ?? 0)
-    const asUTC = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'))
+    const asUTC = zonedClockMs(guess, timeZone)
     if (asUTC === targetUTC) return guess
     guess += targetUTC - asUTC
   }

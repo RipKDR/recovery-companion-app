@@ -9,7 +9,7 @@ import { RowAnchor, RowButton, RowGlyph, RowLink, Section } from '@/components/u
 import { Choice, Question } from '@/components/home/check-in-kit'
 import { FIELD } from '@/components/ui/field-styles'
 import { applyFilters, createMeetingCache, latestMeetingCache, matchesWords, meetingCacheAge, searchMeetings, withSavedChoices, type MeetingSearch } from './bmlt-client'
-import { AA_FINDER_URL, DAY_NAMES, KIND_LABELS, NA_AUSTRALIA_LIST, NA_AUSTRALIA_MEETINGS, dayLabel, formatLabel, hostOf, kindsOf, nextOccurrence, venueClosedNote, zoneNote } from './meeting-utils'
+import { AA_FINDER_URL, DAY_NAMES, KIND_LABELS, NA_AUSTRALIA_LIST, NA_AUSTRALIA_MEETINGS, dayLabel, formatLabel, hasOpenVenue, hostOf, kindsOf, localStart, nextOccurrence, venueClosedNote, zoneNote } from './meeting-utils'
 import { StartTime } from './StartTime'
 import { toSearchCache, toSearchFilters, type MeetingRecord, type SearchFilters } from './types'
 
@@ -20,13 +20,15 @@ const SHOWN = 12
 const GLYPH = 'h-[1.125rem] w-[1.125rem]'
 /** The two ways in that need no words. */
 const ROUTE =
-  'flex min-h-12 min-w-0 flex-1 basis-32 items-center justify-center gap-2 rounded-2xl bg-foreground/[0.06] px-4 text-[0.9375rem] font-semibold text-foreground transition-[background-color,transform,opacity] duration-150 hover:bg-foreground/[0.1] active:scale-[0.98] disabled:opacity-50'
+  'flex min-h-12 min-w-0 flex-1 basis-32 items-center justify-center gap-2 rounded-2xl bg-foreground/[0.06] px-4 text-[0.9375rem] font-semibold text-foreground transition-[background-color,transform,opacity] duration-150 hover:bg-foreground/[0.1] active:scale-[0.98] aria-disabled:opacity-50'
 const TIMES = [
   { label: 'Morning', start: '00:00', end: '11:59' },
   { label: 'Afternoon', start: '12:00', end: '16:59' },
   { label: 'Evening', start: '17:00', end: '23:59' },
 ]
 const FORMATS = ['in-person', 'online', 'hybrid']
+/** A list sends its meetings in weekday order, so a full reply can lack whole days. */
+const MISSING = 'This is a long list and part of it is missing. Search a suburb to see the rest.'
 /** Monday first, as a week is planned. */
 const WEEK = [1, 2, 3, 4, 5, 6, 0]
 const NO_FILTERS: SearchFilters = {
@@ -47,9 +49,9 @@ interface DayGroup {
 /** Results by when they next start, under Today, Tomorrow, then the weekday. */
 function groupByDay(meetings: MeetingRecord[], now: Date): DayGroup[] {
   const groups: DayGroup[] = []
-  const sorted = [...meetings].sort((a, b) => nextOccurrence(a, now).getTime() - nextOccurrence(b, now).getTime())
-  for (const meeting of sorted) {
-    const label = dayLabel(nextOccurrence(meeting, now), now)
+  const sorted = meetings.map((meeting) => ({ meeting, start: nextOccurrence(meeting, now) })).sort((a, b) => a.start.getTime() - b.start.getTime())
+  for (const { meeting, start } of sorted) {
+    const label = dayLabel(start, now)
     const last = groups[groups.length - 1]
     if (last?.label === label) last.meetings.push(meeting)
     else groups.push({ label, meetings: [meeting] })
@@ -67,7 +69,7 @@ function DetailLine({ meeting, now }: { meeting: MeetingRecord; now: Date }) {
     closed,
     // The note already says an online or hybrid meeting is online only.
     closed && format !== 'in-person' ? '' : place,
-    distanceKm ? formatDistance(distanceKm) : '',
+    distanceKm && hasOpenVenue(meeting) ? formatDistance(distanceKm) : '',
     zoneNote(meeting, now),
     ...kindsOf(meeting).slice(0, 2),
   ].filter(Boolean)
@@ -121,14 +123,13 @@ interface MeetingFinderProps {
 /**
  * One search field, and everything else narrows what is already on the phone. Results stay on the phone and show offline
  * with the time they were checked. The words typed go to the member's meeting list only when they press Search; location
- * is asked for once, only when they tap Near me. Nothing here searches in the background.
+ * is asked for only when they tap Near me, each time they do. Nothing here searches in the background.
  */
 export function MeetingFinder({ onOpen, savedCount = 0 }: MeetingFinderProps) {
   const [query, setQuery] = useState('')
   // The words the results on screen came from. Until they change again, the field does not narrow those results.
   const [searched, setSearched] = useState('')
   const [empty, setEmpty] = useState<MeetingSearch | null>(null)
-  const [more, setMore] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [locating, setLocating] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -139,6 +140,7 @@ export function MeetingFinder({ onOpen, savedCount = 0 }: MeetingFinderProps) {
   const [showAll, setShowAll] = useState(false)
   const current = useRef<AbortController | null>(null)
   const field = useRef<HTMLInputElement>(null)
+  const submit = useRef<HTMLButtonElement>(null)
   const fieldId = useId()
   const panelId = useId()
   const now = useLocalClock()
@@ -183,16 +185,25 @@ export function MeetingFinder({ onOpen, savedCount = 0 }: MeetingFinderProps) {
     window.addEventListener('online', goOnline)
     window.addEventListener('offline', goOffline)
     return () => {
+      // A reply or a position that lands after the member has left must not be saved, least of all after "delete everything".
+      current.current?.abort()
       window.removeEventListener('online', goOnline)
       window.removeEventListener('offline', goOffline)
     }
   }, [])
 
-  /** Starts a search and drops the one before it, whose reply must not land on top. Null when there is no connection. */
-  const begin = (): AbortController | null => {
+  /** Drops whatever is on its way: its reply, or the position it is waiting for. */
+  const stop = () => {
     current.current?.abort()
     setLocating(false)
     setIsLoading(false)
+  }
+
+  /** Starts a search and drops the one before it, whose reply must not land on top. Null when nothing may be sent. */
+  const begin = (): AbortController | null => {
+    stop()
+    // The list holds NA meetings only, so someone looking for AA has nothing to gain by sending it a word or a position.
+    if (isAA) return null
     setError(null)
     setEmpty(null)
     setShowAll(false)
@@ -215,10 +226,11 @@ export function MeetingFinder({ onOpen, savedCount = 0 }: MeetingFinderProps) {
       // Save every result. Filters only narrow what is shown, so clearing them brings the rest back.
       const found = await searchMeetings({ apiRoot, apiKey }, search, run.signal)
       if (run.signal.aborted) return
-      setMore(found.more)
+      // Only once it has worked, so the distance shown as chosen is always the one that was searched.
+      if ('near' in search) updateMeetingSearchFilters({ maxDistanceKm: search.radiusKm })
       if (found.meetings.length > 0) {
-        const merged = withSavedChoices(found.meetings, useRecoveryStore.getState().meetingCache?.meetings)
-        setMeetingCache(createMeetingCache(merged, search))
+        const merged = withSavedChoices(found.meetings, useRecoveryStore.getState().meetingCache?.meetings, apiRoot)
+        setMeetingCache(createMeetingCache(merged, search, found))
         setSearched('words' in search ? search.words : '')
       } else {
         setEmpty(search)
@@ -245,12 +257,14 @@ export function MeetingFinder({ onOpen, savedCount = 0 }: MeetingFinderProps) {
       return
     }
     haptics.light()
-    // Puts the phone's keyboard away, so the results are not behind it.
-    field.current?.blur()
+    // Puts the phone's keyboard away, so the results are not behind it, without losing the member's place.
+    submit.current?.focus()
     void runSearch({ words })
   }
 
+  /** Asks where the member is on every tap: they may have moved since the last one. */
   const searchNearMe = async () => {
+    if (locating || isLoading || isAA) return
     haptics.light()
     const run = begin()
     if (!run) return
@@ -275,20 +289,18 @@ export function MeetingFinder({ onOpen, savedCount = 0 }: MeetingFinderProps) {
 
   const radiusKm = toSearchFilters(rawFilters).maxDistanceKm ?? (reachKm || DEFAULT_RADIUS)
 
+  // The distance the screen is really showing: what was searched, or the shorter one chosen since.
+  const shownKm = empty && 'near' in empty ? empty.radiusKm : (filters.maxDistanceKm ?? reachKm)
+
   /** Searches again only to reach further than the results do. A shorter distance is a filter like any other. */
   const chooseRadius = (radius: number) => {
-    updateMeetingSearchFilters({ maxDistanceKm: radius })
+    if (radius === shownKm) return
     if (userLocation && (empty || radius > reachKm)) void runSearch({ near: userLocation, radiusKm: radius })
-  }
-
-  const searchAgain = () => {
-    if (!userLocation) return
-    haptics.light()
-    setQuery('')
-    void runSearch({ near: userLocation, radiusKm })
+    else setFilters({ maxDistanceKm: radius })
   }
 
   const searchOnline = () => {
+    if (isLoading || isAA) return
     haptics.light()
     setQuery('')
     void runSearch({ online: true })
@@ -302,6 +314,7 @@ export function MeetingFinder({ onOpen, savedCount = 0 }: MeetingFinderProps) {
   }
 
   const setFilters = (updates: Partial<SearchFilters>) => {
+    if (updates.program === 'AA') stop()
     updateMeetingSearchFilters(updates)
     setEmpty(null)
     setError(null)
@@ -352,8 +365,18 @@ export function MeetingFinder({ onOpen, savedCount = 0 }: MeetingFinderProps) {
       : typing && inWords.length === 0 && stored.length > 0
         ? `Nothing saved on this phone matches “${words}”.${isOffline ? ' Your meeting list needs a connection.' : ' Search to look in your meeting list.'}`
         : inWords.length > 0 && results.length === 0
-          ? `No meetings here match ${active.join(', ')}. Clear the filters to see them all.`
-          : ''
+          ? `No meetings here match ${active.join(', ')}. ${cache?.more ? MISSING : 'Clear the filters to see them all.'}`
+          : isOffline && stored.length === 0
+            ? 'Offline. No earlier results are saved on this phone. Your saved meetings and text lookup still work.'
+            : ''
+  const emptyNote = !isLoading && !locating && (!error || typing) ? emptyText : ''
+  const inexact = !!cache?.inexact && !typing && results.length > 0
+  // An error speaks for itself, in its own alert.
+  const status = locating
+    ? 'Finding where you are.'
+    : isLoading
+      ? 'Searching for meetings.'
+      : emptyNote || (error || results.length === 0 ? '' : `${inexact ? 'No exact match. ' : ''}${results.length} ${results.length === 1 ? 'meeting' : 'meetings'} found.`)
 
   const chips = (label: string, children: ReactNode) => (
     <div className="space-y-2" role="group" aria-label={label}>
@@ -409,10 +432,12 @@ export function MeetingFinder({ onOpen, savedCount = 0 }: MeetingFinderProps) {
                   </button>
                 )}
               </div>
+              {/* aria-disabled here and below: a button that is really disabled drops the focus it was pressed with. */}
               <button
+                ref={submit}
                 type="submit"
-                disabled={isAA}
-                className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-foreground px-5 text-base font-semibold text-background transition-[opacity,transform] duration-150 active:scale-[0.98] disabled:opacity-35"
+                aria-disabled={isAA}
+                className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-foreground px-5 text-base font-semibold text-background transition-[opacity,transform] duration-150 active:scale-[0.98] aria-disabled:opacity-35"
                 data-testid="button-search-words"
               >
                 Search
@@ -423,23 +448,21 @@ export function MeetingFinder({ onOpen, savedCount = 0 }: MeetingFinderProps) {
           <div className="mt-2 flex flex-wrap gap-2">
             <button
               type="button"
-              onClick={() => (userLocation ? searchAgain() : void searchNearMe())}
-              disabled={locating || isLoading || isAA}
+              onClick={() => void searchNearMe()}
+              aria-disabled={locating || isLoading || isAA}
               className={ROUTE}
               data-testid={userLocation ? 'button-search-meetings' : 'button-use-location'}
             >
               <Navigation className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               {locating ? 'Finding you' : 'Near me'}
             </button>
-            <button type="button" onClick={searchOnline} disabled={isLoading || isAA} className={ROUTE} data-testid="button-search-online">
+            <button type="button" onClick={searchOnline} aria-disabled={isLoading || isAA} className={ROUTE} data-testid="button-search-online">
               <Video className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               Online
             </button>
           </div>
           <p className="mt-2.5 text-[0.8125rem] leading-snug text-muted-foreground" data-testid="text-search-goes-to">
-            {userLocation
-              ? `Near me uses where you were just now. Searches go to ${hostOf(apiRoot)}.`
-              : `Near me asks for your location when you tap it. Searches go to ${hostOf(apiRoot)}.`}
+            Near me asks for your location when you tap it. Searches go to {hostOf(apiRoot)}.
           </p>
 
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -504,11 +527,12 @@ export function MeetingFinder({ onOpen, savedCount = 0 }: MeetingFinderProps) {
                   )),
                 )}
               {userLocation &&
+                !isAA &&
                 (reachKm > 0 || empty) &&
                 chips(
                   'Distance',
                   RADII.map((radius) => (
-                    <Choice key={radius} shape="chip" pressed={radiusKm === radius} onPress={() => chooseRadius(radius)} testId={`radius-${radius}`}>
+                    <Choice key={radius} shape="chip" pressed={shownKm === radius} onPress={() => chooseRadius(radius)} testId={`radius-${radius}`}>
                       {radius} km
                     </Choice>
                   )),
@@ -569,11 +593,10 @@ export function MeetingFinder({ onOpen, savedCount = 0 }: MeetingFinderProps) {
         </p>
       )}
 
-      {isOffline && !isLoading && stored.length === 0 && !error && (
-        <p className="mt-2 rounded-2xl bg-foreground/[0.04] px-4 py-3 text-sm leading-snug text-foreground" role="status" data-testid="finder-offline-empty">
-          Offline. No earlier results are saved on this phone. Your saved meetings and text lookup still work.
-        </p>
-      )}
+      {/* Always here, so a screen reader hears every change. The visible notes below say the same and stay quiet. */}
+      <p className="sr-only" role="status" data-testid="finder-status">
+        {status}
+      </p>
 
       {isLoading && results.length === 0 && (
         <ul className="mt-2" aria-label="Searching for meetings">
@@ -589,10 +612,15 @@ export function MeetingFinder({ onOpen, savedCount = 0 }: MeetingFinderProps) {
         </ul>
       )}
 
+      {inexact && (
+        <p className="mt-3 text-sm font-medium leading-snug text-foreground" data-testid="finder-inexact">
+          No exact match. These mention some of your words, or a street with that name.
+        </p>
+      )}
+
       {results.length > 0 && cacheAge && (
-        <p className="mt-3 text-[0.8125rem] leading-snug text-muted-foreground" role="status" data-testid="meeting-cache-age">
-          {isOffline ? 'Offline. ' : ''}{cacheAge}. Check times before you travel.
-          {more && ' This is a long list and part of it is missing. Add a suburb to see the rest.'}
+        <p className="mt-3 text-[0.8125rem] leading-snug text-muted-foreground" data-testid="meeting-cache-age">
+          {isOffline ? 'Offline. ' : ''}{cacheAge}. Check times before you travel.{cache?.more && ` ${MISSING}`}
         </p>
       )}
 
@@ -612,7 +640,7 @@ export function MeetingFinder({ onOpen, savedCount = 0 }: MeetingFinderProps) {
                         className="group flex min-h-16 min-w-0 flex-1 items-center gap-3.5 rounded-2xl py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2"
                         data-testid={`meeting-result-${meeting.id}`}
                       >
-                        <StartTime time={meeting.time} />
+                        <StartTime time={localStart(meeting, now).time} />
                         <span className="min-w-0 flex-1">
                           <span className="line-clamp-2 text-[0.9375rem] font-semibold leading-snug text-foreground group-hover:underline group-hover:underline-offset-4">
                             {meeting.name || 'Meeting'}
@@ -645,9 +673,9 @@ export function MeetingFinder({ onOpen, savedCount = 0 }: MeetingFinderProps) {
         </div>
       )}
 
-      {emptyText && !isLoading && !locating && (!error || typing) && (
-        <p className="mt-2 rounded-2xl bg-foreground/[0.04] px-4 py-3 text-sm leading-snug text-foreground" role="status" data-testid="finder-empty">
-          {emptyText}
+      {emptyNote && (
+        <p className="mt-2 rounded-2xl bg-foreground/[0.04] px-4 py-3 text-sm leading-snug text-foreground" data-testid="finder-empty">
+          {emptyNote}
         </p>
       )}
       {widerKm && !isLoading && !isAA && (

@@ -1,7 +1,10 @@
+// With its extension, so Node's checks can load this file without the bundler.
+import { detectTimezone, zonedClockMs, zonedWallTimeToUTCMs } from '../../lib/time.ts'
 import type { MeetingRecord } from './types'
 
 export const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const MS_DAY = 86_400_000
+const twoDigits = (value: number) => String(value).padStart(2, '0')
 
 /** Earlier versions saved the meeting list's own "19:30:00"; every reader here expects "19:30". */
 export function withoutSeconds(time: string): string {
@@ -16,38 +19,65 @@ function clockOf(time: string): [number, number] | null {
   return [hours, minutes]
 }
 
-/** Line-by-line local wall time; skip a spring-forward gap rather than silently change the hour. */
-function wallTime(year: number, month: number, day: number, hours: number, minutes: number): Date | null {
+/** The zone the start time is in, when the list gave a real one. Without it the time is read as this phone's. */
+function zoneOf(timeZone: string | undefined): string | undefined {
+  if (!timeZone) return undefined
+  try {
+    zonedClockMs(0, timeZone)
+    return timeZone
+  } catch {
+    return undefined
+  }
+}
+
+/** Wall time in the zone, or here; skip a spring-forward gap rather than silently change the hour. */
+function wallTime(year: number, month: number, day: number, hours: number, minutes: number, zone?: string): Date | null {
+  if (zone) {
+    const at = zonedWallTimeToUTCMs(year, month + 1, day, hours, minutes, zone)
+    return Number.isNaN(at) ? null : new Date(at)
+  }
   const date = new Date(year, month, day, hours, minutes, 0, 0)
   return date.getHours() === hours && date.getMinutes() === minutes ? date : null
 }
 
-export function nextWeeklyStart(dayOfWeek: number, time: string, now: Date = new Date()): Date | null {
+/** The instant a weekly meeting next starts. Order, "Starting soon", Home, reminders and calendar files all read this. */
+export function nextWeeklyStart(dayOfWeek: number, time: string, now: Date = new Date(), timeZone?: string): Date | null {
   const clock = clockOf(time)
   if (!Number.isInteger(dayOfWeek) || dayOfWeek < 0 || dayOfWeek > 6 || !clock) return null
   const [hours, minutes] = clock
-  // Start with local calendar date; offsets handle transitions and don't rely on a 24-hour day.
+  const zone = zoneOf(timeZone)
+  // Count calendar dates where the meeting is, held as UTC so that no day is 23 or 25 hours long.
+  const today = zone ? zonedClockMs(now.getTime(), zone) : Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
   for (let days = 0; days < 15; days++) {
-    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + days, 12, 0, 0, 0)
-    if (day.getDay() !== dayOfWeek) continue
-    const start = wallTime(day.getFullYear(), day.getMonth(), day.getDate(), hours, minutes)
+    const day = new Date(today + days * MS_DAY)
+    if (day.getUTCDay() !== dayOfWeek) continue
+    const start = wallTime(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), hours, minutes, zone)
     if (start && start.getTime() >= now.getTime()) return start
-    if (!start) continue
   }
   return null
 }
 
-export function weeklyMinutes(dayOfWeek: number, time: string, now: Date = new Date()): number | null {
-  const next = nextWeeklyStart(dayOfWeek, time, now)
+export function weeklyMinutes(dayOfWeek: number, time: string, now: Date = new Date(), timeZone?: string): number | null {
+  const next = nextWeeklyStart(dayOfWeek, time, now, timeZone)
   return next ? Math.floor((next.getTime() - now.getTime()) / 60_000) : null
 }
 
+/** The weekday and time on the member's own clock, for the next start. */
+export function localStart(
+  { dayOfWeek, time, timeZone }: Pick<MeetingRecord, 'dayOfWeek' | 'time' | 'timeZone'>,
+  now: Date = new Date(),
+): { dayOfWeek: number; time: string } {
+  const start = zoneOf(timeZone) ? nextWeeklyStart(dayOfWeek, time, now, timeZone) : null
+  if (!start) return { dayOfWeek, time }
+  return { dayOfWeek: start.getDay(), time: `${twoDigits(start.getHours())}:${twoDigits(start.getMinutes())}` }
+}
+
 /** "19:30" to "7:30 PM". */
-export function formatMeetingTime(meeting: MeetingRecord): string {
-  const clock = clockOf(meeting.time)
-  if (!clock) return meeting.time
+export function formatTime(time: string): string {
+  const clock = clockOf(time)
+  if (!clock) return time
   const [hour, minutes] = clock
-  return `${hour % 12 || 12}:${String(minutes).padStart(2, '0')} ${hour >= 12 ? 'PM' : 'AM'}`
+  return `${hour % 12 || 12}:${twoDigits(minutes)} ${hour >= 12 ? 'PM' : 'AM'}`
 }
 
 /** "in-person" as "In person", for detail lines. */
@@ -96,25 +126,37 @@ export function venueClosedNote(meeting: MeetingRecord): string {
   return meeting.format === 'in-person' ? 'Venue closed for now' : 'Venue closed for now, online only'
 }
 
+/** Whether there is a room to go to. A closed hall is never offered as somewhere to travel. */
+export function hasOpenVenue(meeting: MeetingRecord): boolean {
+  return meeting.format !== 'online' && !venueClosedNote(meeting)
+}
+
 /**
- * "Perth time", when an online meeting's clock differs from this phone's right now; otherwise empty.
- * ponytail: the time is labelled, not converted, so order, "Starting soon" and reminders still read it as local. Convert
- * when the list is read if members join across time zones often.
+ * What to say beside the member's own time: "8:00 PM Perth time" when the meeting's clock reads differently, with its
+ * weekday when that differs too; or that the list gave no zone for a meeting people join from anywhere.
  */
 export function zoneNote(meeting: MeetingRecord, now: Date = new Date()): string {
-  if (meeting.format === 'in-person' || !meeting.timeZone) return ''
-  const clock = (timeZone?: string) => now.toLocaleString('en-AU', { timeZone, dateStyle: 'short', timeStyle: 'short' })
-  try {
-    if (clock(meeting.timeZone) === clock()) return ''
-  } catch {
-    return ''
+  const { dayOfWeek, time, format, location } = meeting
+  const zone = zoneOf(meeting.timeZone)
+  if (!zone) {
+    if (format === 'in-person') return ''
+    const town = typeof location === 'string' ? location : location?.city || location?.state
+    return town ? `Time zone not given (${town})` : 'Time zone not given'
   }
-  return `${meeting.timeZone.split('/').pop()?.replaceAll('_', ' ')} time`
+  const local = localStart(meeting, now)
+  if (local.time === time && local.dayOfWeek === dayOfWeek) return ''
+  const day = local.dayOfWeek === dayOfWeek ? '' : `${DAY_NAMES[dayOfWeek]} `
+  return `${day}${formatTime(time)} ${zone.split('/').pop()?.replaceAll('_', ' ')} time`
+}
+
+/** What must be said wherever a meeting is offered, so nobody goes to a shut hall or joins at the wrong hour. */
+export function meetingWarnings(meeting: MeetingRecord, now: Date = new Date()): string[] {
+  return [venueClosedNote(meeting), zoneNote(meeting, now)].filter(Boolean)
 }
 
 /** When the weekly meeting next starts. A meeting already under way today counts from next week. */
 export function nextOccurrence(meeting: MeetingRecord, now: Date = new Date()): Date {
-  return nextWeeklyStart(meeting.dayOfWeek, meeting.time, now) ?? new Date(now.getTime() + 7 * MS_DAY)
+  return nextWeeklyStart(meeting.dayOfWeek, meeting.time, now, meeting.timeZone) ?? new Date(now.getTime() + 7 * MS_DAY)
 }
 
 /** "Today", "Tomorrow", or the weekday, comparing local calendar dates rather than elapsed hours. */
@@ -149,23 +191,72 @@ export function hostOf(url: string): string {
 }
 
 function escapeICS(text: string): string {
-  return text.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n')
+  return text.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n')
 }
 
+const ICS_DAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
+
+/** 20261224T193000, from a date whose UTC fields hold the reading wanted. */
 function toICSDate(date: Date): string {
-  const pad = (value: number) => String(value).padStart(2, '0')
-  return `${date.getUTCFullYear()}${pad(date.getUTCMonth() + 1)}${pad(date.getUTCDate())}T${pad(date.getUTCHours())}${pad(date.getUTCMinutes())}${pad(date.getUTCSeconds())}Z`
+  return date.toISOString().slice(0, 19).replace(/[-:]/g, '')
 }
 
-/** A weekly recurring VEVENT for the meeting's next occurrence, one hour long. */
-export function meetingToICS(meeting: MeetingRecord): string {
-  const start = nextOccurrence(meeting)
-  const end = new Date(start.getTime() + 60 * 60 * 1000)
+/** A calendar file must describe the zone it names: its clock changes in the year before `start`, as yearly rules. */
+function toICSZone(zone: string, start: Date): string[] {
+  const offset = (at: number) => zonedClockMs(at, zone) - at
+  const named = (ms: number) => {
+    const minutes = Math.abs(ms) / 60_000
+    return `${ms < 0 ? '-' : '+'}${twoDigits(Math.floor(minutes / 60))}${twoDigits(minutes % 60)}`
+  }
+  const block = (kind: string, from: number, to: number, clock: string, rule: string[]) => [
+    `BEGIN:${kind}`,
+    `TZOFFSETFROM:${named(from)}`,
+    `TZOFFSETTO:${named(to)}`,
+    `DTSTART:${clock}`,
+    ...rule,
+    `END:${kind}`,
+  ]
+  const end = Math.floor(start.getTime() / 60_000) * 60_000
+  const blocks: Record<string, string[]> = {}
+  for (let day = end - 365 * MS_DAY; day < end; day += MS_DAY) {
+    const from = offset(day), to = offset(day + MS_DAY)
+    if (from === to) continue
+    let before = day, after = day + MS_DAY
+    while (after - before > 60_000) {
+      const middle = before + Math.floor((after - before) / 120_000) * 60_000
+      if (offset(middle) === from) before = middle
+      else after = middle
+    }
+    // Written in the clock showing until then: 2 AM on the first Sunday in October, or the last (-1) in March.
+    const clock = new Date(after + from)
+    const date = clock.getUTCDate(), month = clock.getUTCMonth()
+    const isLast = date + 7 > new Date(Date.UTC(clock.getUTCFullYear(), month + 1, 0)).getUTCDate()
+    const kind = to > from ? 'DAYLIGHT' : 'STANDARD'
+    blocks[kind] = block(kind, from, to, toICSDate(clock), [
+      `RRULE:FREQ=YEARLY;BYMONTH=${month + 1};BYDAY=${isLast ? -1 : Math.ceil(date / 7)}${ICS_DAYS[clock.getUTCDay()]}`,
+    ])
+  }
+  const changes = Object.values(blocks).flat()
+  return [
+    'BEGIN:VTIMEZONE',
+    `TZID:${zone}`,
+    ...(changes.length > 0 ? changes : block('STANDARD', offset(end), offset(end), '19700101T000000', [])),
+    'END:VTIMEZONE',
+  ]
+}
+
+/**
+ * A weekly recurring VEVENT from the meeting's next start, one hour long. Its time is the wall time where the meeting is,
+ * so the weekday is right and the hour stays right when clocks change.
+ */
+export function meetingToICS(meeting: MeetingRecord, now: Date = new Date()): string {
+  const start = nextOccurrence(meeting, now)
+  const zone = zoneOf(meeting.timeZone) ?? detectTimezone()
   const uid = `meeting-${meeting.id}-${Date.now()}@recovery-companion.app`
   const summary = escapeICS(meeting.name)
 
   let location = ''
-  if (meeting.format !== 'online' && meeting.location && typeof meeting.location !== 'string') {
+  if (hasOpenVenue(meeting) && meeting.location && typeof meeting.location !== 'string') {
     const parts: string[] = []
     if (meeting.location.name) parts.push(meeting.location.name)
     if (meeting.location.address) parts.push(meeting.location.address)
@@ -176,19 +267,16 @@ export function meetingToICS(meeting: MeetingRecord): string {
     location = escapeICS(meeting.onlineDetails.link)
   }
 
-  const lines: string[] = [`${meeting.program} Meeting`, `Format: ${meeting.format}`]
+  const lines: string[] = [`${meeting.program} Meeting`, `Format: ${meeting.format}`, ...meetingWarnings(meeting, now)]
   const kinds = kindsOf(meeting).join(', ')
   if (kinds) lines.push(`Type: ${kinds}`)
-  const zone = zoneNote(meeting, start)
-  if (zone) lines.push(`The start time is ${zone}`)
   if (meeting.onlineDetails) {
     if (meeting.onlineDetails.link) lines.push(`Online Link: ${meeting.onlineDetails.link}`)
     if (meeting.onlineDetails.phone) lines.push(`Phone: ${meeting.onlineDetails.phone}`)
     if (meeting.onlineDetails.accessCode) lines.push(`Access Code: ${meeting.onlineDetails.accessCode}`)
   }
   if (meeting.notes) lines.push(`Notes: ${meeting.notes}`)
-  const description = escapeICS(lines.join('\\n'))
-  const rrule = `RRULE:FREQ=WEEKLY;BYDAY=${['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'][meeting.dayOfWeek]}`
+  const description = escapeICS(lines.join('\n'))
 
   return [
     'BEGIN:VCALENDAR',
@@ -196,15 +284,16 @@ export function meetingToICS(meeting: MeetingRecord): string {
     'PRODID:-//Recovery Companion//Meeting Export//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
+    ...toICSZone(zone, start),
     'BEGIN:VEVENT',
     `UID:${uid}`,
-    `DTSTAMP:${toICSDate(new Date())}`,
-    `DTSTART:${toICSDate(start)}`,
-    `DTEND:${toICSDate(end)}`,
+    `DTSTAMP:${toICSDate(new Date())}Z`,
+    `DTSTART;TZID=${zone}:${toICSDate(new Date(zonedClockMs(start.getTime(), zone)))}`,
+    'DURATION:PT1H',
     `SUMMARY:${summary}`,
     location ? `LOCATION:${location}` : '',
     `DESCRIPTION:${description}`,
-    rrule,
+    `RRULE:FREQ=WEEKLY;BYDAY=${ICS_DAYS[meeting.dayOfWeek]}`,
     'END:VEVENT',
     'END:VCALENDAR',
   ]
@@ -223,8 +312,6 @@ export function downloadICS(content: string, filename = 'meetings.ics') {
   document.body.removeChild(link)
   URL.revokeObjectURL(url)
 }
-
-const twoDigits = (value: number) => String(value).padStart(2, '0')
 
 /**
  * Today's date as YYYY-MM-DD, in the member's own time zone. The log used toISOString(), which is UTC: before 10 or 11

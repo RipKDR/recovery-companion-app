@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useRecoveryStore } from '@/store'
-import { readNotificationPermission, syncNotifications, type ReminderPlan } from './notification-manager'
+import { buildNotifications, readNotificationPermission, syncNotifications, type ReminderPlan } from './notification-manager'
 
 const SETTLE_MS = 400
 
@@ -15,18 +15,7 @@ function currentPlan(): ReminderPlan {
 
 /** What the scheduled reminders depend on, as one string, so a change anywhere else in the store does nothing. */
 function planKey(plan: ReminderPlan): string {
-  return JSON.stringify([
-    plan.settings,
-    plan.discreet,
-    plan.meetings.map((meeting) => [
-      meeting.id,
-      meeting.name,
-      meeting.dayOfWeek,
-      meeting.time,
-      meeting.reminderEnabled,
-      meeting.reminderMinutesBefore,
-    ]),
-  ])
+  return JSON.stringify([plan.settings, buildNotifications(plan)])
 }
 
 /**
@@ -49,6 +38,8 @@ export function useNotificationSync() {
     let unsubscribe: (() => void) | undefined
     const refreshPermission = async () => {
       if (document.hidden) return
+      // Clocks may have changed since the app was last open, which moves reminders for meetings in another zone.
+      schedule()
       const permission = await readNotificationPermission()
       const state = useRecoveryStore.getState()
       if (permission && permission !== state.settings.notifications.permission) state.updateNotificationPermission(permission)

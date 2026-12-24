@@ -1,6 +1,6 @@
-import { calculateDistance, type Coordinates } from '@/lib/location'
+import { calculateDistance, coarse, type Coordinates } from '@/lib/location'
 import type { Meeting } from '@/store/types'
-import { kindsOf, weeklyMinutes } from './meeting-utils'
+import { kindsOf, localStart, weeklyMinutes } from './meeting-utils'
 import { toMeetingRecord as readStoredMeeting, type MeetingLocation, type MeetingRecord, type MeetingSearchCache, type SearchFilters } from './types'
 
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000
@@ -71,7 +71,7 @@ async function request(url: URL, headers: Record<string, string>, signal?: Abort
     signal?.addEventListener('abort', stop)
     const timeout = setTimeout(stop, TIMEOUT_MS)
     try {
-      const response = await fetch(url, { headers, signal: controller.signal })
+      const response = await fetch(url, { headers, signal: controller.signal, cache: 'no-store' })
       return { response, text: await response.text() }
     } catch (error) {
       if (controller.signal.aborted) throw new Error('BMLT API request timed out. Please try again.')
@@ -113,7 +113,8 @@ function cleanTime(value: string | undefined): string | null {
   return `${String(hours).padStart(2, '0')}:${match[2]}`
 }
 
-function toMeetingRecord(row: BmltMeetingRow, userLocation: Coordinates | null): MeetingRecord | null {
+/** `from` must already be coarse, because the distance is saved. */
+function toMeetingRecord(row: BmltMeetingRow, from: Coordinates | null): MeetingRecord | null {
   const dayOfWeek = toDayOfWeek(row.weekday_tinyint)
   const time = cleanTime(row.start_time)
   const id = row.id_bigint?.trim()
@@ -156,7 +157,7 @@ function toMeetingRecord(row: BmltMeetingRow, userLocation: Coordinates | null):
   if (!online && lat && lng && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
     location.lat = lat
     location.lng = lng
-    if (userLocation) meeting.distanceKm = calculateDistance(userLocation, { lat, lng })
+    if (from) meeting.distanceKm = calculateDistance(from, { lat, lng })
   }
   meeting.location = location
   // In-person rows can carry an old video link too. It is only offered where the meeting really is online.
@@ -185,26 +186,31 @@ export function applyFilters(meetings: MeetingRecord[], filters: SearchFilters, 
   const { program, dayOfWeek, timeRange, type, maxDistanceKm, format } = filters
   if (program) results = results.filter((meeting) => meeting.program === program)
   if (format && format.length > 0) results = results.filter((meeting) => format.includes(meeting.format))
-  if (dayOfWeek && dayOfWeek.length > 0) results = results.filter((meeting) => dayOfWeek.includes(meeting.dayOfWeek))
-  if (timeRange) results = results.filter((meeting) => meeting.time >= timeRange.start && meeting.time <= timeRange.end)
+  // The day and time on the member's own clock, as the rows show them.
+  if (dayOfWeek && dayOfWeek.length > 0) results = results.filter((meeting) => dayOfWeek.includes(localStart(meeting, now).dayOfWeek))
+  if (timeRange) {
+    results = results.filter((meeting) => {
+      const { time } = localStart(meeting, now)
+      return time >= timeRange.start && time <= timeRange.end
+    })
+  }
   if (type && type.length > 0) results = results.filter((meeting) => kindsOf(meeting).some((kind) => type.includes(kind)))
   if (maxDistanceKm)
     results = results.filter((meeting) => !meeting.distanceKm || meeting.distanceKm <= maxDistanceKm)
   if (filters.startsSoon) {
     results = results.filter((meeting) => {
-      const delta = weeklyMinutes(meeting.dayOfWeek, meeting.time, now)
+      const delta = weeklyMinutes(meeting.dayOfWeek, meeting.time, now, meeting.timeZone)
       return delta !== null && delta >= 0 && delta <= 60
     })
   }
   return results
 }
 
-/** Asks a BMLT server once. "more" means the reply was full, so some meetings may be missing from it. */
-export async function searchMeetings(
-  config: BmltConfig,
-  search: MeetingSearch,
-  signal?: AbortSignal,
-): Promise<{ meetings: MeetingRecord[]; more: boolean }> {
+/** What a search found. "more" and "inexact" are kept with the results: see MeetingSearchCache. */
+export type FoundMeetings = { meetings: MeetingRecord[]; more: boolean; inexact: boolean }
+
+/** Asks a BMLT server once. */
+export async function searchMeetings(config: BmltConfig, search: MeetingSearch, signal?: AbortSignal): Promise<FoundMeetings> {
   if (!config.apiRoot) throw new Error('BMLT API root not configured. Please set up your BMLT API root in Settings.')
   const root = new URL(config.apiRoot.trim())
   const loopback = root.hostname === 'localhost' || root.hostname === '127.0.0.1' || root.hostname === '[::1]'
@@ -253,19 +259,21 @@ export async function searchMeetings(
   }
   if (!Array.isArray(body)) throw new Error('Invalid BMLT API response format')
 
-  const near = 'near' in search ? search.near : null
+  const near = 'near' in search ? coarse(search.near) : null
   let meetings = body
     .map((row: unknown) => toMeetingRecord(toBmltRow(row), near))
     .filter((meeting): meeting is MeetingRecord => meeting !== null)
   if (body.length > 0 && meetings.length === 0) {
     throw new Error('The meeting list sent unusable meeting data. Check the address or try again later.')
   }
+  let inexact = false
   if ('words' in search) {
     // The server matches any one word, and streets too: "Brunswick" brings Brunswick Street in another state.
     const close = meetings.filter((meeting) => matchesWords(meeting, search.words))
     if (close.length > 0) meetings = close
+    else inexact = meetings.length > 0
   }
-  return { meetings, more: body.length >= PAGE_SIZE }
+  return { meetings, more: body.length >= PAGE_SIZE, inexact }
 }
 
 export function latestMeetingCache(cache: MeetingSearchCache | undefined): MeetingRecord[] {
@@ -297,13 +305,17 @@ export function isUsableMeeting(m: MeetingRecord): boolean {
  * The meetings to cache after a search. The cache is where a starred search result lives and each search replaces it,
  * which used to drop every star and reminder. Each result keeps the star and reminder it had, and starred or reminded
  * meetings the new search did not return stay too, marked so the finder never lists them as results.
+ *
+ * Lists number their meetings separately, so a star only carries over within `list`, the address searched. A meeting kept
+ * from another list has that list's address in its id: see leaveList in the store.
  */
-export function withSavedChoices(results: MeetingRecord[], previous: readonly Meeting[] = []): MeetingRecord[] {
-  const saved = new Map(previous.filter((meeting) => meeting.isFavorite || meeting.reminderEnabled).map((meeting) => [meeting.id, meeting]))
+export function withSavedChoices(results: MeetingRecord[], previous: readonly Meeting[] = [], list = ''): MeetingRecord[] {
+  const onList = (id: string) => (id.includes('@') ? id : `${id}@${list}`)
+  const saved = new Map(previous.filter((meeting) => meeting.isFavorite || meeting.reminderEnabled).map((meeting) => [onList(meeting.id), meeting]))
   const merged = results.map((result) => {
-    const before = saved.get(result.id)
+    const before = saved.get(onList(result.id))
     if (!before) return result
-    saved.delete(result.id)
+    saved.delete(onList(result.id))
     return {
       ...result,
       isFavorite: before.isFavorite ?? false,
@@ -311,21 +323,24 @@ export function withSavedChoices(results: MeetingRecord[], previous: readonly Me
       reminderMinutesBefore: before.reminderMinutesBefore ?? result.reminderMinutesBefore,
     }
   })
-  const kept = Array.from(saved.values(), (meeting) => ({ ...readStoredMeeting(meeting), keptAfterSearch: true }))
+  const kept = Array.from(saved.values(), (meeting) => ({ ...readStoredMeeting(meeting), distanceKm: undefined, keptAfterSearch: true }))
   return [...merged, ...kept]
 }
 
 export function createMeetingCache(
   meetings: MeetingRecord[],
   search: MeetingSearch,
+  { more, inexact }: Omit<FoundMeetings, 'meetings'>,
 ): MeetingSearchCache {
   const now = new Date()
   return {
     meetings,
     cachedAtISO: now.toISOString(),
     expiresAtISO: new Date(now.getTime() + CACHE_TTL_MS).toISOString(),
+    more,
+    inexact,
     ...('near' in search && {
-      location: { lat: Math.round(search.near.lat * 100) / 100, lng: Math.round(search.near.lng * 100) / 100 },
+      location: coarse(search.near),
       radiusKm: search.radiusKm,
     }),
   }

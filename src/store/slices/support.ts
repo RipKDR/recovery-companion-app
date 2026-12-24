@@ -39,6 +39,23 @@ function allKnownMeetings(meetings: Meeting[], cache: MeetingCache | undefined):
   return combined
 }
 
+/**
+ * What the meeting cache keeps when the member changes meeting list: starred and reminded meetings only, so no result from
+ * the old list shows under the new one. Lists number their meetings separately, so a kept id gains its list's address.
+ */
+function leaveList(cache: MeetingCache | undefined, list = ''): MeetingCache | undefined {
+  if (!cache) return undefined
+  const kept = cache.meetings
+    .filter((meeting) => meeting.isFavorite || meeting.reminderEnabled)
+    .map((meeting) => ({
+      ...meeting,
+      id: meeting.id.includes('@') ? meeting.id : `${meeting.id}@${list}`,
+      distanceKm: undefined,
+      keptAfterSearch: true,
+    }))
+  return { meetings: kept, expiresAtISO: cache.expiresAtISO }
+}
+
 /** A dismissed note stays away this long. Without it the same note came back the next time Home opened. */
 const DISMISSED_FOR_MS = 3 * 86_400_000
 
@@ -349,6 +366,7 @@ export const createSupportSlice: Slice<
   },
 
   setBMLTConfig: (apiRoot, apiKey) => {
+    if (apiRoot !== get().bmltApiRoot) set({ meetingCache: leaveList(get().meetingCache, get().bmltApiRoot) })
     set({ bmltApiRoot: apiRoot, bmltApiKey: apiKey })
   },
 
@@ -403,6 +421,9 @@ export const createSupportSlice: Slice<
   },
 
   updateMeetingSearchFilters: (updates) => {
+    // Every set writes the whole store to disk, so tapping a choice that is already on must not reach one.
+    const before = get().meetingSearchFilters
+    if (Object.entries(updates).every(([key, value]) => before[key] === value)) return
     set((state) => ({ meetingSearchFilters: { ...state.meetingSearchFilters, ...updates } }))
   },
 })
