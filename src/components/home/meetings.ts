@@ -1,5 +1,6 @@
 import type { Meeting, MeetingCache } from '@/store/types'
-import { nextWeeklyStart, withoutSeconds } from '@/components/meetings/meeting-utils'
+import { formatTime, localStart, nextWeeklyStart, withoutSeconds } from '@/components/meetings/meeting-utils'
+import { toMeetingRecord, type MeetingRecord } from '@/components/meetings/types'
 
 /** The store's Meeting type only declares id/date; these fields come from the BMLT cache and favourites. */
 export interface MeetingView {
@@ -8,6 +9,9 @@ export interface MeetingView {
   program: string
   dayOfWeek: number
   time: string
+  timeZone?: string
+  /** The meeting in full, for the warnings that go wherever it is shown. */
+  record: MeetingRecord
   location?: string
   distanceKm?: number
   reminderEnabled: boolean
@@ -23,6 +27,8 @@ export function toMeetingView(meeting: Meeting): MeetingView {
     program: text(meeting.program) ?? '',
     dayOfWeek: number(meeting.dayOfWeek) ?? -1,
     time: withoutSeconds(text(meeting.time) ?? ''),
+    timeZone: text(meeting.timeZone),
+    record: toMeetingRecord(meeting),
     location: text(meeting.location),
     distanceKm: number(meeting.distanceKm),
     reminderEnabled: meeting.reminderEnabled ?? false,
@@ -30,15 +36,11 @@ export function toMeetingView(meeting: Meeting): MeetingView {
   }
 }
 
-function startOf(meeting: MeetingView, now: Date): Date | null {
-  return nextWeeklyStart(meeting.dayOfWeek, meeting.time, now)
-}
-
 function nextStartForDisplay(meeting: MeetingView, now: Date): Date | null {
-  return Number.isInteger(meeting.dayOfWeek) && meeting.dayOfWeek >= 0 && meeting.dayOfWeek <= 6 ? startOf(meeting, now) : null
+  return nextWeeklyStart(meeting.dayOfWeek, meeting.time, now, meeting.timeZone)
 }
 
-/** Cached and favourite meetings starting within the next hour, soonest first. Uses local wall time. */
+/** Cached and favourite meetings starting within the next hour, soonest first. */
 export function getMeetingsStartingSoon(cache: MeetingCache | undefined, favorites: Meeting[], now: Date = new Date()): MeetingView[] {
   const all: Meeting[] = cache ? [...cache.meetings] : []
   favorites.forEach((favorite) => {
@@ -62,7 +64,7 @@ export function getNextReminder(meetings: Meeting[], now: Date = new Date()): { 
   for (const meeting of meetings.map(toMeetingView)) {
     if (!meeting.reminderEnabled || !Number.isFinite(meeting.reminderMinutesBefore)) continue
     const before = Math.max(0, meeting.reminderMinutesBefore)
-    const start = nextWeeklyStart(meeting.dayOfWeek, meeting.time, new Date(now.getTime() + before * 60_000))
+    const start = nextStartForDisplay(meeting, new Date(now.getTime() + before * 60_000))
     if (!start) continue
     const minutes = Math.max(0, Math.ceil((start.getTime() - before * 60_000 - now.getTime()) / 60_000))
     if (minutes < soonest) {
@@ -73,11 +75,9 @@ export function getNextReminder(meetings: Meeting[], now: Date = new Date()): { 
   return next ? { meeting: next, minutesUntil: soonest } : null
 }
 
-export function formatMeetingTime(meeting: MeetingView): string {
-  const match = /^(\d{2}):(\d{2})$/.exec(meeting.time)
-  if (!match) return meeting.time
-  const hour = Number(match[1])
-  return `${hour % 12 || 12}:${match[2]} ${hour >= 12 ? 'PM' : 'AM'}`
+/** The start on the member's own clock, "11:00 PM". */
+export function formatMeetingTime(meeting: MeetingView, now: Date = new Date()): string {
+  return formatTime(localStart(meeting, now).time)
 }
 
 export function minutesUntilStart(meeting: MeetingView, now: Date = new Date()): number {

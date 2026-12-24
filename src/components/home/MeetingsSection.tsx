@@ -1,6 +1,7 @@
 import { Bell, MapPin } from 'lucide-react'
 import { formatDistance } from '@/lib/location'
 import { Section, RowGlyph, RowLink } from '@/components/ui/section'
+import { localStart, meetingWarnings } from '@/components/meetings/meeting-utils'
 import { StartTime } from '@/components/meetings/StartTime'
 import { minutesUntilStart, untilReminder, type MeetingView } from './meetings'
 
@@ -32,9 +33,9 @@ export function MeetingsSection({ soon, nextReminder, now, cacheNote, discreet =
           <RowLink
             key={meeting.id}
             href="/meetings?tab=finder"
-            leading={<StartTime time={meeting.time} />}
+            leading={<StartTime time={localStart(meeting, now).time} />}
             title={discreet ? when : meeting.name || 'Meeting'}
-            detail={(discreet ? [where] : [when, meeting.program, where]).filter(Boolean).join(' · ') || undefined}
+            detail={[...(discreet ? [where] : [when, meeting.program, where]), ...meetingWarnings(meeting.record, now)].filter(Boolean).join(' · ') || undefined}
             testId={`home-meeting-${meeting.id}`}
           />
         )
@@ -59,14 +60,14 @@ export function MeetingsSection({ soon, nextReminder, now, cacheNote, discreet =
             </RowGlyph>
           }
           title={discreet ? 'Your next reminder' : nextReminder.meeting.name || 'Meeting'}
-          detail={untilReminder(nextReminder.minutesUntil)}
+          detail={[untilReminder(nextReminder.minutesUntil), ...meetingWarnings(nextReminder.meeting.record, now)].join(' · ')}
           testId="home-next-reminder"
         />
       )}
 
       {soon.length === 0 && (
         <RowLink
-          href="/meetings"
+          href="/meetings?tab=finder"
           leading={
             <RowGlyph>
               <MapPin className="h-[1.125rem] w-[1.125rem]" strokeWidth={1.75} aria-hidden="true" />

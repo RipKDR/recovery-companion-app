@@ -7,7 +7,7 @@ import {join} from 'node:path'
 import os from 'node:os'
 const root=fileURLToPath(new URL('..',import.meta.url))
 if(!existsSync(join(root,'dist','index.html'))) throw Error('Run pnpm build first')
-const defaults=['talk-load','first-contact','support','personal','pocket','resilience','meetings','drafts','guide-privacy','sponsor-privacy','sponsor-separation','sponsor-revocation','walk','avatar','reflections']
+const defaults=['talk-load','first-contact','support','personal','pocket','resilience','meetings','drafts','guide-privacy','sponsor-privacy','sponsor-separation','sponsor-revocation','walk','avatar','finder','reflections']
 const names=process.argv.slice(2).length?process.argv.slice(2):defaults
 const out=process.env.RC_SCREENSHOTS||join(os.tmpdir(),'recovery-audit-'+Date.now())
 const queue=[...names], results=[]

@@ -1,8 +1,8 @@
 import { Capacitor } from '@capacitor/core'
 
-/** Dialers accept spaces, but not every one: keep digits and a leading +. */
+/** Dialers accept spaces, but not every one: keep digits and a leading +. The (0) in "+61 (0)2" is not dialled. */
 export function dial(phone: string) {
-  const digits = typeof phone === 'string' ? phone.replace(/[ ().-]/g, '') : ''
+  const digits = typeof phone === 'string' ? phone.replace(/^(\s*\+\d+\s*)\(0\)/, '$1').replace(/[ ().-]/g, '') : ''
   return /^\+?\d{3,15}$/.test(digits) ? digits : ''
 }
 

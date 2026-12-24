@@ -37,15 +37,23 @@ function toRadians(degrees: number): number {
   return (degrees * Math.PI) / 180
 }
 
-/** Haversine distance in km, rounded to 0.1. */
+/**
+ * To about a kilometre: the only form in which the member's position may be saved, on its own or inside a distance.
+ * Distances from an exact fix to a few meetings give that fix back to within metres.
+ */
+export function coarse({ lat, lng }: Coordinates): Coordinates {
+  return { lat: Math.round(lat * 100) / 100, lng: Math.round(lng * 100) / 100 }
+}
+
+/** Haversine distance in whole km, and at least 1: the point it is measured from is only known that well. */
 export function calculateDistance(from: Coordinates, to: Coordinates): number {
   const deltaLat = toRadians(to.lat - from.lat)
   const deltaLng = toRadians(to.lng - from.lng)
   const a =
     Math.sin(deltaLat / 2) ** 2 + Math.cos(toRadians(from.lat)) * Math.cos(toRadians(to.lat)) * Math.sin(deltaLng / 2) ** 2
-  return Math.round(6371 * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))) * 10) / 10
+  return Math.max(1, Math.round(6371 * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)))))
 }
 
 export function formatDistance(km: number): string {
-  return km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`
+  return `${Math.max(1, Math.round(km))} km`
 }
