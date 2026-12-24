@@ -710,6 +710,8 @@ try{
   console.log('PASS offline, the saved list searches and filters with its age, and nothing is sent')
 
   // Results saved by the last version: no formatKeys, no timeZone, seconds in the time.
+  // Reading waits its turn behind a save under way. Leaving the page sooner can lose it.
+  await a.db()
   await page.goto(base+'privacy.html')
   await a.db(state=>{for(const m of state.meetingCache.meetings){delete m.formatKeys;delete m.timeZone;m.type='other';m.time+=':00'}})
   await page.goto(base+'meetings?tab=finder')

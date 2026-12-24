@@ -109,6 +109,14 @@ async function check(width, light) {
     await theme(false)
     for (const key of ['button-continue-step-1', 'button-continue-step-2', 'button-finish-onboarding']) await id(key).click()
     await id('nav-home').waitFor()
+    // Reading waits its turn behind a save under way. Leaving the page sooner can lose it.
+    await p.evaluate(() => new Promise((resolve, reject) => {
+      const request = indexedDB.open('keyval-store')
+      request.onerror = reject
+      request.onsuccess = () => {
+        request.result.transaction('keyval').objectStore('keyval').count().onsuccess = () => { request.result.close(); resolve() }
+      }
+    }))
     await p.reload({ waitUntil: 'load' })
     await id('nav-home').waitFor()
     await theme(light)

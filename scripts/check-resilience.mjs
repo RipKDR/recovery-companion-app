@@ -283,10 +283,13 @@ try {
   await from.id('custom-intention-input').fill('Morning unfinished')
   await from.page.keyboard.press('Escape')
   await from.id('morning-intention-card').waitFor({ state: 'hidden' })
+  // Reading waits its turn behind a save under way. Leaving the page sooner can lose it.
+  await from.state()
   await from.page.goto(base + '?checkin=evening')
   await from.id('evening-gratitude-input').fill('Evening unfinished')
   await from.page.keyboard.press('Escape')
   await from.id('evening-inventory-card').waitFor({ state: 'hidden' })
+  await from.state()
   await from.page.goto(base + 'settings')
   await from.id('button-backup').click()
   await from.id('input-passphrase').fill('synthetic-passphrase')

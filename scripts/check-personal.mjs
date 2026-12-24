@@ -148,6 +148,8 @@ try {
     await id('hard-moment').waitFor()
     await page.keyboard.press('Escape')
     await id('midday-pulse-check').waitFor({ state: 'hidden' })
+    // Reading waits its turn behind a save under way. Leaving the page sooner can lose it.
+    await state()
     await page.goto(`${url}?checkin=evening`)
     await id('evening-inventory-card').waitFor()
     assert.equal(new URL(page.url()).search, '')
@@ -419,6 +421,7 @@ try {
     await id('noticed-note').getByText("You haven't written in your journal for 9 days.").waitFor()
     await id('noticed-note').getByLabel('Dismiss').click()
     await id('noticed-note').waitFor({ state: 'detached' })
+    await quiet.state()
     await page.reload()
     await id('today-rhythm').waitFor()
     await page.waitForTimeout(500)
