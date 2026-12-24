@@ -4,7 +4,7 @@ import { sanitizeCleanDateISO } from '@/lib/time'
 import { initialRecoveryData, longIdSuffix } from '../state'
 import { rekeyStepAnswers } from '../step-answer-key'
 import type { Slice } from '../slice-types'
-import type { DailyCard, FoundKeepsake, RecoveryPoints, StreakType, Streaks } from '../types'
+import type { DailyCard, DailyNote, FoundKeepsake, RecoveryPoints, ReflectionDraft, StreakType, Streaks } from '../types'
 
 interface Timestamped {
   updatedAtISO?: string
@@ -37,6 +37,54 @@ function mergeKeepsakes(local: Record<string, FoundKeepsake>, incoming: Record<s
     const first = Date.parse(record.foundAtISO) < Date.parse(existing.foundAtISO) ? record : existing
     merged[id] = { ...first, seenAtISO: existing.seenAtISO ?? record.seenAtISO }
   })
+  return merged
+}
+
+/** True when `part` is already in `whole` as whole words in order, however they are spaced. */
+function holds(whole: string, part: string): boolean {
+  const spaced = (text: string) => ` ${text.trim().split(/\s+/).join(' ')} `
+  return !part.trim() || spaced(whole).includes(spaced(part))
+}
+
+/** The member's words from both sides. Only what this phone does not hold is added, so restoring a file again changes nothing. */
+function mergeWords(mine = '', theirs = '', gap = '\n\n'): string {
+  if (holds(mine, theirs)) return mine
+  if (holds(theirs, mine)) return theirs
+  return [mine, ...theirs.split(gap).filter((part) => !holds(mine, part))].join(gap)
+}
+
+/** A page per day. Each part keeps the words from both; neither side's page replaces the other. */
+function mergeDailyNotes(local: Record<string, DailyNote>, incoming: Record<string, DailyNote>): Record<string, DailyNote> {
+  const merged = { ...local }
+  for (const [date, theirs] of Object.entries(incoming)) {
+    const mine = merged[date]
+    merged[date] = mine
+      ? {
+          date,
+          readingTitle: mergeWords(mine.readingTitle, theirs.readingTitle, ' / '),
+          share: mergeWords(mine.share, theirs.share),
+          reflection: mergeWords(mine.reflection, theirs.reflection),
+          updatedAtISO: Date.parse(theirs.updatedAtISO) > Date.parse(mine.updatedAtISO) ? theirs.updatedAtISO : mine.updatedAtISO,
+        }
+      : theirs
+  }
+  return merged
+}
+
+/** A draft with words keeps them, its day and its meeting, and gains the backup's words. A blank one gives way. */
+function mergeReflectionDrafts(local: Record<string, ReflectionDraft>, incoming: Record<string, ReflectionDraft>): Record<string, ReflectionDraft> {
+  const merged = { ...local }
+  for (const [key, theirs] of Object.entries(incoming)) {
+    const mine = merged[key]
+    merged[key] = [mine?.spoke, mine?.share, mine?.label].some((text) => text?.trim())
+      ? {
+          ...mine,
+          spoke: mergeWords(mine.spoke, theirs.spoke),
+          share: mergeWords(mine.share, theirs.share) || undefined,
+          label: mergeWords(mine.label, theirs.label, ' / ') || undefined,
+        }
+      : theirs
+  }
   return merged
 }
 
@@ -246,8 +294,8 @@ export const createAccountSlice: Slice<
         : state.stepAnswers,
       journalDrafts: { ...data.journalDrafts, ...state.journalDrafts },
       reflections: mergeByUpdatedAt(state.reflections, data.reflections ?? {}),
-      reflectionDrafts: { ...data.reflectionDrafts, ...state.reflectionDrafts },
-      dailyNotes: mergeByUpdatedAt(state.dailyNotes, data.dailyNotes ?? {}),
+      reflectionDrafts: mergeReflectionDrafts(state.reflectionDrafts, data.reflectionDrafts ?? {}),
+      dailyNotes: mergeDailyNotes(state.dailyNotes, data.dailyNotes ?? {}),
       avatar: state.avatar ?? data.avatar,
       keepsakes: mergeKeepsakes(state.keepsakes, data.keepsakes ?? {}),
       lastStepQuestion: { ...data.lastStepQuestion, ...state.lastStepQuestion },

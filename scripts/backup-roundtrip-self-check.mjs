@@ -128,7 +128,33 @@ mine().setAvatar({ ...figure, hair: 'mine' })
 mine().setDailyNote(date, { share: 'Newer and local' })
 mine().importData(kept)
 assert.equal(mine().avatar.hair, 'mine')
-assert.equal(mine().dailyNotes[date].share, 'Newer and local')
+assert.equal(mine().dailyNotes[date].share, 'Newer and local\n\nSynthetic share', 'different words on both sides are both kept')
+assert.equal(mine().dailyNotes[date].readingTitle, 'Synthetic title', 'a part only the backup has comes back')
+const once = JSON.stringify([mine().dailyNotes, mine().reflectionDrafts])
+mine().importData(kept)
+assert.equal(JSON.stringify([mine().dailyNotes, mine().reflectionDrafts]), once, 'the same backup again adds nothing')
+// A newer page in the backup keeps the parts only this phone has. Two phones that swap backups settle on the same words.
+const older = profile()
+older().setDailyNote(date, { reflection: 'Only on this phone', readingTitle: 'Local title' })
+const later = { date, readingTitle: 'Backup title', share: 'Only in the backup', updatedAtISO: '2099-01-01T00:00:00.000Z' }
+older().importData({ dailyNotes: { [date]: later } })
+const swapped = { date, readingTitle: 'Local title / Backup title', share: 'Only in the backup', reflection: 'Only on this phone', updatedAtISO: later.updatedAtISO }
+assert.deepEqual(older().dailyNotes[date], swapped)
+older().importData({ dailyNotes: { [date]: { ...later, readingTitle: 'Backup title / Local title' } } })
+assert.deepEqual(older().dailyNotes[date], swapped)
+// Words added to since the backup are not repeated; a part of a word is not taken for the word.
+older().setDailyNote(date, { share: 'Slept badly. Went anyway.', reflection: 'hopeless' })
+older().importData({ dailyNotes: { [date]: { date, share: 'Slept badly.', reflection: 'hope', updatedAtISO: created } } })
+assert.deepEqual([older().dailyNotes[date].share, older().dailyNotes[date].reflection], ['Slept badly. Went anyway.', 'hopeless\n\nhope'])
+// Drafts: a blank one here gives way, and two with words keep both, about the meeting this phone has.
+const drafting = profile()
+drafting().setReflectionDraft('new', { date, spoke: ' ' })
+drafting().importData(kept)
+assert.equal(drafting().reflectionDrafts.new.spoke, 'Synthetic unfinished')
+drafting().setReflectionDraft('new', { date: '2026-12-20', spoke: 'Begun here', meetingId: 'm9', meetingName: 'Synthetic Other' })
+drafting().importData(kept)
+drafting().importData(kept)
+assert.deepEqual(JSON.parse(JSON.stringify(drafting().reflectionDrafts.new)), { date: '2026-12-20', spoke: 'Begun here\n\nSynthetic unfinished', meetingId: 'm9', meetingName: 'Synthetic Other' })
 // A new phone has already found these again, today and unseen. The backup's older dates and its visits come back.
 const earlier = '2025-01-02T00:00:00.000Z'
 const again = profile()
