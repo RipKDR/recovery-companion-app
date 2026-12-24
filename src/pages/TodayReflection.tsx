@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { ArrowLeft, ArrowUpRight, BookOpen, Eye, NotebookPen } from 'lucide-react'
 import { Link } from 'wouter'
-import { useRecoveryStore } from '@/store'
+import { saveOrRevert, useRecoveryStore, useStorageStatus, waitForSave } from '@/store'
 import type { DailyNote } from '@/store/types'
 import { formatEntryDate, formatLongDay } from '@/components/journal/mood'
 import { Question } from '@/components/home/check-in-kit'
@@ -10,6 +10,7 @@ import { FIELD, RULED_PAGE } from '@/components/ui/field-styles'
 import { RowAnchor, RowButton, RowGlyph, Section } from '@/components/ui/section'
 import { WritingStatus } from '@/components/WritingStatus'
 import { useLocalClock } from '@/hooks/use-local-clock'
+import { toast } from '@/hooks/use-toast'
 import { dailyReading } from '@/lib/daily-reading'
 import { getTodayDateKey } from '@/lib/time'
 
@@ -27,6 +28,8 @@ const wordsOf = (note: DailyNote | undefined): Words => ({
   reflection: note?.reflection ?? '',
 })
 
+const isWritten = (words: Words) => PARTS.some((part) => words[part].trim())
+
 const noon = (day: string) => new Date(`${day}T12:00`)
 
 const Optional = () => <span className="ml-1.5 text-sm font-normal text-muted-foreground">optional</span>
@@ -35,7 +38,7 @@ const Optional = () => <span className="ml-1.5 text-sm font-normal text-muted-fo
  * One day's words. They save as they are typed, and at once when a field or the page is left or the phone is put
  * away. Mounted per day, so what is still waiting to save can only ever reach the day it was typed on.
  */
-function DayWords({ day, onType }: { day: string; onType: () => void }) {
+function DayWords({ day, onType }: { day: string; onType: (written: boolean) => void }) {
   const note = useRecoveryStore((s) => s.dailyNotes[day])
   const setDailyNote = useRecoveryStore((s) => s.setDailyNote)
   const [words, setWords] = useState(() => wordsOf(note))
@@ -60,16 +63,20 @@ function DayWords({ day, onType }: { day: string; onType: () => void }) {
     return () => {
       document.removeEventListener('visibilitychange', commit)
       commit()
+      // Nothing on the next screen shows whether this page was kept.
+      void waitForSave().then((ok) => {
+        if (!ok) toast({ title: 'Not saved', description: 'Keep the app open. Check free space, then open this page again.', variant: 'destructive' })
+      })
     }
   }, [commit])
 
   const write = (patch: Partial<Words>) => {
     pending.current = { ...words, ...patch }
     setWords(pending.current)
-    onType()
+    onType(isWritten(pending.current))
   }
   const kept = wordsOf(note)
-  const written = PARTS.some((part) => words[part].trim())
+  const failed = useStorageStatus((status) => status === 'failed')
 
   return (
     <div className="space-y-7" onBlur={commit}>
@@ -114,7 +121,7 @@ function DayWords({ day, onType }: { day: string; onType: () => void }) {
         />
       </div>
       <div className="min-h-6">
-        {written && <WritingStatus pending={PARTS.some((part) => words[part] !== kept[part])} />}
+        {(isWritten(words) || failed) && <WritingStatus pending={PARTS.some((part) => words[part] !== kept[part])} />}
       </div>
     </div>
   )
@@ -128,22 +135,31 @@ export default function TodayReflection() {
   const discreet = useRecoveryStore((s) => s.settings.discreetMode)
   const today = getTodayDateKey(timezone, useLocalClock())
   const [day, setDay] = useState(today)
-  const [typing, setTyping] = useState(false)
+  const [lastToday, setLastToday] = useState(today)
+  // Whether the page being typed on has words now. Null until something is typed.
+  const [typed, setTyped] = useState<boolean | null>(null)
   const [showAll, setShowAll] = useState(false)
   const [confirming, setConfirming] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<string>()
   // Discreet mode covers what was already written, not the words being typed.
   const [covered, setCovered] = useState(() => discreet && Object.keys(notes).length > 0)
   // A new number for each page deleted, so its words leave the fields too.
   const [deleted, setDeleted] = useState(0)
   const heading = useRef<HTMLHeadingElement>(null)
   const deleteButton = useRef<HTMLButtonElement>(null)
+  const earlierDays = useRef<HTMLUListElement>(null)
 
   const open = (next: string) => {
     setDay(next)
-    setTyping(false)
+    setTyped(null)
   }
-  // Midnight turns a blank page to the new day. Words stay with the day they were begun on.
-  if (day !== today && !typing && !notes[day]) open(today)
+  // Midnight turns a blank page to the new day, an erased one too. Words stay with the day they were begun on, and at
+  // any other time a page cleared to be written again stays where it is.
+  if (today !== lastToday) {
+    setLastToday(today)
+    if (!(typed ?? notes[day])) open(today)
+  }
 
   const goTo = (next: string) => {
     open(next)
@@ -151,7 +167,21 @@ export default function TodayReflection() {
     heading.current?.focus({ preventScroll: true })
   }
 
-  const dayCovered = covered && !typing && notes[day] !== undefined
+  const deletePage = async () => {
+    setDeleting(true)
+    setDeleteError(undefined)
+    const ok = await saveOrRevert(() => deleteDailyNote(day))
+    setDeleting(false)
+    if (!ok) {
+      setDeleteError('Not deleted. This page is still on this phone. Check free space and try again.')
+      return
+    }
+    setConfirming(false)
+    setDeleted(deleted + 1)
+    open(today)
+  }
+
+  const dayCovered = covered && typed === null && notes[day] !== undefined
   const reading = dailyReading(day)
   const others = Object.values(notes)
     .filter((note) => note.date !== day && note.date !== today)
@@ -209,12 +239,15 @@ export default function TodayReflection() {
 
       {!dayCovered && (
         <>
-          <DayWords key={`${day}:${deleted}`} day={day} onType={() => setTyping(true)} />
+          <DayWords key={`${day}:${deleted}`} day={day} onType={setTyped} />
           {notes[day] && (
             <button
               ref={deleteButton}
               type="button"
-              onClick={() => setConfirming(true)}
+              onClick={() => {
+                setDeleteError(undefined)
+                setConfirming(true)
+              }}
               className="-ml-3 mt-1 inline-flex min-h-11 items-center rounded-full px-3 text-[0.9375rem] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               data-testid="button-delete-daily"
             >
@@ -225,7 +258,10 @@ export default function TodayReflection() {
       )}
       {covered && (dayCovered || others.length > 0) && (
         <RowButton
-          onClick={() => setCovered(false)}
+          onClick={() => {
+            setCovered(false)
+            heading.current?.focus({ preventScroll: true })
+          }}
           leading={
             <RowGlyph>
               <Eye className={GLYPH} strokeWidth={1.75} aria-hidden="true" />
@@ -240,7 +276,7 @@ export default function TodayReflection() {
       <div className="mt-9 space-y-9">
         {!covered && others.length > 0 && (
           <Section id="daily-earlier" label="Earlier pages" testId="daily-earlier">
-            <ul>
+            <ul ref={earlierDays}>
               {listed.map((note) => (
                 <li key={note.date}>
                   <RowButton
@@ -257,7 +293,14 @@ export default function TodayReflection() {
               ))}
             </ul>
             {listed.length < others.length && (
-              <RowButton onClick={() => setShowAll(true)} title="Show earlier days" testId="button-earlier-days" />
+              <RowButton
+                onClick={() => {
+                  setShowAll(true)
+                  requestAnimationFrame(() => earlierDays.current?.children[DAYS_SHOWN]?.querySelector('button')?.focus())
+                }}
+                title="Show earlier days"
+                testId="button-earlier-days"
+              />
             )}
           </Section>
         )}
@@ -296,15 +339,18 @@ export default function TodayReflection() {
         description={`What you wrote for ${formatLongDay(noon(day))} will be gone from this phone. It can’t be brought back.`}
         confirmLabel="Delete page"
         cancelLabel="Keep it"
-        onConfirm={() => {
-          setConfirming(false)
-          deleteDailyNote(day)
-          setDeleted(deleted + 1)
-          open(today)
-        }}
+        onConfirm={() => void deletePage()}
+        busy={deleting}
+        busyLabel="Deleting…"
+        error={deleteError}
+        errorTestId="delete-daily-failed"
         onCloseAutoFocus={(event) => {
-          if (deleteButton.current) return
+          // After a delete that failed the button is a new one, so the sheet cannot find its own way back.
           event.preventDefault()
+          if (deleteButton.current) {
+            deleteButton.current.focus({ preventScroll: true })
+            return
+          }
           window.scrollTo(0, 0)
           heading.current?.focus({ preventScroll: true })
         }}

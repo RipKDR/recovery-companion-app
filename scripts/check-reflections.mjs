@@ -135,7 +135,285 @@ const focused = (page) => page.evaluate(() => document.activeElement?.dataset.te
 
 const LISTING = `record.state.meetings.push({ id: 'listing/1?x=<b>', name: 'Synthetic Listed Group', dayOfWeek: 2, time: '19:30', format: 'in-person', program: 'NA', isFavorite: true, reminderEnabled: false, reminderMinutesBefore: 30, updatedAtISO: '2026-12-20T01:00:00.000Z' })`
 
+/** Source for seed: reflections as [id, date, words], newest first in the list by date. */
+const REFLECTIONS = (rows) => `for (const [id, date, spoke] of ${JSON.stringify(rows)}) {
+  record.state.reflections[id] = { id, date, spoke, createdAtISO: date + 'T09:00:00.000Z', updatedAtISO: date + 'T09:00:00.000Z' }
+}`
+const NOTES = (rows) => `for (const [date, share] of ${JSON.stringify(rows)}) {
+  record.state.dailyNotes[date] = { date, share, updatedAtISO: date + 'T09:00:00.000Z' }
+}`
+const DAY = 86_400_000
+
+const CASES = {
+  'first words take the member’s day, unless they or a logged meeting set it': async () => {
+    // Ten to midnight in Perth, already the next day where the browser is.
+    const app = await open({ at: '2026-12-26T02:50:00+11:00' })
+    const { page, id, stored, seed, visit } = app
+    await seed(`record.state.profile.timezone = 'Australia/Perth'
+      record.state.meetings = [['m1', '2026-12-22'], ['m2', '2026-12-26']].map(([id, date]) => ({ id, name: 'Synthetic ' + id, date, createdAtISO: date + 'T09:00:00.000Z' }))
+      ${REFLECTIONS([['r1', '2026-12-18', 'RC-private-older']])}`)
+    await visit('journal', 'button-new-reflection')
+    const day = id('input-reflection-date')
+    const close = async () => {
+      await page.keyboard.press('Escape')
+      await id('reflection-sheet').waitFor({ state: 'hidden' })
+    }
+    const discard = async () => {
+      await close()
+      await seed('record.state.reflectionDrafts = {}')
+      await visit('journal', 'button-new-reflection')
+    }
+    await id('button-new-reflection').click()
+    assert.equal(await day.inputValue(), '2026-12-25')
+    await page.clock.runFor(20 * 60_000)
+    await id('input-reflection-spoke').fill('RC-private-first')
+    assert.equal(await day.inputValue(), '2026-12-26', 'the field says the day it was written')
+    await until(async () => (await stored()).reflectionDrafts.new?.date === '2026-12-26', 'the draft has the day it was written')
+    await page.clock.runFor(DAY)
+    await id('input-reflection-spoke').fill('RC-private-first and more')
+    assert.equal(await day.inputValue(), '2026-12-26', 'words already begun keep their day')
+    await discard()
+
+    await id('button-new-reflection').click()
+    await day.fill('2026-12-20')
+    await page.clock.runFor(DAY)
+    await id('input-reflection-spoke').fill('RC-private-chosen')
+    assert.equal(await day.inputValue(), '2026-12-20', 'a day the member chose stays')
+    await discard()
+
+    for (const [meeting, date] of [['m1', '2026-12-22'], ['m2', '2026-12-26']]) {
+      await visit(`journal?reflect=new&meeting=${meeting}`, 'input-reflection-spoke')
+      assert.equal(await day.inputValue(), date, 'the reflection takes the day of the logged meeting')
+      await page.clock.runFor(DAY)
+      await id('input-reflection-spoke').fill('RC-private-meeting')
+      assert.equal(await day.inputValue(), date, 'and keeps it overnight')
+      await until(async () => (await stored()).reflectionDrafts.new?.date === date, 'saved with the meeting’s day')
+      await discard()
+    }
+
+    await id('button-edit-reflection').click()
+    await id('input-reflection-spoke').fill('')
+    await id('input-reflection-spoke').fill('RC-private-rewritten')
+    assert.equal(await day.inputValue(), '2026-12-18', 'rewriting an old one keeps its day')
+    await app.ctx.close()
+  },
+
+  'a delete that does not reach storage says so and brings the words back': async () => {
+    const app = await open({ at: '2026-12-25T19:00:00+11:00' })
+    const { page, id, stored, seed, visit } = app
+    await seed(`${NOTES([['2026-12-25', 'RC-private-today'], ['2026-12-20', 'RC-private-earlier']])}
+      ${REFLECTIONS([['r1', '2026-12-18', 'RC-private-kept']])}
+      record.state.journalEntries = { a: { id: 'a', date: '2026-12-24T09:00:00.000Z', content: 'RC-private-entry', tags: [], updatedAtISO: '2026-12-24T09:00:00.000Z' } }`)
+    for (const [day, words] of [['2026-12-25', 'RC-private-today'], ['2026-12-20', 'RC-private-earlier']]) {
+      await visit('today-reflection', 'daily-heading')
+      if (day !== '2026-12-25') await id(`daily-day-${day}`).click()
+      await denyWrites(page)
+      const heading = await id('daily-heading').innerText()
+      await id('button-delete-daily').click()
+      await id('button-confirm-delete-daily').click()
+      await id('delete-daily-failed').waitFor()
+      await id('button-keep-daily').click()
+      await id('button-confirm-delete-daily').waitFor({ state: 'hidden' })
+      assert.equal(await focused(page), 'button-delete-daily')
+      assert.equal(await id('daily-heading').innerText(), heading, 'the page stays on its day')
+      assert.equal(await id('input-daily-share').inputValue(), words)
+      assert.equal((await stored()).dailyNotes[day].share, words)
+      await page.evaluate(() => window.allowWrites())
+      await id('button-delete-daily').click()
+      assert.equal(await id('delete-daily-failed').count(), 0, 'an old failure is not shown again')
+      await id('button-keep-daily').click()
+      await id('button-confirm-delete-daily').waitFor({ state: 'hidden' })
+    }
+
+    // Emptied by hand.
+    await visit('today-reflection', 'daily-heading')
+    await denyWrites(page)
+    await id('input-daily-share').fill('')
+    await page.clock.runFor(1000)
+    await id('write-failed').waitFor()
+    await id('nav-more').click()
+    await page.getByText('Not saved', { exact: true }).waitFor()
+    assert.equal((await stored()).dailyNotes['2026-12-25'].share, 'RC-private-today')
+
+    // Undo runs out on the page, or the page is left.
+    for (const leave of [false, true]) {
+      await visit('journal', 'reflection')
+      await denyWrites(page)
+      await id('button-delete-reflection').click()
+      await id('journal-undo').waitFor()
+      await page.mouse.move(2, 2)
+      if (leave) await id('nav-more').click()
+      else await page.clock.runFor(9000)
+      await page.getByText('Not deleted', { exact: true }).waitFor()
+      if (leave) await id('nav-journal').click()
+      await id('reflection').filter({ hasText: 'RC-private-kept' }).waitFor()
+      assert.equal((await stored()).reflections.r1.spoke, 'RC-private-kept')
+    }
+    await visit('journal', 'journal-entry-card')
+    await denyWrites(page)
+    await id('journal-entry-card').click({ button: 'right' })
+    await page.getByRole('menuitem', { name: /delete/i }).click()
+    await id('journal-undo').waitFor()
+    await page.mouse.move(2, 2) // the bar comes up under the pointer, and waits while it is there
+    await page.clock.runFor(9000)
+    await page.getByText('Not deleted', { exact: true }).waitFor()
+    await id('journal-entry-card').filter({ hasText: 'RC-private-entry' }).waitFor()
+    await app.ctx.close()
+  },
+
+  'discarding asks first, for a new draft and for an edit': async () => {
+    const app = await open()
+    const { page, id, stored, seed, visit } = app
+    await seed(REFLECTIONS([['r1', '2026-12-18', 'RC-private-kept']]))
+    await visit('journal', 'reflection')
+    for (const [opener, key] of [['button-new-reflection', 'new'], ['button-edit-reflection', 'edit:r1']]) {
+      await id(opener).click()
+      await id('input-reflection-spoke').waitFor()
+      assert.equal(await id('button-discard-reflection').count(), 0, 'nothing to discard yet')
+      await id('input-reflection-spoke').fill('RC-private-draft')
+      await savedWords(app)
+      const colour = (key) => id(key).evaluate((el) => getComputedStyle(el).color)
+      assert.notEqual(await colour('button-discard-reflection'), await colour('button-close-reflection'), 'it does not look like Close')
+      await id('button-discard-reflection').click()
+      await id('button-confirm-discard').waitFor()
+      assert.equal((await stored()).reflectionDrafts[key].spoke, 'RC-private-draft', 'one tap discards nothing')
+      await id('button-keep-draft').click()
+      await id('button-confirm-discard').waitFor({ state: 'hidden' })
+      assert.equal(await id('input-reflection-spoke').inputValue(), 'RC-private-draft')
+      assert.equal(await focused(page), 'button-discard-reflection')
+      await id('button-discard-reflection').click()
+      await id('button-confirm-discard').waitFor()
+      await app.shot(`sheet-discard-${key.slice(0, 4)}`)
+      await id('button-confirm-discard').click()
+      await id('reflection-sheet').waitFor({ state: 'hidden' })
+      await until(async () => (await stored()).reflectionDrafts[key] === undefined, 'the draft is gone')
+      await until(async () => (await focused(page)) === opener, 'focus returns to the opener')
+    }
+    assert.equal((await stored()).reflections.r1.spoke, 'RC-private-kept')
+    await app.ctx.close()
+  },
+
+  'a meeting whose date is not text does not take the sheet down': async () => {
+    const app = await open()
+    const { id, seed, visit } = app
+    await seed(`record.state.meetings = [
+      { id: 'm1', name: 'Synthetic Numeric', date: 20261222, createdAtISO: '2026-12-22T09:00:00.000Z' },
+      { id: 'm2', name: 'Synthetic Dated', date: '2026-12-20', createdAtISO: '2026-12-20T09:00:00.000Z' },
+    ]`)
+    await visit('journal?reflect=new&meeting=m1', 'input-reflection-spoke')
+    assert.equal(await id('select-reflection-meeting').inputValue(), 'm1')
+    assert.match(await id('input-reflection-date').inputValue(), /^\d{4}-\d{2}-\d{2}$/)
+    await id('input-reflection-spoke').fill('RC-private-numeric')
+    await id('button-save-reflection').click()
+    await id('reflection').waitFor()
+    await visit('meetings', 'meeting-reflection')
+    await app.ctx.close()
+  },
+
+  'an erased page turns over at midnight, and an earlier one can be rewritten': async () => {
+    const app = await open({ at: '2026-12-25T23:50:00+11:00' })
+    const { page, id, stored, seed, visit } = app
+    await seed(NOTES([['2026-12-20', 'RC-private-earlier']]))
+    await visit('today-reflection', 'daily-heading')
+    await id('input-daily-share').fill('RC-private-erased')
+    await page.clock.runFor(1000)
+    await id('input-daily-share').fill('')
+    await page.clock.runFor(20 * 60_000)
+    await id('daily-heading').filter({ hasText: 'Saturday 26 December' }).waitFor()
+    assert.equal(await id('button-daily-today').count(), 0)
+    await id('daily-day-2026-12-20').click()
+    await id('input-daily-share').fill('')
+    await page.clock.runFor(2000)
+    assert.match(await id('daily-heading').innerText(), /Sunday 20 December/, 'clearing a page to write it again keeps its day')
+    await id('input-daily-share').fill('RC-private-again')
+    await page.clock.runFor(1000)
+    await until(async () => (await stored()).dailyNotes['2026-12-20']?.share === 'RC-private-again', 'rewritten on its own day')
+    // Discreet mode never covers a field in use, also when its words are erased.
+    await seed('record.state.settings.discreetMode = true')
+    await visit('today-reflection', 'button-show-daily')
+    await id('input-daily-share').fill('RC-private-typed')
+    await page.clock.runFor(1000)
+    await id('input-daily-share').fill('')
+    assert.equal(await focused(page), 'input-daily-share')
+    await page.clock.runFor(1000)
+    assert.equal(await focused(page), 'input-daily-share')
+    await app.ctx.close()
+  },
+
+  'focus follows what was shown or deleted': async () => {
+    const app = await open({ at: '2026-12-25T19:00:00+11:00' })
+    const { page, id, stored, seed, visit } = app
+    const days = ['20', '19', '18', '17', '16', '15', '14']
+    await seed(`record.state.settings.discreetMode = true
+      ${REFLECTIONS(days.map((day) => [`r${day}`, `2026-12-${day}`, `RC-private-${day}`]))}
+      ${NOTES(days.map((day) => [`2026-12-${day}`, `RC-private-${day}`]))}`)
+    const press = async (key) => {
+      await id(key).first().focus()
+      await page.keyboard.press('Enter')
+    }
+    const at = (what) => page.evaluate(() => `${document.activeElement?.tagName} ${document.activeElement?.innerText ?? ''}`).then((text) => assert.match(text, what))
+    const settle = () => page.clock.runFor(100)
+    await visit('journal', 'button-show-reflections')
+    await press('button-show-reflections')
+    await settle()
+    await at(/^H2 What spoke to you/)
+    await press('button-earlier-reflections')
+    await settle()
+    await at(/^LI [^]*RC-private-17/)
+    await press('button-delete-reflection')
+    await settle()
+    assert.equal(await focused(page), 'button-undo-delete')
+    await page.clock.runFor(20_000)
+    assert.equal(await id('journal-undo').count(), 1, 'the countdown waits for a keyboard on Undo')
+    await page.keyboard.press('Enter')
+    await settle()
+    await at(/^LI [^]*RC-private-20/)
+    // A tap leaves no one on Undo, so the countdown runs.
+    await id('button-delete-reflection').first().click()
+    await page.mouse.move(2, 2)
+    await settle()
+    assert.equal(await focused(page), 'button-undo-delete')
+    await page.clock.runFor(9000)
+    await until(async () => (await stored()).reflections.r20 === undefined, 'a tapped delete settles by itself')
+
+    await visit('today-reflection', 'button-show-daily')
+    await press('button-show-daily')
+    await settle()
+    await at(/^H1 /)
+    await press('button-earlier-days')
+    await settle()
+    await at(/^BUTTON [^]*RC-private-15/)
+    await app.ctx.close()
+  },
+
+  'putting the phone away saves the daily page at once': async () => {
+    const app = await open({ at: '2026-12-25T19:00:00+11:00' })
+    const { page, id, stored, visit } = app
+    await visit('today-reflection', 'input-daily-share')
+    await page.clock.pauseAt(new Date('2026-12-25T20:00:00+11:00'))
+    await id('input-daily-share').fill('RC-private-put-away')
+    await new Promise((resolve) => setTimeout(resolve, 700))
+    assert.equal((await stored()).dailyNotes['2026-12-25'], undefined, 'the half second has not passed')
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await until(async () => (await stored()).dailyNotes['2026-12-25']?.share === 'RC-private-put-away', 'saved as the phone was put away')
+    await app.ctx.close()
+  },
+}
+
 try {
+  // One behaviour at a time, each on a fresh phone. All of them run, so one failure does not hide the next.
+  let failures = 0
+  for (const [name, run] of Object.entries(CASES)) {
+    try {
+      await run()
+      console.log(`PASS ${name}`)
+    } catch (error) {
+      failures++
+      console.log(`FAIL ${name}: ${String(error.stack).slice(0, 900)}`)
+    }
+  }
+  assert.equal(failures, 0, `${failures} failed`)
+
   // Reflections: every way in, drafts, storage failure, edits and undo. Offline from the first draft on.
   const app = await open({ serviceWorkers: 'allow' })
   let backup
@@ -250,6 +528,7 @@ try {
     await id('button-edit-reflection').click()
     assert.equal(await id('input-reflection-spoke').inputValue(), 'RC-private-edited')
     await id('button-discard-reflection').click()
+    await id('button-confirm-discard').click()
     await id('reflection-sheet').waitFor({ state: 'hidden' })
     await id('button-edit-reflection').click()
     assert.equal(await id('input-reflection-spoke').inputValue(), 'RC-private-spoke', 'discarding goes back to the saved words')
@@ -606,6 +885,51 @@ try {
     await sweep('sheet-filled', SHEET)
     await id('button-save-reflection').click({ trial: true }) // still landscape: Save can be reached and is not covered
     await shot(`sheet-end-${colorScheme}-740`)
+    // The ways out: discarding, a delete with its undo, and what a full phone says.
+    const NARROW = [[320, 680], [390, 844]]
+    const asking = (button) => `[role=dialog]:has([data-testid=${button}])`
+    await id('input-reflection-share').fill('Synthetic change')
+    for (const size of NARROW) {
+      await page.setViewportSize({ width: size[0], height: size[1] })
+      await id('button-discard-reflection').scrollIntoViewIfNeeded()
+      await sweep('sheet-discard', SHEET, [size])
+    }
+    await id('button-discard-reflection').click()
+    await id('button-confirm-discard').waitFor()
+    await sweep('discard-asks', asking('button-confirm-discard'), NARROW)
+    await id('button-confirm-discard').click()
+    await id('reflection-sheet').waitFor({ state: 'hidden' })
+    await id('button-delete-reflection').first().click()
+    await id('journal-undo').waitFor()
+    await page.mouse.move(2, 2)
+    await sweep('journal-undo', '[data-testid=journal-undo]', NARROW)
+    await denyWrites(page)
+    await page.clock.fastForward(9000)
+    await page.getByText('Not deleted', { exact: true }).waitFor()
+    for (const [width, height] of NARROW) {
+      await page.setViewportSize({ width, height })
+      await shot(`journal-not-deleted-${colorScheme}-${width}`)
+    }
+    await visit('today-reflection', 'button-delete-daily')
+    await denyWrites(page)
+    await id('button-delete-daily').click()
+    await id('button-confirm-delete-daily').click()
+    await id('delete-daily-failed').waitFor()
+    await sweep('daily-not-deleted', asking('button-confirm-delete-daily'), NARROW)
+    await id('button-keep-daily').click()
+    await id('button-confirm-delete-daily').waitFor({ state: 'hidden' })
+    for (const field of ['share', 'reflection', 'title']) await id(`input-daily-${field}`).fill('')
+    await id('write-failed').waitFor()
+    for (const size of NARROW) {
+      await page.setViewportSize({ width: size[0], height: size[1] })
+      await id('write-failed').scrollIntoViewIfNeeded()
+      await sweep('daily-emptied-not-saved', '[data-testid=write-failed]', [size])
+    }
+    await visit('more', 'more-avatar')
+    for (const [width, height] of NARROW) {
+      await page.setViewportSize({ width, height })
+      await shot(`more-${colorScheme}-${width}`)
+    }
     await visit('today-reflection', 'daily-earlier')
     await sweep('daily', DAILY)
     if (SHOTS) {

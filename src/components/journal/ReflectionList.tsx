@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Eye, SquarePen, Trash2 } from 'lucide-react'
 import type { Reflection } from '@/store/types'
 import { RowButton, RowGlyph } from '@/components/ui/section'
@@ -24,19 +24,27 @@ interface ReflectionListProps {
 /** What spoke to the member at meetings, in their words, above the journal's own months. */
 export function ReflectionList({ reflections, searching, covered, onShow, onEdit, onDelete }: ReflectionListProps) {
   const [showAll, setShowAll] = useState(false)
+  // The row that shows more goes away as it does, so focus moves on to what it showed.
+  const heading = useRef<HTMLHeadingElement>(null)
+  const list = useRef<HTMLUListElement>(null)
   const shown = searching || showAll ? reflections : reflections.slice(0, SHOWN)
   return (
     <section aria-labelledby="reflections-heading" className="mt-9" data-testid="reflections">
       <h2
+        ref={heading}
+        tabIndex={-1}
         id="reflections-heading"
-        className="border-b border-border/80 pb-2 font-serif text-[1.5rem] font-medium leading-tight tracking-[-0.015em] text-foreground [font-optical-sizing:auto]"
+        className="border-b border-border/80 pb-2 font-serif text-[1.5rem] font-medium leading-tight tracking-[-0.015em] text-foreground [font-optical-sizing:auto] focus:outline-none"
       >
         What spoke to you
       </h2>
       {covered ? (
         <div className="mt-1.5">
           <RowButton
-            onClick={onShow}
+            onClick={() => {
+              onShow()
+              heading.current?.focus({ preventScroll: true })
+            }}
             leading={
               <RowGlyph>
                 <Eye className="h-[1.125rem] w-[1.125rem]" strokeWidth={1.75} aria-hidden="true" />
@@ -49,11 +57,11 @@ export function ReflectionList({ reflections, searching, covered, onShow, onEdit
         </div>
       ) : (
         <>
-          <ul className="divide-y divide-border/50">
+          <ul ref={list} className="divide-y divide-border/50">
             {shown.map((reflection) => {
               const day = formatEntryDate(`${reflection.date}T12:00`)
               return (
-                <li key={reflection.id} className="pb-1 pt-4" data-testid="reflection">
+                <li key={reflection.id} tabIndex={-1} data-entry-id={reflection.id} className="pb-1 pt-4 focus:outline-none" data-testid="reflection">
                   <p className="text-[0.8125rem] text-muted-foreground [overflow-wrap:anywhere]">
                     <time dateTime={reflection.date}>{day}</time>
                     {reflection.meetingName && ` · ${reflection.meetingName}`}
@@ -101,7 +109,14 @@ export function ReflectionList({ reflections, searching, covered, onShow, onEdit
             })}
           </ul>
           {shown.length < reflections.length && (
-            <RowButton onClick={() => setShowAll(true)} title="Show earlier ones" testId="button-earlier-reflections" />
+            <RowButton
+              onClick={() => {
+                setShowAll(true)
+                requestAnimationFrame(() => list.current?.querySelectorAll('li')[SHOWN]?.focus())
+              }}
+              title="Show earlier ones"
+              testId="button-earlier-reflections"
+            />
           )}
         </>
       )}

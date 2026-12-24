@@ -1,3 +1,4 @@
+import { useCallback } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import type { DeferredRemoval } from '@/hooks/use-deferred-removal'
 import { useReduceMotion } from '@/lib/motion'
@@ -13,6 +14,14 @@ interface UndoBarProps {
 export function UndoBar({ removal, message, testId, undoTestId }: UndoBarProps) {
   const reduceMotion = useReduceMotion()
   const { pending, undo, hold } = removal
+  // What was removed took the focus with it. When it is nowhere, Undo has it; a sheet or menu still closing keeps its own.
+  // A new callback for each removal: the same item removed again finds its bar still on the way out, not a new one.
+  const takeFocus = useCallback(
+    (button: HTMLButtonElement | null) => {
+      if (button && pending && document.activeElement === document.body) button.focus({ preventScroll: true })
+    },
+    [pending],
+  )
 
   return (
     <div
@@ -35,9 +44,12 @@ export function UndoBar({ removal, message, testId, undoTestId }: UndoBarProps) 
           >
             <span className="text-[0.9375rem] font-medium">{message}</span>
             <button
+              ref={takeFocus}
               type="button"
               onClick={undo}
-              onFocus={() => hold(true)}
+              // Someone using a keyboard gets as long as they need. After a tap the focus is only parked here, and the
+              // countdown runs, or the item would never go.
+              onFocus={(event) => hold(event.currentTarget.matches(':focus-visible'))}
               onBlur={() => hold(false)}
               className="flex min-h-11 items-center rounded-xl px-4 text-[0.9375rem] font-semibold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-background"
               data-testid={undoTestId}

@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useSearch } from 'wouter'
 import { NotebookPen, Quote, Search, TriangleAlert, X } from 'lucide-react'
-import { finishJournalEntry, useRecoveryStore } from '@/store'
+import { finishJournalEntry, saveOrRevert, useRecoveryStore } from '@/store'
 import type { JournalEntry } from '@/store/types'
 import { haptics } from '@/lib/haptics'
 import { RowButton, RowGlyph, RowGroup, RowLink } from '@/components/ui/section'
 import { UndoBar } from '@/components/ui/undo-bar'
 import { useDeferredRemoval } from '@/hooks/use-deferred-removal'
+import { toast } from '@/hooks/use-toast'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { JournalEmptyState } from '@/components/journal/JournalEmptyState'
 import { JournalEntryCard } from '@/components/journal/JournalEntryCard'
@@ -90,8 +91,13 @@ export default function Journal() {
   const discreet = useRecoveryStore((s) => s.settings.discreetMode)
   const [shown, setShown] = useState(false)
   const covered = discreet && !shown
-  // One undo for the page: removing a second thing settles the first.
-  const removal = useDeferredRemoval((id) => (Object.hasOwn(reflections, id) ? deleteReflection(id) : deleteJournalEntry(id)))
+  // One undo for the page: removing a second thing settles the first. It can settle after the page is left, so a delete
+  // that did not reach storage is told in a toast.
+  const removal = useDeferredRemoval((id) => {
+    void saveOrRevert(() => (Object.hasOwn(reflections, id) ? deleteReflection(id) : deleteJournalEntry(id))).then((ok) => {
+      if (!ok) toast({ title: 'Not deleted', description: 'It is still in your journal. Check free space and try again.', variant: 'destructive' })
+    })
+  })
   const pendingDelete = removal.pending
 
   // Newest first, as the store's getJournalEntries, derived from the raw field so edits and deletes re-render. An entry
@@ -181,12 +187,18 @@ export default function Journal() {
     setEditingId(id)
     haptics.light()
   }
-  // Back to the row that was opened, once it has replaced the editor.
-  const closeEditor = (id: string) => {
-    setEditingId(null)
+  // To a row, once it is back on the page.
+  const focusRow = (id: string) =>
     requestAnimationFrame(() => {
       document.querySelector<HTMLElement>(`[data-entry-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true })
     })
+  const closeEditor = (id: string) => {
+    setEditingId(null)
+    focusRow(id)
+  }
+  const undoRemoval = () => {
+    removal.undo()
+    if (pendingDelete) focusRow(pendingDelete)
   }
   const saveEdit = async (id: string, changes: JournalEntryChanges) => {
     if (!(await finishJournalEntry({ ...journalEntries[id], ...changes }, id))) return false
@@ -418,7 +430,7 @@ export default function Journal() {
       </div>
 
       <UndoBar
-        removal={removal}
+        removal={{ ...removal, undo: undoRemoval }}
         message={pendingDelete && Object.hasOwn(reflections, pendingDelete) ? 'Reflection deleted' : 'Entry deleted'}
         testId="journal-undo"
         undoTestId="button-undo-delete"
