@@ -57,6 +57,15 @@ try {
  const response = await p.goto(base + 'meetings')
  await id('guest-meetings').waitFor()
  for (const [key, value] of Object.entries(securityHeaders)) assert.equal(response.headers()[key], value, `${key}: configured security header`)
+ assert.match(securityHeaders['content-security-policy'], /(?:^|;\s*)media-src [^;]*\bdata:/, 'CSP allows recorded journal audio')
+ const audioCspIssues = await p.evaluate(async () => {
+  const audio = new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA=')
+  audio.preload = 'metadata'
+  audio.load()
+  await new Promise((resolve) => setTimeout(resolve, 80))
+  return window.__cspViolations || []
+ })
+ assert.deepEqual(audioCspIssues, [], 'recorded data: audio loads under CSP')
  assert.equal(await p.evaluate(() => getComputedStyle(document.documentElement).colorScheme), 'dark', 'native controls follow the dark theme')
  assert.equal(await p.locator('input[type=date],#input-clean-date').count(), 0)
  assert.deepEqual(await p.evaluate(() => window.location.pathname), '/meetings')
