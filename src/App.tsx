@@ -3,6 +3,7 @@ import { Route, Switch, useLocation } from 'wouter'
 import Landing from '@/pages/Landing'
 import Onboarding from '@/pages/Onboarding'
 import { HumanSupport, HumanSupportProvider, SupportPage } from '@/components/emergency/HumanSupport'
+import { KeepsakeWatcher } from '@/components/avatar/KeepsakeWatcher'
 import { BottomNav } from '@/components/layout/BottomNav'
 import { ErrorBoundary } from '@/components/layout/ErrorBoundary'
 import { NotFound } from '@/components/layout/NotFound'
@@ -36,6 +37,7 @@ const Settings = lazy(() => import('@/pages/Settings'))
 
 const Analytics = lazy(() => import('@/pages/Analytics'))
 const Contacts = lazy(() => import('@/pages/Contacts'))
+const Avatar = lazy(() => import('@/pages/Avatar'))
 const Achievements = lazy(() => import('@/pages/Achievements'))
 const UsageInsights = lazy(() => import('@/pages/UsageInsights'))
 
@@ -95,6 +97,7 @@ function AppRouter() {
             <Route path="/usage-insights" component={UsageInsights} />
             <Route path="/contacts" component={Contacts} />
             <Route path="/achievements" component={Achievements} />
+            <Route path="/avatar" component={Avatar} />
             <Route path="/ai-sponsor" component={AISponsor} />
             <Route path="/sponsor-connection" component={SponsorConnection} />
             <Route path="/settings" component={Settings} />
@@ -104,6 +107,7 @@ function AppRouter() {
         </Suspense>
       </PageTransition>
       <BottomNav />
+      <KeepsakeWatcher />
     </>
   )
 }

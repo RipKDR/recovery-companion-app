@@ -73,20 +73,21 @@ export const createKeepingSlice: Slice<
 
   setAvatar: (avatar) => set({ avatar }),
 
-  findKeepsakes: (ids) =>
-    set((state) => {
-      const fresh = ids.filter((id) => !Object.hasOwn(state.keepsakes, id))
-      if (fresh.length === 0) return state
-      const foundAtISO = new Date().toISOString()
-      const found: Record<string, FoundKeepsake> = Object.fromEntries(fresh.map((id) => [id, { id, foundAtISO }]))
-      return { keepsakes: { ...state.keepsakes, ...found } }
-    }),
+  // These two run by themselves, so they call set only when something changed. Every set writes the whole store, even one
+  // that returns the same state, and an idle window would put its old copy over what another window saved.
+  findKeepsakes: (ids) => {
+    const { keepsakes } = get()
+    const fresh = ids.filter((id) => !Object.hasOwn(keepsakes, id))
+    if (fresh.length === 0) return
+    const foundAtISO = new Date().toISOString()
+    const found: Record<string, FoundKeepsake> = Object.fromEntries(fresh.map((id) => [id, { id, foundAtISO }]))
+    set({ keepsakes: { ...keepsakes, ...found } })
+  },
 
-  markKeepsakesSeen: () =>
-    set((state) => {
-      const all = Object.values(state.keepsakes)
-      if (all.every((item) => item.seenAtISO)) return state
-      const seenAtISO = new Date().toISOString()
-      return { keepsakes: Object.fromEntries(all.map((item) => [item.id, item.seenAtISO ? item : { ...item, seenAtISO }])) }
-    }),
+  markKeepsakesSeen: () => {
+    const all = Object.values(get().keepsakes)
+    if (all.every((item) => item.seenAtISO)) return
+    const seenAtISO = new Date().toISOString()
+    set({ keepsakes: Object.fromEntries(all.map((item) => [item.id, item.seenAtISO ? item : { ...item, seenAtISO }])) })
+  },
 })

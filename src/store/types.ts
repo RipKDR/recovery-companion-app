@@ -141,6 +141,7 @@ export interface Avatar {
   hair: string
   hairColour: string
   face: string
+  facialHair?: string
   glasses: string
   clothing: string
   clothingColour: string
