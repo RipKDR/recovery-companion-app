@@ -57,11 +57,11 @@ pnpm check:sponsor                              # sponsor link format and encryp
 pnpm check:clean-time                           # clean date and day counting
 pnpm check:ai-budget                            # shared Writing Helper daily budget and CAS retries
 node scripts/backup-roundtrip-self-check.mjs    # backup and restore
-pnpm check:browser                              # all 13 browser suites; build first, applies vercel.json security headers
+pnpm check:browser                              # all browser suites; build first, applies vercel.json security headers
 pnpm check:live-headers                         # after deploy: read-only check that production serves those headers
 ```
 
-Run chosen browser suites by name, for example `node scripts/run-browser.mjs walk personal`. The Pocket suite covers the Pocket cover, install and offline use.
+Run chosen browser suites by name, for example `node scripts/run-browser.mjs walk personal`. The Pocket suite covers the Pocket cover, install and offline use. The avatar suite covers the avatar, its keepsakes and when they are found.
 
 Browser checks use installed Chrome. To use Playwright's headless build, as CI does:
 
