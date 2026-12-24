@@ -367,6 +367,30 @@ try {
   await undated.ctx.close()
   console.log('PASS same-day restore keeps both drafts and gratitude; undated completed check-ins refused')
 
+  // The first open after an update: a record from the version before is brought up to date and the app opens, with no reload.
+  const older = await profile()
+  await older.page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => { const r = indexedDB.open('keyval-store'); r.onsuccess = () => resolve(r.result); r.onerror = reject })
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('keyval', 'readwrite'), store = tx.objectStore('keyval'), g = store.get('recovery-companion-storage')
+      g.onsuccess = () => {
+        const record = JSON.parse(g.result)
+        record.version = 13
+        for (const key of ['reflections', 'reflectionDrafts', 'dailyNotes', 'keepsakes', 'avatar']) delete record.state[key]
+        record.state.homeWords = 'Synthetic words from before'
+        store.put(JSON.stringify(record), 'recovery-companion-storage')
+      }
+      tx.oncomplete = resolve; tx.onerror = reject
+    })
+    db.close()
+  })
+  await older.page.goto(base)
+  await older.id('nav-home').waitFor()
+  const updated = await older.state()
+  assert.deepEqual([updated.reflections, updated.homeWords, updated.profile.name], [{}, 'Synthetic words from before', 'Demo'])
+  await older.ctx.close()
+  console.log('PASS a record from the version before opens on the first try')
+
   // A backup with impossible midday values is refused before replacing anything.
   const bad = await profile()
   await bad.page.goto(base + 'settings')
