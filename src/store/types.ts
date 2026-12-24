@@ -107,6 +107,55 @@ export interface JournalEntry {
 }
 export type NewJournalEntry = Omit<JournalEntry, 'id' | 'updatedAtISO'>
 
+/** What a member heard at a meeting that stayed with them. Never an entry, sponsor answer or AI context. */
+export interface Reflection {
+  id: string
+  /** The day it is about, YYYY-MM-DD. */
+  date: string
+  /** What spoke to them. The only part a saved reflection needs. */
+  spoke: string
+  /** What they might share, in their own words. */
+  share?: string
+  label?: string
+  /** The logged or listed meeting it came from. The name is copied, so it still reads if that meeting is removed. */
+  meetingId?: string
+  meetingName?: string
+  createdAtISO: ISODateString
+  updatedAtISO: ISODateString
+}
+export type ReflectionDraft = Pick<Reflection, 'date' | 'spoke' | 'share' | 'label' | 'meetingId' | 'meetingName'>
+
+/** One day's private note beside that day's reading. Keyed by the member's local date. Holds only what they typed. */
+export interface DailyNote {
+  /** YYYY-MM-DD in the member's own time zone. */
+  date: string
+  readingTitle?: string
+  share?: string
+  reflection?: string
+  updatedAtISO: ISODateString
+}
+
+/** The member's figure. Every part is an id from the avatar catalogue; an unknown id falls back to the first option. */
+export interface Avatar {
+  skin: string
+  hair: string
+  hairColour: string
+  face: string
+  glasses: string
+  clothing: string
+  clothingColour: string
+  /** Keepsakes worn or carried, by id. */
+  wearing: string[]
+}
+
+/** A keepsake once found stays found, whatever happens to the clean date. */
+export interface FoundKeepsake {
+  id: string
+  foundAtISO: ISODateString
+  /** Absent until the member has opened the drawer since it arrived. */
+  seenAtISO?: ISODateString
+}
+
 export interface WorksheetResponse {
   id: string
   templateId: string
@@ -215,6 +264,8 @@ export interface Settings {
   /** The share timer's chosen buzzer and share length, for whoever keeps time at a meeting. */
   shareTimerBuzzer?: string
   shareTimerSeconds?: number
+  /** The member's figure beside their Home. Off until they turn it on; never shown in discreet mode. */
+  avatarOnHome?: boolean
 }
 
 /** One part of Home and whether it shows. The order of the list is the order on the screen. */
