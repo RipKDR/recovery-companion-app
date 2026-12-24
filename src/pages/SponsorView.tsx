@@ -309,6 +309,8 @@ export default function SponsorView() {
   )
 
   useEffect(() => {
+    // start awaits storage before updating; the activation slice sets no state synchronously.
+    // eslint-disable-next-line react/set-state-in-effect
     void start(false)
     void loadLegacyNotes()
       .then(setLegacyNotes)

@@ -4,24 +4,7 @@ import { Trash2 } from 'lucide-react'
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
 import { Switch } from '@/components/ui/switch'
 import { Choice, Question, Submit } from '@/components/home/check-in-kit'
-
-export interface ContactFormState {
-  name: string
-  phone: string
-  email: string
-  relationshipType: string
-  isEmergencyContact: boolean
-  notes: string
-}
-
-export const emptyContactForm = (): ContactFormState => ({
-  name: '',
-  phone: '',
-  email: '',
-  relationshipType: 'friend',
-  isEmergencyContact: false,
-  notes: '',
-})
+import type { ContactFormState } from './contact-form'
 
 const RELATIONSHIPS = [
   { value: 'sponsor', label: 'Sponsor' },
