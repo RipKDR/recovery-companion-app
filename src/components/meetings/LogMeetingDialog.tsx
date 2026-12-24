@@ -1,21 +1,8 @@
 import { useId } from 'react'
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
 import { Choice, Question, Submit } from '@/components/home/check-in-kit'
+import type { LogMeetingForm } from './meeting-log-form'
 import { todayISODate } from './meeting-utils'
-
-export interface LogMeetingForm {
-  name: string
-  type: string
-  location: string
-  date: string
-  notes: string
-  /** The start time, when logging a meeting from its listing. */
-  time?: string
-}
-
-export function emptyLogMeetingForm(): LogMeetingForm {
-  return { name: '', type: 'NA', location: '', date: todayISODate(), notes: '' }
-}
 
 const FELLOWSHIPS = ['NA', 'AA', 'CA', 'SMART', 'Other']
 

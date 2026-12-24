@@ -119,8 +119,11 @@ export default function Home() {
   const cacheAge = meetingCache ? meetingCacheAge(toSearchCache(meetingCache), now) : null
   const meetingsSoon = useMemo(
     () => getMeetingsStartingSoon(meetingCache, getFavoriteMeetings(), now),
+    // The Zustand getter reads meetings at call time; include it so edits recompute the list.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [meetingCache, getFavoriteMeetings, meetings, now],
   )
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   const nextReminder = useMemo(() => getNextReminder(getMeetingsWithReminders(), now), [getMeetingsWithReminders, meetings, now])
 
   const contacts = useMemo(() => Object.values(fellowshipContacts || {}), [fellowshipContacts])
