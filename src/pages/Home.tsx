@@ -1,11 +1,13 @@
 import { useLocalClock } from '@/hooks/use-local-clock'
 import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { BookOpen, SlidersHorizontal } from 'lucide-react'
+import { BookOpen, MapPin, Phone, SlidersHorizontal } from 'lucide-react'
 import { Link, useLocation, useSearch } from 'wouter'
 import type { StayedCleanAnswer, StayedConnected } from '@/components/home/check-in-data'
 import { KeyringHero } from '@/components/home/KeyringHero'
 import { MeetingsSection } from '@/components/home/MeetingsSection'
 import { getMeetingsStartingSoon, getNextReminder } from '@/components/home/meetings'
+import { canReach } from '@/components/home/one-to-call'
+import { dial } from '@/lib/phone'
 import { meetingCacheAge } from '@/components/meetings/bmlt-client'
 import { toSearchCache } from '@/components/meetings/types'
 import { NoticedNote } from '@/components/home/NoticedNote'
@@ -50,7 +52,15 @@ export default function Home() {
   const [, navigate] = useLocation()
   const homeSections = useRecoveryStore((state) => discreet ? state.settings.discreetSections : state.settings.homeSections)
   const cover = useRecoveryStore((state) => discreet ? 'keyring' : state.settings.homeCover)
-  const homeWords = useRecoveryStore((state) => state.homeWords)
+  const storedHomeWords = useRecoveryStore((state) => state.homeWords)
+  const homeWords = typeof storedHomeWords === 'string' ? storedHomeWords : ''
+  const homeAction = useRecoveryStore((state) => state.settings.homeAction)
+  const talkContactId = useRecoveryStore((state) => state.settings.talkContactId)
+  const pinnedContact = useMemo(() => {
+    const reachable = Object.values(fellowshipContacts || {}).filter(canReach)
+    const preferred = talkContactId
+    return reachable.find((p) => p.id === preferred) ?? reachable.find((p) => p.isEmergencyContact || p.relationshipType === 'sponsor') ?? reachable[0] ?? null
+  }, [fellowshipContacts, talkContactId])
   // null until first opened, so its code only loads when it is wanted.
   const [arranging, setArranging] = useState<boolean | null>(null)
   // A reminder links to /?checkin=evening. The address is cleaned once the sheet opens, so going back does not reopen it.
@@ -216,6 +226,25 @@ export default function Home() {
               </div>
             )}
 
+            {!discreet && homeAction && homeAction !== 'none' && (
+              <section aria-label="Pinned next action" data-testid="pinned-action">
+                {homeAction === 'contacts' ? (
+                  pinnedContact ? (
+                    <a href={`tel:${dial(pinnedContact.phone)}`} className="flex min-h-12 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 font-semibold focus-visible:outline-2 focus-visible:outline-ring">
+                      <Phone size={19} aria-hidden="true" /> {discreet ? 'Call a saved contact' : `Call ${pinnedContact.name}`}
+                    </a>
+                  ) : (
+                    <Link href="/contacts" className="flex min-h-12 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 font-semibold focus-visible:outline-2 focus-visible:outline-ring">
+                      <Phone size={19} aria-hidden="true" /> {discreet ? 'Add a contact' : 'Add someone you can call'}
+                    </Link>
+                  )
+                ) : (
+                  <Link href="/meetings" className="flex min-h-12 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 font-semibold focus-visible:outline-2 focus-visible:outline-ring">
+                    <MapPin size={19} aria-hidden="true" /> {discreet ? 'Open groups' : 'Find a meeting'}
+                  </Link>
+                )}
+              </section>
+            )}
             {layout.map(({ id, shown }) => (shown || (id === 'today' && (askedForToday || requestedPart))) && <Fragment key={id}>{sections[id]}</Fragment>)}
 
             <button

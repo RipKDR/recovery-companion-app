@@ -45,6 +45,10 @@ export interface SponsorLink {
   lastError?: SponsorLinkError
   publishDay?: string
   publishCount?: number
+  /** New links send only an explicitly selected, previewed and confirmed subset. Legacy links omit this. */
+  reviewedOnly?: true
+  /** Store keys ("step:questionId") in the last confirmed upload for a reviewed link. */
+  sharedAnswerKeys?: string[]
 }
 
 export interface MiddayPulseCheck {
@@ -193,6 +197,8 @@ export interface Settings {
   /** Shared-phone mode: plain shapes instead of keytags and no recovery words on Home. */
   discreetMode: boolean
   keyringFeedback: KeyringFeedback
+  /** Optional next action pinned above the member’s chosen sections. */
+  homeAction?: 'contacts' | 'meetings' | 'none'
   /** Absent until the member arranges Home. */
   homeSections?: HomeSectionPref[]
   /** Keep the shared-phone arrangement independent of the member’s personal one. */

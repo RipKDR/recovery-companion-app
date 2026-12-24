@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Link } from 'wouter'
 import { grantAIConsent, hasAIConsent } from './consent'
 
-// The app keeps recovery data on the phone, but the AI sponsor sends text to a third-party model. App Store 5.1.2 and
+// The app keeps recovery data on the phone, but the Writing helper sends text to a third-party model. App Store 5.1.2 and
 // Play's Data Safety need explicit consent first, so this asks once before any request leaves the device. The list
 // below must match what postChat and the views send.
 const SENT = [
@@ -26,11 +26,11 @@ export function AIConsentGate({ children }: { children: ReactNode }) {
   return (
     <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8">
       <h1 className="text-[0.8125rem] font-semibold text-muted-foreground">
-        AI Sponsor
+        Writing Helper
       </h1>
       <p className="mt-3 font-serif text-[1.875rem] font-medium leading-[1.1] tracking-[-0.02em] [font-optical-sizing:auto]">This one leaves your phone</p>
       <p className="mt-2 text-base text-muted-foreground">
-        To answer, the AI Sponsor sends text over the internet, through our server, to OpenCode, an outside AI
+        To answer, the Writing Helper sends text over the internet, through our server, to OpenCode, an outside AI
         service. OpenCode handles it under its own terms. Leave out names and addresses.
       </p>
 

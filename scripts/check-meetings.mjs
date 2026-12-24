@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
 import {preview} from 'vite'
-import {nextWeeklyStart, nextOccurrence, weeklyMinutes, dayLabel, AA_FINDER_URL} from '../src/components/meetings/meeting-utils.ts'
+import {nextWeeklyStart, nextOccurrence, weeklyMinutes, dayLabel, AA_FINDER_URL, NA_AUSTRALIA_MEETINGS} from '../src/components/meetings/meeting-utils.ts'
 
 const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE || 'playwright-core')
 const outNow=new Date(2026,11,23,23,30,0,0) // Wednesday 23:30 local
@@ -19,7 +19,7 @@ assert.equal(dstNext?.getHours(),2)
 assert.equal(weeklyMinutes(999,'19:30',outNow),null)
 console.log('PASS local weekly clock crosses midnight and skips the spring gap')
 
-const browser=await chromium.launch({channel:'chrome',args:['--disable-background-networking']})
+const browser=await chromium.launch({channel:process.env.RC_BROWSER||'chrome',args:['--disable-background-networking']})
 const server=await preview({preview:{host:'127.0.0.1',port:0}})
 const base=server.resolvedUrls.local[0]
 assert.equal(new URL(base).hostname,'127.0.0.1')
@@ -44,7 +44,7 @@ const templateRows=()=>{
     ...(mode==='soon'&&offset===1?soonRow:{})
   }))
 }
-async function runContext({geo='grant'}){
+async function runContext({geo='grant',onboard=true,path=''}={}){
   const context=await browser.newContext({viewport:{width:360,height:740},timezoneId:'Australia/Melbourne',reducedMotion:'reduce',isMobile:true,hasTouch:true})
   context.setDefaultTimeout(9000)
   await context.addInitScript(({geo})=>{
@@ -76,11 +76,13 @@ async function runContext({geo='grant'}){
   const pageErrors=[]
   page.on('pageerror',()=>pageErrors.push('page error'))
   const id=k=>page.getByTestId(k)
-  await page.goto(base)
-  await id('input-name').fill('Test')
-  await id('input-clean-date').fill('2024-01-01')
-  for(const k of ['button-continue-step-1','button-continue-step-2','button-finish-onboarding']) await id(k).click()
-  await id('nav-home').waitFor()
+  await page.goto(base+path)
+  if(onboard){
+    await id('input-name').fill('Test')
+    await id('input-clean-date').fill('2024-01-01')
+    for(const k of ['button-continue-step-1','button-continue-step-2','button-finish-onboarding']) await id(k).click()
+    await id('nav-home').waitFor()
+  }
   await page.waitForFunction(()=>!!navigator.serviceWorker.controller,null,{timeout:12000}).catch(()=>{})
   const state=async()=>page.evaluate(async()=>{
     const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('keyval-store');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(new Error('fixture database'))})
@@ -88,15 +90,22 @@ async function runContext({geo='grant'}){
   })
   return {context,page,id,pageErrors,state}
 }
+async function finishSetup(page,id){
+  await id('input-name').fill('Test')
+  await id('input-clean-date').fill('2024-01-01')
+  for(const k of ['button-continue-step-1','button-continue-step-2','button-finish-onboarding']) await id(k).click()
+}
 try {
   const a=await runContext({geo:'grant'})
   const {page,id,context}=a
   await page.goto(base+'meetings')
   await id('meetings-find').waitFor()
   assert.equal(await page.evaluate(()=>window.__geo.calls),0,'geolocation must not run on page load')
+  assert.equal(await id('link-finder-na-map').getAttribute('href'),NA_AUSTRALIA_MEETINGS.url)
+  assert.equal(await id('link-finder-na-map').getAttribute('target'),'_blank')
   assert.equal(await id('button-setup-meeting-search').count(),1)
   assert.equal(await id('button-finder-text').count(),1)
-  console.log('PASS no configuration or location prompt before tapping; text path available')
+  console.log('PASS no configuration or location prompt before tapping; public NA map and text path available')
   await page.goto(base+'settings?section=meeting-search')
   await id('input-bmlt-api-root').fill('http://bmlt.fixture.invalid/main_server')
   await id('input-bmlt-api-key').fill(key)
@@ -176,7 +185,14 @@ try {
     try{await new Promise((resolve,reject)=>{const tx=db.transaction('keyval','readwrite');const s=tx.objectStore('keyval');const r=s.get('recovery-companion-storage');r.onsuccess=()=>{const v=JSON.parse(r.result),old=new Date(Date.now()-48*3600e3).toISOString();v.state.meetingCache.cachedAtISO=old;v.state.meetingCache.expiresAtISO=old;s.put(JSON.stringify(v),'recovery-companion-storage')};tx.oncomplete=resolve;tx.onerror=()=>reject(new Error('cache stamp'))})}finally{db.close()}
   })
   const calls=requests.length
+  await page.evaluate(()=>{window.__geo.calls=0})
   await context.setOffline(true)
+  await id('meeting-result-bmlt_101').waitFor()
+  await id('button-finder-text').waitFor()
+  await id('button-finder-saved').waitFor()
+  assert.equal(await id('button-finder-text').count(),1)
+  assert.equal(await id('button-finder-saved').count(),1)
+  assert.equal(await page.evaluate(()=>window.__geo.calls),0,'going offline must not request location')
   await page.goto(base+'meetings')
   await id('meeting-result-bmlt_101').waitFor()
   assert.equal(requests.length,calls)
@@ -210,8 +226,119 @@ try {
   assert.equal(await bid('button-aa-meeting-guide').getAttribute('target'),'_blank')
   assert.equal(await bp.context().pages().length,1)
   console.log('PASS denied location gives a text/saved route and explicit AA link, no automatic app switch')
+
+  await bid('link-share-timer').waitFor()
+  assert.equal(await bid('meetings-timer').count(),0,'timer is not shown on the main meetings page')
+  assert.equal(await bid('link-share-timer').getAttribute('href'),'/meetings?tab=timer')
+  await bid('link-share-timer').click()
+  await bid('meetings-timer').waitFor()
+  assert.equal(new URL(bp.url()).search,'?tab=timer')
+  assert.equal(await bp.getByRole('radiogroup',{name:'Share length'}).count(),1)
+  const length180=bid('button-timer-length-180')
+  assert.equal(await length180.getAttribute('role'),'radio')
+  assert.equal(await length180.getAttribute('aria-checked'),'true')
+  assert.equal(await length180.getAttribute('tabindex'),'0')
+  await length180.focus()
+  await bp.keyboard.press('ArrowRight')
+  await bp.waitForFunction(()=>document.querySelector('[data-testid="button-timer-length-300"]')?.getAttribute('aria-checked')==='true')
+  assert.equal(await bp.evaluate(()=>document.activeElement?.getAttribute('data-testid')),'button-timer-length-300')
+  await bp.keyboard.press('End')
+  await bp.waitForFunction(()=>document.querySelector('[data-testid="button-timer-length-600"]')?.getAttribute('aria-checked')==='true')
+  assert.equal(await bp.evaluate(()=>document.activeElement?.getAttribute('data-testid')),'button-timer-length-600')
+  await bp.keyboard.press('Home')
+  await bp.waitForFunction(()=>document.querySelector('[data-testid="button-timer-length-120"]')?.getAttribute('aria-checked')==='true')
+  assert.equal(await bp.evaluate(()=>document.activeElement?.getAttribute('data-testid')),'button-timer-length-120')
+  assert.equal(await bid('buzzer-desk-bell').getAttribute('role'),'radio')
+  assert.equal(await bid('buzzer-desk-bell').getAttribute('aria-checked'),'true')
+  assert.equal(await bid('buzzer-desk-bell').getAttribute('tabindex'),'0')
+  assert.equal(await bid('buzzer-kitchen-timer').getAttribute('aria-disabled'),'true')
+  assert.equal(await bid('buzzer-kitchen-timer').getAttribute('tabindex'),'-1')
+  await bid('buzzer-desk-bell').focus()
+  await bp.keyboard.press('ArrowDown')
+  assert.equal(await bp.evaluate(()=>document.activeElement?.getAttribute('data-testid')),'buzzer-desk-bell','keyboard skips a locked buzzer')
+  console.log('PASS ShareTimer is opt-in behind ?tab=timer with keyboard radio groups')
+
+  await bp.goto(base+'resources')
+  await bid('resources-call').waitFor()
+  assert.equal(await bid('link-find-meetings').getAttribute('href'),NA_AUSTRALIA_MEETINGS.url)
+  assert.equal(await bid('link-find-meetings').getAttribute('aria-label'),null)
+  assert.equal(await bp.getByRole('link',{name:/NA meeting map.*Every NA meeting in Australia, by place/}).count(),1)
+  assert.equal(await bid('link-helpline').getAttribute('aria-label'),null)
+  assert.equal(await bp.getByRole('link',{name:/NA Helpline.*Someone in recovery, any hour.*1300 652 820/}).count(),1)
+  assert.equal(await bid('link-meeting-info').getAttribute('aria-label'),null)
+  assert.equal(await bp.getByRole('link',{name:/Meeting info line.*Call for meetings near you.*0488 811 247/}).count(),1)
+  console.log('PASS Resources accessible names include their visible titles, details and numbers')
   assert.deepEqual(b.pageErrors,[])
   await b.context.close()
+
+  const guest=await runContext({onboard:false,path:'meetings'})
+  const gp=guest.page, gid=guest.id
+  await gid('guest-meetings').waitFor()
+  assert.equal(await gid('text-guest-meetings-title').innerText(),'Meetings')
+  assert.equal(await gp.evaluate(()=>window.__geo.calls),0,'guest meetings must not request location')
+  assert.equal(await gid('link-guest-na-map').getAttribute('href'),NA_AUSTRALIA_MEETINGS.url)
+  assert.equal(await gid('link-guest-na-map').getAttribute('target'),'_blank')
+  assert.equal(await gid('link-guest-aa-finder').getAttribute('href'),AA_FINDER_URL)
+  assert.equal(await gid('link-guest-aa-finder').getAttribute('target'),'_blank')
+  assert.equal(await gid('link-guest-setup').getAttribute('href'),'/onboarding?next=meetings')
+  await gid('button-sms-lookup-toggle').click()
+  await gid('input-postcode').fill('3000')
+  await gid('state-VIC').click()
+  assert.match(await gid('button-sms-lookup').getAttribute('href'),/^sms:0488811247\?body=3000%20VIC$/)
+  assert.equal(await gp.evaluate(()=>window.__geo.calls),0)
+  await guest.context.setOffline(true)
+  await gp.goto(base+'meetings')
+  await gid('guest-meetings').waitFor()
+  assert.equal(await gp.evaluate(()=>window.__geo.calls),0,'offline guest meetings must not request location')
+  assert.equal(await gid('link-guest-na-map').getAttribute('href'),NA_AUSTRALIA_MEETINGS.url)
+  await gid('button-sms-lookup-toggle').click()
+  await gid('input-postcode').fill('3000')
+  await gid('state-VIC').click()
+  assert.match(await gid('button-sms-lookup').getAttribute('href'),/^sms:0488811247\?body=3000%20VIC$/)
+  console.log('PASS guest meetings offer public NA map, SMS draft, AA finder and setup offline with no location prompt')
+  assert.deepEqual(guest.pageErrors,[])
+  await guest.context.setOffline(false);await guest.context.close()
+
+  const setup=await runContext({onboard:false,path:'meetings'})
+  const sp=setup.page, sid=setup.id
+  await sid('guest-meetings').waitFor()
+  await sid('link-guest-setup').click()
+  await sid('onboarding').waitFor()
+  assert.equal(await sid('link-guest-meetings').getAttribute('href'),'/meetings')
+  assert.equal(await sp.getByRole('link',{name:/Find a meeting first.*See NA meetings in Australia without setting up/}).count(),1)
+  assert.equal(await sp.evaluate(()=>window.__geo.calls),0)
+  await finishSetup(sp,sid)
+  await sid('meetings-find').waitFor()
+  assert.equal(new URL(sp.url()).pathname,'/meetings')
+  assert.equal(await sid('guest-meetings').count(),0)
+  assert.equal(await sid('meetings-timer').count(),0)
+  assert.equal(await sid('link-share-timer').count(),1)
+  assert.equal(await sp.evaluate(()=>window.__geo.calls),0)
+  const profileBefore=(await setup.state()).profile
+  await sp.goBack(); await sp.waitForTimeout(400)
+  assert.equal(new URL(sp.url()).pathname,'/meetings')
+  assert.equal(await sid('onboarding').count(),0,'Back after setup must not reopen onboarding')
+  assert.equal((await setup.state()).profile.id,profileBefore.id)
+  await sp.goto(base+'onboarding?next=meetings')
+  await sp.waitForFunction(()=>location.pathname==='/')
+  assert.equal(await sid('onboarding').count(),0,'onboarding route must redirect a member')
+  assert.equal((await setup.state()).profile.id,profileBefore.id,'replayed onboarding must not overwrite profile')
+  console.log('PASS guest setup preserves destination, Back and old onboarding route cannot overwrite the profile')
+  assert.deepEqual(setup.pageErrors,[])
+  await setup.context.close()
+
+  for(const [target,expectedPath] of [['/resources','/resources'],['/settings','/'],['/sponsor-connection','/'],['/ai-sponsor','/']]){
+    const c=await runContext({onboard:false,path:`onboarding?next=${encodeURIComponent(target)}`})
+    const cp=c.page, cid=c.id
+    await cid('onboarding').waitFor()
+    await finishSetup(cp,cid)
+    await cp.waitForFunction((expected)=>location.pathname===expected,expectedPath)
+    assert.equal(new URL(cp.url()).pathname,expectedPath,`${target} must stay on an allowlisted destination`)
+    assert.equal(await cp.evaluate(()=>window.__geo.calls),0)
+    assert.deepEqual(c.pageErrors,[])
+    await c.context.close()
+  }
+  console.log('PASS onboarding keeps safe member deep links and rejects settings, sponsor sharing and Writing Helper')
   assert.deepEqual(external,[])
   console.log('PASS no external requests; synthetic clean-time, drafts and privacy tests untouched')
 } finally {await browser.close();await server.close()}

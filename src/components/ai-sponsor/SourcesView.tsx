@@ -67,10 +67,10 @@ export function SourcesView({ settings, onWithdraw }: SourcesViewProps) {
           Stop sending
         </h3>
         <p className="mt-2 text-sm text-muted-foreground">
-          The AI Sponsor will ask again before anything else is sent. Your chat stays on this phone.
+          The Writing Helper will ask again before anything else is sent. Your chat stays on this phone.
         </p>
         <ActionButton onClick={onWithdraw} quiet className="mt-4" testId="button-ai-withdraw-consent">
-          Stop using the AI Sponsor
+          Stop using the Writing Helper
         </ActionButton>
       </section>
     </div>

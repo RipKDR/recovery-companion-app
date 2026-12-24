@@ -66,7 +66,7 @@ try {
 }
 
 // ---- in the app
-const browser = await chromium.launch({ channel: 'chrome', args: ['--disable-background-networking'] })
+const browser = await chromium.launch({ channel: process.env.RC_BROWSER || 'chrome', args: ['--disable-background-networking'] })
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
 const url = server.resolvedUrls.local[0]
 const outside = []
@@ -239,6 +239,7 @@ try {
     await id('down-steps').click()
     await reach('down-steps')
     await shot(`arrange-${width}`)
+    await id('home-action-contacts').click()
     await id('button-arrange-done').click()
     await until(async () => (await state()).homeWords.startsWith('For Mia'), 'words saved')
     await page.reload()
@@ -246,6 +247,8 @@ try {
     const order = await page.evaluate(() => ['home-words', 'today-rhythm', 'home-step-track', 'home-people'].map((key) => document.querySelector(`[data-testid=${key}]`)?.getBoundingClientRect().top))
     assert.deepEqual(order, [...order].sort((a, b) => a - b))
     assert.ok(await id('nav-emergency').isVisible())
+    assert.match(await id('pinned-action').locator('a').getAttribute('href'), /^tel:/)
+    assert.ok((await id('pinned-action').boundingBox()).y < (await id('home-words').boundingBox()).y)
     assert.equal((await state()).settings.keyringMetal, 'brass')
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     await shot(`home-${width}`)
@@ -268,6 +271,7 @@ try {
     await id('keyring').waitFor()
     assert.equal(await id('button-keytags').count(), 0)
     assert.equal(await id('home-words').count(), 0)
+    assert.equal(await id('pinned-action').count(), 0)
     await id('button-arrange-home').click()
     await id('preset-simple').click()
     assert.equal(await id('input-home-words').count(), 0)

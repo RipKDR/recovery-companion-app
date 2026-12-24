@@ -2,7 +2,7 @@ import { preview } from 'vite'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE || 'playwright-core')
-const browser = await chromium.launch({channel:'chrome',args:['--disable-background-networking']})
+const browser = await chromium.launch({channel:process.env.RC_BROWSER||'chrome',args:['--disable-background-networking']})
 const server = await preview({preview:{host:'127.0.0.1',port:0}})
 const url = server.resolvedUrls.local[0]
 const ctx = await browser.newContext({viewport:{width:360,height:740}, reducedMotion:'reduce', timezoneId:'Australia/Melbourne'})
@@ -152,6 +152,7 @@ try {
   await id('nav-emergency').click()
   await p.getByRole('dialog',{ name:'Talk to someone' }).waitFor()
   await p.keyboard.press('Escape')
+  await p.getByRole('dialog').waitFor({ state: 'hidden' })
   await id('retry-read').click()
   await id('step-card-1').click()
   assert.equal(await step().inputValue(), failed)

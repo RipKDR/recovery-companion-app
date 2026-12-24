@@ -1,9 +1,9 @@
 import { useLocalClock } from '@/hooks/use-local-clock'
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowLeft, BookMarked, BookOpen, CloudOff, House, Lock } from 'lucide-react'
-import { useLocation } from 'wouter'
+import { useLocation, useSearch } from 'wouter'
 import { Choice, Question } from '@/components/home/check-in-kit'
-import { RowGlyph } from '@/components/ui/section'
+import { RowGlyph, RowLink } from '@/components/ui/section'
 import { haptics } from '@/lib/haptics'
 import { useReduceMotion } from '@/lib/motion'
 import { buildCleanDateISO, detectTimezone, formatDateTime, getCleanDays, getTodayDateKey } from '@/lib/time'
@@ -12,6 +12,43 @@ import { useRecoveryStore } from '@/store'
 import type { Profile } from '@/store/types'
 
 const TOTAL_STEPS = 3
+
+/**
+ * Member screens an onboarding link may open. Settings, sponsor sharing, Writing Helper, usage controls, emergency
+ * and onboarding itself stay out: those need a deliberate choice or carry sensitive actions.
+ */
+const SAFE_NEXT_PATHS = new Set([
+  '/',
+  '/steps',
+  '/journal',
+  '/more',
+  '/worksheets',
+  '/meetings',
+  '/resources',
+  '/contacts',
+  '/achievements',
+  '/analytics',
+])
+const NEXT_ORIGIN = 'https://recovery-companion.invalid'
+
+/** Accepts "meetings" or "/meetings". Returns "/" unless the destination is a known safe member screen. */
+function safeNextPath(value: string | null): string {
+  const raw = value?.trim()
+  if (!raw || raw.length > 200) return '/'
+  const candidate = raw.startsWith('/') ? raw : `/${raw}`
+  const hasControlCharacters = Array.from(candidate).some((char) => {
+    const code = char.charCodeAt(0)
+    return code < 0x20 || code === 0x7f
+  })
+  if (candidate.startsWith('//') || candidate.includes('\\') || hasControlCharacters) return '/'
+  try {
+    const url = new URL(candidate, NEXT_ORIGIN)
+    if (url.origin !== NEXT_ORIGIN || !SAFE_NEXT_PATHS.has(url.pathname)) return '/'
+    return `${url.pathname}${url.search}`
+  } catch {
+    return '/'
+  }
+}
 
 const LABEL = 'text-[0.8125rem] font-semibold text-muted-foreground'
 const FIELD =
@@ -56,6 +93,9 @@ function InfoRow({ glyph, title, detail }: { glyph: ReactNode; title: string; de
  */
 export default function Onboarding() {
   const [, navigate] = useLocation()
+  const search = useSearch()
+  // Read once: the guest entry carries ?next=meetings, and steps must not drop the chosen destination.
+  const [next] = useState(() => safeNextPath(new URLSearchParams(search).get('next')))
   const reduceMotion = useReduceMotion()
   const [step, setStep] = useState(1)
   const [name, setName] = useState('')
@@ -119,7 +159,7 @@ export default function Onboarding() {
     }
     haptics.success()
     completeOnboarding()
-    navigate('/')
+    navigate(next, { replace: true })
   }
 
   const submit = (event: FormEvent) => {
@@ -286,6 +326,13 @@ export default function Onboarding() {
                   <p className="text-sm text-muted-foreground">If today is day one, that counts.</p>
                 </div>
               </fieldset>
+
+              <RowLink
+                href="/meetings"
+                title="Find a meeting first"
+                detail="See NA meetings in Australia without setting up"
+                testId="link-guest-meetings"
+              />
             </div>
           )}
 

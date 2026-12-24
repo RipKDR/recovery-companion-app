@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { ArrowUpRight, BookOpen, Briefcase, FileText, HeartHandshake, Map as MapIcon, MessageSquare, Phone, Presentation, Users } from 'lucide-react'
 import { RowAnchor, RowGlyph, RowLink, Section } from '@/components/ui/section'
+import { NA_AUSTRALIA_MEETINGS } from '@/components/meetings/meeting-utils'
 
 const GLYPH = 'h-[1.125rem] w-[1.125rem]'
 
@@ -12,12 +13,9 @@ interface ResourceLink {
   testId: string
 }
 
-// Checked 2026-12-12: the searchable map now lives at /meeting-search/, and the old na.org PDF path was a 404.
 const MEETINGS: ResourceLink[] = [
   {
-    title: 'NA meeting map',
-    detail: 'Every NA meeting in Australia, by place',
-    url: 'https://www.na.org.au/multi/meeting-search/',
+    ...NA_AUSTRALIA_MEETINGS,
     icon: <MapIcon className={GLYPH} strokeWidth={1.75} aria-hidden="true" />,
     testId: 'link-find-meetings',
   },
@@ -93,7 +91,6 @@ function LinkList({ links }: { links: ResourceLink[] }) {
           <RowAnchor
             href={link.url}
             external
-            ariaLabel={`${link.title}, opens in your browser`}
             testId={link.testId}
             leading={<RowGlyph>{link.icon}</RowGlyph>}
             title={link.title}
@@ -126,7 +123,6 @@ export default function Resources() {
             <li>
               <RowAnchor
                 href="tel:1300652820"
-                ariaLabel="Call the NA Helpline, 1300 652 820"
                 testId="link-helpline"
                 leading={
                   <RowGlyph strong>
@@ -141,7 +137,6 @@ export default function Resources() {
             <li>
               <RowAnchor
                 href="tel:0488811247"
-                ariaLabel="Call the meeting info line, 0488 811 247"
                 testId="link-meeting-info"
                 leading={
                   <RowGlyph>

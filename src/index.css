@@ -26,6 +26,8 @@
   select option { color: hsl(var(--foreground)); background: hsl(var(--card)); }
 
   /* High contrast (Settings): stronger secondary text, hairlines and field edges, in either theme. */
+  .delete-contrast{color:hsl(4 76% 68%) !important}
+  .light .delete-contrast{color:hsl(4 70% 36%) !important}
   .high-contrast{--muted-foreground: 214 12% 82%;--border: 216 10% 42%;--input: 215 9% 52%;--ring: 216 15% 90%}
   .light.high-contrast{--muted-foreground: 210 9% 26%;--border: 60 4% 58%;--input: 60 4% 46%;--ring: 210 9% 20%}
 

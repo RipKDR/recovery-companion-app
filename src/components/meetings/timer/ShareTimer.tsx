@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Lock, Pause, Play, RotateCcw, Volume2 } from 'lucide-react'
 import { Section } from '@/components/ui/section'
 import { haptics } from '@/lib/haptics'
@@ -12,6 +12,23 @@ const WARN_AT_MS = 60_000
 const RING = 2 * Math.PI * 108
 
 type Phase = 'idle' | 'running' | 'paused' | 'done'
+
+/** Arrow, Home and End move between enabled radios in the group and choose the one focused. */
+function moveRadioSelection(event: KeyboardEvent<HTMLButtonElement>) {
+  if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return
+  const group = event.currentTarget.closest('[role="radiogroup"]')
+  if (!group) return
+  const radios = Array.from(group.querySelectorAll<HTMLButtonElement>('[role="radio"]:not([aria-disabled="true"]):not(:disabled)'))
+  const current = radios.indexOf(event.currentTarget)
+  if (current < 0 || radios.length === 0) return
+  event.preventDefault()
+  const forward = event.key === 'ArrowRight' || event.key === 'ArrowDown'
+  const backward = event.key === 'ArrowLeft' || event.key === 'ArrowUp'
+  const nextIndex = event.key === 'Home' ? 0 : event.key === 'End' ? radios.length - 1 : forward ? (current + 1) % radios.length : backward ? (current - 1 + radios.length) % radios.length : current
+  if (nextIndex === current) return
+  radios[nextIndex].focus()
+  radios[nextIndex].click()
+}
 
 function clock(ms: number): string {
   const total = Math.max(0, Math.ceil(ms / 1000))
@@ -217,14 +234,18 @@ export function ShareTimer() {
           </div>
         </div>
 
-        <div className="mt-6 grid w-full grid-cols-5 gap-1.5" role="group" aria-label="Share length">
+        <div className="mt-6 grid w-full grid-cols-5 gap-1.5" role="radiogroup" aria-label="Share length">
           {LENGTHS.map((seconds) => (
             <button
               key={seconds}
               type="button"
-              aria-pressed={length === seconds}
+              role="radio"
+              aria-checked={length === seconds}
+              aria-disabled={phase === 'running'}
+              tabIndex={length === seconds ? 0 : -1}
               disabled={phase === 'running'}
               onClick={() => chooseLength(seconds)}
+              onKeyDown={moveRadioSelection}
               className={cn(
                 'min-h-11 whitespace-nowrap rounded-full px-1 text-sm font-semibold transition-[background-color,color,transform,opacity] duration-150 active:scale-[0.97] disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2',
                 length === seconds ? 'bg-foreground text-background' : 'bg-foreground/[0.06] text-foreground hover:bg-foreground/[0.1]',
@@ -309,13 +330,15 @@ export function ShareTimer() {
             const selected = open && item.id === buzzer.id
             const toGo = item.unlockAt - meetingsLogged
             return (
-              <li key={item.id}>
+              <div key={item.id} role="none">
                 <button
                   type="button"
                   role="radio"
                   aria-checked={selected}
                   aria-disabled={!open}
+                  tabIndex={selected ? 0 : -1}
                   onClick={() => chooseBuzzer(item)}
+                  onKeyDown={moveRadioSelection}
                   className={cn(
                     'flex min-h-16 w-full items-center gap-3.5 rounded-2xl py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2',
                     open ? 'hover:bg-foreground/[0.03]' : 'cursor-default',
@@ -353,7 +376,7 @@ export function ShareTimer() {
                     </span>
                   )}
                 </button>
-              </li>
+              </div>
             )
           })}
         </ul>

@@ -115,6 +115,20 @@ export default function ArrangeHomeSheet({ open, onOpenChange }: ArrangeHomeShee
 
           <div className="mt-6 space-y-6">
             {!discreet && <CoverChoice settings={settings} update={updateSettings} />}
+            {!discreet && <fieldset>
+              <legend className="mb-2 font-semibold">Next action at the top</legend>
+              <div className="flex flex-wrap gap-2" role="group">
+                {(['none', 'meetings', 'contacts'] as const).map((choice) => (
+                  <button key={choice} type="button" aria-pressed={(settings.homeAction ?? 'none') === choice}
+                    onClick={() => updateSettings({ homeAction: choice })}
+                    data-testid={`home-action-${choice}`}
+                    className="min-h-11 rounded-full border border-border px-4 text-sm font-semibold aria-pressed:bg-primary aria-pressed:text-primary-foreground focus-visible:outline-2 focus-visible:outline-ring">
+                    {choice === 'none' ? 'None' : choice === 'meetings' ? 'Find a meeting' : 'Call a contact'}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-2 text-sm text-muted-foreground">Your choice. Talk stays within reach.</p>
+            </fieldset>}
             <div className="space-y-2.5">
               <Question id="home-presets">Start from</Question>
               <div role="group" aria-labelledby="home-presets" className="flex flex-wrap gap-2">

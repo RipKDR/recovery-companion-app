@@ -42,7 +42,7 @@ const VIEW_TITLES: Record<View, string> = {
 }
 
 const VIEW_DESCRIPTIONS: Record<View, string> = {
-  menu: 'More you can do with the AI Sponsor',
+  menu: 'More you can do with the Writing Helper',
   digest: 'A summary of your week, checked by you before it is sent',
   prep: 'Help finding the words for a share',
   patterns: 'Things that keep coming up',
@@ -282,7 +282,7 @@ function AISponsorScreen() {
     <div className="mx-auto flex h-[100dvh] max-w-2xl flex-col">
       <header className="flex shrink-0 items-start justify-between gap-4 px-6 pb-3 pt-8">
         <div className="min-w-0">
-          <h1 className="font-serif text-[1.75rem] font-medium leading-none tracking-[-0.02em] text-foreground [font-optical-sizing:auto]">AI Sponsor</h1>
+          <h1 className="font-serif text-[1.75rem] font-medium leading-none tracking-[-0.02em] text-foreground [font-optical-sizing:auto]">Writing Helper</h1>
           <p className="mt-2 text-[0.875rem] leading-snug text-muted-foreground" data-testid="text-ai-not-a-person">
             Not a person, and not your sponsor.
           </p>
@@ -426,7 +426,7 @@ function AISponsorScreen() {
                 </button>
               )}
               <div className="min-w-0">
-                <p className="text-[0.8125rem] font-semibold text-muted-foreground">AI Sponsor</p>
+                <p className="text-[0.8125rem] font-semibold text-muted-foreground">Writing Helper</p>
                 <DrawerTitle className="mt-1 font-serif text-[1.875rem] font-medium leading-[1.1] tracking-[-0.02em] [font-optical-sizing:auto] text-foreground" data-testid="text-ai-options-title">
                   {VIEW_TITLES[view]}
                 </DrawerTitle>

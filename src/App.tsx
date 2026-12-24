@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { Route, Switch, useLocation } from 'wouter'
 import Landing from '@/pages/Landing'
 import Onboarding from '@/pages/Onboarding'
-import { HumanSupport, SupportPage } from '@/components/emergency/HumanSupport'
+import { HumanSupport, HumanSupportProvider, SupportPage } from '@/components/emergency/HumanSupport'
 import { BottomNav } from '@/components/layout/BottomNav'
 import { ErrorBoundary } from '@/components/layout/ErrorBoundary'
 import { NotFound } from '@/components/layout/NotFound'
@@ -23,6 +23,13 @@ const Journal = lazy(() => import('@/pages/Journal'))
 const More = lazy(() => import('@/pages/More'))
 const Worksheets = lazy(() => import('@/pages/Worksheets'))
 const Meetings = lazy(() => import('@/pages/Meetings'))
+const GuestMeetings = lazy(() => import('@/pages/Meetings').then((module) => ({ default: module.GuestMeetings })))
+
+function OnboardingGuard() {
+  const [, navigate] = useLocation()
+  useEffect(() => { navigate('/', { replace: true }) }, [navigate])
+  return <PageLoading />
+}
 const Resources = lazy(() => import('@/pages/Resources'))
 const Settings = lazy(() => import('@/pages/Settings'))
 
@@ -58,6 +65,8 @@ function AppRouter() {
               Try again
             </button>
           </main>
+        ) : hydrated && location === '/meetings' ? (
+          <Suspense fallback={<PageLoading />}><GuestMeetings /></Suspense>
         ) : hydrated ? <Onboarding /> : <Landing />}
         <div className="sticky bottom-0 z-40 flex justify-center bg-background px-4 pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
           <HumanSupport />
@@ -85,7 +94,7 @@ function AppRouter() {
             <Route path="/ai-sponsor" component={AISponsor} />
             <Route path="/sponsor-connection" component={SponsorConnection} />
             <Route path="/settings" component={Settings} />
-            <Route path="/onboarding" component={Onboarding} />
+            <Route path="/onboarding" component={OnboardingGuard} />
             <Route component={NotFound} />
           </Switch>
         </Suspense>
@@ -173,11 +182,13 @@ export default function App() {
   return (
     <TooltipProvider>
       <ErrorBoundary>
-        <Toaster />
-        <Switch>
-          <Route path="/sponsor" component={SponsorGate} />
-          <Route component={MemberShell} />
-        </Switch>
+        <HumanSupportProvider>
+          <Toaster />
+          <Switch>
+            <Route path="/sponsor" component={SponsorGate} />
+            <Route component={MemberShell} />
+          </Switch>
+        </HumanSupportProvider>
       </ErrorBoundary>
     </TooltipProvider>
   )

@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { format } from 'date-fns'
-import { Plus, Trash2 } from 'lucide-react'
+import { BookOpen, ExternalLink, Map as MapIcon, Plus, Timer, Trash2 } from 'lucide-react'
 import { useSearch } from 'wouter'
 import { useRecoveryStore } from '@/store'
 import { haptics } from '@/lib/haptics'
-import { RowButton, RowGlyph, Section } from '@/components/ui/section'
+import { RowAnchor, RowButton, RowGlyph, RowLink, Section } from '@/components/ui/section'
 import { UndoBar } from '@/components/ui/undo-bar'
 import { useDeferredRemoval } from '@/hooks/use-deferred-removal'
 import { LogMeetingDialog, emptyLogMeetingForm, type LogMeetingForm } from '@/components/meetings/LogMeetingDialog'
@@ -14,7 +14,7 @@ import { SavedMeetings } from '@/components/meetings/SavedMeetings'
 import { SmsMeetingLookup } from '@/components/meetings/SmsMeetingLookup'
 import { ShareTimer } from '@/components/meetings/timer/ShareTimer'
 import { appendLoggedMeeting, removeLoggedMeeting } from '@/components/meetings/meeting-log-store'
-import { createLoggedMeetingId, describeLocation, parseMeetingDate } from '@/components/meetings/meeting-utils'
+import { AA_FINDER_URL, NA_AUSTRALIA_MEETINGS, createLoggedMeetingId, describeLocation, parseMeetingDate } from '@/components/meetings/meeting-utils'
 import { toMeetingRecord, type MeetingRecord } from '@/components/meetings/types'
 import { useFavoriteMeetings } from '@/components/meetings/use-favorite-meetings'
 
@@ -62,6 +62,7 @@ function groupByMonth(meetings: MeetingRecord[]): MonthGroup[] {
 
 export default function Meetings() {
   const search = useSearch()
+  const showTimer = new URLSearchParams(search).get('tab') === 'timer'
   const [logOpen, setLogOpen] = useState(false)
   const [form, setForm] = useState<LogMeetingForm>(emptyLogMeetingForm)
   const [sheetMeeting, setSheetMeeting] = useState<MeetingRecord | null>(null)
@@ -181,7 +182,21 @@ export default function Meetings() {
 
         <MeetingFinder onOpen={openMeeting} savedCount={favorites.length} />
 
-        <ShareTimer />
+        {showTimer ? (
+          <ShareTimer />
+        ) : (
+          <RowLink
+            href="/meetings?tab=timer"
+            leading={
+              <RowGlyph>
+                <Timer className="h-[1.125rem] w-[1.125rem]" strokeWidth={1.75} aria-hidden="true" />
+              </RowGlyph>
+            }
+            title="Share timer"
+            detail="For the timekeeper. Opens only when you choose it."
+            testId="link-share-timer"
+          />
+        )}
 
         <Section id="meetings-sms" label="By text" testId="meetings-sms">
           <SmsMeetingLookup />
@@ -270,6 +285,69 @@ export default function Meetings() {
       <MeetingDetailDialog meeting={sheetMeeting} open={sheetOpen} onOpenChange={setSheetOpen} onLog={logFromSheet} />
       <LogMeetingDialog open={logOpen} onOpenChange={setLogOpen} form={form} onFormChange={setForm} onSave={saveMeeting} />
       <UndoBar removal={removal} message="Removed from your log" testId="meetings-undo" undoTestId="button-undo-remove-meeting" />
+    </div>
+  )
+}
+
+/** Public meetings lookup before setup: no profile, stored data, location prompt or network needed. */
+export function GuestMeetings() {
+  return (
+    <div
+      className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8"
+      data-testid="guest-meetings"
+    >
+      <header className="mb-5">
+        <h1
+          className="font-serif text-[2.5rem] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]"
+          data-testid="text-guest-meetings-title"
+        >
+          Meetings
+        </h1>
+        <p className="mt-4 text-base text-muted-foreground">Find an NA meeting in Australia. No account needed.</p>
+      </header>
+
+      <div className="space-y-7">
+        <Section id="guest-meetings-find" label="Find a meeting" testId="guest-meetings-find">
+          <RowAnchor
+            href={NA_AUSTRALIA_MEETINGS.url}
+            external
+            leading={
+              <RowGlyph>
+                <MapIcon className="h-[1.125rem] w-[1.125rem]" strokeWidth={1.75} aria-hidden="true" />
+              </RowGlyph>
+            }
+            title={NA_AUSTRALIA_MEETINGS.title}
+            detail={NA_AUSTRALIA_MEETINGS.detail}
+            testId="link-guest-na-map"
+          />
+          <RowAnchor
+            href={AA_FINDER_URL}
+            external
+            leading={
+              <RowGlyph>
+                <ExternalLink className="h-[1.125rem] w-[1.125rem]" strokeWidth={1.75} aria-hidden="true" />
+              </RowGlyph>
+            }
+            title="AA meeting finder"
+            detail="Opens aa.org in your browser"
+            testId="link-guest-aa-finder"
+          />
+        </Section>
+
+        <Section id="guest-meetings-sms" label="By text" testId="guest-meetings-sms">
+          <SmsMeetingLookup />
+        </Section>
+
+        <Section id="guest-meetings-setup" label="Keep meetings on this phone" testId="guest-meetings-setup">
+          <RowLink
+            href="/onboarding?next=meetings"
+            leading={<RowGlyph><BookOpen className="h-[1.125rem] w-[1.125rem]" strokeWidth={1.75} aria-hidden="true" /></RowGlyph>}
+            title="Set up Recovery Companion"
+            detail="Save meetings, keep a log and come back to them."
+            testId="link-guest-setup"
+          />
+        </Section>
+      </div>
     </div>
   )
 }

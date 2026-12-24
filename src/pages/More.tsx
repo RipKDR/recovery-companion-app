@@ -74,7 +74,7 @@ export default function More() {
         },
         { title: 'Resources', detail: 'Reading, helplines and other help', icon: Library, path: '/resources', testId: 'more-resources' },
         {
-          title: 'AI Sponsor',
+          title: 'Writing Helper',
           detail: 'A chat that is always awake. Not a person, and not your sponsor.',
           icon: Bot,
           path: '/ai-sponsor',

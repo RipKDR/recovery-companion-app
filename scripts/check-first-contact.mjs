@@ -17,7 +17,7 @@ const criticalGzip = criticalFiles.reduce((sum, name) => sum + gzipSync(readFile
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
 const url = server.resolvedUrls.local[0]
 assert.equal(new URL(url).hostname, '127.0.0.1')
-const browser = await chromium.launch({ channel: 'chrome', args: ['--disable-background-networking'] })
+const browser = await chromium.launch({ channel: process.env.RC_BROWSER || 'chrome', args: ['--disable-background-networking'] })
 const numbers = ['1300652820','1800250015','1737','0800628632','03001236600','03009991212','18006624357']
 const open = '#first-contact > summary, [data-testid="nav-emergency"]'
 const external = []

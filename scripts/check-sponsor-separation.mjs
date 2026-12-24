@@ -12,7 +12,7 @@ const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
 const base = server.resolvedUrls.local[0]
 const origin = new URL(base).origin
 assert.equal(new URL(base).hostname, '127.0.0.1')
-const browser = await chromium.launch({ channel: 'chrome', args: ['--disable-background-networking'] })
+const browser = await chromium.launch({ channel: process.env.RC_BROWSER || 'chrome', args: ['--disable-background-networking'] })
 
 const records = new Map()
 const unexpected = []

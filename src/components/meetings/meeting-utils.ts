@@ -74,6 +74,13 @@ export function dayLabel(date: Date, now: Date = new Date()): string {
 /** An explicit link. Never infer a country, launch an app automatically, or replace the current page. */
 export const AA_FINDER_URL = 'https://www.aa.org/find-aa'
 
+/** Checked 2026-12-12: the searchable map lives at /meeting-search/, and the old na.org PDF path was a 404. */
+export const NA_AUSTRALIA_MEETINGS = {
+  title: 'NA meeting map',
+  detail: 'Every NA meeting in Australia, by place',
+  url: 'https://www.na.org.au/multi/meeting-search/',
+} as const
+
 function escapeICS(text: string): string {
   return text.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n')
 }

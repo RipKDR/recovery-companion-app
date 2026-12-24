@@ -1,23 +1,27 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { formatDistanceToNow } from 'date-fns'
 import { QRCodeSVG } from 'qrcode.react'
 import { Lock, QrCode, Unlink } from 'lucide-react'
 import { useRecoveryStore } from '@/store'
+import { stepAnswerKey } from '@/store/step-answer-key'
+import { loadStepContent } from '@/lib/content-loader'
 import { WEB_ORIGIN } from '@/lib/api-base'
 import { cn } from '@/lib/utils'
-import { answersFingerprint, buildLinkUrl } from '@/lib/sponsor-link/format'
+import { answersFingerprint, buildLinkUrl, type SnapshotAnswer } from '@/lib/sponsor-link/format'
 import {
   createSponsorLink,
   isCapReached,
   publishNow,
+  publishSelectedAnswers,
   revokeSponsorLink,
   type PublishOutcome,
 } from '@/lib/sponsor-link/publisher'
+import { isStepData } from '@/components/steps/types'
 import { ConfirmSheet } from '@/components/ui/confirm-sheet'
 import { RowButton, RowGlyph, Section } from '@/components/ui/section'
 import { Submit } from '@/components/home/check-in-kit'
 import { SendSponsorLink } from '@/components/sponsor-link/SendSponsorLink'
-import type { SponsorLink, SponsorLinkError } from '@/store/types'
+import type { SponsorLink, SponsorLinkError, StepAnswer } from '@/store/types'
 
 const GLYPH = 'h-[1.125rem] w-[1.125rem]'
 
@@ -28,14 +32,46 @@ const SEND_ERROR_TEXT: Record<SponsorLinkError, string> = {
   'too-large': 'Your step work is too large to share. Your answers are safe on this phone.',
 }
 
-function createErrorText(error: SponsorLinkError): string {
-  if (error === 'offline') return 'You need an internet connection to create the link. Nothing was shared.'
-  if (error === 'too-large') return SEND_ERROR_TEXT['too-large']
-  return "Couldn't create the link. Try again in a minute. Nothing was shared."
+const REVIEWED_ERROR_TEXT: Record<SponsorLinkError, string> = {
+  offline: "Couldn't send. You're offline. Check your connection, choose answers and confirm again.",
+  server: "Couldn't send. Check your connection, choose answers and confirm again.",
+  rejected: 'This link has stopped working. Stop sharing, then create a new link and show your sponsor the new code.',
+  'too-large': 'Your selected answers are too large to share. Your answers are safe on this phone.',
+}
+
+const STALE_TEXT =
+  'Your answers changed after this preview. Nothing was sent. Close this, check the answers, and confirm again.'
+
+type ReviewAnswer = SnapshotAnswer & { key: string }
+
+type SendDraft = { answers: ReviewAnswer[]; creating: boolean }
+
+function reviewAnswers(stepAnswers: Record<string, StepAnswer>): ReviewAnswer[] {
+  return Object.values(stepAnswers)
+    .filter((answer) => answer.answer.trim())
+    .map((answer) => ({
+      key: stepAnswerKey(answer.stepNumber, answer.questionId),
+      questionId: answer.questionId,
+      stepNumber: answer.stepNumber,
+      answer: answer.answer,
+      updatedAtISO: answer.updatedAtISO,
+    }))
+    .sort((a, b) => a.stepNumber - b.stepNumber || a.questionId.localeCompare(b.questionId, undefined, { numeric: true }))
+}
+
+function reviewedErrorText(error: SponsorLinkError | 'stale'): string {
+  return error === 'stale' ? STALE_TEXT : REVIEWED_ERROR_TEXT[error]
 }
 
 function statusText(link: SponsorLink, upToDate: boolean): string {
   if (link.stopRequested) return 'Updates paused. The old link may still work. Try Stop sharing again.'
+  if (link.reviewedOnly) {
+    if (link.lastError) return REVIEWED_ERROR_TEXT[link.lastError]
+    if (link.publishedAtISO) {
+      return `Last sent ${formatDistanceToNow(new Date(link.publishedAtISO), { addSuffix: true })}. Nothing is sent until you choose answers and confirm.`
+    }
+    return 'Nothing sent yet. Choose answers and confirm to send.'
+  }
   if (link.lastError) return SEND_ERROR_TEXT[link.lastError]
   if (upToDate && link.publishedAtISO) {
     return `Up to date. Last sent ${formatDistanceToNow(new Date(link.publishedAtISO), { addSuffix: true })}.`
@@ -47,11 +83,47 @@ function statusText(link: SponsorLink, upToDate: boolean): string {
 const STOP_FAILED = "Couldn't confirm that sharing stopped. The old link may still work. Check your connection and phone storage, then try again."
 
 const PROMISES = [
-  'Creating a link uploads all non-empty step answers, including unfinished ones. Edits are shared automatically, including when you reconnect.',
-  'Anyone with the link can read those answers, which questions they belong to and when they were edited and shared.',
+  'Choose any step answers, including unfinished ones. Nothing is sent until you preview the exact answers and confirm.',
+  'Every send needs its own confirmation. New links do not upload in the background, retry on their own, or send when you reconnect.',
+  'Anyone with the link can read the answers you send, which questions they belong to and when they were edited and sent.',
   'Your answers are encrypted on this phone before upload. Your profile name, clean date, journal and contacts are not included.',
   'Stopping the link cannot erase copies someone already saw or saved.',
 ]
+
+function SheetAnswerPreview({ answers, prompts }: { answers: readonly ReviewAnswer[]; prompts: Record<string, string> }) {
+  // ConfirmSheet puts its description inside a <p>, so this preview uses only phrasing elements.
+  return (
+    <span className="block space-y-3">
+      {answers.map((answer) => (
+        <span key={answer.key} className="block rounded-2xl border border-border/80 bg-card px-4 py-3 text-left">
+          <span className="block text-[0.8125rem] font-semibold text-muted-foreground">
+            Step {answer.stepNumber} · {prompts[answer.key] ?? `Question ${answer.questionId}`}
+          </span>
+          <span className="mt-1 block whitespace-pre-wrap break-words text-[0.9375rem] leading-relaxed text-foreground">
+            {answer.answer}
+          </span>
+        </span>
+      ))}
+    </span>
+  )
+}
+
+function AnswerPreview({ answers, prompts }: { answers: readonly ReviewAnswer[]; prompts: Record<string, string> }) {
+  return (
+    <ul className="space-y-3">
+      {answers.map((answer) => (
+        <li key={answer.key} className="rounded-2xl border border-border/80 bg-card px-4 py-3">
+          <p className="text-[0.8125rem] font-semibold text-muted-foreground">
+            Step {answer.stepNumber} · {prompts[answer.key] ?? `Question ${answer.questionId}`}
+          </p>
+          <p className="mt-1 whitespace-pre-wrap break-words text-[0.9375rem] leading-relaxed text-foreground">
+            {answer.answer}
+          </p>
+        </li>
+      ))}
+    </ul>
+  )
+}
 
 export default function SponsorConnection() {
   const stepAnswers = useRecoveryStore((s) => s.stepAnswers)
@@ -61,10 +133,44 @@ export default function SponsorConnection() {
   const [showQr, setShowQr] = useState(false)
   const [stopOpen, setStopOpen] = useState(false)
   const [stopError, setStopError] = useState<string | undefined>()
+  const [prompts, setPrompts] = useState<Record<string, string>>({})
+  const [selectedKeys, setSelectedKeys] = useState<string[]>([])
+  const [sendDraft, setSendDraft] = useState<SendDraft | null>(null)
+  const [sendError, setSendError] = useState<string | undefined>()
   const headingRef = useRef<HTMLHeadingElement>(null)
   const stoppedRef = useRef(false)
 
-  const run = async (action: () => Promise<PublishOutcome>, failText: (error: SponsorLinkError) => string | undefined) => {
+  const answerList = reviewAnswers(stepAnswers)
+  const stepsKey = [...new Set(answerList.map((answer) => answer.stepNumber))]
+    .sort((a, b) => a - b)
+    .join(',')
+
+  useEffect(() => {
+    if (!stepsKey) return
+    let live = true
+    const numbers = stepsKey.split(',').map(Number)
+    void Promise.all(numbers.map((stepNumber) => loadStepContent(stepNumber))).then((loaded) => {
+      if (!live) return
+      const next: Record<string, string> = {}
+      loaded.forEach((raw, index) => {
+        if (!isStepData(raw)) return
+        for (const question of raw.questions) next[stepAnswerKey(numbers[index]!, question.id)] = question.prompt
+      })
+      setPrompts((current) => ({ ...current, ...next }))
+    })
+    return () => {
+      live = false
+    }
+  }, [stepsKey])
+
+  const selectedKeysSet = new Set(selectedKeys)
+  const selectedAnswers = answerList.filter((answer) => selectedKeysSet.has(answer.key))
+  const legacy = Boolean(sponsorLink && !sponsorLink.reviewedOnly)
+
+  const run = async (
+    action: () => Promise<PublishOutcome>,
+    failText: (error: SponsorLinkError | 'stale') => string | undefined,
+  ) => {
     setBusy(true)
     setNotice(undefined)
     try {
@@ -79,16 +185,57 @@ export default function SponsorConnection() {
     }
   }
 
-  const create = async () => {
-    setShowQr(false)
-    await run(createSponsorLink, createErrorText)
-  }
-  // Send errors are stored on the link and shown by the status line.
+  // Older links keep the automatic sender; this is their manual send.
   const sendNow = () => run(publishNow, () => undefined)
+
+  const toggleAnswer = (key: string) => {
+    setSelectedKeys((keys) => (keys.includes(key) ? keys.filter((selected) => selected !== key) : [...keys, key]))
+  }
+
+  const openSendSheet = () => {
+    if (!selectedAnswers.length || busy) return
+    setSendError(undefined)
+    setSendDraft({
+      answers: selectedAnswers.map(({ key, questionId, stepNumber, answer, updatedAtISO }) => ({
+        key,
+        questionId,
+        stepNumber,
+        answer,
+        updatedAtISO,
+      })),
+      creating: !sponsorLink,
+    })
+  }
+
+  const confirmSend = async () => {
+    const draft = sendDraft
+    if (!draft) return
+    setBusy(true)
+    setSendError(undefined)
+    setNotice(undefined)
+    try {
+      const outcome = draft.creating
+        ? await createSponsorLink(draft.answers)
+        : await publishSelectedAnswers(draft.answers)
+      if (outcome.ok) {
+        setSelectedKeys([])
+        setSendDraft(null)
+        setShowQr(false)
+        return
+      }
+      setSendError(reviewedErrorText(outcome.error))
+    } catch {
+      setSendError(reviewedErrorText('server'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const openStopSheet = () => {
     setStopError(undefined)
     setStopOpen(true)
   }
+
   const stopSharing = async () => {
     setStopError(undefined)
     setBusy(true)
@@ -99,6 +246,9 @@ export default function SponsorConnection() {
         return
       }
       stoppedRef.current = true
+      setSelectedKeys([])
+      setSendDraft(null)
+      setSendError(undefined)
       setShowQr(false)
       setStopOpen(false)
     } catch {
@@ -110,6 +260,66 @@ export default function SponsorConnection() {
 
   const upToDate = sponsorLink?.publishedFingerprint === answersFingerprint(Object.values(stepAnswers))
   const linkUrl = sponsorLink && !sponsorLink.stopRequested ? buildLinkUrl(WEB_ORIGIN, sponsorLink.id, sponsorLink.key) : undefined
+
+  const selector = (
+    <div className="mt-3 space-y-5">
+      {answerList.length === 0 ? (
+        <p className="text-[0.9375rem] leading-relaxed text-muted-foreground" data-testid="text-no-answers">
+          Write a step answer first. Then come back to choose what to share.
+        </p>
+      ) : (
+        <ul className="space-y-2" aria-label="Step answers you can share">
+          {answerList.map((answer) => (
+            <li key={answer.key}>
+              <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-border/80 bg-card px-4 py-3">
+                <input
+                  type="checkbox"
+                  checked={selectedKeysSet.has(answer.key)}
+                  onChange={() => toggleAnswer(answer.key)}
+                  className="mt-1 h-4 w-4 shrink-0 accent-foreground"
+                  data-testid={`checkbox-share-${answer.key}`}
+                />
+                <span className="min-w-0">
+                  <span className="block text-[0.8125rem] font-semibold text-muted-foreground">
+                    Step {answer.stepNumber} · {prompts[answer.key] ?? `Question ${answer.questionId}`}
+                  </span>
+                  <span className="mt-1 block whitespace-pre-wrap break-words text-[0.9375rem] leading-relaxed text-foreground">
+                    {answer.answer}
+                  </span>
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div data-testid="preview-selected">
+        <p className="text-[0.9375rem] font-semibold text-foreground">
+          {selectedAnswers.length ? `Your sponsor will see only these answers (${selectedAnswers.length})` : 'Nothing selected'}
+        </p>
+        {selectedAnswers.length ? (
+          <div className="mt-3">
+            <AnswerPreview answers={selectedAnswers} prompts={prompts} />
+          </div>
+        ) : (
+          <p className="mt-1 text-sm text-muted-foreground">Choose at least one answer above. Nothing is sent yet.</p>
+        )}
+      </div>
+
+      <Submit
+        onPress={openSendSheet}
+        disabled={busy || selectedAnswers.length === 0}
+        testId={sponsorLink ? 'button-send-selected' : 'button-create-sponsor-link'}
+      >
+        {busy
+          ? 'Sending…'
+          : sponsorLink
+            ? `Review and send (${selectedAnswers.length})`
+            : `Review and create link (${selectedAnswers.length})`}
+      </Submit>
+      <p className="text-sm text-muted-foreground">Nothing is uploaded until you confirm on the next screen.</p>
+    </div>
+  )
 
   return (
     <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8" data-testid="sponsor-connection">
@@ -123,10 +333,23 @@ export default function SponsorConnection() {
           className="mt-3 font-serif text-[1.875rem] font-medium leading-[1.1] tracking-[-0.02em] [font-optical-sizing:auto] text-foreground focus:outline-none"
           data-testid="text-sponsor-connection-title"
         >
-          {sponsorLink?.stopRequested ? 'Updates paused' : sponsorLink ? 'Your sponsor can read your step work' : 'Let your sponsor read your step work'}
+          {sponsorLink?.stopRequested
+            ? 'Updates paused'
+            : legacy
+              ? 'Your sponsor can read your step work'
+              : sponsorLink
+                ? 'Your sponsor can read the answers you sent'
+                : 'Let your sponsor read your step work'}
         </h1>
         {!sponsorLink && (
           <p className="mt-1 text-base text-muted-foreground">Show them a code in person, or send them the link.</p>
+        )}
+        {legacy && (
+          <p className="mt-2 text-sm font-medium text-foreground" data-testid="text-legacy-link">
+            {sponsorLink?.stopRequested
+              ? 'Older link. Automatic updates are paused.'
+              : 'Older link. New edits are sent automatically.'}
+          </p>
         )}
       </header>
 
@@ -146,9 +369,9 @@ export default function SponsorConnection() {
               </li>
             ))}
           </ul>
-          <Submit onPress={() => void create()} disabled={busy} testId="button-create-sponsor-link">
-            {busy ? 'Creating…' : 'Create link and share answers'}
-          </Submit>
+          <Section id="sponsor-choose" label="Choose what to share" testId="sponsor-choose">
+            {selector}
+          </Section>
         </div>
       ) : (
         <div className="space-y-7">
@@ -169,7 +392,7 @@ export default function SponsorConnection() {
                 {statusText(sponsorLink, upToDate)}
               </p>
             </div>
-            {!sponsorLink.stopRequested && sponsorLink.lastError !== 'too-large' && !upToDate && (
+            {legacy && !sponsorLink.stopRequested && sponsorLink.lastError !== 'too-large' && !upToDate && (
               <div className="pt-2">
                 <Submit onPress={() => void sendNow()} disabled={busy} testId="button-send-now">
                   {busy ? 'Sending…' : 'Send now'}
@@ -177,6 +400,12 @@ export default function SponsorConnection() {
               </div>
             )}
           </Section>
+
+          {sponsorLink.reviewedOnly && !sponsorLink.stopRequested && (
+            <Section id="sponsor-choose" label="Choose what to send" testId="sponsor-choose">
+              {selector}
+            </Section>
+          )}
 
           {linkUrl && (
             <Section id="sponsor-code" label="In person" testId="sponsor-code">
@@ -201,7 +430,7 @@ export default function SponsorConnection() {
                     </div>
                   </div>
                   <p className="text-center text-sm text-muted-foreground">
-                    Anyone who scans this can read your step work, so only show it to your sponsor.
+                    Anyone who scans this can read the step work you send, so only show it to your sponsor.
                   </p>
                 </div>
               )}
@@ -237,6 +466,39 @@ export default function SponsorConnection() {
           </Section>
         </div>
       )}
+
+      <ConfirmSheet
+        open={Boolean(sendDraft)}
+        onOpenChange={(next) => {
+          if (busy || next) return
+          setSendDraft(null)
+          setSendError(undefined)
+        }}
+        title={sendDraft?.creating ? 'Create link and send these answers?' : 'Send these answers?'}
+        description={
+          <span className="block space-y-3">
+            <span className="block">
+              {sendDraft?.creating
+                ? 'No link exists yet. If you confirm, this link starts with only these answers:'
+                : 'Only these answers will be sent to your sponsor:'}
+            </span>
+            {sendDraft && <SheetAnswerPreview answers={sendDraft.answers} prompts={prompts} />}
+            <span className="block">
+              Anyone with the link can read them. Each send needs a new confirmation, and you can stop sharing later.
+            </span>
+          </span>
+        }
+        confirmLabel={sendDraft?.creating ? 'Confirm and create link' : 'Confirm and send'}
+        busyLabel="Sending…"
+        cancelLabel="Go back"
+        busy={busy}
+        error={sendError}
+        onConfirm={() => void confirmSend()}
+        testId="sheet-send-answers"
+        confirmTestId="button-confirm-send-answers"
+        cancelTestId="button-cancel-send-answers"
+        errorTestId="text-send-answers-error"
+      />
 
       <ConfirmSheet
         open={stopOpen}

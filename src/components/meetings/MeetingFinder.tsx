@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { CircleAlert, ExternalLink, LoaderCircle, Navigation, Settings2, Star, WifiOff } from 'lucide-react'
+import { CircleAlert, ExternalLink, LoaderCircle, Map as MapIcon, Navigation, Settings2, Star, WifiOff } from 'lucide-react'
 import { useRecoveryStore } from '@/store'
 import { useLocalClock } from '@/hooks/use-local-clock'
 import { haptics } from '@/lib/haptics'
@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
 import { RowAnchor, RowButton, RowGlyph, RowLink, Section } from '@/components/ui/section'
 import { Choice, Submit } from '@/components/home/check-in-kit'
 import { applyFilters, createMeetingCache, latestMeetingCache, meetingCacheAge, searchMeetings, withSavedChoices } from './bmlt-client'
-import { AA_FINDER_URL, dayLabel, formatLabel, nextOccurrence } from './meeting-utils'
+import { AA_FINDER_URL, NA_AUSTRALIA_MEETINGS, dayLabel, formatLabel, nextOccurrence } from './meeting-utils'
 import { StartTime } from './StartTime'
 import { toSearchCache, toSearchFilters, type MeetingRecord, type SearchFilters } from './types'
 
@@ -241,6 +241,14 @@ export function MeetingFinder({ onOpen, savedCount = 0 }: MeetingFinderProps) {
     <Section id="meetings-find" label="Find a meeting" meta={meta} className="scroll-mt-6" testId="meetings-find">
       {!apiRoot ? (
         <>
+          <RowAnchor
+            href={NA_AUSTRALIA_MEETINGS.url}
+            external
+            leading={<RowGlyph><MapIcon className={GLYPH} strokeWidth={1.75} aria-hidden="true" /></RowGlyph>}
+            title={NA_AUSTRALIA_MEETINGS.title}
+            detail={NA_AUSTRALIA_MEETINGS.detail}
+            testId="link-finder-na-map"
+          />
           <RowLink
             href="/settings?section=meeting-search"
             leading={<RowGlyph><Settings2 className={GLYPH} strokeWidth={1.75} aria-hidden="true" /></RowGlyph>}
@@ -308,6 +316,8 @@ export function MeetingFinder({ onOpen, savedCount = 0 }: MeetingFinderProps) {
           Offline. No earlier results are saved on this phone. Your saved meetings and text lookup still work.
         </p>
       )}
+
+      {isOffline && userLocation && !isLoading && noLocationLinks}
 
       {isLoading && results.length === 0 && (
         <ul className="mt-2" aria-label="Searching for meetings">

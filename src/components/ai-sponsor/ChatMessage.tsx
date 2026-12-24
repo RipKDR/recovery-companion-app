@@ -40,7 +40,7 @@ export function ChatMessage({ message, actions }: ChatMessageProps) {
       className={cn('flex flex-col', isUser ? 'items-end' : 'items-start')}
       data-testid={`ai-message-${message.role}`}
     >
-      <span className="sr-only">{isUser ? 'You said:' : 'AI Sponsor said:'}</span>
+      <span className="sr-only">{isUser ? 'You said:' : 'Writing Helper said:'}</span>
       {isUser ? (
         <p className="max-w-[85%] whitespace-pre-wrap break-words rounded-[1.375rem] rounded-br-md bg-foreground px-4 py-2.5 text-[0.9375rem] leading-relaxed text-background">
           {message.content}

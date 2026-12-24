@@ -25,7 +25,10 @@ export default function Steps() {
   const { steps, current } = useStepProgress()
   const saveStepAnswer = useRecoveryStore((s) => s.saveStepAnswer)
   const getStepAnswers = useRecoveryStore((s) => s.getStepAnswers)
-  const hasSponsorLink = useRecoveryStore((s) => Boolean(s.sponsorLink && !s.sponsorLink.stopRequested))
+  const sponsorLink = useRecoveryStore((s) => s.sponsorLink)
+  const hasSponsorLink = Boolean(sponsorLink && !sponsorLink.stopRequested)
+  // Older links send every answer, so the blanket label remains. Reviewed links send only confirmed choices.
+  const sharesAllWithSponsor = hasSponsorLink && !sponsorLink?.reviewedOnly
 
   useEffect(() => {
     if (selectedStep === null) return
@@ -126,7 +129,7 @@ export default function Steps() {
           content={view.content}
           answers={getStepAnswers(view.step)}
           initialIndex={view.initialIndex}
-          sharedWithSponsor={hasSponsorLink}
+          sharedWithSponsor={sharesAllWithSponsor}
           onBack={backToList}
           onAnswer={answerQuestion}
           onExport={() => setExporting(true)}
@@ -143,7 +146,7 @@ export default function Steps() {
         <h1 className="font-serif text-[2.5rem] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]">
           Step work
         </h1>
-        {hasSponsorLink && (
+        {sharesAllWithSponsor && (
           <p className="text-[0.8125rem] text-muted-foreground">Shared with your sponsor</p>
         )}
       </header>

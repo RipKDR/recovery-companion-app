@@ -19,7 +19,6 @@ export function TodayPage({ today, prompt, writtenToday, hasDraft, onWrite }: To
     <button
       type="button"
       onClick={onWrite}
-      aria-label={hasDraft ? 'Continue draft' : `Write it down. ${prompt}`}
       className="group relative block w-full overflow-hidden rounded-[1.75rem] border border-border/80 bg-foreground/[0.035] px-5 pb-4 pt-4 text-left shadow-[0_1px_0_hsl(var(--foreground)/0.04)_inset] transition-colors duration-150 hover:bg-foreground/[0.05] active:bg-foreground/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
       data-testid="button-new-entry"
     >
