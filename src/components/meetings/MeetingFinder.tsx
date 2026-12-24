@@ -120,7 +120,8 @@ export function MeetingFinder({ onOpen, savedCount = 0 }: MeetingFinderProps) {
       }
       setIsLoading(true)
       try {
-        const found = await searchMeetings({ apiRoot, apiKey }, location, radius, searchFilters)
+        // Save every result. "Starting soon" only narrows what is shown, so turning it off brings the rest back.
+        const found = await searchMeetings({ apiRoot, apiKey }, location, radius, { ...searchFilters, startsSoon: false })
         setHasSearched(true)
         if (found.length > 0) {
           const merged = withSavedChoices(found, useRecoveryStore.getState().meetingCache?.meetings)

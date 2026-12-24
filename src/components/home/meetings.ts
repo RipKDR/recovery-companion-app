@@ -1,5 +1,5 @@
 import type { Meeting, MeetingCache } from '@/store/types'
-import { nextWeeklyStart } from '@/components/meetings/meeting-utils'
+import { nextWeeklyStart, withoutSeconds } from '@/components/meetings/meeting-utils'
 
 /** The store's Meeting type only declares id/date; these fields come from the BMLT cache and favourites. */
 export interface MeetingView {
@@ -22,7 +22,7 @@ export function toMeetingView(meeting: Meeting): MeetingView {
     name: meeting.name ?? '',
     program: text(meeting.program) ?? '',
     dayOfWeek: number(meeting.dayOfWeek) ?? -1,
-    time: text(meeting.time) ?? '',
+    time: withoutSeconds(text(meeting.time) ?? ''),
     location: text(meeting.location),
     distanceKm: number(meeting.distanceKm),
     reminderEnabled: meeting.reminderEnabled ?? false,

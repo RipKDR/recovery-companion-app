@@ -1,5 +1,6 @@
 import type { Meeting, MeetingCache, MeetingSearchFilters } from '@/store/types'
 import type { Coordinates } from '@/lib/location'
+import { withoutSeconds } from './meeting-utils'
 
 export interface MeetingLocation {
   name: string
@@ -110,7 +111,7 @@ export function toMeetingRecord(meeting: Meeting): MeetingRecord {
     ...meeting,
     name: meeting.name ?? '',
     dayOfWeek: readNumber(meeting.dayOfWeek) ?? 0,
-    time: readString(meeting.time) ?? '00:00',
+    time: withoutSeconds(readString(meeting.time) ?? '00:00'),
     format: readString(meeting.format) ?? 'in-person',
     type: readString(meeting.type),
     program: readString(meeting.program) ?? 'NA',

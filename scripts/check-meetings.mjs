@@ -32,12 +32,16 @@ const templateRows=()=>{
   const day=Number(new Intl.DateTimeFormat('en-US',{weekday:'short',timeZone:'Australia/Melbourne'}).format(new Date()))
   const days=['Sun','Mon','Tue','Wed','Thu','Fri','Sat']
   const idx=days.indexOf(day)
+  // In 'soon' mode the first meeting starts in 30 minutes, Melbourne time.
+  const soon=new Date(Date.now()+30*60_000), melbourne=(options)=>new Intl.DateTimeFormat('en-US',{timeZone:'Australia/Melbourne',...options}).format(soon)
+  const soonRow={weekday_tinyint:String(days.indexOf(melbourne({weekday:'short'}))+1),start_time:melbourne({hour:'2-digit',minute:'2-digit',hourCycle:'h23'})}
   return [1,2,3].map((offset)=>({
     id_bigint:String(100+offset),meeting_name:`Synthetic Group ${offset}`,
     weekday_tinyint:String(((idx+offset)%7)+1),start_time:offset===1?'20:00:00':offset===2?'10:00':'09:00:00',
     latitude:'-37.81',longitude:'144.96',location_text:'Sample Hall',location_street:'1 Sample Street',
     location_municipality:'Sampletown',location_province:'VIC',location_postal_code_1:'3000',location_nation:'AU',
-    format_shared_id_list:'20',comments:'Synthetic test fixture only'
+    format_shared_id_list:'20',comments:'Synthetic test fixture only',
+    ...(mode==='soon'&&offset===1?soonRow:{})
   }))
 }
 async function runContext({geo='grant'}){
@@ -126,6 +130,31 @@ try {
   await id('button-star-bmlt_101').click()
   assert.equal((await a.state()).meetingCache.meetings.find(m=>m.id==='bmlt_101').isFavorite,true)
   console.log('PASS starting-soon filters local results without search; star saved')
+  await id('filter-starts-soon').click()
+  await id('finder-empty').waitFor()
+  mode='soon'
+  await id('button-search-meetings').click()
+  await id('meeting-result-bmlt_101').waitFor()
+  assert.equal(await page.locator('[data-testid^="meeting-result-"]').count(),1)
+  mode='ok'
+  await page.waitForTimeout(500)
+  await id('filter-starts-soon').click()
+  await page.waitForTimeout(500)
+  assert.equal(await page.locator('[data-testid^="meeting-result-"]').count(),3,'searching with starting-soon on dropped later meetings')
+  console.log('PASS searching with starting-soon on keeps later meetings for when it is turned off')
+  await page.goto(base+'privacy.html')
+  await page.evaluate(async()=>{
+    const db=await new Promise(resolve=>{const r=indexedDB.open('keyval-store');r.onsuccess=()=>resolve(r.result)})
+    try{await new Promise((resolve,reject)=>{const tx=db.transaction('keyval','readwrite');const s=tx.objectStore('keyval');const r=s.get('recovery-companion-storage');r.onsuccess=()=>{const v=JSON.parse(r.result);for(const m of v.state.meetingCache.meetings)m.time+=':00';s.put(JSON.stringify(v),'recovery-companion-storage')};tx.oncomplete=resolve;tx.onerror=()=>reject(new Error('old times'))})}finally{db.close()}
+  })
+  await page.goto(base+'meetings')
+  await id('button-use-location').or(id('button-search-meetings')).first().waitFor()
+  await page.waitForTimeout(500)
+  assert.equal(await page.locator('[data-testid^="meeting-result-"]').count(),3,'results saved with seconds in the time disappeared')
+  console.log('PASS results saved by earlier versions with HH:mm:ss times still show')
+  await id('button-use-location').or(id('button-search-meetings')).first().click()
+  await id('button-search-meetings').waitFor()
+  await id('meeting-result-bmlt_101').waitFor()
   for (const [bad, text] of [['fail','Showing your last saved results'],['malformed','Showing your last saved results'],['invalid-rows','Showing your last saved results']]) {
     mode=bad
     await id('button-search-meetings').click()

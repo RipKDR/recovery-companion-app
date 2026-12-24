@@ -3,6 +3,11 @@ import type { MeetingRecord } from './types'
 export const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const MS_DAY = 86_400_000
 
+/** Earlier versions saved the meeting list's own "19:30:00"; every reader here expects "19:30". */
+export function withoutSeconds(time: string): string {
+  return time.replace(/^(\d{2}:\d{2}):\d{2}$/, '$1')
+}
+
 function clockOf(time: string): [number, number] | null {
   const match = /^(\d{2}):(\d{2})$/.exec(time)
   if (!match) return null

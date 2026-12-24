@@ -180,6 +180,7 @@ try {
   assert.equal(merged.settings.notifications.enabled, false)
   assert.equal(merged.meetings.find((m) => m.id === 'same').name, 'Current local meeting')
   assert.ok(merged.meetings.some((m) => m.id === 'returned' && m.name === 'Returned meeting'))
+  assert.equal(merged.meetings.find((m) => m.id === 'returned').reminderEnabled, false, 'restoring a meeting turned its reminder on')
   await restore.ctx.close()
 
   // Drafts in different parts of the same day do not overwrite one another.

@@ -72,17 +72,17 @@ function mergeRecoveryPoints(local: RecoveryPoints, incoming: RecoveryPoints | u
   }
 }
 
-/** Lists of saved meetings use id, not the object key. Keep local data on a tie. */
-function mergeMeetings<T extends Timestamped & { id: string; date?: string }>(local: T[], incoming: T[]): T[] {
+/** Lists of saved meetings use id, not the object key. Keep local data on a tie. A restore never turns a reminder on. */
+function mergeMeetings<T extends Timestamped & { id: string; date?: string; reminderEnabled?: boolean }>(local: T[], incoming: T[]): T[] {
   const result = [...local]
   for (const record of incoming) {
     const index = result.findIndex((entry) => entry.id === record.id)
-    if (index < 0) { result.push(record); continue }
+    if (index < 0) { result.push({ ...record, reminderEnabled: false }); continue }
     const stamp = (entry: T) => {
       const value = Date.parse(entry.updatedAtISO ?? entry.date ?? '')
       return Number.isFinite(value) ? value : 0
     }
-    if (stamp(record) > stamp(result[index])) result[index] = record
+    if (stamp(record) > stamp(result[index])) result[index] = { ...record, reminderEnabled: result[index].reminderEnabled ?? false }
   }
   return result
 }
