@@ -131,6 +131,15 @@ async function profile(role, width) {
   return context.newPage()
 }
 
+/** Reading waits its turn behind a save under way. Leaving the page sooner can lose it. */
+const saved = (page) => page.evaluate(() => new Promise((resolve, reject) => {
+  const request = indexedDB.open('keyval-store')
+  request.onerror = reject
+  request.onsuccess = () => {
+    request.result.transaction('keyval').objectStore('keyval').count().onsuccess = () => { request.result.close(); resolve() }
+  }
+}))
+
 async function state(page) {
   return page.evaluate(async () => {
     const db = await new Promise((resolve, reject) => {
@@ -272,6 +281,7 @@ async function runLegacySuite() {
   const note = s('input-sponsor-note-1:step')
   await note.fill(privateNote)
   await sponsor.evaluate(() => window.dispatchEvent(new Event('pagehide')))
+  await saved(sponsor)
   await sponsor.reload()
   await s('button-sponsor-step-1').click()
   assert.ok((await note.inputValue()) === privateNote)
@@ -444,6 +454,7 @@ async function runNewSuite() {
   const note = s('input-sponsor-note-1:step')
   await note.fill(privateNote)
   await sponsor.evaluate(() => window.dispatchEvent(new Event('pagehide')))
+  await saved(sponsor)
   await sponsor.reload()
   await s('button-sponsor-step-1').click()
   assert.ok((await note.inputValue()) === privateNote)
