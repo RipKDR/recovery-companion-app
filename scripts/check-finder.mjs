@@ -258,10 +258,17 @@ async function open({onboard=true,list=LIST,path='meetings?tab=finder',ready='me
     document.addEventListener('securitypolicyviolation',event=>window.__csp.push(event.violatedDirective))
     // No test may dial, whatever it clicks.
     document.addEventListener('click',event=>{if(event.target.closest?.('a[href^="tel:"],a[href^="sms:"]'))event.preventDefault()},true)
-    navigator.geolocation.getCurrentPosition=(ok,fail)=>{
+    navigator.geolocation.getCurrentPosition=(ok,fail,options)=>{
       window.__geo++
+      // A phone with no recent position: only the precise request ever gets an answer.
+      if(geo==='cold'&&!options?.enableHighAccuracy){
+        const late=()=>fail({code:3,PERMISSION_DENIED:1,TIMEOUT:3})
+        if(window.__hold) window.__locate=late
+        else setTimeout(late,15)
+        return
+      }
       const {latitude,longitude}=window.__at??{latitude:-37.8136,longitude:144.9631}
-      const reply=()=>geo==='grant'?ok({coords:{latitude,longitude,accuracy:40},timestamp:Date.now()}):fail({code:1,PERMISSION_DENIED:1,TIMEOUT:3})
+      const reply=()=>geo!=='denied'?ok({coords:{latitude,longitude,accuracy:40},timestamp:Date.now()}):fail({code:1,PERMISSION_DENIED:1,TIMEOUT:3})
       if(window.__hold) window.__locate=reply
       else setTimeout(reply,15)
     }
@@ -551,7 +558,7 @@ try{
   assert.equal(await a.geoCalls(),1)
   assert.equal(requests.length,before+1)
   const near=requests.at(-1)
-  assert.deepEqual([near.get('lat_val'),near.get('long_val'),near.get('geo_width_km')],['-37.8136','144.9631','25'])
+  assert.deepEqual([near.get('lat_val'),near.get('long_val'),near.get('geo_width_km')],['-37.81','144.96','25'])
   for(const key of ['geo_lat','geo_lng','geo_width','SearchString']) assert.equal(near.get(key),null)
   await a.until(async()=>(await a.db()).meetingCache.location?.lat===-37.81,'position rounded in the cache')
   assert.doesNotMatch(JSON.stringify(await a.db()),/-37\.8136|144\.9631/,'exact position saved')
@@ -561,7 +568,7 @@ try{
   const {calculateDistance}=await import('../src/lib/location.ts')
   for(const m of measured) assert.equal(m.distanceKm,calculateDistance({lat:-37.81,lng:144.96},m.location),m.name)
   assert.match(await id('meeting-result-bmlt_201').innerText(),/Brunswick · 5 km/)
-  console.log('PASS near me sends lat_val, long_val and geo_width_km once per tap; only a rounded point is saved')
+  console.log('PASS near me sends lat_val, long_val and geo_width_km once per tap; only a rounded point is sent or saved')
 
   // Venue type decides how a meeting is held; format ids 7 and 8 are on every row and mean nothing.
   before=requests.length
@@ -722,6 +729,21 @@ try{
   await close(a)
 
   // Location refused still leaves a search.
+  const cold=await open({geo:'cold'})
+  await cold.id('button-use-location').click()
+  await cold.page.getByText(/\d+ km/).first().waitFor()
+  assert.equal(await cold.geoCalls(),2,'one quick request, then one precise one')
+  // A search by words ends the wait, so the phone is not asked again.
+  await cold.page.evaluate(()=>{window.__hold=true;window.__locate=null})
+  await cold.id('button-search-meetings').click()
+  await cold.until(()=>cold.page.evaluate(()=>!!window.__locate),'position asked for')
+  await cold.search('brunswick')
+  await cold.page.evaluate(()=>window.__locate())
+  await cold.page.waitForTimeout(200)
+  assert.equal(await cold.geoCalls(),3,'asked again after the member moved on')
+  await close(cold)
+  console.log('PASS a phone with no recent position is asked once more, precisely, unless the member has moved on')
+
   const denied=await open({geo:'denied'})
   await denied.id('button-use-location').click()
   await denied.id('finder-error').filter({hasText:/Location was not shared.*suburb or postcode/}).waitFor()

@@ -128,7 +128,7 @@ export function MeetingSearchSection() {
             <div id={helpId} className="space-y-2 rounded-2xl bg-foreground/[0.04] px-4 py-3 text-sm leading-relaxed text-foreground">
               <p>NA regions keep their meetings on a BMLT server. Ask your area or region service committee for its address.</p>
               <p className="text-muted-foreground">
-                A search sends the words you typed to your meeting list over HTTPS. Your location is requested only when you tap Near me, and then that point and the distance are sent instead. Filters stay on this phone. If you added a key, it goes in an authorization header, not the address, and is left out of backups. Your name, journal, contacts and step answers are not sent. The server sees your internet connection.
+                A search sends the words you typed to your meeting list over HTTPS. Your location is requested only when you tap Near me, and then that point, rounded to about a kilometre, and the distance are sent instead. Filters stay on this phone. If you added a key, it goes in an authorization header, not the address, and is left out of backups. Your name, journal, contacts and step answers are not sent. The server sees your internet connection.
               </p>
             </div>
           )}

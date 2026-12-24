@@ -269,7 +269,7 @@ export function MeetingFinder({ onOpen, savedCount = 0 }: MeetingFinderProps) {
     const run = begin()
     if (!run) return
     setLocating(true)
-    const found = await locateForSearch()
+    const found = await locateForSearch(run.signal)
     if (run.signal.aborted) return
     setLocating(false)
     if (!found.coordinates) {

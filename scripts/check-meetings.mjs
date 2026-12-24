@@ -131,7 +131,7 @@ try {
   assert.ok(await id('meeting-cache-age').innerText().then(t=>/Checked just now/.test(t)&&/Check times before you travel/.test(t)))
   const request=requests.at(-1)
   const query=new URL(request.url).searchParams
-  assert.equal(query.get('lat_val'),'-37.8136');assert.equal(query.get('long_val'),'144.9631');assert.equal(query.get('geo_width_km'),'25');assert.equal(query.get('geo_lat'),null);assert.equal(query.get('geo_width'),null);assert.equal(query.get('key'),null);assert.equal(request.headers.authorization,`Bearer ${key}`)
+  assert.equal(query.get('lat_val'),'-37.81');assert.equal(query.get('long_val'),'144.96');assert.equal(query.get('geo_width_km'),'25');assert.equal(query.get('geo_lat'),null);assert.equal(query.get('geo_width'),null);assert.equal(query.get('key'),null);assert.equal(request.headers.authorization,`Bearer ${key}`)
   assert.ok(requests.every(r=>!r.url.includes(key)&&r.headers.authorization===`Bearer ${key}`))
   console.log('PASS one tap makes one location request; HTTPS header carries key, URL never does')
   const beforeFilter=requests.length
