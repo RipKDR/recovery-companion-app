@@ -52,7 +52,9 @@ function whenLine(meeting: MeetingRecord): string {
   const label = dayLabel(nextOccurrence(meeting))
   const weekday = DAY_NAMES[dayOfWeek] ?? ''
   const repeat = label === weekday ? 'every week' : `every ${weekday}`
-  return [`${label} at ${formatTime(time)}`, zoneNote(meeting), repeat].filter(Boolean).join(' · ')
+  const note = zoneNote(meeting)
+  // Beside "8:00 PM Perth time", the first time has to say whose it is.
+  return [`${label} at ${formatTime(time)}${note.endsWith(' time') ? ' your time' : ''}`, note, repeat].filter(Boolean).join(' · ')
 }
 
 /**

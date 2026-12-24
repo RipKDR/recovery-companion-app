@@ -585,7 +585,7 @@ try{
   assert.equal(await id('meeting-dial-in').getAttribute('href'),'tel:'+PHONE.split(',')[0].replaceAll(' ',''))
   assert.ok((await id('meeting-dial-in').innerText()).includes(`${PHONE.split(',')[0]}, then key in 1234567890# and 00000#`))
   assert.equal(await id('meeting-directions').count(),0,'directions to an online meeting')
-  assert.match(await sheet.innerText(),/Today at 11:00 PM · 8:00 PM Perth time · every Wednesday/)
+  assert.match(await sheet.innerText(),/Today at 11:00 PM your time · 8:00 PM Perth time · every Wednesday/)
   await shut()
   for(const key of [204,205]){
     await openRow(key)
