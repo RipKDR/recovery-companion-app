@@ -26,25 +26,28 @@ interface Mood {
   /** Hue of the surfaces by day and by night, where it differs from the ink's. */
   paper?: number
   night?: number
-  /** Extra tint on dark surfaces. */
-  glow?: number
+  /** Hue of the ink by day, where the night's would turn muddy once darkened enough to read. */
+  day?: number
+  /** More or less tint on dark surfaces. */
+  nightTint?: number
   /** Moves dark surfaces down. */
   shade?: number
 }
 
 // Keytags by id (see components/home/keytags.ts; every year from the second is black), then the four looks.
 const NAMED = {
-  // White welcome: warm paper and a brown-black ink. A beginning, and as considered as any colour after it.
-  welcome: { hue: 68, chroma: 0.024, light: 0.36, dark: 0.915, tint: 1.25, paper: 85, night: 68 },
-  '30d': { hue: 50, chroma: 0.13, light: 0.52, dark: 0.79, tint: 1, paper: 65 },
+  // White welcome: warm paper and a brown-black ink, cream on warm charcoal by night. A beginning, and as considered
+  // as any colour after it.
+  welcome: { hue: 75, chroma: 0.028, light: 0.36, dark: 0.93, tint: 1.25, paper: 85, night: 75, nightTint: 0.35 },
+  '30d': { hue: 55, chroma: 0.15, light: 0.56, dark: 0.79, tint: 1, paper: 68, night: 58, nightTint: 1.15 },
   '60d': { hue: 154, chroma: 0.11, light: 0.46, dark: 0.82, tint: 1 },
   // Warm brick, well round from the hue the app uses for danger, and softer than it.
-  '90d': { hue: 43, chroma: 0.1, light: 0.44, dark: 0.77, tint: 0.95, paper: 60, night: 45 },
+  '90d': { hue: 39, chroma: 0.105, light: 0.45, dark: 0.73, tint: 0.95, paper: 48, night: 22, nightTint: 1.15 },
   '6m': { hue: 257, chroma: 0.125, light: 0.46, dark: 0.8, tint: 1.05 },
   // Honey by day, lamplight by night.
-  '9m': { hue: 82, chroma: 0.115, light: 0.5, dark: 0.875, tint: 1, paper: 92, night: 80 },
+  '9m': { hue: 90, chroma: 0.14, light: 0.54, dark: 0.89, tint: 1, paper: 95, night: 95, day: 75, nightTint: 0.9 },
   // Glow in the dark: the ink and the graphite itself take a faint phosphor cast.
-  '1y': { hue: 127, chroma: 0.14, light: 0.45, dark: 0.93, tint: 1, paper: 120, night: 135, glow: 1.35 },
+  '1y': { hue: 127, chroma: 0.14, light: 0.45, dark: 0.93, tint: 1, paper: 120, night: 135, nightTint: 1.35 },
   '18m': { hue: 250, chroma: 0.022, light: 0.43, dark: 0.82, tint: 0.5 },
   black: { hue: 270, chroma: 0.004, light: 0.22, dark: 0.935, tint: 0.12, shade: -0.028 },
   graphite: { hue: 250, chroma: 0.008, light: 0.24, dark: 0.945, tint: 0.3 },
@@ -215,7 +218,7 @@ export function palette(colour: string, depth: Depth, scheme: Scheme, highContra
   const levels = dark ? NIGHT : PAPER
   const hue = depth === 'none' ? (dark ? 250 : 100) : ((dark ? mood.night : mood.paper) ?? mood.hue)
   const reach = depth === 'deep' ? (dark ? 2.3 : 2.6) : 1
-  const tint = (amount: number) => (depth === 'none' ? 0.004 : amount * mood.tint * reach * (dark ? (mood.glow ?? 1) : 1))
+  const tint = (amount: number) => (depth === 'none' ? 0.004 : amount * mood.tint * reach * (dark ? (mood.nightTint ?? 1) : 1))
 
   const surface = (name: keyof typeof NIGHT) => {
     const [l, c] = levels[name]
@@ -232,8 +235,9 @@ export function palette(colour: string, depth: Depth, scheme: Scheme, highContra
   const surfaces = [background, card, popover, muted, secondary, accent].map((s) => s.luminance)
 
   const away = dark ? 1 : -1
-  const primary = readable(dark ? mood.dark : mood.light, mood.chroma * (dark ? 0.9 : 1), mood.hue, surfaces, highContrast ? 7.2 : 5, away)
-  const onPrimary = readable(dark ? 0.2 : 0.99, Math.min(dark ? 0.03 : 0.006, mood.chroma), mood.hue, [primary.luminance], 4.7, dark ? -1 : 1)
+  const inkHue = (dark ? undefined : mood.day) ?? mood.hue
+  const primary = readable(dark ? mood.dark : mood.light, mood.chroma * (dark ? 0.9 : 1), inkHue, surfaces, highContrast ? 7.2 : 4.7, away)
+  const onPrimary = readable(dark ? 0.2 : 0.99, Math.min(dark ? 0.03 : 0.006, mood.chroma), inkHue, [primary.luminance], 4.7, dark ? -1 : 1)
   const quiet = readable(
     highContrast ? (dark ? 0.86 : 0.34) : dark ? 0.72 : 0.48,
     depth === 'none' ? 0.008 : 0.004 + 0.012 * Math.min(1, mood.tint),
