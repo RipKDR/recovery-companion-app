@@ -1,5 +1,4 @@
-import { Capacitor } from '@capacitor/core'
-import { StatusBar, Style } from '@capacitor/status-bar'
+import { setStatusBar } from '@/lib/native'
 import { isHex, palette, type Depth, type Palette, type Scheme } from '@/lib/palette'
 import type { Settings } from '@/store/types'
 
@@ -32,14 +31,6 @@ export function chooseInk(settings: Settings, tag: string): Ink {
 
 const scheme = (): Scheme => (document.documentElement.classList.contains('light') ? 'light' : 'dark')
 
-/** The installed app's status bar, which the theme-color tag doesn't reach. Matches lib/native.ts when unpainted. */
-function statusBar(color: string, light: boolean) {
-  if (!Capacitor.isNativePlatform()) return
-  // Style.Light means dark text, for a light bar.
-  void StatusBar.setStyle({ style: light ? Style.Light : Style.Dark }).catch(() => {})
-  if (Capacitor.getPlatform() === 'android') void StatusBar.setBackgroundColor({ color }).catch(() => {})
-}
-
 let plainThemeColour: string | null = null
 let set: string[] = []
 
@@ -52,7 +43,7 @@ function show({ vars, background }: Palette) {
   const meta = document.querySelector('meta[name="theme-color"]')
   plainThemeColour ??= meta?.getAttribute('content') ?? null
   meta?.setAttribute('content', background)
-  statusBar(background, scheme() === 'light')
+  setStatusBar(background, scheme() === 'light')
 }
 
 function store(value: string | null) {
@@ -82,7 +73,7 @@ export function unpaint() {
   delete root.dataset.ink
   if (!plainThemeColour) return
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', plainThemeColour)
-  statusBar(plainThemeColour, false)
+  setStatusBar(plainThemeColour, false)
 }
 
 export function forget() {
