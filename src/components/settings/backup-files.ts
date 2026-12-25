@@ -1,5 +1,9 @@
 import { decryptData } from '@/lib/export'
+import { isMediaType, type MediaBackup } from '@/lib/media'
 import { STORE_VERSION, type RecoveryData } from '@/store/state'
+
+/** A backup file: the record, and the recordings and pictures it names. */
+export type Backup = Partial<RecoveryData> & { media?: Record<string, MediaBackup> }
 
 function readFileText(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -131,11 +135,29 @@ function validGarden(data: Record<string, unknown>): boolean {
       && optionalText(room, ['draft', 'meetingId', 'meetingName'])))
 }
 
+const validAnswers = (value: unknown) =>
+  record(value) && Object.values(value).every((answer) =>
+    record(answer) && typeof answer.answer === 'string' && typeof answer.questionId === 'string' && Number.isInteger(answer.stepNumber))
+
+/** Step books, voice notes and the media they name. Older backups have none of these. */
+function validBooksAndVoices(data: Record<string, unknown>): boolean {
+  return (data.openBookId === undefined || (typeof data.openBookId === 'string' && data.openBookId.length > 0))
+    && everyEntry(data.stepBooks, (book, key) => book.id === key && validAnswers(book.answers) && record(book.lastStepQuestion)
+      && typeof book.startedAtISO === 'string' && typeof book.updatedAtISO === 'string'
+      && record(book.cover) && typeof book.cover.title === 'string' && typeof book.cover.colour === 'string'
+      && optionalText(book.cover, ['line', 'pattern', 'pictureId']))
+    && everyEntry(data.voiceNotes, (note, key) => note.id === key && ['from', 'tagId', 'mediaId'].every((field) => typeof note[field] === 'string')
+      && numeric(note.duration, 0, 86_400) && stamped(note.receivedAtISO) && stamped(note.updatedAtISO)
+      && optionalText(note, ['contactId', 'heardAtISO']))
+    && everyEntry(data.media, (item, key) => /^media_[\w-]+$/.test(key) && typeof item.type === 'string' && isMediaType(item.type)
+      && typeof item.data === 'string' && /^[A-Za-z0-9+/]*={0,2}$/.test(item.data) && item.data.length % 4 === 0)
+}
+
 /** Validate editor fields before they can replace a usable profile. Older backups may omit drafts. */
-export function isImportableBackup(data: unknown): data is Partial<RecoveryData> {
+export function isImportableBackup(data: unknown): data is Backup {
   if (!record(data) || !['profile', 'stepAnswers', 'journalEntries', 'journalDrafts', 'dailyCards', 'settings', 'reflections', 'dailyNotes'].some((key) => key in data)) return false
   if ('version' in data && (typeof data.version !== 'number' || !Number.isInteger(data.version) || data.version > STORE_VERSION || data.version < 0)) return false
-  if (!validKeeping(data) || !validGarden(data)) return false
+  if (!validKeeping(data) || !validGarden(data) || !validBooksAndVoices(data)) return false
   if ('dailyCards' in data && (!record(data.dailyCards) || !Object.values(data.dailyCards).every(validDailyCard))) return false
   if ('journalDrafts' in data && (!record(data.journalDrafts) || !Object.entries(data.journalDrafts).every(([key, draft]) =>
     (key === 'new' || key.startsWith('edit:')) && validDraft(draft)))) return false

@@ -6,6 +6,7 @@ import { storageManager } from '@/lib/storage'
 import { migrateState, type PersistedRecoveryState } from './migrations'
 import { STORE_NAME, STORE_VERSION, initialRecoveryData, longIdSuffix, type RecoveryStore } from './state'
 import { createAccountSlice } from './slices/account'
+import { createBooksAndVoicesSlice } from './slices/books-and-voices'
 import { createConnectionSlice } from './slices/connection'
 import { createDailyPracticeSlice } from './slices/daily-practice'
 import { createEngagementSlice } from './slices/engagement'
@@ -111,6 +112,7 @@ export const useRecoveryStore = create<RecoveryStore>()(
       ...createConnectionSlice(set, get),
       ...createSupportSlice(set, get),
       ...createKeepingSlice(set, get),
+      ...createBooksAndVoicesSlice(set, get),
     }),
     {
       name: STORE_NAME,
