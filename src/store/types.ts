@@ -135,6 +135,36 @@ export interface DailyNote {
   updatedAtISO: ISODateString
 }
 
+/** A tree from an earlier clean date. It stays: those days happened. */
+export interface StandingTree {
+  id: string
+  /** The clean date it grew from. */
+  cleanDateISO: ISODateString
+  days: number
+}
+
+export interface Garden {
+  /** When each seed was found, by keytag id. Only ever added to. */
+  seeds: Record<string, ISODateString>
+  /** What is planted where: plot number to seed id. */
+  plots: Record<string, string>
+  /** When each visitor first turned up. Only ever added to. */
+  visitors: Record<string, ISODateString>
+  standing: StandingTree[]
+}
+
+/** The meeting the member is sitting in, kept so a locked phone loses nothing. Cleared when they leave the room. */
+export interface RoomSession {
+  startedAtISO: ISODateString
+  meetingId?: string
+  meetingName?: string
+  lines: string[]
+  /** Their own words for a share, or a starter they are holding on to. */
+  share: string
+  /** Squares marked on the bingo card. */
+  marked: number[]
+}
+
 /** The member's figure. Every part is an id from the avatar catalogue; an unknown id falls back to the first option. */
 export interface Avatar {
   skin: string
@@ -267,6 +297,8 @@ export interface Settings {
   shareTimerSeconds?: number
   /** The member's figure beside their Home. Off until they turn it on; never shown in discreet mode. */
   avatarOnHome?: boolean
+  /** Where to look for meetings: { state } or { near }, a point rounded to about a kilometre. Read through meetingPlace. */
+  meetingPlace?: unknown
 }
 
 /** One part of Home and whether it shows. The order of the list is the order on the screen. */

@@ -1,4 +1,5 @@
 // Production preview with isolated Chrome. Real held IndexedDB success, synthetic data only.
+import { serveNaList } from './na-list.mjs'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { preview } from 'vite'
@@ -29,6 +30,7 @@ try {
   const ctx = await browser.newContext({ viewport: { width, height: 740 }, timezoneId: 'Australia/Melbourne', reducedMotion: 'reduce', serviceWorkers: 'block', colorScheme: theme, isMobile: true, hasTouch: true }); ctx.setDefaultTimeout(8500)
   try {
    await ctx.route('**/*', route => route.request().url().startsWith(base) && !route.request().url().startsWith(base + 'api/') ? route.continue() : (outside.push(route.request().url()), route.abort()))
+   await serveNaList(ctx)
    await ctx.addInitScript(addCallTrap)
    await ctx.addInitScript(() => {
     if (sessionStorage.getItem('arm') !== '1') return
@@ -72,6 +74,7 @@ try {
   const ctx = await browser.newContext({ viewport:{width:360,height:740}, reducedMotion:'reduce', serviceWorkers:'block', timezoneId:'Australia/Melbourne' }); ctx.setDefaultTimeout(8500)
   try {
    await ctx.route('**/*', route => route.request().url().startsWith(base) && !route.request().url().startsWith(base + 'api/') ? route.continue() : (outside.push(route.request().url()), route.abort()))
+   await serveNaList(ctx)
    await ctx.addInitScript(addCallTrap)
    await ctx.addInitScript(() => {
     if (sessionStorage.getItem('arm') !== '1') return

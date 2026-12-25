@@ -1,4 +1,5 @@
 // New behaviour, synthetic profiles and mocked transport. pnpm build then PLAYWRIGHT_CORE=... node scripts/check-resilience.mjs
+import { serveNaList } from './na-list.mjs'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { preview } from 'vite'
@@ -18,6 +19,7 @@ async function profile() {
     if (req.url().startsWith(base) && !req.url().startsWith(base + 'api/')) return route.continue()
     outside.push(req.url()); return route.abort()
   })
+  await serveNaList(ctx)
   const page = await ctx.newPage()
   page.on('pageerror', () => errors.push('page error'))
   const id = (key) => page.getByTestId(key)

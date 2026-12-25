@@ -4,6 +4,7 @@ import { NotebookPen, Quote, Search, TriangleAlert, X } from 'lucide-react'
 import { finishJournalEntry, saveOrRevert, useRecoveryStore } from '@/store'
 import type { JournalEntry } from '@/store/types'
 import { haptics } from '@/lib/haptics'
+import { Lure } from '@/components/garden/Lure'
 import { RowButton, RowGlyph, RowGroup, RowLink } from '@/components/ui/section'
 import { UndoBar } from '@/components/ui/undo-bar'
 import { useDeferredRemoval } from '@/hooks/use-deferred-removal'
@@ -236,6 +237,7 @@ export default function Journal() {
         }}
       />
 
+      <Lure by="journal" className="mt-4" />
       <RowGroup className="mt-4" label="Other pages">
         <li>
           <RowLink

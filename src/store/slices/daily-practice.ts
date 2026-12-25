@@ -1,9 +1,9 @@
 import { recordStreakActivity } from '@/lib/streaks'
-import { sanitizeCleanDateISO } from '@/lib/time'
+import { getCleanDays, sanitizeCleanDateISO } from '@/lib/time'
 import { longIdSuffix } from '../state'
 import { stepAnswerKey } from '../step-answer-key'
 import type { Slice } from '../slice-types'
-import type { DailyCard, Profile } from '../types'
+import type { DailyCard, Garden, Profile } from '../types'
 
 function allPartsComplete(card: DailyCard | undefined): boolean {
   return Boolean(card?.morningCompleted && card?.middayCompleted && card?.eveningCompleted)
@@ -18,6 +18,16 @@ function draftsWithout(card: DailyCard, part: 'morning' | 'midday' | 'evening') 
   const drafts = { ...card.checkInDrafts }
   delete drafts[part]
   return Object.keys(drafts).length ? drafts : undefined
+}
+
+/** Under a week is more likely a date being corrected than a tree worth keeping. */
+const WORTH_KEEPING_DAYS = 7
+
+/** A later clean date starts a new tree. The old one stays where it grew. */
+function withStandingTree(garden: Garden, before: string, after: string): Garden {
+  const days = getCleanDays(before, Date.parse(after))
+  if (!(Date.parse(after) > Date.parse(before)) || days === null || days < WORTH_KEEPING_DAYS || garden.standing.some((tree) => tree.cleanDateISO === before)) return garden
+  return { ...garden, standing: [...garden.standing, { id: `tree_${Date.now()}`, cleanDateISO: before, days }] }
 }
 
 export const createDailyPracticeSlice: Slice<
@@ -61,7 +71,8 @@ export const createDailyPracticeSlice: Slice<
     set((state) => {
       if (state.profile) {
         const merged = { ...state.profile, ...updates }
-        return { profile: { ...merged, cleanDate: sanitizeCleanDateISO(merged.cleanDate) } }
+        const cleanDate = sanitizeCleanDateISO(merged.cleanDate)
+        return { profile: { ...merged, cleanDate }, garden: withStandingTree(state.garden, state.profile.cleanDate, cleanDate) }
       }
       const profile: Profile = {
         id: `user_${Date.now()}`,

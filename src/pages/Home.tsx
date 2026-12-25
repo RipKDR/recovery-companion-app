@@ -5,6 +5,8 @@ import { Link, useLocation, useSearch } from 'wouter'
 import type { StayedCleanAnswer, StayedConnected } from '@/components/home/check-in-data'
 import { DEFAULT_AVATAR } from '@/components/avatar/catalogue'
 import { Figure } from '@/components/avatar/Figure'
+import { GardenCard } from '@/components/home/GardenCard'
+import { JftCard } from '@/components/home/JftCard'
 import { KeyringHero } from '@/components/home/KeyringHero'
 import { MeetingsSection } from '@/components/home/MeetingsSection'
 import { getMeetingsStartingSoon, getNextReminder } from '@/components/home/meetings'
@@ -21,7 +23,7 @@ import { partOfDay } from '@/components/home/check-in-data'
 import { TodayRhythm, type Part } from '@/components/home/TodayRhythm'
 import { useAchievementUnlocks } from '@/hooks/use-achievement-unlocks'
 import { useStepProgress } from '@/components/steps/use-step-progress'
-import { formatDayLabel, getHourIn, getTodayDateKey } from '@/lib/time'
+import { formatDayLabel, getCleanDays, getHourIn, getTodayDateKey, parseCleanDate } from '@/lib/time'
 import { useRecoveryStore } from '@/store'
 import type { InterventionActionType } from '@/store/types'
 
@@ -139,6 +141,7 @@ export default function Home() {
     </Link>
   )
   const layout = homeLayout(homeSections)
+  const clean = parseCleanDate(profile?.cleanDate, now.getTime())
   const sections: Record<HomeSectionId, ReactNode> = {
     words:
       homeWords.trim() && !discreet ? (
@@ -146,6 +149,8 @@ export default function Home() {
           {homeWords.trim()}
         </blockquote>
       ) : null,
+    jft: discreet ? null : <JftCard today={today} />,
+    garden: clean && !discreet ? <GardenCard clean={clean} days={getCleanDays(profile?.cleanDate, now.getTime()) ?? 0} hour={hour} now={now} /> : null,
     today: (
       <TodayRhythm
         dailyCard={dailyCard}

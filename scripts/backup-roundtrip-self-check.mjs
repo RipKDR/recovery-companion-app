@@ -196,7 +196,8 @@ const quiet = console.log
 console.log = () => {}
 const migrated = migrateState({ version: 13, journalEntries: { a: { id: 'a' } } })
 console.log = quiet
-assert.equal(migrated.version, 14)
+assert.equal(migrated.version, 15)
+assert.deepEqual([migrated.garden, migrated.readingDays, migrated.room], [{ seeds: {}, plots: {}, visitors: {}, standing: [] }, [], undefined])
 assert.deepEqual([migrated.reflections, migrated.reflectionDrafts, migrated.dailyNotes, migrated.keepsakes], [{}, {}, {}, {}])
 assert.deepEqual(migrated.journalEntries, { a: { id: 'a' } })
 console.log('PASS reflections, daily notes, figure and keepsakes: save, edit, migrate, encrypted restore, merge, reject malformed, clear')

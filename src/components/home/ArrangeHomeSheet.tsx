@@ -7,7 +7,7 @@ import { haptics } from '@/lib/haptics'
 import { useRecoveryStore, waitForSave } from '@/store'
 import type { Settings } from '@/store/types'
 import { Choice, Question } from './check-in-kit'
-import { applyPreset, HOME_PRESETS, HOME_SECTIONS, homeLayout, moveSection, type HomeLayout, type HomeSectionId } from './home-layout'
+import { applyPreset, HOME_PRESETS, HOME_SECTIONS, NOT_WHEN_DISCREET, homeLayout, moveSection, type HomeLayout, type HomeSectionId } from './home-layout'
 
 const COVERS = [
   { id: 'keyring', label: 'Keyring', detail: 'Your whole ring, clean time and the next tag.' },
@@ -90,7 +90,7 @@ export default function ArrangeHomeSheet({ open, onOpenChange }: ArrangeHomeShee
   const [announcement, setAnnouncement] = useState('')
   const [undo, setUndo] = useState<HomeLayout | null>(null)
   const wordsId = useId()
-  const layout = homeLayout(discreet ? settings.discreetSections : settings.homeSections).filter((item) => !discreet || item.id !== 'words')
+  const layout = homeLayout(discreet ? settings.discreetSections : settings.homeSections).filter((item) => !discreet || !NOT_WHEN_DISCREET.includes(item.id))
   const wordsShown = !discreet && layout.some((item) => item.id === 'words' && item.shown)
   const save = (next: HomeLayout) => updateSettings(discreet ? { discreetSections: next } : { homeSections: next })
 
@@ -133,7 +133,7 @@ export default function ArrangeHomeSheet({ open, onOpenChange }: ArrangeHomeShee
               <Question id="home-presets">Start from</Question>
               <div role="group" aria-labelledby="home-presets" className="flex flex-wrap gap-2">
                 {HOME_PRESETS.map((preset) => {
-                  const next = applyPreset(layout, preset.order).filter((item) => !discreet || item.id !== 'words')
+                  const next = applyPreset(layout, preset.order).filter((item) => !discreet || !NOT_WHEN_DISCREET.includes(item.id))
                   return (
                     <Choice
                       key={preset.id}

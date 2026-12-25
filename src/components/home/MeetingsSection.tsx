@@ -1,13 +1,23 @@
-import { Bell, MapPin } from 'lucide-react'
+import { useMemo } from 'react'
+import { Bell, Coffee, MapPin } from 'lucide-react'
 import { formatDistance } from '@/lib/location'
 import { Section, RowGlyph, RowLink } from '@/components/ui/section'
-import { localStart, meetingWarnings } from '@/components/meetings/meeting-utils'
+import { dayLabel, localStart, meetingWarnings } from '@/components/meetings/meeting-utils'
+import { useNaList, usesNaList } from '@/components/meetings/na-list'
+import { meetingPlace, placeName } from '@/components/meetings/places'
 import { StartTime } from '@/components/meetings/StartTime'
-import { minutesUntilStart, untilReminder, type MeetingView } from './meetings'
+import { inPlace, isOn, sittingOf, sittings, startsIn, type Sitting } from '@/components/meetings/tonight'
+import { useFavoriteMeetings } from '@/components/meetings/use-favorite-meetings'
+import { detectTimezone } from '@/lib/time'
+import { useRecoveryStore } from '@/store'
+import { untilReminder, type MeetingView } from './meetings'
 
 const SHOWN = 3
+const GLYPH = 'h-[1.125rem] w-[1.125rem]'
+const SOON = 12 * 3_600_000
 
 interface MeetingsSectionProps {
+  /** From another region's list, when the member set one: what starts within the hour. */
   soon: MeetingView[]
   nextReminder: { meeting: MeetingView; minutesUntil: number } | null
   now: Date
@@ -16,68 +26,88 @@ interface MeetingsSectionProps {
   discreet?: boolean
 }
 
-/**
- * Meetings in the next hour lead with their start time; otherwise one quiet way into the finder.
- * Discreet mode keeps the times and drops what would name the fellowship.
- */
+/** The next few someone could walk into, their own saved ones included. Not the ones already half over. */
+function useNext(soon: MeetingView[], now: Date) {
+  const naList = useRecoveryStore((state) => usesNaList(state.bmltApiRoot))
+  const savedPlace = useRecoveryStore((state) => state.settings.meetingPlace)
+  const { status, meetings } = useNaList(naList)
+  const favorites = useFavoriteMeetings()
+  const place = useMemo(() => meetingPlace(savedPlace, detectTimezone()), [savedPlace])
+  const next = useMemo(() => {
+    if (!naList) return soon.flatMap((view) => sittingOf(view.record, now) ?? [])
+    const around = inPlace(meetings, place)
+    const own = favorites.filter((favorite) => !around.some(({ id }) => id === favorite.id))
+    return sittings([...own, ...around], now).filter((sitting) => !isOn(sitting, now) || now.getTime() - sitting.start.getTime() < 20 * 60_000)
+  }, [naList, soon, meetings, favorites, place, now])
+  return { next, loading: naList && status === 'loading' && meetings.length === 0, where: naList ? placeName(place) : '' }
+}
+
+/** What is on next, already looked up. Discreet mode keeps the times and drops what would name the fellowship. */
 export function MeetingsSection({ soon, nextReminder, now, cacheNote, discreet = false }: MeetingsSectionProps) {
-  const meta = soon.length > 0 ? `${soon.length} in the next hour` : undefined
+  const { next, loading, where } = useNext(soon, now)
+  const inRoom = useRecoveryStore((state) => state.room !== undefined)
+  const when = (sitting: Sitting) =>
+    sitting.start.getTime() - now.getTime() < SOON ? startsIn(sitting, now) : dayLabel(sitting.start, now)
 
   return (
-    <Section id="meetings-heading" label={discreet ? 'Coming up' : 'Meetings'} meta={meta} testId="home-meetings">
-      {soon.slice(0, SHOWN).map((meeting) => {
-        const minutes = minutesUntilStart(meeting, now)
-        const when = minutes === 0 ? 'Starting now' : `In ${minutes} min`
-        const where = meeting.location && meeting.distanceKm ? formatDistance(meeting.distanceKm) : undefined
+    <Section id="meetings-heading" label={discreet ? 'Coming up' : 'Next meetings'} meta={next.length > 0 && where ? where : undefined} testId="home-meetings">
+      {next.slice(0, SHOWN).map((sitting) => {
+        const { meeting } = sitting
+        const town = typeof meeting.location === 'object' ? meeting.location.city : meeting.location
+        const place = meeting.distanceKm ? [town, formatDistance(meeting.distanceKm)].filter(Boolean).join(', ') : town
         return (
           <RowLink
             key={meeting.id}
-            href="/meetings?tab=finder"
+            href={`/meetings?meeting=${encodeURIComponent(meeting.id)}`}
             leading={<StartTime time={localStart(meeting, now).time} />}
-            title={discreet ? when : meeting.name || 'Meeting'}
-            detail={[...(discreet ? [where] : [when, meeting.program, where]), ...meetingWarnings(meeting.record, now)].filter(Boolean).join(' · ') || undefined}
+            title={discreet ? when(sitting) : meeting.name || 'Meeting'}
+            detail={[...(discreet ? [place] : [when(sitting), place]), ...meetingWarnings(meeting, now)].filter(Boolean).join(' · ') || undefined}
             testId={`home-meeting-${meeting.id}`}
           />
         )
       })}
 
-      {soon.length > 0 && cacheNote && (
+      {loading && (
+        <div aria-hidden="true">
+          {[0, 1, 2].map((key) => (
+            <div key={key} className="flex min-h-14 items-center gap-3.5 py-2.5">
+              <span className="h-9 w-12 rounded-lg bg-foreground/[0.06] motion-safe:animate-pulse" />
+              <span className="h-3.5 w-1/2 rounded bg-foreground/[0.06] motion-safe:animate-pulse" />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {next.length > 0 && cacheNote && (
         <p className="py-2.5 text-[0.8125rem] leading-snug text-muted-foreground" role="status" data-testid="home-meetings-cache">
           {cacheNote}
         </p>
       )}
 
-      {soon.length > SHOWN && (
-        <RowLink href="/meetings?tab=finder" title={`View all ${soon.length}`} testId="home-meetings-all" />
-      )}
-
       {nextReminder && (
         <RowLink
           href="/meetings?tab=reminders"
-          leading={
-            <RowGlyph>
-              <Bell className="h-[1.125rem] w-[1.125rem]" strokeWidth={1.75} aria-hidden="true" />
-            </RowGlyph>
-          }
+          leading={<RowGlyph><Bell className={GLYPH} strokeWidth={1.75} aria-hidden="true" /></RowGlyph>}
           title={discreet ? 'Your next reminder' : nextReminder.meeting.name || 'Meeting'}
           detail={[untilReminder(nextReminder.minutesUntil), ...meetingWarnings(nextReminder.meeting.record, now)].join(' · ')}
           testId="home-next-reminder"
         />
       )}
 
-      {soon.length === 0 && (
-        <RowLink
-          href="/meetings?tab=finder"
-          leading={
-            <RowGlyph>
-              <MapPin className="h-[1.125rem] w-[1.125rem]" strokeWidth={1.75} aria-hidden="true" />
-            </RowGlyph>
-          }
-          title={discreet ? 'Find a group' : 'Find a meeting'}
-          detail="Near you, or online"
-          testId="home-find-meeting"
-        />
-      )}
+      <RowLink
+        href="/meetings?tab=finder"
+        leading={<RowGlyph><MapPin className={GLYPH} strokeWidth={1.75} aria-hidden="true" /></RowGlyph>}
+        title={discreet ? 'Find a group' : next.length > 0 ? 'All meetings' : 'Find a meeting'}
+        detail="Near you, another day, or online"
+        testId="home-find-meeting"
+      />
+      <RowLink
+        href="/room"
+        leading={<RowGlyph strong={inRoom}><Coffee className={GLYPH} strokeWidth={1.75} aria-hidden="true" /></RowGlyph>}
+        title={discreet ? 'In the room' : inRoom ? 'Back to the room' : 'Sitting in one now?'}
+        detail={discreet ? undefined : 'Catch a line, sort out your share, play bingo'}
+        testId="home-room"
+      />
     </Section>
   )
 }

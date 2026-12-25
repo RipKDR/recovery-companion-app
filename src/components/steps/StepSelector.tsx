@@ -1,3 +1,4 @@
+import { Lure } from '@/components/garden/Lure'
 import { Check } from 'lucide-react'
 import { RowButton, Section } from '@/components/ui/section'
 import { cn } from '@/lib/utils'
@@ -45,6 +46,7 @@ export function StepSelector({ steps, onSelect, currentStep }: StepSelectorProps
   const written = steps.filter((step) => step.completed).length
   return (
     <Section id="all-steps-heading" label="All twelve" meta={`${written} of ${steps.length} written`} testId="step-selector">
+      <Lure by="steps" className="my-3" />
       {steps.map((step) => {
         const current = step.number === currentStep && !step.completed
         const partial = !step.completed && step.answered > 0 && step.total > 0

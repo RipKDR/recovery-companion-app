@@ -1,5 +1,7 @@
 import type { LucideIcon } from 'lucide-react'
-import { Bot, ChartColumn, FileText, Library, NotebookPen, Phone, Settings, Timer, Trophy, UserCheck, UserRound, Users } from 'lucide-react'
+import { Bot, ChartColumn, Coffee, FileText, Library, NotebookPen, Phone, Settings, Timer, Trophy, UserCheck, UserRound } from 'lucide-react'
+import { Link } from 'wouter'
+import { useStepProgress } from '@/components/steps/use-step-progress'
 import { useRecoveryStore } from '@/store'
 import { RowGlyph, RowGroup, RowLink } from '@/components/ui/section'
 
@@ -17,12 +19,17 @@ interface MoreGroup {
   items: MoreItem[]
 }
 
+const TILE =
+  'flex min-h-40 flex-col justify-between gap-4 rounded-[1.25rem] bg-card p-5 text-foreground transition-[background-color,transform] duration-150 hover:bg-muted active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 export default function More() {
   const contactCount = useRecoveryStore((s) => Object.keys(s.fellowshipContacts).length)
   const worksheetCount = useRecoveryStore((s) => Object.keys(s.worksheetResponses).length)
-  const meetingCount = useRecoveryStore((s) => s.meetings.length)
+  const entryCount = useRecoveryStore((s) => Object.keys(s.journalEntries).length)
+  const discreet = useRecoveryStore((s) => s.settings.discreetMode)
+  const { current } = useStepProgress()
   // Only once they have looked in the drawer: before that, everything in it is new.
   const newKeepsake = useRecoveryStore((s) => {
     const all = Object.values(s.keepsakes)
@@ -51,11 +58,11 @@ export default function More() {
           testId: 'more-sponsor-connection',
         },
         {
-          title: 'Meetings',
-          detail: meetingCount > 0 ? `Find a meeting, ${count(meetingCount, 'meeting', 'meetings')} logged` : 'Find a meeting, log the ones you go to',
-          icon: Users,
-          path: '/meetings',
-          testId: 'more-meetings',
+          title: 'In the room',
+          detail: 'For while you’re sitting in a meeting. Lines, your share, bingo.',
+          icon: Coffee,
+          path: '/room',
+          testId: 'more-room',
         },
         {
           title: 'Share timer',
@@ -72,7 +79,7 @@ export default function More() {
       items: [
         {
           title: 'Today’s reflection',
-          detail: 'A quiet page beside the day’s reading',
+          detail: 'The day’s reading, and what landed',
           icon: NotebookPen,
           path: '/today-reflection',
           testId: 'more-today-reflection',
@@ -121,8 +128,29 @@ export default function More() {
   return (
     <div className="mx-auto max-w-2xl px-6 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-8">
       <header className="mb-8">
-        <h1 className="font-serif text-[2.5rem] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]">More</h1>
+        <h1 className="font-serif text-[min(2.5rem,14vw)] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]">More</h1>
       </header>
+      <div className="mb-8 grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-2.5">
+        <Link href="/steps" className={TILE} data-testid="nav-steps">
+          <span className="font-serif text-[min(4.5rem,20vw)] font-medium leading-[0.8] tracking-[-0.05em] [font-optical-sizing:auto]" aria-hidden="true">{current.number}</span>
+          <span>
+            <span className="block text-[1.0625rem] font-semibold">{discreet ? 'Writing' : 'Steps'}</span>
+            <span className="block text-sm leading-snug text-muted-foreground">{discreet ? 'Pick up where you left off' : `Step ${current.number}, ${current.answered} of ${current.total} answered`}</span>
+          </span>
+        </Link>
+        <Link href="/journal" className={TILE} data-testid="nav-journal">
+          {/* A page with a line or two on it already. */}
+          <svg viewBox="0 0 60 48" className="h-[3.6rem] w-auto self-start" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden="true">
+            <path d="M4 9h44M4 21h52" />
+            <path d="M4 33h24" />
+            <path d="m36 41 14-14 5 5-14 14-7 2z" strokeWidth="2.5" strokeLinejoin="round" />
+          </svg>
+          <span>
+            <span className="block text-[1.0625rem] font-semibold">Journal</span>
+            <span className="block text-sm leading-snug text-muted-foreground">{entryCount > 0 ? count(entryCount, 'entry', 'entries') : 'Get it out of your head'}</span>
+          </span>
+        </Link>
+      </div>
       <div className="space-y-8">
         {groups.map((group) => (
           <section key={group.id} aria-labelledby={group.id}>

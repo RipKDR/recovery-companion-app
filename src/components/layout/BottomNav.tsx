@@ -1,22 +1,24 @@
 import { HumanSupport } from '@/components/emergency/HumanSupport'
 import { Link, useLocation } from 'wouter'
-import { BookMarked, BookOpen, Ellipsis, House } from 'lucide-react'
+import { Ellipsis, House, MapPin, Sprout } from 'lucide-react'
 import { haptics } from '@/lib/haptics'
+import { useRecoveryStore } from '@/store'
 
 const NAV_ITEMS = [
   { path: '/', icon: House, label: 'Home', testId: 'nav-home' },
-  { path: '/steps', icon: BookOpen, label: 'Steps', testId: 'nav-steps' },
-  { path: '/journal', icon: BookMarked, label: 'Journal', testId: 'nav-journal' },
+  { path: '/meetings', icon: MapPin, label: 'Meetings', testId: 'nav-meetings' },
+  { path: '/garden', icon: Sprout, label: 'Garden', testId: 'nav-garden' },
   { path: '/more', icon: Ellipsis, label: 'More', testId: 'nav-more' },
 ]
 
 /**
- * Four tabs and Talk, which opens over the screen rather than leaving it. Insights lives in More
- * (PRODUCT.md: progress features are demoted, not deleted). Always visible. The original hid it on touch devices behind a swipe-up from the bottom edge; removed for the
+ * The four places members open most, and Talk, which opens over the screen rather than leaving it. Steps and Journal
+ * lead More. Always visible, except in a meeting. The original hid it on touch devices behind a swipe-up from the bottom edge; removed for the
  * native app because that edge belongs to the iOS home gesture and Android gesture navigation.
  */
 export function BottomNav() {
   const [location] = useLocation()
+  const discreet = useRecoveryStore((state) => state.settings.discreetMode)
 
   const handleNavigate = () => haptics.light()
 
@@ -33,7 +35,8 @@ export function BottomNav() {
         <div className="flex items-center gap-2.5 max-w-2xl mx-auto">
           <div className="min-w-0 flex-1 rounded-2xl border border-card-border bg-card shadow-sm">
             <div className="flex items-center justify-around gap-0.5 p-[min(0.375rem,1.6vw)] sm:p-2">
-              {NAV_ITEMS.map(({ path, icon: Icon, label, testId }) => {
+              {NAV_ITEMS.map(({ path, icon: Icon, label: name, testId }) => {
+                const label = discreet && path === '/meetings' ? 'Groups' : name
                 const isActive = location === path
                 return (
                   <Link

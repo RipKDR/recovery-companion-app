@@ -3,12 +3,14 @@ import {
   BookMarked,
   BookOpen,
   ChartColumn,
+  Coffee,
   Ellipsis,
   FileText,
   House,
   MapPin,
   Settings,
   Phone,
+  Sprout,
   Trophy,
   Users,
 } from 'lucide-react'
@@ -25,6 +27,8 @@ import { useRecoveryStore } from '@/store'
 
 const NAVIGATION_COMMANDS = [
   { path: '/', label: 'Home', icon: House, keywords: ['home', 'dashboard', 'main'] },
+  { path: '/garden', label: 'Garden', icon: Sprout, keywords: ['garden', 'tree', 'plant', 'seeds'] },
+  { path: '/room', label: 'In the room', icon: Coffee, keywords: ['meeting', 'share', 'bingo', 'room'] },
   { path: '/steps', label: 'Steps', icon: BookOpen, keywords: ['steps', 'step work', '12 steps'] },
   { path: '/journal', label: 'Journal', icon: BookMarked, keywords: ['journal', 'entries', 'log'] },
   { path: '/analytics', label: 'Analytics', icon: ChartColumn, keywords: ['analytics', 'insights', 'stats'] },

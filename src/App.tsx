@@ -3,6 +3,7 @@ import { Route, Switch, useLocation } from 'wouter'
 import Landing from '@/pages/Landing'
 import Onboarding from '@/pages/Onboarding'
 import { HumanSupport, HumanSupportProvider, SupportPage } from '@/components/emergency/HumanSupport'
+import { GardenWatcher } from '@/components/garden/GardenWatcher'
 import { KeepsakeWatcher } from '@/components/avatar/KeepsakeWatcher'
 import { BottomNav } from '@/components/layout/BottomNav'
 import { ErrorBoundary } from '@/components/layout/ErrorBoundary'
@@ -19,6 +20,8 @@ import { useNotificationSync } from '@/components/settings/use-notification-sync
 
 const CommandPalette = lazy(() => import('@/components/layout/CommandPalette'))
 const Home = lazy(() => import('@/pages/Home'))
+const Garden = lazy(() => import('@/pages/Garden'))
+const Room = lazy(() => import('@/pages/Room'))
 const Steps = lazy(() => import('@/pages/Steps'))
 const Journal = lazy(() => import('@/pages/Journal'))
 const TodayReflection = lazy(() => import('@/pages/TodayReflection'))
@@ -87,6 +90,8 @@ function AppRouter() {
         <Suspense fallback={<PageLoading />}>
           <Switch location={location}>
             <Route path="/" component={Home} />
+            <Route path="/garden" component={Garden} />
+            <Route path="/room" component={Room} />
             <Route path="/steps" component={Steps} />
             <Route path="/journal" component={Journal} />
             <Route path="/today-reflection" component={TodayReflection} />
@@ -107,7 +112,9 @@ function AppRouter() {
           </Switch>
         </Suspense>
       </PageTransition>
-      <BottomNav />
+      {/* A phone in a meeting shows one dark screen and nothing to tap by accident. */}
+      {pathname !== '/room' && <BottomNav />}
+      <GardenWatcher />
       <KeepsakeWatcher />
     </>
   )

@@ -1,16 +1,16 @@
-import { Fragment, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { ChevronDown, CircleAlert, ExternalLink, List, Map as MapIcon, MessageCircle, Navigation, Settings2, Star, Video, WifiOff, X } from 'lucide-react'
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { ChevronDown, CircleAlert, ExternalLink, Map as MapIcon, MessageCircle, Navigation, Star, Video, WifiOff, X } from 'lucide-react'
 import { useRecoveryStore } from '@/store'
 import { useLocalClock } from '@/hooks/use-local-clock'
 import { haptics } from '@/lib/haptics'
-import { formatDistance, locateForSearch, type Coordinates } from '@/lib/location'
+import { locateForSearch, type Coordinates } from '@/lib/location'
 import { cn } from '@/lib/utils'
 import { RowAnchor, RowButton, RowGlyph, RowLink, Section } from '@/components/ui/section'
 import { Choice, Question } from '@/components/home/check-in-kit'
 import { FIELD } from '@/components/ui/field-styles'
 import { applyFilters, createMeetingCache, latestMeetingCache, matchesWords, meetingCacheAge, searchMeetings, withSavedChoices, type MeetingSearch } from './bmlt-client'
-import { AA_FINDER_URL, DAY_NAMES, KIND_LABELS, NA_AUSTRALIA_LIST, NA_AUSTRALIA_MEETINGS, dayLabel, formatLabel, hasOpenVenue, hostOf, kindsOf, localStart, nextOccurrence, venueClosedNote, zoneNote } from './meeting-utils'
-import { StartTime } from './StartTime'
+import { AA_FINDER_URL, DAY_NAMES, KIND_LABELS, NA_AUSTRALIA_MEETINGS, dayLabel, formatLabel, hostOf, kindsOf, nextOccurrence } from './meeting-utils'
+import { MeetingRow } from './MeetingRow'
 import { toSearchCache, toSearchFilters, type MeetingRecord, type SearchFilters } from './types'
 
 const RADII = [5, 10, 25, 50, 100]
@@ -57,35 +57,6 @@ function groupByDay(meetings: MeetingRecord[], now: Date): DayGroup[] {
     else groups.push({ label, meetings: [meeting] })
   }
   return groups
-}
-
-/** Where it is, then what kind: "Brunswick · 1.2 km · Women". The day is already the heading above. */
-function DetailLine({ meeting, now }: { meeting: MeetingRecord; now: Date }) {
-  const { format, location, distanceKm } = meeting
-  const town = typeof location === 'string' ? location : location?.city
-  const closed = venueClosedNote(meeting)
-  const place = format === 'online' ? 'Online' : [town, format === 'hybrid' && 'or online'].filter(Boolean).join(' ')
-  const parts = [
-    closed,
-    // The note already says an online or hybrid meeting is online only.
-    closed && format !== 'in-person' ? '' : place,
-    distanceKm && hasOpenVenue(meeting) ? formatDistance(distanceKm) : '',
-    zoneNote(meeting, now),
-    ...kindsOf(meeting).slice(0, 2),
-  ].filter(Boolean)
-  return (
-    <span className="mt-0.5 block text-sm leading-snug text-muted-foreground">
-      {parts.map((part, index) => (
-        // Each part stays whole, so a line never starts with a dot or splits "Open meeting".
-        <Fragment key={part}>
-          <span className={cn('inline-block', part === closed && 'font-medium text-foreground')}>
-            {part}
-            {index < parts.length - 1 && ' ·'}
-          </span>{' '}
-        </Fragment>
-      ))}
-    </span>
-  )
 }
 
 /** The filters that are on, in words: "Monday or Tuesday", "evening", "online". */
@@ -136,7 +107,6 @@ export function MeetingFinder({ onOpen, savedCount = 0 }: MeetingFinderProps) {
   const [userLocation, setUserLocation] = useState<Coordinates | null>(null)
   const [isOffline, setIsOffline] = useState(!navigator.onLine)
   const [filtersOpen, setFiltersOpen] = useState(false)
-  const [justChosen, setJustChosen] = useState(false)
   const [showAll, setShowAll] = useState(false)
   const current = useRef<AbortController | null>(null)
   const field = useRef<HTMLInputElement>(null)
@@ -147,7 +117,6 @@ export function MeetingFinder({ onOpen, savedCount = 0 }: MeetingFinderProps) {
 
   const apiRoot = useRecoveryStore((s) => s.bmltApiRoot)
   const apiKey = useRecoveryStore((s) => s.bmltApiKey)
-  const setBMLTConfig = useRecoveryStore((s) => s.setBMLTConfig)
   const rawCache = useRecoveryStore((s) => s.meetingCache)
   const rawFilters = useRecoveryStore((s) => s.meetingSearchFilters)
   const updateMeetingSearchFilters = useRecoveryStore((s) => s.updateMeetingSearchFilters)
@@ -398,9 +367,7 @@ export function MeetingFinder({ onOpen, savedCount = 0 }: MeetingFinderProps) {
 
   return (
     <Section id="meetings-find" label="Find a meeting" meta={meta} className="scroll-mt-6" testId="meetings-find">
-      {apiRoot ? (
-        <>
-          <form onSubmit={searchWords} role="search" className="space-y-2.5 pt-1.5">
+      <form onSubmit={searchWords} role="search" className="space-y-2.5 pt-1.5">
             <Question htmlFor={fieldId}>Name, suburb or postcode</Question>
             <div className="flex flex-wrap gap-2">
               <div className="relative min-w-0 flex-1 basis-36">
@@ -410,7 +377,6 @@ export function MeetingFinder({ onOpen, savedCount = 0 }: MeetingFinderProps) {
                   type="search"
                   enterKeyHint="search"
                   autoComplete="off"
-                  autoFocus={justChosen}
                   maxLength={80}
                   value={query}
                   onChange={(event) => changeQuery(event.target.value)}
@@ -462,7 +428,7 @@ export function MeetingFinder({ onOpen, savedCount = 0 }: MeetingFinderProps) {
             </button>
           </div>
           <p className="mt-2.5 text-[0.8125rem] leading-snug text-muted-foreground" data-testid="text-search-goes-to">
-            Near me asks for your location when you tap it. Searches go to {hostOf(apiRoot)}.
+            Near me asks for your location when you tap it. Searches go to {hostOf(apiRoot ?? '')}.
           </p>
 
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -563,28 +529,6 @@ export function MeetingFinder({ onOpen, savedCount = 0 }: MeetingFinderProps) {
               </button>
             </div>
           )}
-        </>
-      ) : (
-        <>
-          <RowButton
-            onClick={() => {
-              setBMLTConfig(NA_AUSTRALIA_LIST)
-              setJustChosen(true)
-            }}
-            leading={<RowGlyph><List className={GLYPH} strokeWidth={1.75} aria-hidden="true" /></RowGlyph>}
-            title="Use NA Australia's meeting list"
-            detail={`Search it here, from ${hostOf(NA_AUSTRALIA_LIST)}. Nothing is sent until you search.`}
-            testId="button-use-na-australia"
-          />
-          <RowLink
-            href="/settings?section=meeting-search"
-            leading={<RowGlyph><Settings2 className={GLYPH} strokeWidth={1.75} aria-hidden="true" /></RowGlyph>}
-            title="Set up meeting search"
-            detail="Add your region's meeting list in Settings"
-            testId="button-setup-meeting-search"
-          />
-        </>
-      )}
 
       {error && (
         <p className="mt-2 flex items-start gap-2.5 rounded-2xl bg-foreground/[0.04] px-4 py-3 text-sm leading-snug text-foreground" role="alert" data-testid="finder-error">
@@ -630,40 +574,9 @@ export function MeetingFinder({ onOpen, savedCount = 0 }: MeetingFinderProps) {
             <div key={group.label}>
               <h3 className="pb-0.5 pt-2 text-[0.8125rem] font-semibold text-muted-foreground">{group.label}</h3>
               <ul>
-                {group.meetings.map((meeting) => {
-                  const isStarred = starred.has(meeting.id)
-                  return (
-                    <li key={meeting.id} className="-mx-3 flex items-center gap-2 rounded-2xl px-3">
-                      <button
-                        type="button"
-                        onClick={() => onOpen(meeting)}
-                        className="group flex min-h-16 min-w-0 flex-1 items-center gap-3.5 rounded-2xl py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2"
-                        data-testid={`meeting-result-${meeting.id}`}
-                      >
-                        <StartTime time={localStart(meeting, now).time} />
-                        <span className="min-w-0 flex-1">
-                          <span className="line-clamp-2 text-[0.9375rem] font-semibold leading-snug text-foreground group-hover:underline group-hover:underline-offset-4">
-                            {meeting.name || 'Meeting'}
-                          </span>
-                          <DetailLine meeting={meeting} now={now} />
-                        </span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => toggleStar(meeting)}
-                        aria-pressed={isStarred}
-                        aria-label={`Save ${meeting.name || 'this meeting'} to your meetings`}
-                        className={cn(
-                          'flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-[background-color,color,transform] duration-150 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                          isStarred ? 'text-foreground' : 'text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground',
-                        )}
-                        data-testid={`button-star-${meeting.id}`}
-                      >
-                        <Star className={cn(GLYPH, isStarred && 'fill-current')} aria-hidden="true" />
-                      </button>
-                    </li>
-                  )
-                })}
+                {group.meetings.map((meeting) => (
+                  <MeetingRow key={meeting.id} meeting={meeting} now={now} starred={starred.has(meeting.id)} onOpen={onOpen} onStar={toggleStar} />
+                ))}
               </ul>
             </div>
           ))}

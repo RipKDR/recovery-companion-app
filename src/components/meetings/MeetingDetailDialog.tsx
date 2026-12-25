@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { CalendarPlus, ExternalLink, MapPin, Phone, Quote, Star, Video } from 'lucide-react'
+import { CalendarPlus, Coffee, ExternalLink, MapPin, Phone, Quote, Star, Video } from 'lucide-react'
 import { useRecoveryStore } from '@/store'
 import { downloadBlob } from '@/lib/export'
 import { haptics } from '@/lib/haptics'
@@ -44,7 +44,9 @@ interface MeetingDetailDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   /** Opens the log, filled in from this meeting. */
-  onLog: (meeting: MeetingRecord) => void
+  onLog?: (meeting: MeetingRecord) => void
+  /** Before setup: when and where only, since nothing can be kept yet. */
+  guest?: boolean
 }
 
 /** "Today at 7:30 PM · every Thursday", or "Saturday at 10:00 AM · every week" when the next one is days away. */
@@ -74,11 +76,12 @@ function dialIn(phone: string | undefined): { number: string; href: string; keys
 }
 
 /** One meeting: when and where, a star to keep it, a reminder, and the ways to get there or log it. */
-export function MeetingDetailDialog({ meeting: passed, open, onOpenChange, onLog }: MeetingDetailDialogProps) {
+export function MeetingDetailDialog({ meeting: passed, open, onOpenChange, onLog, guest = false }: MeetingDetailDialogProps) {
   const meeting = useLiveMeeting(passed)
   // Which meeting's calendar file was just saved, so the row can say so until another meeting opens.
   const [calendarSavedFor, setCalendarSavedFor] = useState<string | null>(null)
   const addFavoriteMeeting = useRecoveryStore((s) => s.addFavoriteMeeting)
+  const keepMeeting = useRecoveryStore((s) => s.keepMeeting)
   const removeFavoriteMeeting = useRecoveryStore((s) => s.removeFavoriteMeeting)
   const setMeetingReminder = useRecoveryStore((s) => s.setMeetingReminder)
   const updateNotificationPermission = useRecoveryStore((s) => s.updateNotificationPermission)
@@ -105,12 +108,14 @@ export function MeetingDetailDialog({ meeting: passed, open, onOpenChange, onLog
       removeFavoriteMeeting(meeting.id)
       haptics.light()
     } else {
+      keepMeeting(meeting)
       addFavoriteMeeting(meeting.id)
       haptics.success()
     }
   }
 
   const chooseReminder = async (minutes: number) => {
+    if (minutes > 0) keepMeeting(meeting)
     setMeetingReminder(meeting.id, minutes > 0, minutes)
     if (minutes === 0) {
       setNotifyFor(null)
@@ -150,19 +155,21 @@ export function MeetingDetailDialog({ meeting: passed, open, onOpenChange, onLog
                 {meeting.name || 'Meeting'}
               </DrawerTitle>
             </div>
-            <button
-              type="button"
-              onClick={toggleFavorite}
-              aria-pressed={meeting.isFavorite}
-              aria-label={meeting.isFavorite ? 'Saved to your meetings' : 'Save to your meetings'}
-              className={cn(
-                'flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-[background-color,transform] duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                meeting.isFavorite ? 'bg-foreground text-background' : 'bg-foreground/[0.07] text-foreground hover:bg-foreground/[0.11]',
-              )}
-              data-testid="button-favorite-meeting"
-            >
-              <Star className={cn(GLYPH, meeting.isFavorite && 'fill-current')} aria-hidden="true" />
-            </button>
+            {!guest && (
+              <button
+                type="button"
+                onClick={toggleFavorite}
+                aria-pressed={meeting.isFavorite}
+                aria-label={meeting.isFavorite ? 'Saved to your meetings' : 'Save to your meetings'}
+                className={cn(
+                  'flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-[background-color,transform] duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  meeting.isFavorite ? 'bg-foreground text-background' : 'bg-foreground/[0.07] text-foreground hover:bg-foreground/[0.11]',
+                )}
+                data-testid="button-favorite-meeting"
+              >
+                <Star className={cn(GLYPH, meeting.isFavorite && 'fill-current')} aria-hidden="true" />
+              </button>
+            )}
           </div>
           <DrawerDescription className="mt-1 text-base text-muted-foreground">{whenLine(meeting)}</DrawerDescription>
           {closed && (
@@ -172,6 +179,19 @@ export function MeetingDetailDialog({ meeting: passed, open, onOpenChange, onLog
           )}
 
           <div className="mt-5">
+            {!guest && (
+              <RowLink
+                href={`/room?meeting=${encodeURIComponent(meeting.id)}`}
+                leading={
+                  <RowGlyph>
+                    <Coffee className={GLYPH} strokeWidth={1.75} aria-hidden="true" />
+                  </RowGlyph>
+                }
+                title="I’m here now"
+                detail="Catch a line, sort out your share, play bingo"
+                testId="link-room"
+              />
+            )}
             {location && canDirect && (
               <RowAnchor
                 href={`https://www.google.com/maps/dir/?api=1&destination=${location.lat},${location.lng}`}
@@ -247,43 +267,49 @@ export function MeetingDetailDialog({ meeting: passed, open, onOpenChange, onLog
             </p>
           )}
 
-          <div className="mt-6 space-y-2.5">
-            <Question id={reminderLabelId}>Reminder</Question>
-            <p className="-mt-1 text-sm text-muted-foreground" role="status" data-testid="text-reminder-note">
-              {notifyNote}
-            </p>
-            <div className="flex flex-wrap gap-2" role="group" aria-labelledby={reminderLabelId}>
-              {REMINDERS.map((option) => (
-                <Choice
-                  key={option.minutes}
-                  shape="chip"
-                  pressed={reminder === option.minutes}
-                  onPress={() => void chooseReminder(option.minutes)}
-                  testId={option.minutes === 0 ? 'reminder-off' : `reminder-${option.minutes}`}
-                >
-                  {option.label}
-                </Choice>
-              ))}
-            </div>
-          </div>
+          {!guest && (
+            <>
+              <div className="mt-6 space-y-2.5">
+                <Question id={reminderLabelId}>Reminder</Question>
+                <p className="-mt-1 text-sm text-muted-foreground" role="status" data-testid="text-reminder-note">
+                  {notifyNote}
+                </p>
+                <div className="flex flex-wrap gap-2" role="group" aria-labelledby={reminderLabelId}>
+                  {REMINDERS.map((option) => (
+                    <Choice
+                      key={option.minutes}
+                      shape="chip"
+                      pressed={reminder === option.minutes}
+                      onPress={() => void chooseReminder(option.minutes)}
+                      testId={option.minutes === 0 ? 'reminder-off' : `reminder-${option.minutes}`}
+                    >
+                      {option.label}
+                    </Choice>
+                  ))}
+                </div>
+              </div>
 
-          <div className="mt-7">
-            <Submit onPress={() => onLog(meeting)} testId="button-log-attendance">
-              Log that I went
-            </Submit>
-          </div>
+              <div className="mt-7">
+                <Submit onPress={() => onLog?.(meeting)} testId="button-log-attendance">
+                  Log that I went
+                </Submit>
+              </div>
+            </>
+          )}
 
           <div className="mt-3">
-            <RowLink
-              href={reflectOn(meeting.id)}
-              leading={
-                <RowGlyph>
-                  <Quote className={GLYPH} strokeWidth={1.75} aria-hidden="true" />
-                </RowGlyph>
-              }
-              title="Write what spoke to you"
-              testId="link-reflect-meeting"
-            />
+            {!guest && (
+              <RowLink
+                href={reflectOn(meeting.id)}
+                leading={
+                  <RowGlyph>
+                    <Quote className={GLYPH} strokeWidth={1.75} aria-hidden="true" />
+                  </RowGlyph>
+                }
+                title="Write what spoke to you"
+                testId="link-reflect-meeting"
+              />
+            )}
             <RowButton
               onClick={exportCalendar}
               leading={

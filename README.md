@@ -10,11 +10,13 @@ It is not medical care, not an emergency service, and not affiliated with or end
 - Recovery data is stored on the device in IndexedDB (Zustand store, `idb-keyval`). It is not encrypted at rest by the app. Discreet mode changes what is shown; it is not a lock.
 - In production web builds, a service worker caches the app shell and step content, so it opens offline. Native builds bundle the same files.
 
+The app fetches NA Australia's public meeting list from `www.na.org.au` by itself, at most twice a day, wherever meetings are shown. The request is the same for everyone and carries nothing about the member, but like any web request it shows that server the phone's internet address. Searching, Near me, the state and the day are all worked out on the phone.
+
 Only these features send member data over the network, and each one starts with the member:
 
 | Feature | What leaves the phone |
 | --- | --- |
-| Meeting search | The words typed in search, or, after tapping Near me, coordinates rounded to about a kilometre and a distance, or a request for online meetings. Sent to the meeting directory (BMLT) server the member chose. Filters stay on the phone |
+| Meeting search, with another region's list set in Settings | The words typed in search, or, after tapping Near me, coordinates rounded to about a kilometre and a distance, or a request for online meetings. Sent to the meeting directory (BMLT) server the member chose. Filters stay on the phone |
 | Sponsor link | Only the step answers the member picks, previews and confirms, with their question ids and edit and send times. Encrypted on the phone; the key stays in the link and is never sent to our server |
 | Writing Helper (AI) | After consent, the text the member sends or confirms, through `/api/ai-sponsor/chat` to an AI provider |
 

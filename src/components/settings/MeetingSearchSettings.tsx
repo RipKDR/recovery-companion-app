@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils'
 import { RowButton, Section } from '@/components/ui/section'
 import { Question, Submit } from '@/components/home/check-in-kit'
 import { FIELD } from '@/components/ui/field-styles'
+import { usesNaList } from '@/components/meetings/na-list'
 import { NA_AUSTRALIA_LIST, hostOf } from '@/components/meetings/meeting-utils'
 
 /**
@@ -57,7 +58,7 @@ export function MeetingSearchSection() {
     setApiRoot(NA_AUSTRALIA_LIST)
     setApiKey('')
     setProblem(null)
-    toast({ title: 'Meeting list saved', description: `Searching ${hostOf(NA_AUSTRALIA_LIST)}` })
+    toast({ title: 'Meeting list saved', description: "NA Australia's, loaded by itself" })
   }
 
   return (
@@ -65,15 +66,15 @@ export function MeetingSearchSection() {
       card
       id="settings-meeting-search"
       label="Meeting search"
-      meta={savedApiRoot ? hostOf(savedApiRoot) : 'Not set up'}
+      meta={hostOf(savedApiRoot || NA_AUSTRALIA_LIST)}
       testId="settings-meeting-search"
     >
-      {savedApiRoot !== NA_AUSTRALIA_LIST && (
+      {!usesNaList(savedApiRoot) && (
         <div>
           <RowButton
             onClick={chooseNAAustralia}
-            title="Use NA Australia's meeting list"
-            detail={`${hostOf(NA_AUSTRALIA_LIST)}. Nothing is sent until you search.`}
+            title="Go back to NA Australia's meeting list"
+            detail="The whole country, loaded by itself."
             testId="button-use-na-australia"
           />
         </div>

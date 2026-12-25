@@ -59,7 +59,7 @@ export function SavedMeetings({ meetings, onOpen }: SavedMeetingsProps) {
             .filter(Boolean)
             .join(' · ')
           return (
-            <li key={meeting.id} className="-mx-3 flex items-center gap-2 rounded-2xl px-3" data-testid={`saved-meeting-${meeting.id}`}>
+            <li key={meeting.id} className="-mx-[min(0.75rem,3.75vw)] flex items-center gap-2 rounded-2xl px-[min(0.75rem,3.75vw)]" data-testid={`saved-meeting-${meeting.id}`}>
               <button
                 type="button"
                 onClick={() => onOpen(meeting)}

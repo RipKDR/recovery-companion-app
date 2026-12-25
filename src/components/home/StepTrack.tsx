@@ -30,7 +30,7 @@ export function StepTrack({ currentStep, done, answered, questions }: StepTrackP
     <Section id="steps-heading" label="Step work" meta={`${stepsDone} of ${done.length} done`} testId="home-step-track">
       <Link
         href="/steps"
-        className="group -mx-3 block rounded-2xl px-3 py-3 transition-colors duration-150 hover:bg-foreground/[0.04] active:bg-foreground/[0.07] focus-visible:outline-2 focus-visible:outline-offset-[-2px]"
+        className="group -mx-[min(0.75rem,3.75vw)] block rounded-2xl px-[min(0.75rem,3.75vw)] py-3 transition-colors duration-150 hover:bg-foreground/[0.04] active:bg-foreground/[0.07] focus-visible:outline-2 focus-visible:outline-offset-[-2px]"
         data-testid="home-step-link"
       >
         <span className="flex items-end justify-between gap-4">

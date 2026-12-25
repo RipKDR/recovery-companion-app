@@ -1,5 +1,8 @@
 import { del, get, set } from 'idb-keyval'
 
+/** NA Australia's public meeting list, kept apart from the member's own store. */
+export const NA_LIST_KEY = 'recovery-companion-na-list'
+
 interface StorageAdapter {
   getItem(key: string): Promise<string | null>
   setItem(key: string, value: string): Promise<void>

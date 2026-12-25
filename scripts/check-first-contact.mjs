@@ -1,4 +1,5 @@
 // Production build only. All requests stay on loopback; never follow a phone or message link.
+import { serveNaList } from './na-list.mjs'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
@@ -34,6 +35,7 @@ async function fresh(width, blocked = false) {
     if (blocked && !request.isNavigationRequest()) return route.abort()
     return route.continue()
   })
+  await serveNaList(ctx)
   const p = await ctx.newPage()
   await p.addInitScript(() => {
     window.dialAttempts = 0

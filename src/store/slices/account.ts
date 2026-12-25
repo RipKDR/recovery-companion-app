@@ -1,10 +1,11 @@
 import { deleteSponsorSnapshot } from '@/lib/sponsor-link/client'
 import { createStreak, isStreakBroken, recordStreakActivity, resetStreak } from '@/lib/streaks'
+import { NA_LIST_KEY, storageManager } from '@/lib/storage'
 import { sanitizeCleanDateISO } from '@/lib/time'
 import { initialRecoveryData, longIdSuffix } from '../state'
 import { rekeyStepAnswers } from '../step-answer-key'
 import type { Slice } from '../slice-types'
-import type { DailyCard, DailyNote, FoundKeepsake, RecoveryPoints, Reflection, ReflectionDraft, StreakType, Streaks } from '../types'
+import type { DailyCard, DailyNote, FoundKeepsake, Garden, RecoveryPoints, Reflection, ReflectionDraft, StreakType, Streaks } from '../types'
 
 interface Timestamped {
   updatedAtISO?: string
@@ -23,6 +24,17 @@ function mergeByUpdatedAt<T extends Timestamped>(local: Record<string, T>, incom
     }
   })
   return merged
+}
+
+/** Everything grown on either phone. What is planted here stays put; the backup fills the empty plots. */
+function mergeGardens(local: Garden, incoming: Garden | undefined): Garden {
+  if (!incoming) return local
+  const planted = new Set(Object.values(local.plots))
+  const plots = { ...local.plots }
+  for (const [plot, seed] of Object.entries(incoming.plots ?? {})) if (!plots[plot] && !planted.has(seed)) plots[plot] = seed
+  const standing = [...local.standing]
+  for (const tree of incoming.standing ?? []) if (!standing.some((other) => other.cleanDateISO === tree.cleanDateISO)) standing.push(tree)
+  return { seeds: { ...local.seeds, ...incoming.seeds }, visitors: { ...local.visitors, ...incoming.visitors }, plots, standing }
 }
 
 /** Found on either phone is found, on the earlier day; seen on either is seen. A new phone finds things again before a restore. */
@@ -303,6 +315,8 @@ export const createAccountSlice: Slice<
       dailyNotes: mergeDailyNotes(state.dailyNotes, data.dailyNotes ?? {}),
       avatar: state.avatar ?? data.avatar,
       keepsakes: mergeKeepsakes(state.keepsakes, data.keepsakes ?? {}),
+      garden: mergeGardens(state.garden, data.garden),
+      readingDays: [...new Set([...(data.readingDays ?? []), ...state.readingDays])].sort(),
       lastStepQuestion: { ...data.lastStepQuestion, ...state.lastStepQuestion },
       celebratedMilestones: { ...data.celebratedMilestones, ...state.celebratedMilestones },
       unlockedAchievements: { ...data.unlockedAchievements, ...state.unlockedAchievements },
@@ -341,6 +355,8 @@ export const createAccountSlice: Slice<
     const link = get().sponsorLink
     // Zustand merges by default: explicitly clear optional fields that older snapshots may carry.
     set({ ...initialRecoveryData, safetyPlan: undefined, meetingCache: undefined, bmltApiRoot: undefined, bmltApiKey: undefined })
+    // NA's public meeting list is nobody's private data, but "delete everything" leaves nothing behind.
+    void storageManager.removeItem(NA_LIST_KEY).catch(() => {})
     // ponytail: best-effort. Local wipe still happens when the network delete fails.
     if (link) void deleteSponsorSnapshot(link).catch(() => {})
   },
