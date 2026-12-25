@@ -17,3 +17,7 @@ Thumbs.db
 .specs/
 .github/instructions/codacy.instructions.md
 .github/modernize/
+
+# Session state that local Claude Code plugins rewrite every turn
+.claude/handoff-nudge-state.json
+.no-amnesia/state/
