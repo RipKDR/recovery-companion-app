@@ -9,9 +9,11 @@ import { FirstPeople } from '@/components/emergency/HumanSupport'
 import { captureInstallPrompt } from '@/lib/service-worker'
 import { initNative } from '@/lib/native'
 import { initTheme } from '@/lib/theme'
+import { restorePaint } from '@/components/colour/ink'
 
 captureInstallPrompt()
 initTheme()
+restorePaint()
 initNative()
 
 // A member may already be reading or about to tap a number. Never replace the page under their finger.

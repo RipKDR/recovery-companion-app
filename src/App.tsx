@@ -5,6 +5,7 @@ import Onboarding from '@/pages/Onboarding'
 import { HumanSupport, HumanSupportProvider, SupportPage } from '@/components/emergency/HumanSupport'
 import { GardenWatcher } from '@/components/garden/GardenWatcher'
 import { KeepsakeWatcher } from '@/components/avatar/KeepsakeWatcher'
+import { InkKeeper } from '@/components/colour/InkKeeper'
 import { BottomNav } from '@/components/layout/BottomNav'
 import { ErrorBoundary } from '@/components/layout/ErrorBoundary'
 import { NotFound } from '@/components/layout/NotFound'
@@ -155,14 +156,6 @@ function MemberShell() {
   useNotificationSync()
 
   // High contrast, from Settings: a class on <html> that strengthens the muted text and hairline tokens.
-  const ink = useRecoveryStore((s) => s.settings.discreetMode ? undefined : s.settings.ink)
-  useEffect(() => {
-    const root = document.documentElement
-    if (ink === 'jade' || ink === 'berry' || ink === 'ocean') root.dataset.ink = ink
-    else delete root.dataset.ink
-    return () => { delete root.dataset.ink }
-  }, [ink])
-
   const highContrast = useRecoveryStore((s) => s.settings.highContrast)
   useEffect(() => {
     document.documentElement.classList.toggle('high-contrast', highContrast)
@@ -182,6 +175,8 @@ function MemberShell() {
 
   return (
     <>
+      {/* The app's colour: the member's newest keytag, or whatever they chose instead. */}
+      <InkKeeper />
       <Switch>
         <Route path="/emergency" component={SupportPage} />
         <Route component={AppRouter} />
