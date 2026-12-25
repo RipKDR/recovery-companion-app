@@ -30,7 +30,7 @@ export const ROUND =
   'flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-foreground transition-colors duration-150 hover:bg-foreground/[0.06] active:bg-foreground/[0.1] focus-visible:outline-2 focus-visible:outline-offset-2'
 
 const PRIMARY =
-  'flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-foreground px-6 text-[0.9375rem] font-semibold text-background transition-[background-color,transform] duration-150 hover:bg-foreground/90 active:scale-[0.98]'
+  'flex min-h-12 min-w-0 flex-[1_1_9rem] items-center justify-center gap-2 rounded-full bg-foreground px-[min(1.5rem,5vw)] py-2 text-center text-[0.9375rem] font-semibold text-background transition-[background-color,transform] duration-150 hover:bg-foreground/90 active:scale-[0.98]'
 
 /**
  * A step as leaves of a book: a title page, then one question to a page, turned by button, arrow key, the track or a
@@ -61,7 +61,7 @@ export function StepWriter({
     if (resume >= 0) return resume + 1
     return answeredCount > 0 ? Math.max(answered.indexOf(false), 0) + 1 : 0
   })
-  const { page, register, goTo, swipe } = usePageTurn(initial, total, reduce)
+  const { page, register, goTo, turn, swipe } = usePageTurn(initial, total, reduce)
   const [isIndexOpen, setIsIndexOpen] = useState(false)
   const topRef = useRef<HTMLDivElement>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
@@ -80,12 +80,10 @@ export function StepWriter({
     if (top && top.getBoundingClientRect().top < 0) top.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' })
   }, [page, reduce])
 
-  const goRef = useRef(goTo)
-  const pageRef = useRef(page)
+  const turnRef = useRef(turn)
   const writeRef = useRef({ onAnswer, onTalkItThrough })
   useEffect(() => {
-    goRef.current = goTo
-    pageRef.current = page
+    turnRef.current = turn
     writeRef.current = { onAnswer, onTalkItThrough }
   })
   // Steady for the life of the step, so the pages either side are not redrawn on every keystroke.
@@ -99,7 +97,7 @@ export function StepWriter({
       if (event.target instanceof Element && event.target.closest('input, textarea, select, [role="slider"], [role="dialog"]')) return
       if (document.querySelector('[role="dialog"][data-state="open"]')) return
       event.preventDefault()
-      goRef.current(pageRef.current + (event.key === 'ArrowRight' ? 1 : -1))
+      turnRef.current(event.key === 'ArrowRight' ? 1 : -1)
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
@@ -199,14 +197,14 @@ export function StepWriter({
         </div>
       </div>
 
-      <nav aria-label="Turn the pages" className="mt-4 flex items-center gap-3">
+      <nav aria-label="Turn the pages" className="mt-4 flex flex-wrap items-center gap-3">
         <button
           type="button"
           onMouseDown={keepFocus}
           onClick={() => {
             // The title page has nothing before it: hand focus on rather than leave it on a dead button.
             if (page === 1 && document.activeElement instanceof HTMLButtonElement) nextRef.current?.focus()
-            goTo(page - 1)
+            turn(-1)
           }}
           aria-disabled={page === 0}
           className={cn(ROUND, 'h-12 w-12 bg-foreground/[0.07] aria-disabled:opacity-35 aria-disabled:hover:bg-foreground/[0.07]')}
@@ -219,7 +217,7 @@ export function StepWriter({
           ref={nextRef}
           type="button"
           onMouseDown={keepFocus}
-          onClick={() => (isLast ? onBack() : goTo(page + 1))}
+          onClick={() => (isLast ? onBack() : turn(1))}
           className={PRIMARY}
           data-testid={isLast ? 'button-finish' : 'button-next'}
         >

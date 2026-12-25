@@ -151,7 +151,7 @@ async function open({ width = 390, height = 844, colorScheme = 'dark', motion = 
         .filter((el) => el.getClientRects().length && !el.closest('.sr-only, [inert], [hidden]') && !el.classList.contains('sr-only'))
         .map((el) => [el.dataset.testid ?? el.ariaLabel ?? el.tagName, Math.round(el.getBoundingClientRect().height)])
         .filter(([, tall]) => tall < 44)
-      return { overflow: document.documentElement.scrollWidth - innerWidth, small, axe: audit.violations.map(({ id, nodes }) => [id, nodes.map((node) => node.html.slice(0, 160))]) }
+      return { overflow: document.documentElement.scrollWidth - innerWidth, small, axe: audit.violations.map(({ id, nodes }) => [id, nodes.map((node) => [node.html.slice(0, 160), node.any[0]?.message])]) }
     })
     assert.deepEqual(report, { overflow: 0, small: [], axe: [] }, `${name} ${width} ${colorScheme}`)
     await shot(name)
@@ -161,7 +161,9 @@ async function open({ width = 390, height = 844, colorScheme = 'dark', motion = 
     const over = await page.evaluate(async () => {
       document.documentElement.style.fontSize = '200%'
       await new Promise((done) => setTimeout(done, 250))
-      return document.documentElement.scrollWidth - innerWidth
+      const over = document.documentElement.scrollWidth - innerWidth
+      // Named, so a failure says what stuck out.
+      return over && [over, ...[...document.querySelectorAll('body *')].filter((el) => el.getBoundingClientRect().right > innerWidth + 1 && !el.closest('.rc-stage, [aria-hidden=true]')).slice(0, 5).map((el) => `${el.tagName}.${String(el.className).slice(0, 60)} ${Math.round(el.getBoundingClientRect().right)}`)]
     })
     await shot(`${name}-200pc`)
     await page.evaluate(() => (document.documentElement.style.fontSize = ''))
@@ -330,7 +332,7 @@ const CASES = {
       // Next keeps the keyboard up, on the new page.
       await id('button-next').click()
       await id('question-q2').waitFor()
-      assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'answer-q2')
+      assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? document.activeElement?.tagName), 'answer-q2', motion)
       await page.keyboard.type('Typed straight on')
       assert.equal(await field(page).inputValue(), 'Typed straight on')
       await ctx.close()
@@ -401,7 +403,7 @@ const CASES = {
 
   async 'the cover takes words, cloth, a stamp, a photo and a drawing, and leaves no stray pictures'() {
     const member = await open()
-    const { ctx, page, id, state, media, until, look } = member
+    const { ctx, page, id, state, media, until, look, shot } = member
     await goSteps(member)
     const png = await page.evaluate(() => {
       const canvas = document.createElement('canvas')
@@ -459,6 +461,8 @@ const CASES = {
     // A drawing made with a finger replaces the photo, and the photo goes once the cover is saved.
     await id('button-dress').click()
     await id('button-draw').click()
+    await id('drawing-canvas').scrollIntoViewIfNeeded()
+    await shot('drawing-empty')
     const pad = await id('drawing-canvas').boundingBox()
     const line = async (fromY) => {
       await page.mouse.move(pad.x + 30, pad.y + fromY)
@@ -468,6 +472,7 @@ const CASES = {
     }
     await line(pad.height * 0.6)
     await line(pad.height * 0.75)
+    await shot('drawing-two-lines')
     await id('button-undo').click()
     await look('drawing')
     await id('button-clear-drawing').click()
@@ -661,6 +666,12 @@ const CASES = {
       await id('button-next').waitFor()
       await look('question-old')
       await large('question')
+      // q1 is already written in this book, so the step opened on the one after it.
+      await id('question-q1').or(id('question-q2')).waitFor()
+      if (await id('question-q2').count()) {
+        await id('button-previous').click()
+        await id('question-q1').waitFor()
+      }
       await id('button-previous').click()
       await id('step-title-page').waitFor()
       await look('title')

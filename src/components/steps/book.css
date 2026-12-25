@@ -233,7 +233,6 @@
   height: 10px;
   background: radial-gradient(50% 100% at 50% 100%, rgba(0, 0, 0, 0.34), transparent);
 }
-.rc-shelved { content-visibility: auto; contain-intrinsic-size: auto 17rem; }
 .rc-drop { animation: rc-drop 460ms cubic-bezier(0.23, 1, 0.32, 1) both; }
 @keyframes rc-drop {
   from { opacity: 0; transform: translateY(-38%) rotate(-4deg); }
@@ -332,6 +331,11 @@
   transform-origin: left center;
   touch-action: pan-y pinch-zoom;
 }
+/* The app's reduced motion rule gives everything a tiny transition, which holds a page hidden for the instant in which
+   the next answer is being given the focus. */
+.rc-page,
+.rc-page > article,
+.rc-page textarea { transition-property: none !important; }
 .rc-page[data-side='current'] { position: relative; z-index: 2; }
 .rc-page[data-side='before'] { position: absolute; inset: 0; z-index: 3; overflow: hidden; visibility: hidden; }
 .rc-page[data-side='after'] { position: absolute; inset: 0; z-index: 1; overflow: hidden; visibility: hidden; }

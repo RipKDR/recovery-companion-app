@@ -128,12 +128,20 @@ export function usePageTurn(initial: number, last: number, reduce: boolean) {
     const direction = target > from ? 1 : -1
     const parts = neighbour && !reduce ? leaves(direction) : null
     if (!parts) {
+      show(target)
+      // Only now that the leaf is the current one: handing its visibility back earlier would hide it and drop the focus.
       const leaf = pages.current.get(target)
       if (leaf) leaf.style.visibility = ''
-      return show(target)
+      return
     }
     hold(parts, direction, 0)
     settle(parts, direction, 0, 1)
+  }
+
+  /** One leaf on or back from wherever the book will be once the turn in the air has landed. */
+  const turn = (by: 1 | -1) => {
+    inFlight.current?.()
+    goTo(pageRef.current + by)
   }
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
@@ -210,6 +218,7 @@ export function usePageTurn(initial: number, last: number, reduce: boolean) {
     page,
     register,
     goTo,
+    turn,
     swipe: {
       onPointerDown,
       onPointerMove,

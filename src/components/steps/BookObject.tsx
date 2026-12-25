@@ -16,7 +16,7 @@ export function CoverFace({ cover, picture, label = true }: { cover: BookCover; 
       <span className="rc-hinge" />
       {label && (
         <span className="rc-label">
-          <span className="rc-title">{cover.title}</span>
+          <span className="rc-title">{cover.title}</span>{' '}
           {cover.line && <span className="rc-subtitle">{cover.line}</span>}
         </span>
       )}

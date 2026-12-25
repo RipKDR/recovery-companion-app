@@ -38,7 +38,8 @@ const Pick = memo(function Pick({
       type="button"
       onClick={(event) => onOpen(book.id, event.currentTarget)}
       className={cn('rc-pick', size, drop && 'rc-drop')}
-      aria-label={`Open ${book.cover.title}. ${upTo(book)}. ${startedOn(book)}.`}
+      // Begins with the words on the cover, so asking for what is printed there by voice finds it.
+      aria-label={`${[book.cover.title, book.cover.line].filter(Boolean).join(' ')}. Open this book. ${upTo(book)}. ${startedOn(book)}.`}
       data-book={book.id}
       data-testid={size === 'rc-big' ? 'book-open' : `book-${book.id}`}
     >
@@ -113,7 +114,7 @@ export const Shelf = memo(
             </h2>
             <ul className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(min(8.5rem,100%),1fr))] gap-x-4 gap-y-9">
               {earlier.map((book) => (
-                <li key={book.id} className="rc-shelved flex min-w-0 flex-col p-1">
+                <li key={book.id} className="flex min-w-0 flex-col p-1">
                   <Pick book={book} size="rc-small" onOpen={onOpen} />
                   <div className="rc-ledge" aria-hidden="true" />
                   <p className="mt-4 line-clamp-2 text-[0.9375rem] font-semibold leading-snug text-foreground [overflow-wrap:anywhere]">
