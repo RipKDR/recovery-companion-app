@@ -246,11 +246,11 @@ export default function KeytagSheet({ tagIds, initialTagId, open, onOpenChange }
           </div>
 
           {voice && (
-            <p aria-hidden="true" className="text-center font-serif text-lg leading-snug text-foreground [overflow-wrap:anywhere]" data-testid="voice-caption">
+            <p aria-hidden="true" className="relative z-10 text-center font-serif text-lg leading-snug text-foreground [overflow-wrap:anywhere]" data-testid="voice-caption">
               {sounding ? voice.from : `Tap the tag to hear ${voice.from}`}
             </p>
           )}
-          <div className="flex justify-center">
+          <div className="relative z-10 flex justify-center">
             <button
               type="button"
               onClick={() => {

@@ -15,6 +15,7 @@ import { saveOrRevert, useRecoveryStore, waitForSave, type VoiceLink, type Voice
 import { prepareAudioFile, type Prepared } from './audio'
 import { Recorder } from './Recorder'
 import { PRIMARY, QUIET, SOFT, microphoneAvailable } from './shared'
+import { TakePlayer } from './TakePlayer'
 import { useBackCloses } from './useBackCloses'
 
 const DEFAULT_WORDS = 'Would you leave me a short voice message? Open this, press record and say whatever you like.'
@@ -45,7 +46,7 @@ function Way({ icon, title, detail, onClick, testId }: { icon: ReactNode; title:
         haptics.light()
         onClick()
       }}
-      className="flex min-h-16 w-full flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl py-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      className="flex min-h-16 w-full flex-wrap items-center gap-x-4 gap-y-2 py-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       data-testid={testId}
     >
       <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-foreground/[0.07] text-foreground">
@@ -99,7 +100,7 @@ function LinkPanel({ who }: { who: Who }) {
     setStatus('')
     if (await makeLink(who)) {
       setStatus('Your link is ready.')
-      top.current?.focus()
+      top.current?.focus({ preventScroll: true })
     } else {
       setStatus('The link couldn’t be made. Check you’re online and try again.')
     }
@@ -142,9 +143,9 @@ function LinkPanel({ who }: { who: Who }) {
         <>
           <div className="space-y-2">
             <label htmlFor={wordsId} className="block text-[0.9375rem] font-semibold text-foreground">Your words</label>
-            <textarea id={wordsId} value={words} onChange={(event) => setWords(event.target.value)} rows={3} className={FIELD_MULTILINE} data-testid="input-voice-words" />
+            <textarea id={wordsId} value={words} onChange={(event) => setWords(event.target.value)} rows={4} className={FIELD_MULTILINE} data-testid="input-voice-words" />
           </div>
-          <p className="select-all break-all rounded-2xl bg-foreground/[0.04] px-4 py-3 font-mono text-xs text-muted-foreground" data-testid="voice-link-url">
+          <p className="select-all truncate rounded-2xl bg-foreground/[0.04] px-4 py-3 font-mono text-xs text-muted-foreground" data-testid="voice-link-url">
             {url}
           </p>
           {'share' in navigator && (
@@ -177,14 +178,17 @@ function LinkPanel({ who }: { who: Who }) {
               Copy
             </button>
           </div>
-          <p className="text-sm text-muted-foreground">The same link works again and again until you turn it off.</p>
-          <button type="button" className={QUIET} onClick={() => setAsking(true)} data-testid="button-stop-voice-link">
-            Turn this link off
-          </button>
+          {!status && <p className="text-sm text-muted-foreground">The same link works again and again until you turn it off.</p>}
         </>
       )}
 
-      <p role="status" className="min-h-5 text-center text-sm text-foreground" data-testid="voice-link-status">{status}</p>
+      <p role="status" className="text-center text-sm text-foreground empty:-mt-4" data-testid="voice-link-status">{status}</p>
+
+      {link && !link.stopRequested && (
+        <button type="button" className={QUIET} onClick={() => setAsking(true)} data-testid="button-stop-voice-link">
+          Turn this link off
+        </button>
+      )}
 
       <ConfirmSheet
         open={asking}
@@ -198,7 +202,7 @@ function LinkPanel({ who }: { who: Who }) {
           if (!stopped.current) return
           stopped.current = false
           event.preventDefault()
-          top.current?.focus()
+          top.current?.focus({ preventScroll: true })
         }}
         confirmTestId="button-confirm-stop-voice-link"
       />
@@ -211,19 +215,9 @@ function FilePanel({ label, busy, onKeep }: { label: string; busy: boolean; onKe
   const [checking, setChecking] = useState(false)
   const [prepared, setPrepared] = useState<Prepared | null>(null)
   const id = useId()
-  // The address lives exactly as long as the player that uses it.
-  const listen = useCallback((player: HTMLAudioElement | null) => {
-    if (!player || !prepared?.ok) return
-    const url = URL.createObjectURL(prepared.blob)
-    player.src = url
-    return () => URL.revokeObjectURL(url)
-  }, [prepared])
 
   return (
-    <div className="space-y-4">
-      <p className="text-base leading-relaxed text-foreground">
-        Save their voice message from WhatsApp, Messages or wherever it came, then choose it here.
-      </p>
+    <div className="flex flex-col gap-4">
       <input
         id={id}
         type="file"
@@ -241,7 +235,8 @@ function FilePanel({ label, busy, onKeep }: { label: string; busy: boolean; onKe
         }}
         data-testid="input-voice-file"
       />
-      <label htmlFor={id} className={`${SOFT} cursor-pointer peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring`}>
+      {/* Once a file is ready, choosing another steps back behind keeping this one. */}
+      <label htmlFor={id} className={`${prepared?.ok ? `${QUIET} order-last` : PRIMARY} cursor-pointer peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring`}>
         {checking ? 'Checking it…' : prepared?.ok ? 'Choose another file' : 'Choose a file'}
       </label>
       {prepared && !prepared.ok && (
@@ -249,9 +244,8 @@ function FilePanel({ label, busy, onKeep }: { label: string; busy: boolean; onKe
       )}
       {prepared?.ok && (
         <>
-          <p role="status" className="text-center text-sm text-muted-foreground">Ready, {formatDuration(prepared.seconds)} long.</p>
-          {/* The phone's own controls: one listen before it is hung. */}
-          <audio ref={listen} controls className="w-full" />
+          <p role="status" className="sr-only">Ready, {formatDuration(prepared.seconds)} long.</p>
+          <TakePlayer blob={prepared.blob} seconds={prepared.seconds} />
           <button type="button" disabled={busy} onClick={() => onKeep(prepared.blob, prepared.seconds)} className={PRIMARY} data-testid="button-keep-file">
             {label}
           </button>
@@ -345,7 +339,7 @@ export default function AskVoiceSheet({ open, onOpenChange, contactId, tagId, on
     ways: 'Their voice stays on this phone, to play whenever you like.',
     link: 'Yours to send, and yours to turn off.',
     here: who ? `Hand ${who.name} your phone.` : '',
-    file: 'Something they’ve already sent you.',
+    file: 'Save their voice message from WhatsApp or Messages, then choose it here.',
     done: hung,
   }
   const back = view === 'ways' && !chosen ? 'who' : view === 'link' || view === 'here' || view === 'file' ? 'ways' : null

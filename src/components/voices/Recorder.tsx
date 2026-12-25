@@ -1,10 +1,11 @@
 // Record, listen back, keep or go again. Used on the link page and when handing over the phone, so it reads no store.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Pause, Play, Square } from 'lucide-react'
+import { Square } from 'lucide-react'
 import { haptics } from '@/lib/haptics'
 import { formatDuration } from '@/lib/voice'
 import { decode } from './audio'
 import { PRIMARY, QUIET, microphoneAvailable } from './shared'
+import { TakePlayer } from './TakePlayer'
 
 const BARS = 32
 const BAR_EVERY_MS = 70
@@ -13,7 +14,6 @@ const TYPES = ['audio/mp4;codecs=mp4a.40.2', 'audio/webm;codecs=opus', 'audio/mp
 
 interface Take {
   blob: Blob
-  url: string
   seconds: number
 }
 
@@ -34,13 +34,10 @@ export function Recorder({ maxSeconds, doneLabel, onDone, onUnavailable, onHoldi
   )
   const [elapsed, setElapsed] = useState(0)
   const [take, setTake] = useState<Take | null>(null)
-  const [playing, setPlaying] = useState(false)
-  const [position, setPosition] = useState(0)
   const [note, setNote] = useState('')
   const bars = useRef<(HTMLSpanElement | null)[]>([])
   const finish = useRef<() => void>(() => {})
   const release = useRef<() => void>(() => {})
-  const audio = useRef<HTMLAudioElement | null>(null)
   const primary = useRef<HTMLButtonElement>(null)
   const moved = useRef(false)
   const alive = useRef(true)
@@ -62,24 +59,6 @@ export function Recorder({ maxSeconds, doneLabel, onDone, onUnavailable, onHoldi
   useEffect(() => {
     if (phase === 'refused') onUnavailable?.()
   }, [phase, onUnavailable])
-
-  useEffect(() => {
-    if (!take) return
-    const sound = new Audio(take.url)
-    audio.current = sound
-    sound.onplay = () => setPlaying(true)
-    sound.onpause = () => setPlaying(false)
-    sound.ontimeupdate = () => setPosition(sound.currentTime)
-    sound.onended = () => setPosition(0)
-    const away = () => document.hidden && sound.pause()
-    document.addEventListener('visibilitychange', away)
-    return () => {
-      document.removeEventListener('visibilitychange', away)
-      sound.pause()
-      audio.current = null
-      URL.revokeObjectURL(take.url)
-    }
-  }, [take])
 
   const start = useCallback(async () => {
     moved.current = true
@@ -145,8 +124,7 @@ export function Recorder({ maxSeconds, doneLabel, onDone, onUnavailable, onHoldi
           setPhase('ready')
           return
         }
-        setTake({ blob, url: URL.createObjectURL(blob), seconds: real })
-        setPosition(0)
+        setTake({ blob, seconds: real })
         setPhase('review')
       }
       recorder.start(1000)
@@ -189,15 +167,7 @@ export function Recorder({ maxSeconds, doneLabel, onDone, onUnavailable, onHoldi
 
   const again = () => {
     setTake(null)
-    setPlaying(false)
     void start()
-  }
-
-  const toggle = () => {
-    const sound = audio.current
-    if (!sound) return
-    if (sound.paused) void sound.play().catch(() => setNote('This phone couldn’t play it back.'))
-    else sound.pause()
   }
 
   return (
@@ -258,24 +228,8 @@ export function Recorder({ maxSeconds, doneLabel, onDone, onUnavailable, onHoldi
 
       {phase === 'review' && take && (
         <div className="space-y-2 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200">
-          <div className="mb-4 flex items-center gap-4 rounded-2xl bg-foreground/[0.05] p-3">
-            <button
-              type="button"
-              onClick={toggle}
-              aria-label={playing ? 'Pause' : 'Listen back'}
-              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-foreground text-background active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              data-testid="button-listen-back"
-            >
-              {playing ? <Pause className="h-4 w-4" fill="currentColor" aria-hidden="true" /> : <Play className="ml-0.5 h-4 w-4" fill="currentColor" aria-hidden="true" />}
-            </button>
-            <div className="min-w-0 flex-1">
-              <div aria-hidden="true" className="h-1 overflow-hidden rounded-full bg-foreground/15">
-                <div className="h-full origin-left bg-foreground" style={{ transform: `scaleX(${Math.min(1, position / take.seconds)})` }} />
-              </div>
-              <p className="mt-2 text-sm tabular-nums text-muted-foreground">
-                {formatDuration(position)} of {formatDuration(take.seconds)}
-              </p>
-            </div>
+          <div className="mb-4">
+            <TakePlayer blob={take.blob} seconds={take.seconds} onFail={() => setNote('This phone couldn’t play it back.')} />
           </div>
           <button ref={primary} type="button" disabled={busy} onClick={() => onDone(take.blob, take.seconds)} className={PRIMARY} data-testid="button-use-recording">
             {doneLabel}

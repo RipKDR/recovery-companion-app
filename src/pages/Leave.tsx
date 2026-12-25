@@ -5,6 +5,7 @@ import { Check } from 'lucide-react'
 import { Recorder } from '@/components/voices/Recorder'
 import { PRIMARY, QUIET, SOFT, microphoneAvailable } from '@/components/voices/shared'
 import { prepareAudioFile, type Prepared } from '@/components/voices/audio'
+import { TakePlayer } from '@/components/voices/TakePlayer'
 import { isInAppBrowser } from '@/lib/sponsor-link/format'
 import { haptics } from '@/lib/haptics'
 import { formatDuration } from '@/lib/voice'
@@ -71,7 +72,8 @@ function FileFallback({ busy, sendLabel, onSend }: { busy: boolean; sendLabel: s
       {prepared && !prepared.ok && <p role="alert" className="text-base text-foreground">{prepared.problem}</p>}
       {prepared?.ok && (
         <>
-          <p role="status" className="text-center text-sm text-muted-foreground">Ready, {formatDuration(prepared.seconds)} long.</p>
+          <p role="status" className="sr-only">Ready, {formatDuration(prepared.seconds)} long.</p>
+          <TakePlayer blob={prepared.blob} seconds={prepared.seconds} />
           <button type="button" disabled={busy} onClick={() => onSend(prepared.blob, prepared.seconds)} className={PRIMARY} data-testid="button-send-file">
             {sendLabel}
           </button>
@@ -133,7 +135,7 @@ export default function Leave() {
         </>
       ) : state === 'sent' ? (
         <div className="flex flex-1 flex-col items-center justify-center text-center" data-testid="leave-sent">
-          <span aria-hidden="true" className="relative mb-10 flex h-24 w-24 items-center justify-center">
+          <span aria-hidden="true" className="relative mb-16 flex h-24 w-24 items-center justify-center">
             <span className="absolute inset-0 scale-[1.35] rounded-full border border-foreground/15 motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-50 motion-safe:duration-700" />
             <span className="absolute inset-0 scale-[1.75] rounded-full border border-foreground/10 motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-50 motion-safe:duration-1000" />
             <span className="flex h-24 w-24 items-center justify-center rounded-full bg-foreground text-background motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-90 motion-safe:duration-300">
@@ -186,7 +188,8 @@ export default function Leave() {
               <p role="status" className="text-center text-sm text-foreground">{copied}</p>
             </div>
           ) : (
-            <div className="flex flex-1 flex-col justify-center py-8">
+            // At the foot of the screen, where the thumb is.
+            <div className="flex flex-1 flex-col justify-end pt-8">
               <Recorder
                 key={round}
                 maxSeconds={LINK_PAGE_SECONDS}

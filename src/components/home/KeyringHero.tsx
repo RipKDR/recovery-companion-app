@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState, type ReactNode } from 'react'
+import { AudioLines } from 'lucide-react'
 import { Link } from 'wouter'
 import { metalFor } from './keyring-style'
 import { formatDateTime, getCleanDays, getTodayDateKey, parseCleanDate } from '@/lib/time'
@@ -61,6 +62,20 @@ function Pickup({ tag, discreet }: PickupProps) {
  * Home's top: the keyring, then clean time said plainly. No streaks, no score. A newly earned keytag drops onto
  * the ring instead of opening a pop-up.
  */
+/** A voice has just landed. The words say where, and pressing them goes there. */
+function Arrived({ text, onOpen }: { text: string; onOpen: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="flex min-h-14 w-full items-center gap-3 rounded-2xl bg-foreground/[0.06] px-4 py-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 motion-safe:duration-500"
+    >
+      <AudioLines className="h-5 w-5 shrink-0 text-foreground" aria-hidden="true" />
+      <span className="min-w-0 text-base font-medium leading-snug text-foreground [overflow-wrap:anywhere]">{text}</span>
+    </button>
+  )
+}
+
 export function KeyringHero({ cleanDate, now, timezone, figure }: KeyringHeroProps) {
   const discreet = useRecoveryStore((state) => state.settings.discreetMode)
   const cover = useRecoveryStore((state) => state.settings.homeCover)
@@ -172,7 +187,7 @@ export function KeyringHero({ cleanDate, now, timezone, figure }: KeyringHeroPro
         </button>
         {figure && <div className="mt-4">{figure}</div>}
         <div aria-live="polite" className="mt-3 empty:hidden" data-testid="voice-arrived">
-          {arrived && arrivedOn && <p className="text-base font-medium text-foreground [overflow-wrap:anywhere]">{arrived.from} left you their voice. Open your keytags.</p>}
+          {arrived && arrivedOn && <Arrived text={`${arrived.from} left you their voice. Open your keytags.`} onOpen={() => openSheet(arrived.tagId)} />}
         </div>
         {sheetOpen !== null && <Suspense fallback={null}><KeytagSheet key={opened.n} tagIds={tagIds} initialTagId={arrived?.tagId} open={sheetOpen} onOpenChange={setSheetOpen} /></Suspense>}
       </div>
@@ -218,16 +233,14 @@ export function KeyringHero({ cleanDate, now, timezone, figure }: KeyringHeroPro
             {figure}
           </div>
           {/* Always mounted, so a screen reader hears the pickup when it lands. */}
+          {/* A voice that came in while Home was open. Always mounted, so it is read out when it lands. */}
+          <div aria-live="polite" className="mt-4 empty:hidden" data-testid="voice-arrived">
+            {arrived && arrivedOn && (
+              <Arrived text={`${arrived.from} left you their voice. Tap your ${keytagLabel(arrivedOn)} keytag.`} onOpen={() => openSheet(arrived.tagId)} />
+            )}
+          </div>
           <div aria-live="polite" className="empty:hidden mt-5 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 motion-safe:duration-500" data-testid="keytag-pickup">
             {pickup && <Pickup tag={pickup} discreet={discreet} />}
-          </div>
-          {/* A voice that came in while Home was open. Always mounted, so it is read out when it lands. */}
-          <div aria-live="polite" className="mt-5 empty:hidden motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300" data-testid="voice-arrived">
-            {arrived && arrivedOn && (
-              <p className="text-base font-medium text-foreground [overflow-wrap:anywhere]">
-                {arrived.from} left you their voice. Tap your {keytagLabel(arrivedOn)} keytag.
-              </p>
-            )}
           </div>
           {next && !pickup && (
             <p className="mt-4 text-sm text-muted-foreground" data-testid="next-keytag">
