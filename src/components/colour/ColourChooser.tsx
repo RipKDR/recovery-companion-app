@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react'
+import { useId, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Check, ChevronDown } from 'lucide-react'
 import { earnedKeytags, keytagsFromIds, type KeytagSpec } from '@/components/home/keytags'
@@ -13,7 +13,7 @@ import { useRecoveryStore } from '@/store'
 import type { Settings } from '@/store/types'
 import { chooseInk, LOOKS } from './ink'
 import { OwnColour } from './OwnColour'
-import { wave, type Point } from './wave'
+import { lastFinger, wave } from './wave'
 
 const LOOK_NAMES = { graphite: 'Graphite', jade: 'Jade', berry: 'Berry', ocean: 'Ocean' } as const
 const DEPTHS = [
@@ -30,8 +30,8 @@ const shortName = (tag: KeytagSpec) => (tag.glow ? 'Glow' : tag.name.charAt(0).t
 function TagShape({ tag, className }: { tag: KeytagSpec; className?: string }) {
   return (
     <svg viewBox="0 0 28 36" aria-hidden="true" className={cn('h-9 w-7 shrink-0', className)}>
-      <path d="M2 14a12 12 0 0 1 24 0v15q0 5-5 5H7q-5 0-5-5Z" fill={tag.colour} className="stroke-foreground/30" />
-      <circle cx="14" cy="9" r="3" className="fill-background stroke-foreground/30" />
+      <path d="M2 14a12 12 0 0 1 24 0v15q0 5-5 5H7q-5 0-5-5Z" fill={tag.colour} className="stroke-foreground/50" />
+      <circle cx="14" cy="9" r="3" className="fill-background stroke-foreground/50" />
     </svg>
   )
 }
@@ -43,16 +43,13 @@ const OPTION =
  * Making it yours: follow the keytags, hold one of them, one of the four looks, or your own colour, and how far it
  * reaches. Every choice is on at once; there is nothing to save and one tap back to following.
  */
-export function ColourChooser() {
+export function ColourChooser({ titled = false }: { titled?: boolean }) {
   const id = useId()
   const settings = useRecoveryStore((s) => s.settings)
   const updateSettings = useRecoveryStore((s) => s.updateSettings)
   const cleanDate = useRecoveryStore((s) => s.profile?.cleanDate)
   const now = useLocalClock()
   const reduce = useReduceMotion()
-  // Where the finger last went down, for the wave to start from. A key press clears it: keys get a plain change.
-  const finger = useRef<Point | null>(null)
-
   const clean = parseCleanDate(cleanDate, now.getTime())
   const earned = clean ? earnedKeytags(clean, now) : []
   const newest = earned.at(-1) ?? keytagsFromIds('welcome')[0]!
@@ -67,7 +64,7 @@ export function ColourChooser() {
     // Nothing to write, and nothing to animate, when it is already so.
     if (JSON.stringify({ ...settings, ...patch }) === JSON.stringify(settings)) return
     const change = () => flushSync(() => updateSettings(patch))
-    const from = byKey ? null : finger.current
+    const from = byKey ? null : lastFinger()
     if (from) wave(change, from, reduce)
     else change()
   }
@@ -77,18 +74,10 @@ export function ColourChooser() {
   }
 
   return (
-    <div
-      className="space-y-5"
-      data-testid="colour-chooser"
-      onPointerDownCapture={(event) => {
-        finger.current = { x: event.clientX, y: event.clientY }
-      }}
-      onKeyDownCapture={() => {
-        finger.current = null
-      }}
-    >
+    <div className="space-y-5" data-testid="colour-chooser">
       <fieldset className="min-w-0 space-y-4">
-        <legend className="mb-2 font-semibold">Colour</legend>
+        {/* A sheet with "Colour" as its title needs the group named only for a screen reader. */}
+        <legend className={titled ? 'sr-only' : 'mb-2 font-semibold'}>Colour</legend>
 
         <button
           type="button"
@@ -110,7 +99,7 @@ export function ColourChooser() {
         {byName.size > 0 && (
           <div role="group" aria-labelledby={`${id}-tags`}>
             <p id={`${id}-tags`} className="mb-2 text-sm font-semibold text-muted-foreground">Hold on to one</p>
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,4.25rem),1fr))] gap-1.5">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,4rem),1fr))] gap-1.5">
               {[...byName.values()].map((tag) => {
                 const on = held?.name === tag.name
                 return (
@@ -163,14 +152,14 @@ export function ColourChooser() {
               press({ ink: 'custom', inkColour: isHex(settings.inkColour) ? settings.inkColour : FIRST_OWN })
             }}
             data-testid="colour-own"
-            className={cn(OPTION, 'flex min-h-14 w-full items-center gap-3 rounded-2xl border border-border bg-card px-4 text-left font-semibold aria-pressed:border-primary')}
+            className={cn(OPTION, 'flex min-h-14 w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-border bg-card px-4 py-2 text-left font-semibold aria-pressed:border-primary')}
           >
             <span
               aria-hidden="true"
               className="size-7 shrink-0 rounded-full shadow-[inset_0_0_0_1px_hsl(var(--foreground)/0.3)]"
               style={{ background: isHex(settings.inkColour) ? settings.inkColour : FIRST_OWN }}
             />
-            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">Your own colour</span>
+            <span className="min-w-[min(8rem,100%)] flex-1 [overflow-wrap:anywhere]">Your own colour</span>
             <ChevronDown className={cn('size-4 shrink-0 text-muted-foreground', ownShown && 'rotate-180')} aria-hidden="true" />
           </button>
           {ownShown && (

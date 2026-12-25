@@ -48,7 +48,6 @@ function CoverChoice({ settings, update }: { settings: Settings; update: (choice
         </div>
         <p id="cover-note" className="mt-2 text-sm text-muted-foreground" role="status">{cover.detail}</p>
       </fieldset>
-      <ColourChooser />
     </div>
   )
 }
@@ -184,6 +183,9 @@ export default function ArrangeHomeSheet({ open, onOpenChange }: ArrangeHomeShee
                 />
               </div>
             )}
+
+            {/* Last, so arranging stays at the top of its own sheet. */}
+            {!discreet && <ColourChooser />}
           </div>
         </div>
         <div className="mx-auto flex w-full max-w-lg shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border px-[min(1.25rem,5vw)] pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3">

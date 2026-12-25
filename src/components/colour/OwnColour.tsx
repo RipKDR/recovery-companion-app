@@ -72,17 +72,17 @@ export function OwnColour({ value, depth, highContrast, onPick }: OwnColourProps
 
   return (
     <div className="space-y-4" data-testid="own-colour" data-vaul-no-drag>
-      {/* The preview wears the colour itself, ahead of the app. */}
+      {/* A page in miniature that wears the colour itself, ahead of the app. */}
       <div
         aria-hidden="true"
         data-testid="colour-preview"
-        className="rounded-3xl border border-border bg-background p-4"
-        style={palette(draft.hex, depth, scheme, highContrast).vars as CSSProperties}
+        className="rounded-3xl border border-border bg-background p-3 [overflow-wrap:anywhere]"
+        style={palette(draft.hex, depth, scheme, highContrast).vars}
       >
-        <div className="rounded-2xl border border-card-border bg-card p-4">
-          <p className="font-serif text-[min(2.25rem,11vw)] font-medium leading-none tracking-tight text-primary">Today</p>
-          <p className="mt-2 text-sm text-muted-foreground">This is how words will read.</p>
-          <span className="mt-3 inline-flex min-h-10 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground">A button</span>
+        <p className="px-1 pb-3 pt-1 font-serif text-[min(2.25rem,11vw)] font-medium leading-none tracking-tight text-primary">Today</p>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card p-3">
+          <p className="min-w-0 text-sm text-muted-foreground">This is how words read.</p>
+          <span className="inline-flex min-h-9 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground">A button</span>
         </div>
       </div>
 
@@ -90,7 +90,7 @@ export function OwnColour({ value, depth, highContrast, onPick }: OwnColourProps
         <div key={slider.key}>
           <label htmlFor={`${id}-${slider.key}`} className="flex flex-wrap justify-between gap-x-3 text-sm font-semibold">
             {slider.label}
-            <span aria-hidden="true" className="font-medium text-muted-foreground">{slider.text}</span>
+            <span aria-hidden="true" className="font-medium text-muted-foreground first-letter:uppercase">{slider.text}</span>
           </label>
           <input
             id={`${id}-${slider.key}`}
@@ -104,7 +104,8 @@ export function OwnColour({ value, depth, highContrast, onPick }: OwnColourProps
               move(slider.key === 'hue' ? { hue: at } : { strength: at })
             }}
             onPointerUp={() => commit(draft.hex, false)}
-            onPointerCancel={() => commit(draft.hex, false)}
+            // The page took the touch to scroll: whatever the slider jumped to on the way wasn't meant.
+            onPointerCancel={() => setDraft({ from: value, hex: value, ...dials(value) })}
             onKeyUp={() => commit(draft.hex, true)}
             onBlur={() => commit(draft.hex, true)}
             className="colour-range"

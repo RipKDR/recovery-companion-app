@@ -15,7 +15,7 @@ export default function ColourSheet({ open, onOpenChange }: { open: boolean; onO
           <DrawerDescription className="mb-6 mt-1 text-base text-muted-foreground">
             The app takes the colour of your newest keytag, or any colour you like.
           </DrawerDescription>
-          <ColourChooser />
+          <ColourChooser titled />
         </div>
         <div className="mx-auto flex w-full max-w-lg shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border px-[min(1.25rem,5vw)] pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3">
           <WritingStatus />

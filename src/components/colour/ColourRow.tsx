@@ -14,12 +14,13 @@ export function ColourRow() {
   const [open, setOpen] = useState<boolean | null>(null)
   if (discreet) return null
   return (
-    <>
+    // One element to the card around it, so its divider is straight like its neighbours'.
+    <div>
       <RowButton
         onClick={() => setOpen(true)}
         leading={
           <span className="flex w-12 items-center" aria-hidden="true">
-            <span className="h-10 w-10 rounded-full bg-primary shadow-[inset_0_0_0_1px_hsl(var(--foreground)/0.2)]" />
+            <span className="mx-1.5 h-7 w-7 rounded-full bg-primary ring-4 ring-primary/25" />
           </span>
         }
         title="Colour"
@@ -31,6 +32,6 @@ export function ColourRow() {
           <ColourSheet open={open} onOpenChange={setOpen} />
         </Suspense>
       )}
-    </>
+    </div>
   )
 }
