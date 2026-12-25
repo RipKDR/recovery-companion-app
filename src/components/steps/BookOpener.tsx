@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { BookCover } from '@/store/types'
 import { BookObject } from './BookObject'
 import { usePicture } from './picture'
@@ -15,7 +15,7 @@ const DURATION = 820
 const SWAP = 330
 const LIFT = 'cubic-bezier(0.32, 0.72, 0, 1)'
 const SWING = 'cubic-bezier(0.55, 0, 0.2, 1)'
-const SHELF_ANGLE = 'rotateX(-6deg) rotateY(22deg)'
+const SHELF_ANGLE = 'rotateY(22deg)'
 const FLAT = 'rotateX(0deg) rotateY(0deg)'
 
 /** Where the lifted book comes to rest: over the page it is about to become. */
@@ -33,6 +33,38 @@ function run(timeline: Animation[], backwards: boolean, fromEnd: boolean) {
     animation.playbackRate = backwards ? -1 : 1
     animation.play()
   }
+}
+
+/** The book's way from the shelf, to rest in front of the reader, and on to the page it turns into. */
+function flight(shelf: string, page = 'none'): Keyframe[] {
+  return [
+    { transform: shelf, easing: LIFT },
+    { transform: 'none', offset: 0.45 },
+    { transform: 'none', offset: 0.52, easing: LIFT },
+    { transform: page, offset: 0.86 },
+    { transform: page },
+  ]
+}
+
+/** The reader's page as it stands: the question they are on, or else the contents. */
+function landingPage() {
+  // Until the shelf gives way, the reader waits below it and its page is not where it will end up.
+  if (!document.querySelector('[data-testid=shelf][hidden]')) return null
+  const reader = '[data-testid=book-reader]'
+  return document.querySelector<HTMLElement>(`${reader} .rc-page[data-side=current], ${reader} [data-testid=book-contents] > .rc-paper`)
+}
+
+/** A still, nameless copy of a page, so nothing can find, focus or read the same thing twice. */
+function stillCopy(page: HTMLElement) {
+  const copy = page.cloneNode(true)
+  if (!(copy instanceof HTMLElement)) return null
+  for (const node of [copy, ...copy.querySelectorAll('*')]) {
+    for (const name of ['id', 'data-testid', 'data-side', 'for']) node.removeAttribute(name)
+  }
+  const written = page.querySelectorAll('textarea')
+  copy.querySelectorAll('textarea').forEach((field, index) => (field.value = written[index].value))
+  copy.inert = true
+  return copy
 }
 
 interface BookOpenerProps {
@@ -60,6 +92,7 @@ export function BookOpener({ cover, from, closing, onSwap, onDone }: BookOpenerP
   const page = useRef<HTMLSpanElement>(null)
   const shade = useRef<HTMLSpanElement>(null)
   const timeline = useRef<Animation[]>([])
+  const inside = useRef<HTMLElement | null>(null)
   const started = useRef(false)
 
   useLayoutEffect(() => {
@@ -67,12 +100,11 @@ export function BookOpener({ cover, from, closing, onSwap, onDone }: BookOpenerP
       element ? [element.animate(frames, { duration: DURATION, fill: 'both' })] : []
     const shut = `translateZ(${(to.width * 0.13) / 2}px) rotateY(0deg)`
     const open = `translateZ(${(to.width * 0.13) / 2}px) rotateY(-158deg)`
-    const stretch = Math.max(1, (window.innerHeight - 100 - to.top) / to.height)
     const shelf = `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width})`
     timeline.current = [
-      ...play(root.current, [{ opacity: 1 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }]),
-      ...play(backdrop.current, [{ opacity: 0 }, { opacity: 1, offset: 0.38 }, { opacity: 1, offset: 0.45 }, { opacity: 0, offset: 0.82 }, { opacity: 0 }]),
-      ...play(flyer.current, [{ transform: shelf, easing: LIFT }, { transform: 'none', offset: 0.45 }, { transform: 'none' }]),
+      ...play(flyer.current, flight(shelf)),
+      ...play(root.current, [{ opacity: 1 }, { opacity: 1, offset: 0.88 }, { opacity: 0 }]),
+      ...play(backdrop.current, [{ opacity: 0 }, { opacity: 1, offset: 0.36 }, { opacity: 1, offset: 0.62 }, { opacity: 0, offset: 0.88 }, { opacity: 0 }]),
       ...play(body.current, [{ transform: SHELF_ANGLE, easing: LIFT }, { transform: FLAT, offset: 0.45 }, { transform: FLAT }]),
       ...play(leaf.current, [{ transform: shut }, { transform: shut, offset: 0.26, easing: SWING }, { transform: open, offset: 0.86 }, { transform: open }]),
       // The cover's shadow on the first page draws back towards the spine as the cover goes over.
@@ -82,42 +114,72 @@ export function BookOpener({ cover, from, closing, onSwap, onDone }: BookOpenerP
         { opacity: 0, transform: 'scaleX(0.2)', offset: 0.86 },
         { opacity: 0, transform: 'scaleX(0.2)' },
       ]),
-      // The back board carries the closed book, then clears the real landing page as the cover swings away.
+      // The back board stays under the pages for as long as the cover is swinging.
       ...Array.from(flyer.current?.querySelectorAll('.rc-back') ?? []).flatMap((back) =>
-        play(back, [{ opacity: 1 }, { opacity: 1, offset: 0.46 }, { opacity: 0, offset: 0.7 }, { opacity: 0 }]),
+        play(back, [{ opacity: 1 }, { opacity: 1, offset: 0.7 }, { opacity: 0, offset: 0.88 }, { opacity: 0 }]),
       ),
-      // The page edges are only there while it is a closed object; laid flat they would be two stray lines.
+      // The closed object's own edges give way to the leaves of the page inside, which would otherwise be doubled.
       ...Array.from(flyer.current?.querySelectorAll('.rc-top, .rc-edge') ?? []).flatMap((edge) =>
-        play(edge, [{ opacity: 1 }, { opacity: 1, offset: 0.4 }, { opacity: 0, offset: 0.55 }, { opacity: 0 }]),
+        play(edge, [{ opacity: 1 }, { opacity: 1, offset: 0.45 }, { opacity: 0, offset: 0.62 }, { opacity: 0 }]),
       ),
-      // The real landing page is underneath from the start. This block only carries its paper through the swing.
-      ...play(page.current, [
-        { transform: 'none', opacity: 1 },
-        { transform: 'none', opacity: 1, offset: 0.46, easing: LIFT },
-        { transform: `scaleY(${stretch})`, opacity: 0, offset: 0.7 },
-        { transform: `scaleY(${stretch})`, opacity: 0 },
-      ]),
     ]
     return () => {
       for (const animation of timeline.current) animation.cancel()
       started.current = false
+      inside.current?.remove()
+      inside.current = null
     }
+  }, [from, to])
+
+  /** Puts the page they will land on inside the book, and steers the book onto the real one. */
+  const showInside = useCallback(() => {
+    const block = page.current
+    const real = landingPage()
+    if (inside.current) return true
+    if (!block || !real?.offsetWidth) return false
+    const at = real.getBoundingClientRect()
+    const copy = stillCopy(real)
+    if (!copy) return false
+    Object.assign(copy.style, {
+      position: 'absolute', left: '0', top: '0', margin: '0', width: `${at.width}px`, height: `${at.height}px`,
+      transform: `scale(${to.width / at.width})`, transformOrigin: '0 0',
+    })
+    block.prepend(copy)
+    block.style.background = 'none'
+    inside.current = copy
+    const effect = timeline.current[0]?.effect
+    const shelf = `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width})`
+    const onto = `translate(${at.left - to.left}px, ${at.top - to.top}px) scale(${at.width / to.width})`
+    if (effect instanceof KeyframeEffect) effect.setKeyframes(flight(shelf, onto))
+    return true
   }, [from, to])
 
   useEffect(() => {
     const lead = timeline.current[0]
     if (!lead) return
     // Mounted already open (the pages were reached another way): start from the far end.
-    run(timeline.current, closing, closing && !started.current)
+    const fromEnd = closing && !started.current
+    if (fromEnd) showInside()
+    run(timeline.current, closing, fromEnd)
     started.current = true
     const now = Number(lead.currentTime ?? 0)
-    const timer = window.setTimeout(() => onSwap(!closing), Math.max(0, closing ? now - SWAP : SWAP - now))
+    let frame = 0
+    const timer = window.setTimeout(() => {
+      onSwap(!closing)
+      // The reader is laid out a frame later, a step's questions sometimes a few after that. Once the book has set off
+      // for the page it is too late to steer it without a jump.
+      const look = () => {
+        if (!showInside() && Number(lead.currentTime ?? 0) < DURATION * 0.52) frame = requestAnimationFrame(look)
+      }
+      if (!closing) frame = requestAnimationFrame(look)
+    }, Math.max(0, closing ? now - SWAP : SWAP - now))
     lead.onfinish = () => onDone()
     return () => {
       window.clearTimeout(timer)
+      cancelAnimationFrame(frame)
       lead.onfinish = null
     }
-  }, [closing, onSwap, onDone])
+  }, [closing, onSwap, onDone, showInside])
 
   const skip = () => {
     onSwap(!closing)

@@ -89,19 +89,19 @@ export const Shelf = memo(
             </p>
             <p className="mt-1 text-sm text-muted-foreground">{startedOn(current)}</p>
           </div>
-          <div className="mt-5 flex flex-wrap justify-center gap-2.5">
+          <div className="mt-5 flex flex-wrap justify-center gap-2">
             <button
               type="button"
               onClick={(event) => {
                 const book = event.currentTarget.closest('section')?.querySelector<HTMLElement>('[data-book]')
                 if (book) onOpen(current.id, book, step)
               }}
-              className="flex min-h-12 flex-1 basis-48 items-center justify-center rounded-full bg-foreground px-6 text-[0.9375rem] font-semibold text-background transition-[background-color,transform] duration-150 hover:bg-foreground/90 active:scale-[0.98]"
+              className="flex min-h-12 flex-1 basis-40 items-center justify-center rounded-full bg-foreground px-3 text-[0.9375rem] font-semibold text-background transition-[background-color,transform] duration-150 hover:bg-foreground/90 active:scale-[0.98]"
               data-testid="shelf-continue"
             >
               {begun ? `Carry on with step ${step}` : `Start step ${step}`}
             </button>
-            <button type="button" onClick={() => onDress(current.id)} className={QUIET} data-testid="button-dress">
+            <button type="button" onClick={() => onDress(current.id)} className={cn(QUIET, 'px-4')} data-testid="button-dress">
               Make it yours
             </button>
           </div>

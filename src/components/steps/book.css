@@ -17,14 +17,15 @@
   width: var(--w);
   height: var(--h);
   perspective: 1400px;
+  /* Seen from the height of the plank, so the bottom edge stays level and sits on it. */
+  perspective-origin: 50% 100%;
   text-align: left;
 }
-.rc-book span { display: block; }
 .rc-body {
   position: absolute;
   inset: 0;
   transform-style: preserve-3d;
-  transform: rotateX(-6deg) rotateY(22deg);
+  transform: rotateY(22deg);
 }
 .rc-back,
 .rc-cover,
@@ -133,18 +134,14 @@
 .rc-face::after {
   background: linear-gradient(112deg, rgba(255, 255, 255, 0.13), transparent 38%, transparent 62%, rgba(0, 0, 0, 0.22));
 }
+/* Kept inside the board, so a stamp never runs across the spine fold or the stitching. */
 .rc-pattern {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.12)) drop-shadow(0 -1px 0 rgba(0, 0, 0, 0.28));
-}
-/* Stamps stop inside the stitched leather border rather than crossing the thread. */
-.rc-face[data-material='leather'] .rc-pattern {
-  inset: 5% 6% 5% 12%;
+  top: 5%;
+  left: 12%;
   width: 82%;
   height: 90%;
+  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.12)) drop-shadow(0 -1px 0 rgba(0, 0, 0, 0.28));
 }
 .rc-drawing {
   position: absolute;
@@ -217,11 +214,15 @@
   align-items: flex-end;
   padding: 1rem 0 0;
   border-radius: 1rem;
+  /* Stands into the plank rather than on its back edge. */
+  position: relative;
+  z-index: 1;
+  margin-bottom: -4px;
 }
 .rc-pick .rc-body { transition: transform 180ms cubic-bezier(0.23, 1, 0.32, 1); }
-.rc-pick:active .rc-body { transform: rotateX(-6deg) rotateY(13deg); }
+.rc-pick:active .rc-body { transform: rotateY(13deg); }
 @media (hover: hover) and (pointer: fine) {
-  .rc-pick:hover .rc-body { transform: rotateX(-6deg) rotateY(14deg); }
+  .rc-pick:hover .rc-body { transform: rotateY(14deg); }
 }
 /* Short phones give the book less, so the button under it stays clear of the bar. */
 .rc-big { --w: min(58vw, 13.5rem, max(8rem, 22dvh)); }
@@ -232,7 +233,7 @@
   height: 0.625rem;
   border-radius: 3px;
   border-top: 1px solid hsl(var(--foreground) / 0.16);
-  background: hsl(var(--foreground) / 0.07);
+  background: hsl(var(--foreground) / 0.11);
   box-shadow: 0 14px 18px -12px rgba(0, 0, 0, 0.55);
   transform: perspective(14rem) rotateX(38deg);
   transform-origin: center bottom;
@@ -240,12 +241,13 @@
 .rc-ledge::before {
   content: '';
   position: absolute;
-  left: 18%;
-  right: 18%;
-  bottom: 100%;
-  height: 10px;
-  background: radial-gradient(50% 100% at 50% 100%, rgba(0, 0, 0, 0.34), transparent);
+  left: 14%;
+  right: 14%;
+  top: 2px;
+  height: 9px;
+  background: radial-gradient(50% 100% at 50% 0, rgba(0, 0, 0, 0.85), transparent);
 }
+.light .rc-ledge::before { background: radial-gradient(50% 100% at 50% 0, rgba(0, 0, 0, 0.36), transparent); }
 .rc-drop { animation: rc-drop 460ms cubic-bezier(0.23, 1, 0.32, 1) both; }
 @keyframes rc-drop {
   from { opacity: 0; transform: translateY(-38%) rotate(-4deg); }
@@ -275,9 +277,14 @@
   position: absolute;
   transform-origin: 0 0;
 }
-/* The first page is already the colour of the pages it turns into. */
-.rc-opener .rc-block { background: hsl(35 20% 16%); transform-origin: top center; }
+/* Paper colour until the copy of the landing page is in. Cut off at the foot of the book, open at the sides for its
+   leaves and rim. */
+.rc-opener .rc-block { inset: 0; background: hsl(35 20% 16%); clip-path: inset(-16px -16px 0 -16px); }
 .light .rc-opener .rc-block { background: hsl(44 48% 96%); }
+.rc-opener .rc-shade { z-index: 8; }
+/* A longer lens in flight, so the near edge of the swinging cover does not loom up into the status bar. */
+.rc-opener .rc-book { perspective: 3200px; perspective-origin: 50% 50%; }
+.rc-opener .rc-back { inset: -4px -6px -5px 0; box-shadow: 0 22px 40px -8px rgba(0, 0, 0, 0.6); }
 
 /* ---------- Paper ---------- */
 
@@ -293,14 +300,22 @@
   background-color: hsl(var(--page));
   border: 1px solid hsl(var(--border) / 0.7);
   border-radius: 4px 14px 14px 4px;
-  /* Leaves to either side, then the coloured back board showing as a rim. */
+  /* A block of leaves to either side, then the back board in the cover's colour showing all round them. */
   box-shadow:
+    calc(var(--leaf-left) * -0.34) 1px 0 -1px hsl(var(--page)),
+    calc(var(--leaf-left) * -0.34) 1px 0 0 hsl(var(--border)),
+    calc(var(--leaf-left) * -0.67) 1px 0 -1px hsl(var(--page)),
+    calc(var(--leaf-left) * -0.67) 1px 0 0 hsl(var(--border)),
     calc(var(--leaf-left) * -1) 1px 0 -1px hsl(var(--page)),
     calc(var(--leaf-left) * -1) 1px 0 0 hsl(var(--border)),
+    calc(var(--leaf-right) * 0.34) 1px 0 -1px hsl(var(--page)),
+    calc(var(--leaf-right) * 0.34) 1px 0 0 hsl(var(--border)),
+    calc(var(--leaf-right) * 0.67) 2px 0 -1px hsl(var(--page)),
+    calc(var(--leaf-right) * 0.67) 2px 0 0 hsl(var(--border)),
     var(--leaf-right) 2px 0 -1px hsl(var(--page)),
     var(--leaf-right) 2px 0 0 hsl(var(--border)),
-    0 5px 0 2px var(--cover),
-    0 20px 28px -18px rgba(0, 0, 0, 0.65);
+    calc((var(--leaf-right) - var(--leaf-left)) / 2) 3px 0 calc((var(--leaf-right) + var(--leaf-left)) / 2 + 3px) var(--cover),
+    0 24px 30px -14px rgba(0, 0, 0, 0.65);
 }
 .light .rc-paper {
   --foreground: 28 18% 12%;
@@ -320,12 +335,13 @@
   top: 0;
   bottom: 0;
   left: 0;
-  width: 1.25rem;
+  width: 1.75rem;
   border-radius: 4px 0 0 4px;
   pointer-events: none;
-  background: linear-gradient(to right, rgba(0, 0, 0, 0.42), rgba(0, 0, 0, 0.12) 45%, transparent);
+  /* Deep in the fold, then a low ridge of light where the leaf comes up out of it. */
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0.24) 36%, rgba(0, 0, 0, 0.06) 58%, rgba(255, 236, 200, 0.07) 76%, transparent);
 }
-.light .rc-gutter::before { background: linear-gradient(to right, rgba(80, 60, 30, 0.24), rgba(80, 60, 30, 0.07) 45%, transparent); }
+.light .rc-gutter::before { background: linear-gradient(to right, rgba(80, 60, 30, 0.34), rgba(80, 60, 30, 0.12) 36%, rgba(80, 60, 30, 0.03) 60%, rgba(255, 255, 255, 0.55) 78%, transparent); }
 
 /* ---------- Turning ---------- */
 
@@ -333,7 +349,7 @@
 .rc-stage {
   position: relative;
   margin: 0 -1.5rem;
-  padding: 0.25rem 1.5rem 0.75rem;
+  padding: 0.5rem 1.5rem 1rem;
   overflow: hidden;
   overflow: clip;
 }

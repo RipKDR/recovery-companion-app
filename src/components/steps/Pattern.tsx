@@ -31,8 +31,7 @@ const TILES: Partial<Record<PatternId, { width: number; height: number; art: Rea
     art: (
       <>
         <path d="M36 76V8" strokeWidth="2" />
-        <path d="M36 28C20 28 13 19 13 8c15 0 23 8 23 20ZM36 46c16 0 23-9 23-20-15 0-23 8-23 20ZM36 64C20 64 13 55 13 44c15 0 23 8 23 20Z" strokeWidth="2" />
-        <path d="M18 14l18 14M54 32L36 46M18 50l18 14" strokeWidth="1.2" />
+        <path d="M36 28C20 28 13 19 13 8c15 0 23 8 23 20ZM36 46c16 0 23-9 23-20-15 0-23 8-23 20ZM36 64C20 64 13 55 13 44c15 0 23 8 23 20Z" fill="currentColor" stroke="none" />
       </>
     ),
   },

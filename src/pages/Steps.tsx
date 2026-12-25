@@ -7,6 +7,7 @@ import { removeBook, saveCover, startBook, type PictureChange } from '@/componen
 import { Shelf } from '@/components/steps/Shelf'
 import { ConfirmSheet } from '@/components/ui/confirm-sheet'
 import { useReduceMotion } from '@/lib/motion'
+import { loadStepContent } from '@/lib/content-loader'
 import { useRecoveryStore } from '@/store'
 import { allBooks, DEFAULT_COVER } from '@/store/step-books'
 import type { BookCover, StepBook } from '@/store/types'
@@ -95,6 +96,8 @@ export default function Steps() {
     setDropping(null)
     const box = from.querySelector('.rc-book')?.getBoundingClientRect() ?? null
     const next = { bookId, step: step ?? null }
+    // Asked for now, so the questions are on the page by the time the cover swings.
+    if (step) void loadStepContent(step)
     place.current = { from: box, scroll: window.scrollY }
     window.history.pushState(historyFor(next, place.current.scroll), '')
     readingRef.current = next
