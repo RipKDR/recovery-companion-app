@@ -7,6 +7,7 @@ import { deleteMedia } from '@/lib/media'
 import { formatDuration } from '@/lib/voice'
 import { saveOrRevert, useRecoveryStore, type VoiceNote } from '@/store'
 import { keytagLabel, type KeytagSpec } from '@/components/home/keytags'
+import { useBackCloses } from './useBackCloses'
 import type { Recording, VoicePlayer } from './useVoices'
 
 function when(iso: string) {
@@ -39,6 +40,7 @@ export function VoiceList({ notes, player, recordings, tags, onGone }: VoiceList
   const [error, setError] = useState('')
   const [removed, setRemoved] = useState(false)
   const baseId = useId()
+  useBackCloses(confirming, () => setConfirming(false))
 
   const move = (note: VoiceNote, tag: KeytagSpec) => {
     haptics.light()
@@ -106,11 +108,13 @@ export function VoiceList({ notes, player, recordings, tags, onGone }: VoiceList
                 </button>
               </div>
 
-              {missing ? (
+              {missing && (
                 <p className="mt-2 text-sm text-foreground" data-testid={`missing-${note.id}`}>
                   This recording is missing from this phone.
                 </p>
-              ) : (
+              )}
+              {/* Only for the one in hand, so swiping past the others can't start or stop anything. */}
+              {!missing && active && (
                 <Slider
                   value={[Math.min(at, note.duration)]}
                   min={0}
@@ -121,7 +125,8 @@ export function VoiceList({ notes, player, recordings, tags, onGone }: VoiceList
                   onValueChange={([next]) => next !== undefined && player.seek(note, next)}
                   thumbLabel={`Position in ${note.from}’s voice`}
                   valueText={`${formatDuration(at)} of ${formatDuration(note.duration)}`}
-                  className="mt-1 h-11"
+                  // Up and down still scrolls; only a sideways drag scrubs.
+                  className="mt-1 h-11 touch-pan-y"
                   trackClassName="h-1 bg-foreground/[0.16]"
                   rangeClassName="bg-foreground"
                 />

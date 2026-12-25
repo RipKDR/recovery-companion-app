@@ -1,5 +1,6 @@
 // Voices on the keytags: a private link, the page behind it, recording here, adding a file, and listening.
 // Invented data only. The mailbox is answered here, the microphone is Chrome's fake one, and other origins are blocked.
+// A phone throughout: a touch screen with a mobile viewport, tapped and swiped, never clicked.
 import assert from 'node:assert/strict'
 import { createHash, randomBytes } from 'node:crypto'
 import { mkdirSync, readFileSync } from 'node:fs'
@@ -72,7 +73,7 @@ function mailbox() {
 }
 
 async function context(mail, { width = 390, height = 844, colorScheme = 'dark', motion = 'reduce', userAgent, offline = false } = {}) {
-  const ctx = await browser.newContext({ viewport: { width, height }, colorScheme, reducedMotion: motion, locale: 'en-AU', permissions: ['microphone'], serviceWorkers: offline ? 'allow' : 'block', userAgent })
+  const ctx = await browser.newContext({ viewport: { width, height }, colorScheme, reducedMotion: motion, hasTouch: true, isMobile: true, locale: 'en-AU', permissions: ['microphone'], serviceWorkers: offline ? 'allow' : 'block', userAgent })
   ctx.setDefaultTimeout(10_000)
   await ctx.addInitScript({ path: axePath })
   await ctx.route('**/*', async (route) => {
@@ -141,38 +142,38 @@ async function member(mail, options) {
   await page.goto(url)
   await id('input-name').fill('Demo')
   await id('input-clean-date').fill(CLEAN)
-  for (const key of ['button-continue-step-1', 'button-continue-step-2', 'button-finish-onboarding']) await id(key).click()
+  for (const key of ['button-continue-step-1', 'button-continue-step-2', 'button-finish-onboarding']) await id(key).tap()
   await id('nav-home').waitFor()
   await page.goto(`${url}contacts`)
-  await id('button-add-contact').click()
+  await id('button-add-contact').tap()
   await id('input-contact-name').fill('Sam')
   await id('input-contact-phone').fill('0400 000 000')
-  await id('button-save-contact').click()
+  await id('button-save-contact').tap()
   const ask = page.locator('[data-testid^="button-voice-"]').first()
   await ask.waitFor()
   return { ...made, ask }
 }
 
 async function makeLink({ id, ask }) {
-  await ask.click()
-  await id('way-link').click()
-  await id('button-make-voice-link').click()
+  await ask.tap()
+  await id('way-link').tap()
+  await id('button-make-voice-link').tap()
   return (await id('voice-link-url').innerText()).trim()
 }
 
 async function record(id, wait = 1400) {
-  await id('button-record').click()
+  await id('button-record').tap()
   await id('record-time').waitFor()
   await new Promise((done) => setTimeout(done, wait))
-  await id('button-stop-recording').click()
+  await id('button-stop-recording').tap()
   await id('button-use-recording').waitFor()
 }
 
 /** Home without a reload, then the app is looked at again, which is when it collects. */
 async function goHome({ page, id }) {
-  await page.keyboard.press('Escape')
+  await id('button-close-ask-voice').tap()
   await id('ask-voice-sheet').waitFor({ state: 'hidden' })
-  await id('nav-home').click()
+  await id('nav-home').tap()
   await id('keyring').waitFor()
 }
 const comeBack = (page) => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
@@ -228,18 +229,18 @@ async function trip(motion) {
   assert.doesNotMatch(await friend.page.locator('body').innerText(), /recovery|Demo|meeting|clean/i)
   await friend.page.reload()
   await friend.look('leave')
-  await friend.id('button-record').click()
+  await friend.id('button-record').tap()
   await friend.id('record-time').waitFor()
   await new Promise((done) => setTimeout(done, 900))
   await friend.shot('leave-recording')
-  await friend.id('button-stop-recording').click()
-  await friend.id('button-listen-back').click()
+  await friend.id('button-stop-recording').tap()
+  await friend.id('button-listen-back').tap()
   await friend.look('leave-review')
   mail.failPut = true
-  await friend.id('button-use-recording').click()
+  await friend.id('button-use-recording').tap()
   await friend.id('leave-problem').waitFor()
   assert.equal(await friend.id('button-use-recording').innerText(), 'Try again', 'the recording is still in hand')
-  await friend.id('button-use-recording').click()
+  await friend.id('button-use-recording').tap()
   await friend.id('leave-sent').waitFor()
   await friend.look('leave-sent')
   const [box] = mail.boxes.values()
@@ -251,7 +252,7 @@ async function trip(motion) {
   assert.match(await home.id('keyring').getAttribute('aria-label'), /Voices on: 90 days\. Not heard yet: 90 days\./)
   await home.look('home-arrived')
 
-  await home.id('button-keytags').click()
+  await home.id('button-keytags').tap()
   await home.id('keytag-sheet').waitFor()
   const [note] = await voices(home.page)
   assert.equal(note.from, 'Sam')
@@ -260,7 +261,7 @@ async function trip(motion) {
   assert.equal(note.heardAtISO, undefined, 'nothing plays without a tap')
   assert.equal(await home.id('tag-voice').getAttribute('data-playing'), 'false')
   await home.look('sheet-waiting')
-  await home.id('big-tag-90d').click()
+  await home.id('big-tag-90d').tap()
   await home.page.locator('[data-testid=tag-voice][data-playing=true]').waitFor()
   await until(async () => (await voices(home.page))[0].heardAtISO, 'heard once it really started')
   if (motion === 'reduce') {
@@ -279,13 +280,43 @@ async function trip(motion) {
   await home.ctx.setOffline(true)
   await home.page.reload()
   await home.id('keyring').waitFor()
-  await home.id('button-keytags').click()
-  await home.id('big-tag-90d').click()
+  await home.id('button-keytags').tap()
+  await home.id('big-tag-90d').tap()
   await home.page.locator('[data-testid=tag-voice][data-playing=true]').waitFor()
   assert.equal((await voices(home.page)).length, 1, 'once, not twice')
   await home.ctx.setOffline(false)
   await friend.ctx.close()
   await home.ctx.close()
+}
+
+/** A finger, from one point to another. */
+async function swipe(page, from, to) {
+  const touch = await page.context().newCDPSession(page)
+  const send = (type, touchPoints) => touch.send('Input.dispatchTouchEvent', { type, touchPoints })
+  await send('touchStart', [from])
+  for (let step = 1; step <= 12; step++) {
+    await send('touchMove', [{ x: from.x + ((to.x - from.x) * step) / 12, y: from.y + ((to.y - from.y) * step) / 12 }])
+    await new Promise((done) => setTimeout(done, 16))
+  }
+  await send('touchEnd', [])
+  await touch.detach()
+}
+
+/** Every part of it is on the screen, after scrolling to it if need be. */
+async function reachable(page, locator, what) {
+  await locator.scrollIntoViewIfNeeded()
+  await until(async () => {
+    const box = await locator.boundingBox()
+    const view = page.viewportSize()
+    return box && box.x >= -1 && box.y >= -1 && box.x + box.width <= view.width + 1 && box.y + box.height <= view.height + 1
+  }, `${what} is on screen`)
+}
+
+async function addFile({ id }) {
+  await id('way-file').tap()
+  await id('input-voice-file').setInputFiles(wav(20))
+  await id('button-keep-file').tap()
+  await id('button-voice-done').tap()
 }
 
 const CASES = {
@@ -297,51 +328,51 @@ const CASES = {
     const home = await member(mail, {})
     const { page, id, ask, look } = home
     const link = await makeLink(home)
-    await id('button-voice-back').click()
-    await id('way-here').click()
+    await id('button-voice-back').tap()
+    await id('way-here').tap()
     await record(id)
     await look('record-here')
-    await id('button-use-recording').click()
-    await id('button-voice-done').click()
-    await ask.click()
-    await id('way-file').click()
+    await id('button-use-recording').tap()
+    await id('button-voice-done').tap()
+    await ask.tap()
+    await id('way-file').tap()
     await id('input-voice-file').setInputFiles({ name: 'no.txt', mimeType: 'text/plain', buffer: Buffer.from('not sound') })
     await id('voice-file-problem').waitFor()
     await id('input-voice-file').setInputFiles(wav())
     await look('add-file')
-    await id('button-keep-file').click()
-    await id('button-voice-done').click()
+    await id('button-keep-file').tap()
+    await id('button-voice-done').tap()
     await until(async () => (await voices(page)).length === 2, 'both kept')
     assert.deepEqual((await voices(page)).map((note) => note.source).sort(), ['file', 'here'])
 
     await page.goto(url)
-    await id('button-keytags').click()
+    await id('button-keytags').tap()
     await look('sheet-two')
     const newest = (await voices(page)).find((note) => note.source === 'file')
-    await id(`options-${newest.id}`).click()
+    await id(`options-${newest.id}`).tap()
     await look('sheet-options')
-    await id(`move-${newest.id}-30d`).click()
+    await id(`move-${newest.id}-30d`).tap()
     await until(async () => (await voices(page)).some((note) => note.tagId === '30d'), 'moved')
     assert.equal(await page.evaluate(() => document.activeElement?.id), 'keytag-voices', 'focus stays with the list')
-    await id('pick-tag-30d').click()
-    await id(`options-${newest.id}`).click()
-    await id(`remove-${newest.id}`).click()
+    await id('pick-tag-30d').tap()
+    await id(`options-${newest.id}`).tap()
+    await id(`remove-${newest.id}`).tap()
     await look('remove')
-    await id('button-confirm-remove-voice').click()
+    await id('button-confirm-remove-voice').tap()
     await until(async () => (await voices(page)).length === 1, 'removed')
 
     await page.goto(`${url}contacts`)
-    await ask.click()
-    await id('way-link').click()
-    await id('button-stop-voice-link').click()
-    await id('button-confirm-stop-voice-link').click()
+    await ask.tap()
+    await id('way-link').tap()
+    await id('button-stop-voice-link').tap()
+    await id('button-confirm-stop-voice-link').tap()
     await until(async () => Object.keys((await stored(page)).voiceLinks).length === 0, 'the link is off')
     assert.ok([...mail.boxes.values()].every((box) => box.stopped))
 
     const friend = await context(mail, {})
     await friend.page.goto(link)
     await record(friend.id, 900)
-    await friend.id('button-use-recording').click()
+    await friend.id('button-use-recording').tap()
     await friend.page.getByRole('heading', { name: 'This link is off' }).waitFor()
     await friend.ctx.close()
     await home.ctx.close()
@@ -351,21 +382,22 @@ const CASES = {
     const mail = mailbox()
     const home = await member(mail, {})
     const { page, id, ask } = home
-    await ask.click()
-    await id('way-file').click()
+    await ask.tap()
+    await id('way-file').tap()
     await id('input-voice-file').setInputFiles(wav())
-    await id('button-keep-file').click()
-    await id('button-voice-done').click()
+    await id('button-keep-file').tap()
+    await id('button-voice-done').tap()
     await makeLink(home)
-    await page.keyboard.press('Escape')
-    await page.locator('[data-testid^="button-edit-contact-"]').first().click()
-    await page.locator('[data-testid^="button-delete-contact-"]').click()
-    await id('button-confirm-delete').click()
+    await id('button-close-ask-voice').tap()
+    await id('ask-voice-sheet').waitFor({ state: 'hidden' })
+    await page.locator('[data-testid^="button-edit-contact-"]').first().tap()
+    await page.locator('[data-testid^="button-delete-contact-"]').tap()
+    await id('button-confirm-delete').tap()
     await until(async () => Object.keys((await stored(page)).voiceLinks).length === 0, 'their link is closed')
     assert.ok([...mail.boxes.values()].every((box) => box.stopped))
     assert.equal((await voices(page)).length, 1, 'what they left stays')
     await page.goto(`${url}settings`)
-    await id('switch-discreet-mode').click()
+    await id('switch-discreet-mode').tap()
     await until(async () => (await stored(page)).settings.discreetMode, 'saved')
     await page.goto(url)
     await id('keyring').waitFor()
@@ -384,11 +416,13 @@ const CASES = {
       navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('no', 'NotAllowedError'))
     })
     await deaf.page.goto(link)
-    await deaf.id('button-record').click()
+    await deaf.id('button-record').tap()
+    await deaf.id('record-refused').waitFor()
+    await deaf.id('button-record-retry').tap()
     await deaf.id('record-refused').waitFor()
     await deaf.id('input-leave-file').setInputFiles(wav())
     await deaf.look('leave-refused')
-    await deaf.id('button-send-file').click()
+    await deaf.id('button-send-file').tap()
     await deaf.id('leave-sent').waitFor()
     await deaf.ctx.close()
 
@@ -405,6 +439,165 @@ const CASES = {
     await home.ctx.close()
   },
 
+  async 'system Back closes the top layer and nothing more'() {
+    const mail = mailbox()
+    const home = await member(mail, {})
+    const { page, id, ask } = home
+    const shut = (key) => id(key).waitFor({ state: 'hidden' })
+    await ask.tap()
+    await id('way-link').tap()
+    await id('button-make-voice-link').tap()
+    await id('button-stop-voice-link').tap()
+    await id('button-confirm-stop-voice-link').waitFor()
+    await page.goBack()
+    await shut('button-confirm-stop-voice-link')
+    await id('voice-link-url').waitFor()
+    await page.goBack()
+    await id('way-link').waitFor()
+    await page.goBack()
+    await shut('ask-voice-sheet')
+    assert.equal(new URL(page.url()).pathname, '/contacts')
+
+    await ask.tap()
+    await addFile(home)
+    await shut('ask-voice-sheet')
+    await id('nav-home').tap()
+    await id('button-keytags').tap()
+    await id('button-ask-voice').tap()
+    await id('input-voice-name').waitFor()
+    await page.goBack()
+    await shut('ask-voice-sheet')
+    await id('keytag-sheet').waitFor()
+    const [note] = await voices(page)
+    await id(`options-${note.id}`).tap()
+    await id(`remove-${note.id}`).tap()
+    await id('voice-remove-sheet').waitFor()
+    await page.goBack()
+    await shut('voice-remove-sheet')
+    await id('keytag-sheet').waitFor()
+    await page.goBack()
+    await shut('keytag-sheet')
+    assert.equal(new URL(page.url()).pathname, '/', 'still on Home')
+    // Closed by its own button, a sheet leaves no step behind: one Back now goes to the page before.
+    await id('button-keytags').tap()
+    await id('button-close-keytags').tap()
+    await shut('keytag-sheet')
+    await page.goBack()
+    await until(() => new URL(page.url()).pathname === '/contacts', 'back to Contacts')
+    await home.ctx.close()
+  },
+
+  async 'small and sideways phones, with the keyboard up'() {
+    for (const [width, height] of [[360, 640], [844, 390]]) {
+      const mail = mailbox()
+      const home = await member(mail, { width, height })
+      const { page, id, ask, look } = home
+      await ask.tap()
+      await look('ways')
+      await reachable(page, id('way-file'), `add a recording at ${width}`)
+      await id('way-link').tap()
+      await id('button-make-voice-link').tap()
+      const link = (await id('voice-link-url').innerText()).trim()
+      await look('link-made')
+      await reachable(page, id('button-copy-voice-link'), `copy at ${width}`)
+      await id('input-voice-words').tap()
+      await page.setViewportSize({ width: Math.min(width, 360), height: 340 })
+      await reachable(page, id('input-voice-words'), 'the words, above the keyboard')
+      await reachable(page, id('button-copy-voice-link'), 'copy, above the keyboard')
+      await page.setViewportSize({ width, height })
+      await id('button-close-ask-voice').tap()
+
+      await id('nav-home').tap()
+      await look('home')
+      await id('button-keytags').tap()
+      await id('button-ask-voice').tap()
+      await id('input-voice-name').tap()
+      await page.setViewportSize({ width: Math.min(width, 360), height: 340 })
+      await reachable(page, id('input-voice-name'), 'the name, above the keyboard')
+      assert.ok(await id('input-voice-name').evaluate((el) => parseFloat(getComputedStyle(el).fontSize) >= 16), 'no zoom on focus')
+      await id('input-voice-name').fill('Kim')
+      await look('name-keyboard')
+      await reachable(page, id('button-voice-name'), 'continue, above the keyboard')
+      await page.setViewportSize({ width, height })
+      await id('button-voice-name').tap()
+      await addFile(home)
+      await id('ask-voice-sheet').waitFor({ state: 'hidden' })
+      await look('sheet')
+      await reachable(page, id('big-tag-90d'), `the tag at ${width}`)
+
+      const friend = await context(mail, { width, height })
+      await friend.page.goto(link)
+      await friend.look('leave')
+      await reachable(friend.page, friend.id('button-record'), `record at ${width}`)
+      await friend.id('button-record').tap()
+      await friend.id('record-time').waitFor()
+      await friend.shot('leave-recording')
+      await reachable(friend.page, friend.id('button-stop-recording'), `stop at ${width}`)
+      await new Promise((done) => setTimeout(done, 900))
+      await friend.id('button-stop-recording').tap()
+      await friend.look('leave-review')
+      await reachable(friend.page, friend.id('button-use-recording'), `send at ${width}`)
+      await friend.ctx.close()
+      await home.ctx.close()
+    }
+  },
+
+  async 'a tap on a ring tag opens it, swipes scroll without stopping the voice, and a slow phone keeps up'() {
+    const mail = mailbox()
+    const home = await member(mail, { motion: 'no-preference', height: 640 })
+    const { page, id, ask } = home
+    await ask.tap()
+    await addFile(home)
+    await id('ask-voice-sheet').waitFor({ state: 'hidden' })
+    await page.goto(url)
+    await id('keyring').waitFor()
+    await new Promise((done) => setTimeout(done, 3000))
+    const ring = await page.locator('canvas').first().boundingBox()
+    let opened = false
+    for (let down = 0.75; down > 0.3 && !opened; down -= 0.1) {
+      for (let across = 0.3; across < 0.75 && !opened; across += 0.1) {
+        await page.touchscreen.tap(ring.x + ring.width * across, ring.y + ring.height * down)
+        await new Promise((done) => setTimeout(done, 450))
+        opened = await id('keytag-sheet').isVisible()
+      }
+    }
+    assert.ok(opened, 'a tap on the ring opens the keytags')
+
+    await id('pick-tag-90d').tap()
+    const [note] = await voices(page)
+    const slow = await page.context().newCDPSession(page)
+    await slow.send('Emulation.setCPUThrottlingRate', { rate: 4 })
+    await id('big-tag-90d').tap()
+    await page.locator('[data-testid=tag-voice][data-playing=true]').waitFor()
+    const frames = await page.evaluate(() => new Promise((done) => {
+      const gaps = []
+      let last = performance.now()
+      const step = (now) => {
+        gaps.push(now - last)
+        last = now
+        if (gaps.length < 90) requestAnimationFrame(step)
+        else done(gaps.sort((a, b) => a - b))
+      }
+      requestAnimationFrame(step)
+    }))
+    console.log(`frames while playing at quarter speed: median ${frames[45].toFixed(1)} ms, 95th ${frames[85].toFixed(1)} ms`)
+    assert.ok(frames[45] < 34, 'at least thirty frames a second')
+    await home.shot('sheet-playing-slow')
+    await slow.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+
+    const panel = page.locator('[data-testid=keytag-sheet] .overflow-y-auto')
+    const scrolled = () => panel.evaluate((el) => el.scrollTop)
+    await id(`play-${note.id}`).scrollIntoViewIfNeeded()
+    const track = page.locator(`[data-testid=voice-${note.id}] [role=slider]`)
+    await track.waitFor({ state: 'attached' })
+    const rail = await page.locator(`[data-testid=voice-${note.id}] [dir=ltr]`).boundingBox()
+    const before = await scrolled()
+    await swipe(page, { x: rail.x + rail.width / 2, y: rail.y + rail.height / 2 }, { x: rail.x + rail.width / 2, y: rail.y - 220 })
+    await until(async () => (await scrolled()) > before + 60, 'a swipe that starts on the scrubber still scrolls')
+    assert.equal(await id('tag-voice').getAttribute('data-playing'), 'true', 'and the voice carries on')
+    await home.ctx.close()
+  },
+
   async 'fits at 320 dark and 390 light, at twice the text size'() {
     for (const [width, height, colorScheme] of [[320, 640, 'dark'], [390, 844, 'light']]) {
       const mail = mailbox()
@@ -412,25 +605,25 @@ const CASES = {
       const { page, id, ask, look } = home
       await look('contacts')
       await large(page, `contacts ${width}`)
-      await ask.click()
+      await ask.tap()
       await id('way-link').waitFor()
       await look('ways')
       await large(page, `ways ${width}`)
-      await id('way-link').click()
-      await id('button-make-voice-link').click()
+      await id('way-link').tap()
+      await id('button-make-voice-link').tap()
       await id('voice-link-url').waitFor()
       const link = (await id('voice-link-url').innerText()).trim()
       await look('link-made')
       await large(page, `link ${width}`)
-      await id('button-voice-back').click()
-      await id('way-file').click()
+      await id('button-voice-back').tap()
+      await id('way-file').tap()
       await id('input-voice-file').setInputFiles(wav())
-      await id('button-keep-file').click()
-      await id('button-voice-done').click()
+      await id('button-keep-file').tap()
+      await id('button-voice-done').tap()
       await page.goto(url)
       await look('home-voice')
       await large(page, `home ${width}`)
-      await id('button-keytags').click()
+      await id('button-keytags').tap()
       await id('keytag-sheet').waitFor()
       await look('sheet')
       await large(page, `sheet ${width}`)

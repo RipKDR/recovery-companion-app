@@ -5,6 +5,7 @@ import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/compone
 import { WritingStatus } from '@/components/WritingStatus'
 import { KeytagVoices } from '@/components/voices/KeytagVoices'
 import { TagVoice } from '@/components/voices/TagVoice'
+import { useBackCloses } from '@/components/voices/useBackCloses'
 import { useRecordings, useVoicePlayer, useVoicesByTag, voiceToPlay } from '@/components/voices/useVoices'
 import { haptics } from '@/lib/haptics'
 import { useReduceMotion } from '@/lib/motion'
@@ -186,6 +187,7 @@ export default function KeytagSheet({ tagIds, initialTagId, open, onOpenChange }
   const [asking, setAsking] = useState<boolean | null>(null)
   const [asked, setAsked] = useState(0)
   const reduce = useReduceMotion()
+  useBackCloses(open, () => onOpenChange(false))
   const current = tags.find((tag) => tag.id === currentId) ?? tags.at(-1)
   // Tags no longer on the ring, after a new clean date or beyond the latest years. What was written on them is kept.
   const offRing = (id: string) => !tags.some((tag) => tag.id === id)

@@ -8,8 +8,8 @@ import { PRIMARY, QUIET, microphoneAvailable } from './shared'
 
 const BARS = 32
 const BAR_EVERY_MS = 70
-/** Opus first: it plays on the widest set of phones at this size. Safari records AAC in MP4. */
-const TYPES = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus']
+/** AAC first, because every iPhone and Android phone plays it; older iPhones can't play Opus from another phone. */
+const TYPES = ['audio/mp4;codecs=mp4a.40.2', 'audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus']
 
 interface Take {
   blob: Blob
@@ -88,6 +88,7 @@ export function Recorder({ maxSeconds, doneLabel, onDone, onUnavailable, onHoldi
     haptics.light()
     // Made inside the tap, or some phones leave it suspended.
     const context = typeof AudioContext === 'function' ? new AudioContext() : null
+    void context?.resume()
     let stream: MediaStream
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true })
@@ -160,7 +161,6 @@ export function Recorder({ maxSeconds, doneLabel, onDone, onUnavailable, onHoldi
 
       const analyser = context?.createAnalyser()
       if (context && analyser) {
-        void context.resume()
         analyser.fftSize = 512
         context.createMediaStreamSource(stream).connect(analyser)
         const wave = new Uint8Array(analyser.fftSize)
@@ -287,9 +287,16 @@ export function Recorder({ maxSeconds, doneLabel, onDone, onUnavailable, onHoldi
       )}
 
       {phase === 'refused' && (
-        <p className="border-l-2 border-foreground/25 pl-4 text-base text-foreground" data-testid="record-refused">
-          The microphone isn’t available here. You can allow it in your browser’s settings, or add a recording instead.
-        </p>
+        <div className="space-y-2">
+          <p className="border-l-2 border-foreground/25 pl-4 text-base text-foreground" data-testid="record-refused">
+            The microphone isn’t available here. You can allow it in your browser’s settings, or add a recording instead.
+          </p>
+          {microphoneAvailable() && (
+            <button ref={primary} type="button" onClick={() => void start()} className={QUIET} data-testid="button-record-retry">
+              Try the microphone again
+            </button>
+          )}
+        </div>
       )}
 
       {note && <p role="status" className="mt-2 text-center text-sm text-foreground">{note}</p>}

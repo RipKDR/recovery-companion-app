@@ -15,6 +15,7 @@ import { saveOrRevert, useRecoveryStore, waitForSave, type VoiceLink, type Voice
 import { prepareAudioFile, type Prepared } from './audio'
 import { Recorder } from './Recorder'
 import { PRIMARY, QUIET, SOFT, microphoneAvailable } from './shared'
+import { useBackCloses } from './useBackCloses'
 
 const DEFAULT_WORDS = 'Would you leave me a short voice message? Open this, press record and say whatever you like.'
 const HERE_SECONDS = 300
@@ -88,6 +89,7 @@ function LinkPanel({ who }: { who: Who }) {
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('')
   const [asking, setAsking] = useState(false)
+  useBackCloses(asking, () => setAsking(false))
   const stopped = useRef(false)
   const top = useRef<HTMLDivElement>(null)
   const wordsId = useId()
@@ -347,6 +349,15 @@ export default function AskVoiceSheet({ open, onOpenChange, contactId, tagId, on
     done: hung,
   }
   const back = view === 'ways' && !chosen ? 'who' : view === 'link' || view === 'here' || view === 'file' ? 'ways' : null
+  useBackCloses(open, () => {
+    // Back is a swipe on many phones, so like any other swipe it does not throw away a take in hand.
+    if (holding) return true
+    if (back) {
+      go(back)
+      return true
+    }
+    onOpenChange(false)
+  })
 
   return (
     // A take in hand is not thrown away by a stray swipe; Back and Close still work.
