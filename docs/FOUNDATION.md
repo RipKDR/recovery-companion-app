@@ -20,7 +20,7 @@
 - Daily cards: `getDailyCard`, `updateDailyCard`, `setMorningIntention`, `setMiddayPulseCheck`, `setEveningInventory`
 - Journal: `add/update/deleteJournalEntry`, `getJournalEntries`
 - Worksheets: `saveWorksheetResponse`, `updateWorksheetResponse`, `getWorksheetResponses`
-- Contacts: `updateEmergencyAction`, `add/update/deleteContact`, `getContacts`, `getEmergencyContacts`
+- Contacts: `updateEmergencyAction`, `add/update/deleteContact`
 - Quotes and settings: `toggleFavoriteQuote`, `isFavoriteQuote`, `updateSettings`, `updateNotificationPermission`, `updateNotificationSettings`, `enable/disableNotifications`, `updateAnalyticsSettings`
 - Data: `exportData`, `importData` (merges by `updatedAtISO`), `clearAllData`
 - Streaks: `updateStreakFor{Journal,DailyCard,Meeting,StepWork}`, `checkAllStreaks`, `getStreak`

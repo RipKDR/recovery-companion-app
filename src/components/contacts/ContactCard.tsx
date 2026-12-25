@@ -1,13 +1,9 @@
 import { Mail, MessageCircle, Phone } from 'lucide-react'
 import { haptics } from '@/lib/haptics'
+import { relationshipLabel } from '@/lib/people'
 import { dial, isDialable } from '@/lib/phone'
 import { cn } from '@/lib/utils'
 import type { FellowshipContact } from '@/store/types'
-
-function relationshipLabel(relationship: string) {
-  if (typeof relationship !== 'string' || !relationship) return 'Contact'
-  return relationship.charAt(0).toUpperCase() + relationship.slice(1).replace('-', ' ')
-}
 
 const initials = (name: string) =>
   name
@@ -95,7 +91,7 @@ const WIDE =
   'flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full text-[0.9375rem] font-semibold transition-[background-color,transform] duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card'
 
 /**
- * The sponsor, lifted out of the list into a card of their own: the person this screen is most often opened to reach.
+ * The person Talk calls first, lifted out of the list into a card of their own.
  * Call and Text are wide buttons rather than round icons, and the name opens their details as a row does.
  */
 export function FeaturedContactCard({ contact, onEdit, onText }: Omit<ContactCardProps, 'className'>) {

@@ -188,26 +188,22 @@ export default function Onboarding() {
       <form
         onSubmit={submit}
         noValidate
-        className="mx-auto flex min-h-[calc(100dvh-5rem-env(safe-area-inset-bottom))] w-full max-w-md flex-col px-6 pb-4 [&_button]:scroll-mb-24 [&_input]:scroll-mb-24 pt-[calc(0.75rem+env(safe-area-inset-top))]"
+        className="mx-auto flex min-h-[calc(100dvh-3.5rem-env(safe-area-inset-top))] w-full max-w-md flex-col px-6 pb-[calc(1rem+env(safe-area-inset-bottom))]"
         data-testid="onboarding"
       >
-        <div className="-mx-2 flex min-h-11 items-center justify-between">
-          {step > 1 ? (
-            <button
-              type="button"
-              onClick={() => go(step - 1)}
-              className={QUIET_LINK}
-              data-testid="button-onboarding-back"
-            >
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              Back
-            </button>
-          ) : (
-            <p className={cn(LABEL, 'px-2')}>Recovery Companion</p>
-          )}
-        </div>
+        {step > 1 && (
+          <button
+            type="button"
+            onClick={() => go(step - 1)}
+            className={cn(QUIET_LINK, '-mx-2 self-start')}
+            data-testid="button-onboarding-back"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            Back
+          </button>
+        )}
 
-        <p className={cn(LABEL, 'mt-6')} data-testid="text-onboarding-step">
+        <p className={cn(LABEL, 'mt-4')} data-testid="text-onboarding-step">
           Step {step} of {TOTAL_STEPS}
         </p>
         <div className="mt-3 grid grid-cols-3 gap-1.5" aria-hidden="true">

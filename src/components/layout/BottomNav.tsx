@@ -11,7 +11,7 @@ const NAV_ITEMS = [
 ]
 
 /**
- * Four tabs and a support dialog. Insights lives in More
+ * Four tabs and Talk, which opens over the screen rather than leaving it. Insights lives in More
  * (PRODUCT.md: progress features are demoted, not deleted). Always visible. The original hid it on touch devices behind a swipe-up from the bottom edge; removed for the
  * native app because that edge belongs to the iOS home gesture and Android gesture navigation.
  */
@@ -58,7 +58,7 @@ export function BottomNav() {
                   </Link>
                 )
               })}
-              <HumanSupport compact />
+              <HumanSupport look="tab" />
             </div>
           </div>
         </div>

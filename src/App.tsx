@@ -53,12 +53,16 @@ function AppRouter() {
   const hydrated = useStorageStatus((status) => status !== 'loading' && status !== 'unreadable') && useRecoveryStore.persist.hasHydrated()
   const onboardingComplete = useRecoveryStore((state) => state.onboardingComplete)
 
-  // Keep the trigger mounted across hydration. Never make help wait for storage.
+  // No bottom bar here, so Talk sits in the page, at the top. One element across hydration: a tap is never lost to it.
   if (!hydrated || !onboardingComplete) {
     return (
       <>
+        <div className="mx-auto flex min-h-14 max-w-2xl items-center justify-between gap-3 pl-6 pr-3 pt-[env(safe-area-inset-top)]">
+          <p className="min-w-0 truncate text-[0.8125rem] font-semibold text-muted-foreground">{hydrated && 'Recovery Companion'}</p>
+          <HumanSupport />
+        </div>
         {unreadable ? (
-          <main className="mx-auto max-w-md space-y-4 px-6 pt-16">
+          <main className="mx-auto max-w-md space-y-4 px-6 pt-8">
             <h1 className="font-serif text-3xl">Your saved data didn’t open</h1>
             <p role="alert">Keep the app installed. Try opening your data again before starting anything new.</p>
             <button
@@ -73,9 +77,6 @@ function AppRouter() {
         ) : hydrated && location === '/meetings' ? (
           <Suspense fallback={<PageLoading />}><GuestMeetings /></Suspense>
         ) : hydrated ? <Onboarding /> : <Landing />}
-        <div className="sticky bottom-0 z-40 flex justify-center bg-background px-4 pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
-          <HumanSupport />
-        </div>
       </>
     )
   }

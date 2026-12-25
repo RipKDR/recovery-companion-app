@@ -5,7 +5,7 @@ import '@fontsource-variable/geist-mono'
 import '@fontsource-variable/newsreader/opsz.css'
 import './index.css'
 import App from './App.tsx'
-import { SavedPeople } from '@/components/emergency/HumanSupport'
+import { FirstPeople } from '@/components/emergency/HumanSupport'
 import { captureInstallPrompt } from '@/lib/service-worker'
 import { initNative } from '@/lib/native'
 import { initTheme } from '@/lib/theme'
@@ -32,7 +32,7 @@ function ready() {
     // Reserve space next to Close. Do not shift a call target as local contacts arrive.
     const slot = document.getElementById('first-people')
     const people = slot && !/^\/sponsor\/?$/i.test(location.pathname) ? createRoot(slot) : null
-    people?.render(<SavedPeople quick />)
+    people?.render(<FirstPeople />)
     const onToggle = () => {
       if (initial.open) return
       initial.removeEventListener('toggle', onToggle)

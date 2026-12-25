@@ -180,8 +180,6 @@ export const createAccountSlice: Slice<
   | 'addContact'
   | 'updateContact'
   | 'deleteContact'
-  | 'getContacts'
-  | 'getEmergencyContacts'
   | 'toggleFavoriteQuote'
   | 'isFavoriteQuote'
   | 'updateSettings'
@@ -243,16 +241,6 @@ export const createAccountSlice: Slice<
       if (state.settings.talkContactId !== id) return { fellowshipContacts: remaining }
       return { fellowshipContacts: remaining, settings: { ...state.settings, talkContactId: undefined } }
     }),
-
-  getContacts: () =>
-    Object.values(get().fellowshipContacts).sort(
-      (a, b) => new Date(b.createdAtISO).getTime() - new Date(a.createdAtISO).getTime(),
-    ),
-
-  getEmergencyContacts: () =>
-    Object.values(get().fellowshipContacts)
-      .filter((contact) => contact.isEmergencyContact)
-      .sort((a, b) => new Date(b.createdAtISO).getTime() - new Date(a.createdAtISO).getTime()),
 
   toggleFavoriteQuote: (quoteId) =>
     set((state) => ({

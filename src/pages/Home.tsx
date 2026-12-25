@@ -8,7 +8,7 @@ import { Figure } from '@/components/avatar/Figure'
 import { KeyringHero } from '@/components/home/KeyringHero'
 import { MeetingsSection } from '@/components/home/MeetingsSection'
 import { getMeetingsStartingSoon, getNextReminder } from '@/components/home/meetings'
-import { canReach } from '@/components/home/one-to-call'
+import { callName, toCall } from '@/lib/people'
 import { dial } from '@/lib/phone'
 import { meetingCacheAge } from '@/components/meetings/bmlt-client'
 import { toSearchCache } from '@/components/meetings/types'
@@ -59,11 +59,8 @@ export default function Home() {
   const avatar = useRecoveryStore((state) => (state.settings.avatarOnHome && !discreet ? (state.avatar ?? DEFAULT_AVATAR) : null))
   const homeAction = useRecoveryStore((state) => state.settings.homeAction)
   const talkContactId = useRecoveryStore((state) => state.settings.talkContactId)
-  const pinnedContact = useMemo(() => {
-    const reachable = Object.values(fellowshipContacts || {}).filter(canReach)
-    const preferred = talkContactId
-    return reachable.find((p) => p.id === preferred) ?? reachable.find((p) => p.isEmergencyContact || p.relationshipType === 'sponsor') ?? reachable[0] ?? null
-  }, [fellowshipContacts, talkContactId])
+  const callable = useMemo(() => toCall(fellowshipContacts, talkContactId), [fellowshipContacts, talkContactId])
+  const pinnedContact = callable[0]
   // null until first opened, so its code only loads when it is wanted.
   const [arranging, setArranging] = useState<boolean | null>(null)
   // A reminder links to /?checkin=evening. The address is cleaned once the sheet opens, so going back does not reopen it.
@@ -250,7 +247,7 @@ export default function Home() {
                 {homeAction === 'contacts' ? (
                   pinnedContact ? (
                     <a href={`tel:${dial(pinnedContact.phone)}`} className="flex min-h-12 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 font-semibold focus-visible:outline-2 focus-visible:outline-ring">
-                      <Phone size={19} aria-hidden="true" /> {discreet ? 'Call a saved contact' : `Call ${pinnedContact.name}`}
+                      <Phone size={19} aria-hidden="true" /> Call {callName(pinnedContact, callable)}
                     </a>
                   ) : (
                     <Link href="/contacts" className="flex min-h-12 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 font-semibold focus-visible:outline-2 focus-visible:outline-ring">

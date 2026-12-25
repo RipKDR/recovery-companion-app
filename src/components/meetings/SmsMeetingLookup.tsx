@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import { ChevronDown, MessageCircle } from 'lucide-react'
+import { meetingLine } from '@/components/emergency/support-lines'
 import { haptics } from '@/lib/haptics'
 import { smsHref } from '@/lib/phone'
 import { cn } from '@/lib/utils'
@@ -7,13 +8,12 @@ import { RowButton, RowGlyph } from '@/components/ui/section'
 import { Choice, Question } from '@/components/home/check-in-kit'
 
 const STATES = ['NSW', 'VIC', 'QLD', 'SA', 'WA', 'TAS', 'NT', 'ACT']
-const SMS_NUMBER = '0488811247'
 
 const PRIMARY =
   'flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-6 text-base font-semibold text-background transition-[opacity,transform] duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2'
 
 /**
- * NA Australia's SMS meeting lookup: texting "<postcode> <state>" to 0488 811 247 gets a list of meetings back. Opens in
+ * NA Australia's SMS meeting lookup: texting "<postcode> <state>" to its meeting line gets a list of meetings back. Opens in
  * place, so it works with no data and no location.
  */
 export function SmsMeetingLookup() {
@@ -79,9 +79,9 @@ export function SmsMeetingLookup() {
           <div className="space-y-2">
             {isReady ? (
               <a
-                href={smsHref(SMS_NUMBER, body)}
+                href={smsHref(meetingLine.number, body)}
                 onClick={() => haptics.success()}
-                aria-label={`Text ${body} to 0488 811 247`}
+                aria-label={`Text ${body} to ${meetingLine.number}`}
                 className={PRIMARY}
                 data-testid="button-sms-lookup"
               >
@@ -94,7 +94,7 @@ export function SmsMeetingLookup() {
               </button>
             )}
             <p className="text-center text-[0.8125rem] text-muted-foreground">
-              Goes to NA Australia on <span className="font-mono tabular-nums">0488 811 247</span>
+              Goes to NA Australia on <span className="font-mono tabular-nums">{meetingLine.number}</span>
             </p>
           </div>
         </div>
