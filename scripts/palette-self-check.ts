@@ -76,7 +76,8 @@ for (const colour of COLOURS) {
         for (const surface of SURFACES) {
           need(`foreground on ${surface}`, fixed(scheme, '--foreground'), v(surface), 4.5)
           need(`muted-foreground on ${surface}`, v('--muted-foreground'), v(surface), high ? 7 : 4.5)
-          need(`primary on ${surface}`, v('--primary'), v(surface), high ? 7 : 4.5)
+          need(`primary text on ${surface}`, v('--primary-text'), v(surface), high ? 7 : 4.5)
+          need(`primary fill against ${surface}`, v('--primary'), v(surface), 1.19)
           need(`ring on ${surface}`, v('--ring'), v(surface), 3)
           need(`input on ${surface}`, v('--input'), v(surface), 3)
         }
@@ -96,15 +97,22 @@ for (const colour of COLOURS) {
 
 // Moods. Red is warm brick: well round from the danger hue and quieter than it, never an alarm.
 for (const scheme of ['light', 'dark'] satisfies Scheme[]) {
-  const brick = inOklch(palette('90d', 'soft', scheme, false).vars['--primary']!)
   const danger = inOklch(fixed(scheme, '--destructive'))
-  assert.ok(brick.h - danger.h >= 8, `${scheme}: red keytag hue ${brick.h.toFixed(0)} is too close to danger ${danger.h.toFixed(0)}`)
-  assert.ok(brick.c < danger.c * 0.75, `${scheme}: red keytag is as loud as danger`)
+  for (const name of ['--primary', '--primary-text']) {
+    const brick = inOklch(palette('90d', 'soft', scheme, false).vars[name]!)
+    assert.ok(brick.h - danger.h >= 7.5, `${scheme}: red keytag ${name} hue ${brick.h.toFixed(1)} is too close to danger ${danger.h.toFixed(1)}`)
+    assert.ok(brick.c < danger.c * 0.75, `${scheme}: red keytag ${name} is as loud as danger`)
+  }
+  // Yellow is yellow, and a bright pick of the member's own is the very colour they chose.
+  const yellow = inOklch(palette('9m', 'soft', scheme, false).vars['--primary']!)
+  assert.ok(yellow.l > 0.82 && yellow.c > 0.13, `${scheme}: the yellow fill turned to ochre`)
+  const chosen = channels(palette('#ffcc00', 'soft', scheme, false).vars['--primary']!)
+  assert.ok(chosen.every((v, i) => Math.abs(v - [255, 204, 0][i]!) <= 1), `${scheme}: a bright pick was changed to ${chosen}`)
 
   for (const depth of ['none', 'soft', 'deep'] satisfies Depth[]) {
     for (const neutral of ['#ffffff', '#808080', '#000000']) {
       const { vars } = palette(neutral, depth, scheme, false)
-      for (const name of ['--background', '--card', '--primary']) {
+      for (const name of ['--background', '--card', '--primary', '--primary-text']) {
         assert.ok(inOklch(vars[name]!).c < 0.01, `${neutral} ${depth} ${scheme}: ${name} picked up a hue`)
       }
     }

@@ -1,8 +1,8 @@
 /**
  * The app's colour, worked out from one seed: a keytag, one of the four looks, or the member's own #rrggbb.
- * Done in OKLCH, where equal numbers look about equally strong in every hue. Each text colour is then walked
- * lighter or darker until it measures up on every surface it can sit on, measured on the very numbers the browser
- * is given. Pure, with no imports, so scripts/palette-self-check.ts can run it in node.
+ * Done in OKLCH, where equal numbers look about equally strong in every hue. --primary is the fill, kept true to the
+ * tag or pick, with the ink that reads best on it. --primary-text and each other text colour are walked lighter or
+ * darker until they measure up on every surface they can sit on, measured on the very numbers the browser is given. Pure, with no imports, so scripts/palette-self-check.ts can run it in node.
  */
 export type Scheme = 'light' | 'dark'
 export type Depth = 'none' | 'soft' | 'deep'
@@ -32,23 +32,31 @@ interface Mood {
   nightTint?: number
   /** Moves dark surfaces down. */
   shade?: number
+  /** How strongly the day's paper is washed, where that differs from the tint. */
+  wash?: number
+  /** Moves the day's paper lighter or darker. */
+  lift?: number
+  /** OKLCH of fills, where they keep a brighter colour than words can be read in. */
+  fill?: readonly [number, number, number]
 }
 
 // Keytags by id (see components/home/keytags.ts; every year from the second is black), then the four looks.
 const NAMED = {
-  // White welcome: warm paper and a brown-black ink, cream on warm charcoal by night. A beginning, and as considered
-  // as any colour after it.
-  welcome: { hue: 75, chroma: 0.028, light: 0.36, dark: 0.93, tint: 1.25, paper: 85, night: 75, nightTint: 0.35 },
-  '30d': { hue: 55, chroma: 0.15, light: 0.56, dark: 0.79, tint: 1, paper: 68, night: 58, nightTint: 1.15 },
-  '60d': { hue: 154, chroma: 0.11, light: 0.46, dark: 0.82, tint: 1 },
-  // Warm brick, well round from the hue the app uses for danger, and softer than it.
-  '90d': { hue: 39, chroma: 0.105, light: 0.45, dark: 0.73, tint: 0.95, paper: 48, night: 22, nightTint: 1.15 },
+  // White welcome: a clean warm white and a brown-black ink, cream on warm charcoal by night. A beginning, and as
+  // considered as any colour after it.
+  welcome: { hue: 75, chroma: 0.028, light: 0.36, dark: 0.93, tint: 1.25, paper: 85, night: 75, nightTint: 0.35, wash: 0.65, lift: 0.014 },
+  // Apricot.
+  '30d': { hue: 56, chroma: 0.15, light: 0.56, dark: 0.8, tint: 1, paper: 66, night: 60, nightTint: 1.15, wash: 2.5, fill: [0.76, 0.15, 60] },
+  '60d': { hue: 154, chroma: 0.11, light: 0.46, dark: 0.82, tint: 1, wash: 1.4 },
+  // Rosy brick. The hue stays well round from the app's danger red, and the colour quieter than it.
+  '90d': { hue: 37, chroma: 0.133, light: 0.45, dark: 0.7, tint: 0.95, paper: 12, night: 20, nightTint: 1.15, wash: 2, fill: [0.55, 0.132, 37] },
   '6m': { hue: 257, chroma: 0.125, light: 0.46, dark: 0.8, tint: 1.05 },
-  // Honey by day, lamplight by night.
-  '9m': { hue: 90, chroma: 0.14, light: 0.54, dark: 0.89, tint: 1, paper: 95, night: 95, day: 75, nightTint: 0.9 },
-  // Glow in the dark: the ink and the graphite itself take a faint phosphor cast.
-  '1y': { hue: 127, chroma: 0.14, light: 0.45, dark: 0.93, tint: 1, paper: 120, night: 135, nightTint: 1.35 },
-  '18m': { hue: 250, chroma: 0.022, light: 0.43, dark: 0.82, tint: 0.5 },
+  // True yellow to press and butter to sit on; the ochre is for words only.
+  '9m': { hue: 90, chroma: 0.14, light: 0.54, dark: 0.89, tint: 1, paper: 95, night: 95, day: 75, nightTint: 0.9, wash: 4.2, fill: [0.86, 0.165, 92] },
+  // Glow in the dark: lime by day, and by night the ink and the graphite itself take a faint phosphor cast.
+  '1y': { hue: 127, chroma: 0.14, light: 0.45, dark: 0.93, tint: 1, paper: 122, night: 135, nightTint: 1.35, wash: 3.8, lift: 0.004, fill: [0.89, 0.16, 124] },
+  // Grey: pewter paper and silver, with no blue in it to be taken for a faded six months.
+  '18m': { hue: 250, chroma: 0.012, light: 0.43, dark: 0.82, tint: 0.2, lift: -0.028, fill: [0.72, 0.01, 250] },
   black: { hue: 270, chroma: 0.004, light: 0.22, dark: 0.935, tint: 0.12, shade: -0.028 },
   graphite: { hue: 250, chroma: 0.008, light: 0.24, dark: 0.945, tint: 0.3 },
   jade: { hue: 170, chroma: 0.09, light: 0.45, dark: 0.85, tint: 1 },
@@ -179,6 +187,13 @@ function readable(l: number, c: number, h: number, against: number[], target: nu
   }
 }
 
+/** The words on a fill: whichever of a near-black or near-white reads better, pure if neither is quite enough. */
+function inkOn(fill: Swatch, c: number, h: number): Swatch {
+  const best = (a: Swatch, b: Swatch) => (ratio(a.luminance, fill.luminance) >= ratio(b.luminance, fill.luminance) ? a : b)
+  const tinted = best(swatch(0.22, Math.min(0.03, c), h), swatch(0.99, Math.min(0.006, c), h))
+  return ratio(tinted.luminance, fill.luminance) >= 4.5 ? tinted : best(swatch(0, 0, 0), swatch(1, 0, 0))
+}
+
 /** The member's own colour. A white, grey or black stays a neutral: rounding noise never picks a hue for it. */
 function ownMood(hex: string): Mood {
   const { l, c, h } = oklchOf(hex)
@@ -189,6 +204,8 @@ function ownMood(hex: string): Mood {
     light: mix(0.3, clamp(l, 0.42, 0.5), strength),
     dark: mix(0.91, clamp(l, 0.76, 0.86), strength),
     tint: strength,
+    // Their own colour, exactly as picked.
+    fill: [l, c, h],
   }
 }
 
@@ -218,13 +235,15 @@ export function palette(colour: string, depth: Depth, scheme: Scheme, highContra
   const levels = dark ? NIGHT : PAPER
   const hue = depth === 'none' ? (dark ? 250 : 100) : ((dark ? mood.night : mood.paper) ?? mood.hue)
   const reach = depth === 'deep' ? (dark ? 2.3 : 2.6) : 1
-  const tint = (amount: number) => (depth === 'none' ? 0.004 : amount * mood.tint * reach * (dark ? (mood.nightTint ?? 1) : 1))
+  const strength = dark ? mood.tint * (mood.nightTint ?? 1) : (mood.wash ?? mood.tint)
+  const tint = (amount: number) => (depth === 'none' ? 0.004 : amount * strength * reach)
+  const lift = dark ? (mood.shade ?? 0) : depth === 'none' ? 0 : (mood.lift ?? 0)
 
   const surface = (name: keyof typeof NIGHT) => {
     const [l, c] = levels[name]
     const raised = name === 'card' || name === 'popover'
     const deeper = !dark && depth === 'deep' ? (raised ? -0.006 : -0.016) : 0
-    return swatch(l + (dark ? (mood.shade ?? 0) : deeper), tint(c), hue)
+    return swatch(l + lift + deeper, tint(c), hue)
   }
   const background = surface('background')
   const card = surface('card')
@@ -236,10 +255,15 @@ export function palette(colour: string, depth: Depth, scheme: Scheme, highContra
 
   const away = dark ? 1 : -1
   const inkHue = (dark ? undefined : mood.day) ?? mood.hue
-  const primary = readable(dark ? mood.dark : mood.light, mood.chroma * (dark ? 0.9 : 1), inkHue, surfaces, highContrast ? 7.2 : 4.7, away)
-  const onPrimary = readable(dark ? 0.2 : 0.99, Math.min(dark ? 0.03 : 0.006, mood.chroma), inkHue, [primary.luminance], 4.7, dark ? -1 : 1)
+  const words = readable(dark ? mood.dark : mood.light, mood.chroma * (dark ? 0.9 : 1), inkHue, surfaces, highContrast ? 7.2 : 4.7, away)
+  // A fill stays its true colour unless it would vanish into the page. High contrast uses the strong one throughout.
+  const [fillL, fillC, fillH] = mood.fill ?? []
+  const fill = highContrast || fillL === undefined || fillC === undefined || fillH === undefined
+    ? words
+    : readable(dark ? Math.max(fillL, levels.accent[0]) : Math.min(fillL, levels.border[0]), fillC, fillH, surfaces, 1.2, away)
+  const onFill = inkOn(fill, mood.chroma, fill === words ? inkHue : (fillH ?? inkHue))
   const quiet = readable(
-    highContrast ? (dark ? 0.86 : 0.34) : dark ? 0.72 : 0.48,
+    highContrast ? (dark ? 0.86 : 0.34) : dark ? 0.77 : 0.48,
     depth === 'none' ? 0.008 : 0.004 + 0.012 * Math.min(1, mood.tint),
     hue,
     surfaces,
@@ -260,10 +284,11 @@ export function palette(colour: string, depth: Depth, scheme: Scheme, highContra
       '--muted': muted.triple,
       '--secondary': secondary.triple,
       '--accent': accent.triple,
-      '--primary': primary.triple,
-      '--primary-foreground': onPrimary.triple,
+      '--primary': fill.triple,
+      '--primary-text': words.triple,
+      '--primary-foreground': onFill.triple,
       '--muted-foreground': quiet.triple,
-      '--ring': primary.triple,
+      '--ring': words.triple,
       '--input': edge.triple,
       '--border': hairline.triple,
       '--card-border': hairline.triple,

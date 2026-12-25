@@ -25,6 +25,8 @@
   .light[data-ink="jade"] { --background: 142 19% 95%; }
   .light[data-ink="berry"] { --background: 345 28% 96%; }
   .light[data-ink="ocean"] { --background: 204 32% 96%; }
+  /* The keytag's dot under the ring: a fine edge, so black still shows on a dark page. */
+  [data-testid="keytag-pickup"] span[aria-hidden="true"] { box-shadow: inset 0 0 0 1px hsl(var(--foreground) / .45); }
   select option { color: hsl(var(--foreground)); background: hsl(var(--card)); }
 
   /* High contrast (Settings): stronger secondary text, hairlines and field edges, in either theme. */
