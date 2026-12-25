@@ -24,8 +24,8 @@ import {
 // Env: optional VOICE_LINK_DAILY_LIMIT (opens plus notes across everyone, default 300; 0 disables).
 const DEFAULT_DAILY_LIMIT = 300
 const BUDGET_PREFIX = 'ops/voice-budget'
-const SWEEP_PAGE = 50
-const SWEEP_MOST = 10
+const SWEEP_PAGE = 1000
+const SWEEP_MARK = 'ops/voice-sweep.txt'
 
 // ponytail: counted per warm instance, not across instances. Same pattern as api/sponsor-link.ts.
 const RATE_LIMIT = 30
@@ -207,18 +207,26 @@ async function sweepOwn(id: string, box: Box, etag: string): Promise<Box> {
   }
 }
 
-// ponytail: walks the store a page at a time per warm instance. A cron is the upgrade if old notes ever pile up.
-let sweepCursor: string | undefined
+// ponytail: one walk of the whole store a day, by whichever request comes first, so a mailbox nobody polls is
+// cleared too. No cron: with no requests at all, nothing is cleared until the next one arrives.
+let sweptDay = ''
 async function sweepOthers(): Promise<void> {
+  const day = new Date(Date.now()).toISOString().slice(0, 10)
+  if (sweptDay === day) return
   try {
-    const page = await list({ prefix: 'voice-link/', limit: SWEEP_PAGE, cursor: sweepCursor })
-    sweepCursor = page.hasMore ? page.cursor : undefined
-    const old = page.blobs
-      .filter((blob) => blob.pathname.endsWith('.bin') && Date.now() - new Date(blob.uploadedAt).getTime() >= NOTE_TTL_MS)
-      .slice(0, SWEEP_MOST)
-    await remove(old.map((blob) => blob.pathname))
+    if ((await readText(SWEEP_MARK))?.text !== day) {
+      let cursor: string | undefined
+      do {
+        const page = await list({ prefix: 'voice-link/', limit: SWEEP_PAGE, cursor })
+        const old = page.blobs.filter((blob) => blob.pathname.endsWith('.bin') && Date.now() - new Date(blob.uploadedAt).getTime() >= NOTE_TTL_MS)
+        await remove(old.map((blob) => blob.pathname))
+        cursor = page.hasMore ? page.cursor : undefined
+      } while (cursor)
+      // Marked only once the walk is done, so a walk that failed is tried again.
+      await put(SWEEP_MARK, day, { ...WRITE_OPTIONS, allowOverwrite: true })
+    }
+    sweptDay = day
   } catch (error) {
-    sweepCursor = undefined
     report(error)
   }
 }
@@ -302,7 +310,9 @@ export const PUT = handle(async (request, { origin, id }) => {
   } finally {
     if (!added) await del(path).catch(report)
   }
-  return added ? empty(204, origin) : json(503, 'store_unavailable', origin)
+  if (!added) return json(503, 'store_unavailable', origin)
+  await sweepOthers()
+  return empty(204, origin)
 })
 
 /** Lists what is waiting, or returns one note. */
@@ -312,7 +322,7 @@ export const GET = handle(async (request, { origin, id, note }) => {
   if (!current || current.box.stopped) return json(404, 'not_found', origin)
   if (note === null) {
     const box = await sweepOwn(id, current.box, current.etag)
-    if (Math.random() < 0.1) await sweepOthers()
+    await sweepOthers()
     return reply(200, { notes: box.notes.map(({ n }) => n) }, origin)
   }
   if (!current.box.notes.some(({ n }) => n === note)) return json(404, 'not_found', origin)

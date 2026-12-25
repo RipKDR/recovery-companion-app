@@ -50,10 +50,11 @@ mock.module('@vercel/blob', {
       if (outage) throw new Error('unavailable')
       for (const path of [paths].flat()) store.delete(path)
     },
-    async list({ prefix, limit }: { prefix: string; limit: number }) {
+    async list({ prefix, limit, cursor }: { prefix: string; limit: number; cursor?: string }) {
       if (outage) throw new Error('unavailable')
-      const blobs = [...store].filter(([path]) => path.startsWith(prefix)).slice(0, limit)
-      return { blobs: blobs.map(([pathname, { uploadedAt }]) => ({ pathname, uploadedAt })), hasMore: false }
+      const all = [...store].filter(([path]) => path.startsWith(prefix) && path > (cursor ?? '')).sort(([a], [b]) => (a < b ? -1 : 1))
+      const blobs = all.slice(0, limit)
+      return { blobs: blobs.map(([pathname, { uploadedAt }]) => ({ pathname, uploadedAt })), hasMore: all.length > limit, cursor: blobs.at(-1)?.[0] }
     },
   },
 })
@@ -151,12 +152,14 @@ assert.equal((await leave()).status, 204)
 const realNow = Date.now
 const stray = `voice-link/${await deriveLinkId(random())}/${'s'.repeat(22)}.bin`
 store.set(stray, { body: sealed, etag: 'stray', uploadedAt: new Date(realNow()) })
+// More than a page of other mailboxes sorts ahead of it, and nobody ever polls it.
+for (let i = 0; i < 1_100; i++) store.set(`voice-link/--${i}/box.json`, { body: new Uint8Array(), etag: 'filler', uploadedAt: new Date(realNow()) })
 Date.now = () => realNow() + NOTE_TTL_MS + 1_000
 assert.deepEqual(await waiting(), [])
 assert.equal(notes().filter((path) => path !== stray).length, 0)
 const other = random()
 assert.equal((await open({ token: bytesToBase64Url(other), mailbox: await deriveLinkId(other) })).status, 204)
-assert.equal(store.has(stray), false, 'a sample of other mailboxes is swept too')
+assert.equal(store.has(stray), false, 'a mailbox nobody polls is swept too')
 Date.now = realNow
 
 // Stop beats a note that is half way in, wherever it has got to.
