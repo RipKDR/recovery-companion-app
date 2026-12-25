@@ -12,6 +12,18 @@ const CONTROLS = 'button, a, input, select, textarea, label, summary, [role="but
 
 let running: ViewTransition | null = null
 
+// Where the last touch was, for a chosen colour to spread from. A key press clears it: keys get a plain change. Heard
+// on the window so it is still known for a tap that lands during a wave.
+let finger: Point | null = null
+const touched = (event: PointerEvent) => {
+  finger = { x: event.clientX, y: event.clientY }
+}
+window.addEventListener('pointerdown', touched, true)
+window.addEventListener('pointerup', touched, true)
+window.addEventListener('keydown', () => (finger = null), true)
+
+export const lastFinger = () => finger
+
 /** While a wave runs, the browser hands every tap to the picture of the page. End the wave and pass the tap on. */
 function passOn(event: PointerEvent) {
   running?.skipTransition()
@@ -51,12 +63,13 @@ export function wave(change: () => void, from: Point, reduce: boolean) {
   }
   root.dataset.wave = ''
   const transition = document.startViewTransition(change)
+  let spread: Animation | undefined
   running = transition
   window.addEventListener('pointerdown', passOn, true)
   transition.ready.then(
     () => {
       const radius = Math.hypot(Math.max(from.x, innerWidth - from.x), Math.max(from.y, innerHeight - from.y))
-      root.animate(
+      spread = root.animate(
         { clipPath: [`circle(0px at ${from.x}px ${from.y}px)`, `circle(${radius}px at ${from.x}px ${from.y}px)`] },
         { duration: WAVE_MS, easing: 'cubic-bezier(.45, .05, .25, 1)', fill: 'both', pseudoElement: '::view-transition-new(root)' },
       )
@@ -65,6 +78,8 @@ export function wave(change: () => void, from: Point, reduce: boolean) {
     () => {},
   )
   const done = () => {
+    // It holds its end state on a pseudo-element the next wave will make again.
+    spread?.cancel()
     if (running !== transition) return
     running = null
     delete root.dataset.wave

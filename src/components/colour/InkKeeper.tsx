@@ -25,6 +25,7 @@ export function InkKeeper() {
   const specs = clean ? earnedKeytags(clean, now) : []
   const earned = specs.map((spec) => spec.id)
   const newest = specs.at(-1)
+  const newestId = newest?.id ?? 'welcome'
   // On Home a new tag falls onto the ring first, and the colour sets out as it catches.
   const falling =
     newest !== undefined &&
@@ -32,7 +33,6 @@ export function InkKeeper() {
     location === '/' &&
     (settings.homeCover ?? 'keyring') === 'keyring' &&
     !celebrated?.[pickupId(newest)]
-  const tag = (falling ? earned.at(-2) : undefined) ?? newest?.id ?? 'welcome'
 
   const last = useRef<{ tag: string; location: string } | null>(null)
   // What to repaint with when only the theme changes.
@@ -51,6 +51,8 @@ export function InkKeeper() {
       if (!onboarded) forget()
       return
     }
+    // Held back only while it hasn't been worn yet: one earned on another page is not taken off again on coming Home.
+    const tag = (falling && last.current?.tag !== newestId ? earned.at(-2) : undefined) ?? newestId
     const chosen = chooseInk(settings, tag)
     const apply = () => paint(chosen, highContrast, !discreetMode)
     repaint.current = apply
@@ -64,7 +66,7 @@ export function InkKeeper() {
     else apply()
     // The fields of settings that change the paint are listed; `earned` is read at the moment the tag changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hydrated, active, onboarded, tag, location, discreetMode, highContrast, ink, inkTag, inkColour, inkDepth])
+  }, [hydrated, active, onboarded, newestId, falling, location, discreetMode, highContrast, ink, inkTag, inkColour, inkDepth])
 
   // Light or dark is a class on <html>, set by the theme toggle and by the phone's own setting.
   useEffect(() => {
