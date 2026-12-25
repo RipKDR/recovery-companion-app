@@ -1,5 +1,6 @@
 import { calculateToolEffectiveness, getPersonalPlaybook, getRecommendedTools } from '@/lib/coping-tools'
 import { detectRiskSignals, getPersonalizedSuggestions } from '@/lib/risk-signals'
+import { NA_AUSTRALIA_LIST } from '@/components/meetings/meeting-utils'
 import { shortIdSuffix } from '../state'
 import type { Slice } from '../slice-types'
 import type {
@@ -89,6 +90,8 @@ export const createSupportSlice: Slice<
   | 'setBMLTConfig'
   | 'setMeetingCache'
   | 'getCachedMeetings'
+  | 'keepMeeting'
+  | 'refreshKeptMeetings'
   | 'addFavoriteMeeting'
   | 'removeFavoriteMeeting'
   | 'isFavoriteMeeting'
@@ -366,7 +369,13 @@ export const createSupportSlice: Slice<
   },
 
   setBMLTConfig: (apiRoot, apiKey) => {
-    if (apiRoot !== get().bmltApiRoot) set({ meetingCache: leaveList(get().meetingCache, get().bmltApiRoot) })
+    // No address means NA Australia's list, so choosing that by name changes nothing.
+    const before = get().bmltApiRoot || NA_AUSTRALIA_LIST
+    const next = apiRoot || NA_AUSTRALIA_LIST
+    const cache = next === before ? undefined : leaveList(get().meetingCache, before)
+    // Back on NA Australia's list, the meetings kept from it are its own rows again.
+    const home = (id: string) => (next === NA_AUSTRALIA_LIST ? id.replace(`@${NA_AUSTRALIA_LIST}`, '') : id)
+    if (cache) set({ meetingCache: { ...cache, meetings: cache.meetings.map((meeting) => ({ ...meeting, id: home(meeting.id) })) } })
     set({ bmltApiRoot: apiRoot, bmltApiKey: apiKey })
   },
 
@@ -378,6 +387,31 @@ export const createSupportSlice: Slice<
     const cache = get().meetingCache
     if (!cache) return null
     return new Date() >= new Date(cache.expiresAtISO) ? null : cache.meetings
+  },
+
+  keepMeeting: (meeting) => {
+    const { meetings, meetingCache } = get()
+    if (allKnownMeetings(meetings || [], meetingCache).some(({ id }) => id === meeting.id)) return
+    // One that was kept and has since lost its star and reminder has no reason to stay.
+    const rest = (meetingCache?.meetings ?? []).filter((other) => !other.keptAfterSearch || other.isFavorite || other.reminderEnabled)
+    const kept = { ...meeting, distanceKm: undefined, keptAfterSearch: true }
+    set({ meetingCache: { expiresAtISO: new Date().toISOString(), ...meetingCache, meetings: [...rest, kept] } })
+  },
+
+  refreshKeptMeetings: (list) => {
+    const cache = get().meetingCache
+    if (!cache) return
+    const fresh = new Map(list.map((meeting) => [meeting.id, meeting]))
+    let changed = false
+    const meetings = cache.meetings.map((kept) => {
+      const now = kept.isFavorite || kept.reminderEnabled ? fresh.get(kept.id) : undefined
+      if (!now) return kept
+      const facts = ['name', 'dayOfWeek', 'time', 'timeZone', 'durationMinutes', 'format', 'formatKeys', 'location', 'onlineDetails', 'notes']
+      if (facts.every((key) => JSON.stringify(kept[key]) === JSON.stringify(now[key]))) return kept
+      changed = true
+      return { ...kept, ...Object.fromEntries(facts.map((key) => [key, now[key]])) }
+    })
+    if (changed) set({ meetingCache: { ...cache, meetings } })
   },
 
   addFavoriteMeeting: (meetingId) => {

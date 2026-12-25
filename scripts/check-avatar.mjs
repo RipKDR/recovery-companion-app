@@ -1,5 +1,6 @@
 // The avatar and its keepsakes: choosing, saving, what is found and when, and that it stays found and stays private.
 // Synthetic data in a throwaway browser profile. Nothing is requested outside the local preview.
+import { serveNaList } from './na-list.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -75,6 +76,7 @@ async function open({ width = 360, height = 740, cleanDate = '2024-01-01', theme
     outside.push(target)
     return route.abort()
   })
+  await serveNaList(context)
   const page = await context.newPage()
   if (at) await page.clock.install({ time: new Date(at) })
   page.on('pageerror', (error) => problems.push(error.message))

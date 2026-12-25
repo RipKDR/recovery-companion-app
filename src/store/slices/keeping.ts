@@ -14,6 +14,11 @@ export const createKeepingSlice: Slice<
   | 'setAvatar'
   | 'findKeepsakes'
   | 'markKeepsakesSeen'
+  | 'addToGarden'
+  | 'plant'
+  | 'removeStandingTree'
+  | 'markReadingOpened'
+  | 'setRoom'
 > = (set, get) => ({
   setReflectionDraft: (key, draft) =>
     set((state) => {
@@ -90,4 +95,30 @@ export const createKeepingSlice: Slice<
     const seenAtISO = new Date().toISOString()
     set({ keepsakes: Object.fromEntries(all.map((item) => [item.id, item.seenAtISO ? item : { ...item, seenAtISO }])) })
   },
+
+  addToGarden: ({ seeds = [], visitors = [] }) => {
+    const { garden } = get()
+    const newSeeds = seeds.filter((id) => !Object.hasOwn(garden.seeds, id))
+    const newVisitors = visitors.filter((id) => !Object.hasOwn(garden.visitors, id))
+    if (newSeeds.length === 0 && newVisitors.length === 0) return
+    const now = new Date().toISOString()
+    const dated = (ids: string[]) => Object.fromEntries(ids.map((id) => [id, now]))
+    set({ garden: { ...garden, seeds: { ...garden.seeds, ...dated(newSeeds) }, visitors: { ...garden.visitors, ...dated(newVisitors) } } })
+  },
+
+  plant: (plot, seed) =>
+    set(({ garden }) => {
+      const plots = Object.fromEntries(Object.entries(garden.plots).filter(([at, id]) => at !== String(plot) && id !== seed))
+      if (seed) plots[plot] = seed
+      return { garden: { ...garden, plots } }
+    }),
+
+  removeStandingTree: (id) => set(({ garden }) => ({ garden: { ...garden, standing: garden.standing.filter((tree) => tree.id !== id) } })),
+
+  markReadingOpened: (date) => {
+    const { readingDays } = get()
+    if (!readingDays.includes(date)) set({ readingDays: [...readingDays, date] })
+  },
+
+  setRoom: (room) => set({ room }),
 })

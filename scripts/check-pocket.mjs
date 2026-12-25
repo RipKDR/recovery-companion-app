@@ -1,5 +1,6 @@
 // pnpm build, then PLAYWRIGHT_CORE=/path/to/playwright-core node scripts/check-pocket.mjs
 // Real browser and offline worker, throwaway data only. No calls, texts, uploads or real location.
+import { serveNaList } from './na-list.mjs'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { preview } from 'vite'
@@ -23,6 +24,7 @@ try {
       issues.push('unexpected request')
       return route.abort()
     })
+    await serveNaList(context)
     await context.addInitScript(({ theme, text }) => {
       localStorage.setItem('theme', theme)
       document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = `${text}%` })

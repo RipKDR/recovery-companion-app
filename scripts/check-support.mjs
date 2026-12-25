@@ -1,4 +1,5 @@
 // Run after pnpm build. Set PLAYWRIGHT_CORE to an installed playwright-core directory if not locally resolvable.
+import { serveNaList } from './na-list.mjs'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { preview } from 'vite'
@@ -57,6 +58,7 @@ async function check(width, light) {
     requests.push('blocked request')
     return route.abort()
   })
+  await serveNaList(context)
   await context.addInitScript(() => {
     window.attempts = 0
     document.addEventListener('click', (event) => {
@@ -295,7 +297,7 @@ async function check(width, light) {
     assert.equal(await talk.count(), 1)
     await panel('member', 'Australia')
     await theme(false)
-    for (const key of ['nav-steps', 'nav-journal', 'nav-more']) {
+    for (const key of ['nav-meetings', 'nav-garden', 'nav-more']) {
       await id(key).focus()
       await p.keyboard.press('Enter')
       await p.waitForURL(url + key.slice(4))

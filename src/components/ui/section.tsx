@@ -83,7 +83,7 @@ interface RowContentProps {
 }
 
 const ROW =
-  'group -mx-3 flex min-h-14 w-[calc(100%+1.5rem)] items-center gap-3.5 rounded-2xl px-3 py-2.5 text-left transition-colors duration-150 hover:bg-foreground/[0.04] active:bg-foreground/[0.07] focus-visible:outline-2 focus-visible:outline-offset-[-2px]'
+  'group -mx-[min(0.75rem,3.75vw)] flex min-h-14 w-[calc(100%+min(1.5rem,7.5vw))] items-center gap-3.5 rounded-2xl px-[min(0.75rem,3.75vw)] py-2.5 text-left transition-colors duration-150 hover:bg-foreground/[0.04] active:bg-foreground/[0.07] focus-visible:outline-2 focus-visible:outline-offset-[-2px]'
 
 function RowContent({ leading, title, detail, trailing }: RowContentProps) {
   return (

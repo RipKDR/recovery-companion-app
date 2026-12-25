@@ -1,5 +1,6 @@
 // What spoke to the member at a meeting, and the daily page: writing, drafts, undo, midnight, discreet mode, privacy.
 // Synthetic data in a throwaway browser profile. Nothing is called, sent or requested outside the local preview.
+import { serveNaList } from './na-list.mjs'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { createServer, preview } from 'vite'
@@ -52,6 +53,7 @@ async function open({ width = 360, height = 740, at, colorScheme = 'dark', servi
     outside.push(target)
     return route.abort()
   })
+  await serveNaList(ctx)
   await ctx.addInitScript({ path: axeSource })
   const page = await ctx.newPage()
   page.on('pageerror', (error) => problems.push(error.message))
@@ -763,7 +765,7 @@ try {
     assert.equal(await id('input-daily-share').inputValue(), '')
     assert.equal(await page.evaluate(() => document.activeElement?.tagName), 'H1')
     await id('input-daily-title').fill('An invented title')
-    await id('nav-journal').click() // straight away, before the half second is up
+    await page.getByRole('link', { name: 'Journal', exact: true }).click() // straight away, before the half second is up
     await id('link-today-reflection').click()
     assert.equal(await id('input-daily-title').inputValue(), 'An invented title')
     await until(async () => (await stored()).dailyNotes['2026-12-27']?.readingTitle === 'An invented title', 'the last keystrokes are kept')

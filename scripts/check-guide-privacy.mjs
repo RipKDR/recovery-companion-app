@@ -1,4 +1,5 @@
 // Local-only, synthetic data: pnpm build, then PLAYWRIGHT_CORE=/path/to/playwright-core node scripts/check-guide-privacy.mjs
+import { serveNaList } from './na-list.mjs'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { preview } from 'vite'
@@ -30,6 +31,7 @@ try {
     sent.push(request.postDataJSON())
     return route.fulfill({ json: { response: 'Synthetic answer for the test only.' } })
   })
+  await serveNaList(context)
   const page = await context.newPage()
   const id = (name) => page.getByTestId(name)
   const only = (message, promptType) => ({ message, conversationHistory: [], promptType })

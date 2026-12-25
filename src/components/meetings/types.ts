@@ -44,6 +44,8 @@ export interface MeetingRecord extends Meeting {
   formatKeys?: string[]
   /** Where the start time is a wall time, such as "Australia/Perth", when the list says. */
   timeZone?: string
+  /** How long it runs, when the list says. */
+  durationMinutes?: number
   notes?: string
   /**
    * Starred or reminded, and missing from the latest search. Kept in the cache so the star outlives that search; never
@@ -150,6 +152,7 @@ export function toMeetingRecord(meeting: Meeting): MeetingRecord {
     onlineDetails: readOnlineDetails(meeting.onlineDetails),
     formatKeys: readStringArray(meeting.formatKeys),
     timeZone: readString(meeting.timeZone),
+    durationMinutes: readNumber(meeting.durationMinutes),
     notes: readString(meeting.notes),
     keptAfterSearch: meeting.keptAfterSearch === true,
   }

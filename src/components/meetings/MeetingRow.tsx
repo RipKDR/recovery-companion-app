@@ -1,0 +1,85 @@
+import { Fragment } from 'react'
+import { Star } from 'lucide-react'
+import { formatDistance } from '@/lib/location'
+import { cn } from '@/lib/utils'
+import { hasOpenVenue, kindsOf, localStart, venueClosedNote, zoneNote } from './meeting-utils'
+import { StartTime } from './StartTime'
+import type { MeetingRecord } from './types'
+
+/** Where it is, then what kind: "Brunswick · 1.2 km · Women". The day is already the heading above. */
+function DetailLine({ meeting, now, lead }: { meeting: MeetingRecord; now: Date; lead?: string }) {
+  const { format, location, distanceKm } = meeting
+  const town = typeof location === 'string' ? location : location?.city
+  const closed = venueClosedNote(meeting)
+  const place = format === 'online' ? 'Online' : [town, format === 'hybrid' && 'or online'].filter(Boolean).join(' ')
+  const parts = [
+    lead,
+    closed,
+    // The note already says an online or hybrid meeting is online only.
+    closed && format !== 'in-person' ? '' : place,
+    distanceKm && hasOpenVenue(meeting) ? formatDistance(distanceKm) : '',
+    zoneNote(meeting, now),
+    ...kindsOf(meeting).slice(0, 2),
+  ].filter((part): part is string => Boolean(part))
+  return (
+    <span className="mt-0.5 block text-sm leading-snug text-muted-foreground">
+      {parts.map((part, index) => (
+        // Each part stays whole, so a line never starts with a dot or splits "Open meeting".
+        <Fragment key={part}>
+          <span className={cn('inline-block', (part === closed || part === lead) && 'font-medium text-foreground')}>
+            {part}
+            {index < parts.length - 1 && ' ·'}
+          </span>{' '}
+        </Fragment>
+      ))}
+    </span>
+  )
+}
+
+interface MeetingRowProps {
+  meeting: MeetingRecord
+  now: Date
+  starred: boolean
+  onOpen: (meeting: MeetingRecord) => void
+  /** Absent before setup, when there is nowhere to keep a star. */
+  onStar?: (meeting: MeetingRecord) => void
+  /** Said first and stronger: "In 25 min". */
+  lead?: string
+}
+
+/** One meeting in a list: its time, its name, where it is, and a star to keep it. */
+export function MeetingRow({ meeting, now, starred, onOpen, onStar, lead }: MeetingRowProps) {
+  return (
+    <li className="-mx-[min(0.75rem,3.75vw)] flex items-center gap-2 rounded-2xl px-[min(0.75rem,3.75vw)]">
+      <button
+        type="button"
+        onClick={() => onOpen(meeting)}
+        className="group flex min-h-16 min-w-0 flex-1 items-center gap-3.5 rounded-2xl py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2"
+        data-testid={`meeting-result-${meeting.id}`}
+      >
+        <StartTime time={localStart(meeting, now).time} />
+        <span className="min-w-0 flex-1">
+          <span className="line-clamp-2 text-[0.9375rem] font-semibold leading-snug text-foreground group-hover:underline group-hover:underline-offset-4">
+            {meeting.name || 'Meeting'}
+          </span>
+          <DetailLine meeting={meeting} now={now} lead={lead} />
+        </span>
+      </button>
+      {onStar && (
+        <button
+          type="button"
+          onClick={() => onStar(meeting)}
+          aria-pressed={starred}
+          aria-label={`Save ${meeting.name || 'this meeting'} to your meetings`}
+          className={cn(
+            'flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-[background-color,color,transform] duration-150 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            starred ? 'text-foreground' : 'text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground',
+          )}
+          data-testid={`button-star-${meeting.id}`}
+        >
+          <Star className={cn('h-[1.125rem] w-[1.125rem]', starred && 'fill-current')} aria-hidden="true" />
+        </button>
+      )}
+    </li>
+  )
+}

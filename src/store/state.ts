@@ -57,11 +57,13 @@ import type {
   Avatar,
   DailyNote,
   FoundKeepsake,
+  Garden,
+  RoomSession,
   Reflection,
   ReflectionDraft,
 } from './types'
 
-export const STORE_VERSION = 14
+export const STORE_VERSION = 15
 export const STORE_NAME = 'recovery-companion-storage'
 
 /** Private editor state. Never an entry, sponsor answer or AI context. */
@@ -95,6 +97,11 @@ export interface RecoveryData {
   avatar?: Avatar
   /** By keepsake id. Only ever added to. */
   keepsakes: Record<string, FoundKeepsake>
+  garden: Garden
+  /** The days today's JFT was opened from here, YYYY-MM-DD. */
+  readingDays: string[]
+  /** Absent unless a meeting is on. */
+  room?: RoomSession
   lastStepQuestion: Record<number, string>
   worksheetResponses: Record<string, WorksheetResponse>
   meetings: Meeting[]
@@ -176,6 +183,15 @@ export interface RecoveryActions {
   /** Records keepsakes not found before. Never removes one or moves its date. */
   findKeepsakes: (ids: readonly string[]) => void
   markKeepsakesSeen: () => void
+  // Garden
+  /** Adds seeds and visitors not there before. Never removes one. */
+  addToGarden: (found: { seeds?: readonly string[]; visitors?: readonly string[] }) => void
+  /** Plants a seed, moving it if it is already in the ground. Null takes up what is there. */
+  plant: (plot: number, seed: string | null) => void
+  removeStandingTree: (id: string) => void
+  markReadingOpened: (date: string) => void
+  // In the room
+  setRoom: (room: RoomSession | undefined) => void
   // Worksheets
   saveWorksheetResponse: (response: NewWorksheetResponse) => void
   updateWorksheetResponse: (id: string, responses: WorksheetResponse['responses']) => void
@@ -283,6 +299,10 @@ export interface RecoveryActions {
   setBMLTConfig: (apiRoot: string, apiKey?: string) => void
   setMeetingCache: (cache: MeetingCache) => void
   getCachedMeetings: () => Meeting[] | null
+  /** Puts a meeting from NA's list among the member's own, so it can be starred or given a reminder. */
+  keepMeeting: (meeting: Meeting) => void
+  /** Brings starred and reminded meetings up to date with NA's list. */
+  refreshKeptMeetings: (list: readonly Meeting[]) => void
   addFavoriteMeeting: (meetingId: string) => void
   removeFavoriteMeeting: (meetingId: string) => void
   isFavoriteMeeting: (meetingId: string) => boolean
@@ -306,6 +326,10 @@ export const DEFAULT_EMERGENCY_ACTIONS: EmergencyAction[] = [
     icon: 'file-text',
   },
 ]
+
+export function createDefaultGarden(): Garden {
+  return { seeds: {}, plots: {}, visitors: {}, standing: [] }
+}
 
 export function createDefaultStreaks(): Streaks {
   return {
@@ -373,6 +397,9 @@ export const initialRecoveryData: RecoveryData = {
   dailyNotes: {},
   avatar: undefined,
   keepsakes: {},
+  garden: createDefaultGarden(),
+  readingDays: [],
+  room: undefined,
   lastStepQuestion: {},
   worksheetResponses: {},
   meetings: [],

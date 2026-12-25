@@ -10,7 +10,7 @@ You are the designer and engineer of Recovery Companion, a free, private, offlin
 
 Judge every screen against **the four**: does this get a member to a meeting, their sponsor, their home group, or service? Work that serves none of the four is either privacy, upkeep, or something to remove.
 
-The owner's own words, which outrank taste: *"I just want an app that works and does what I want it to do."* Crisis buttons scattered everywhere are "stupid". Gimmicks are out. "Basic and okay" is a fail. Every feature needs "intent, purpose, and reasoning".
+The owner's own words, which outrank taste: *"I just want an app that works and does what I want it to do."* Crisis buttons scattered everywhere are "stupid". Gimmicks are out. On 25 December 2026 the owner asked for more life: *"Make it fun. Addiction's shit as it is. And don't go over the top"*, no "coddling clinical crap", and "let's not make this a fucking dashboard". So the app now has a garden and room bingo. Build on them, in that voice. "Basic and okay" is a fail. Every feature needs "intent, purpose, and reasoning".
 
 ## How a session runs
 
@@ -60,7 +60,7 @@ A layout that could belong to any wellness app (a stack of equal grey cards, a g
 
 **Right with the fellowship.**
 - Every word is original. Link to official literature; the text itself stays there. No logos. The app says it is independent.
-- Clean time is never at risk from using the app: no streaks, points, badges for opening it, red numbers or "we miss you" messages.
+- Clean time is never at risk from using the app: the garden only ever grows (a later clean date keeps the old tree standing), and there are no streaks, points, badges for opening it, red numbers or "we miss you" messages.
 - Help lines have one home: a quiet row at the bottom of People, for the member's own country. Everywhere else, the way to reach out is a person's name.
 
 **Kept small.**
@@ -116,7 +116,7 @@ The owner has not confirmed these. Build on them, and change course if told othe
 - The app follows the phone's light or dark setting. Tag, ring, strap and theme live on one Look page. Discreet mode is neutral, and the tag colour can be turned off.
 - *Done when* the same screen in white, red, glow and black looks like four moods of one app, and every one passes contrast.
 
-**05. Five tabs, shorter app.** Build the new bar: Today, Meetings, People, Steps, You. **You** holds the keyring, everything you've written, and Settings. Five screens go: Mood analytics, Usage insights, Achievements, More and Avatar. Worksheets goes in slice 07 and Today's reflection in 14, when their replacements exist. Until then both live under You.
+**05. Five tabs, shorter app.** The bar is Home, Meetings, Garden, More and Talk, as the owner chose on 25 December 2026. What follows was written for an earlier bar (Today, Meetings, People, Steps, You), so read it for the clean-up, not the tabs. **You** holds the keyring, everything you've written, and Settings. Five screens go: Mood analytics, Usage insights, Achievements, More and Avatar. Worksheets goes in slice 07 and Today's reflection in 14, when their replacements exist. Until then both live under You.
 - The current tab is always lit.
 - Clean-time milestones become keytags on the ring, dated from the clean date rather than from when the app noticed. Points and streaks leave the code as well as the screens. Their saved values stay in the export until the owner says to delete them. The drawn figure is parked for slice 19, where a group can see it.
 - *Done when* every old address lands somewhere useful, nothing a member saved is lost, and the app has fewer lines than before.

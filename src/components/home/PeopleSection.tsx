@@ -58,7 +58,7 @@ export function PeopleSection({ contacts, today }: PeopleSectionProps) {
   const hasOthers = person !== null && oneToCall(contacts, today, skip + 1)?.id !== person.id
 
   return (
-    <Section id="support-heading" label="Support" testId="home-people">
+    <Section id="support-heading" label="People" testId="home-people">
       {person && (
         <div className="mt-2 rounded-3xl border border-border/80 bg-card p-4" data-testid="one-to-call">
           <div className="flex flex-wrap items-start justify-between gap-2">

@@ -1,0 +1,51 @@
+/** Written for this app. None of it is NA literature, and none of it should read as if it were. */
+const LINES = [
+  'You don’t have to feel like it. You just have to be in the chair.',
+  'Nobody ever rang their sponsor too early.',
+  'Your worst day in here beats your best day out there.',
+  'The kettle’s on somewhere. Go find it.',
+  'You can be a mess and be on time.',
+  'If your head’s a bad neighbourhood, don’t walk it alone.',
+  'Today is short. You’ve done longer.',
+  'Shower. Food. Phone someone. In any order.',
+  'The one who bores you might say the thing you needed.',
+  'You’re allowed to laugh in here.',
+  'It’s only a craving. It has never once stayed.',
+  'Turn up early. Put out chairs. Watch what happens.',
+  'You don’t owe anyone your whole story. Start with the weather.',
+  'Bored is fine. Bored is what peace feels like at first.',
+  'Say the thing you’d rather not. Quietly is okay.',
+  'Nobody in that room is there because life was going great.',
+  'Your phone has people in it now. Use it.',
+  'The hard part of a meeting is the car park.',
+  'Resentment is heavy. Put it down for an hour and see.',
+  'Being wrong and saying so is quicker.',
+  'Somebody is newer than you. Go say g’day.',
+  'You used to go to a lot more trouble than this for a lot less.',
+  'Rest counts. So does the washing up.',
+  'You’re not behind. There’s no behind.',
+  'If you can’t do the day, do the next hour.',
+  'Whatever it is, it’s worse with drugs in it.',
+  'Ask for help badly. It still works.',
+  'The people who stay aren’t special. They stayed.',
+  'You’ve got more mornings you remember now.',
+  'Don’t tidy it up before you share it.',
+  'Eat something green. Doesn’t count if it’s lollies.',
+  'Holidays are just days with worse parking.',
+  'You can leave the party early. You’ve got legs.',
+  'Someone you’ve never met is glad you’re not using.',
+  'Old mate in your head is lying again.',
+  'Do one decent thing and tell no one.',
+  'Hope’s allowed. It doesn’t jinx it.',
+  'You don’t need a plan for forever. What’s tonight?',
+  'Listen for what’s the same, not what’s different.',
+  'You came back. That’s the whole trick.',
+  'Sleep on it. The angry text will still be there.',
+  'Clean isn’t the prize. It’s the door.',
+]
+
+/** One a day, the same all day, in an order that takes six weeks to come round. */
+export function lineFor(dateKey: string): string {
+  const days = Math.floor(Date.parse(`${dateKey}T00:00:00Z`) / 86_400_000)
+  return LINES[(((days * 11) % LINES.length) + LINES.length) % LINES.length] ?? LINES[0]
+}

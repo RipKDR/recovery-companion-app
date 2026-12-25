@@ -1,5 +1,6 @@
 // Reminders, check-ins after a hard day, and what the member makes their own: keytags, Home, first lines, their code.
 // Synthetic data in a throwaway browser profile. Nothing is called, sent or requested outside the local preview.
+import { serveNaList } from './na-list.mjs'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { createServer, preview } from 'vite'
@@ -42,8 +43,8 @@ try {
   console.log('PASS a cleared time skips only its own reminder; discreet reminders say nothing')
 
   const { homeLayout, moveSection, applyPreset } = await dev.ssrLoadModule('/src/components/home/home-layout.ts')
-  assert.deepEqual(homeLayout([{ id: 'steps', shown: true }, { id: 'steps' }, { id: 'gone' }, null]).map(({ id }) => id), ['steps', 'words', 'today', 'meetings', 'people'])
-  assert.equal(homeLayout('broken').length, 5)
+  assert.deepEqual(homeLayout([{ id: 'steps', shown: true }, { id: 'steps' }, { id: 'gone' }, null]).map(({ id }) => id), ['steps', 'words', 'jft', 'meetings', 'garden', 'today', 'people'])
+  assert.equal(homeLayout('broken').length, 7)
   assert.equal(moveSection(homeLayout(), 'words', -1)[0].id, 'words')
   assert.equal(applyPreset(homeLayout(), ['people']).filter(({ shown }) => shown).length, 1)
   const { oneToCall } = await dev.ssrLoadModule('/src/components/home/one-to-call.ts')
@@ -104,6 +105,7 @@ async function open({ width = 360, height = 740, at, cleanDate = '2024-01-01', c
     outside.push(target)
     return route.abort()
   })
+  await serveNaList(ctx)
   const page = await ctx.newPage()
   page.on('pageerror', (error) => problems.push(error.message))
   if (at) await page.clock.install({ time: new Date(at) })

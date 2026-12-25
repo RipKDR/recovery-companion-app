@@ -1,4 +1,5 @@
 // Built production preview. Synthetic profile and local routes only; no outbound search, message or AI request.
+import { serveNaList } from './na-list.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -31,6 +32,7 @@ try {
  })
  await ctx.addInitScript({ path: axeSource })
  await ctx.route('**/*', route => { const u=route.request().url(); if (u.startsWith(base) && !u.startsWith(base+'api/')) return route.continue(); blocked++; return route.abort() })
+ await serveNaList(ctx)
  const p = await ctx.newPage(); p.on('pageerror', () => errors.push(true))
  const id = x => p.getByTestId(x), dialog = p.getByRole('dialog')
  const snapshots = [], seen = new Set()

@@ -2,6 +2,7 @@ import { lazy, Suspense, useMemo, useRef, useState } from 'react'
 import { Phone, Plus, QrCode } from 'lucide-react'
 import { canReach, inOrder } from '@/lib/people'
 import { useRecoveryStore } from '@/store'
+import { Lure } from '@/components/garden/Lure'
 import { RowButton, RowGlyph, Section } from '@/components/ui/section'
 import { ContactCard, FeaturedContactCard } from '@/components/contacts/ContactCard'
 import { ContactFormDialog } from '@/components/contacts/ContactFormDialog'
@@ -122,6 +123,7 @@ export default function Contacts() {
           detail={contacts.length === 0 ? 'Your sponsor, people from your home group, friends in the fellowship' : undefined}
         />
       </div>
+      <Lure by="people" className="my-4" />
       {!discreet && (
         <>
           <RowButton

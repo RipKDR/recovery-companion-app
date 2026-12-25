@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { format } from 'date-fns'
-import { BookOpen, ExternalLink, Map as MapIcon, Plus, Timer, Trash2 } from 'lucide-react'
-import { Link, useSearch } from 'wouter'
+import { BookOpen, Coffee, ExternalLink, Map as MapIcon, Plus, Timer, Trash2 } from 'lucide-react'
+import { Link, useLocation, useSearch } from 'wouter'
 import { useRecoveryStore } from '@/store'
 import { haptics } from '@/lib/haptics'
 import { RowAnchor, RowButton, RowGlyph, RowLink, Section } from '@/components/ui/section'
@@ -10,7 +10,9 @@ import { useDeferredRemoval } from '@/hooks/use-deferred-removal'
 import { LogMeetingDialog } from '@/components/meetings/LogMeetingDialog'
 import { emptyLogMeetingForm, type LogMeetingForm } from '@/components/meetings/meeting-log-form'
 import { MeetingDetailDialog } from '@/components/meetings/MeetingDetailDialog'
-import { MeetingFinder } from '@/components/meetings/MeetingFinder'
+import { Lure } from '@/components/garden/Lure'
+import { MeetingBrowser } from '@/components/meetings/MeetingBrowser'
+import { useNaList, usesNaList } from '@/components/meetings/na-list'
 import { MeetingReflections } from '@/components/meetings/MeetingReflections'
 import { SavedMeetings } from '@/components/meetings/SavedMeetings'
 import { SmsMeetingLookup } from '@/components/meetings/SmsMeetingLookup'
@@ -20,6 +22,9 @@ import { AA_FINDER_URL, NA_AUSTRALIA_MEETINGS, createLoggedMeetingId, describeLo
 import { reflectOn } from '@/components/meetings/reflect-on'
 import { toMeetingRecord, type MeetingRecord } from '@/components/meetings/types'
 import { useFavoriteMeetings } from '@/components/meetings/use-favorite-meetings'
+
+// Only for a member who set another region's list in Settings.
+const MeetingFinder = lazy(() => import('@/components/meetings/MeetingFinder').then((module) => ({ default: module.MeetingFinder })))
 
 const FELLOWSHIPS = new Set(['NA', 'AA', 'CA', 'SMART', 'Other'])
 /** Log entries shown before "Show all". */
@@ -74,7 +79,12 @@ export default function Meetings() {
   // "Last 30 days" counts back from when the screen opened, read once so a render never reads the clock.
   const [openedAt] = useState(() => Date.now())
   const [status, setStatus] = useState<ReactNode>('')
+  const ownList = useRecoveryStore((s) => !usesNaList(s.bmltApiRoot))
   const favorites = useFavoriteMeetings()
+  const [, navigate] = useLocation()
+  const { meetings: listed } = useNaList(!ownList)
+  const cached = useRecoveryStore((s) => s.meetingCache)
+  const asked = new URLSearchParams(search).get('meeting')
   const rawMeetings = useRecoveryStore((s) => s.meetings)
   const removal = useDeferredRemoval(removeLoggedMeeting)
 
@@ -104,6 +114,17 @@ export default function Meetings() {
     return () => cancelAnimationFrame(frame)
   }, [search])
 
+  // Home links here with ?meeting=. Closing it cleans the address, so going back does not open it again.
+  const fromHome = asked ? [...favorites, ...listed, ...(cached?.meetings ?? []).map(toMeetingRecord)].find(({ id }) => id === asked) : undefined
+  const changeSheet = (open: boolean) => {
+    if (fromHome) {
+      // Kept while the sheet slides away.
+      setSheetMeeting(fromHome)
+      navigate('/meetings', { replace: true })
+    }
+    setSheetOpen(open)
+  }
+
   const openMeeting = (meeting: MeetingRecord) => {
     setSheetMeeting(meeting)
     setSheetOpen(true)
@@ -127,7 +148,7 @@ export default function Meetings() {
   }
 
   const logFromSheet = (meeting: MeetingRecord) => {
-    setSheetOpen(false)
+    changeSheet(false)
     openLog(meeting)
   }
 
@@ -176,7 +197,7 @@ export default function Meetings() {
     <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8">
       <header className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <h1
-          className="font-serif text-[2.5rem] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]"
+          className="font-serif text-[min(2.5rem,14vw)] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]"
           data-testid="text-meetings-title"
         >
           Meetings
@@ -199,11 +220,21 @@ export default function Meetings() {
       <div className="space-y-7">
         {favorites.length > 0 && <SavedMeetings meetings={favorites} onOpen={openMeeting} />}
 
-        <MeetingFinder onOpen={openMeeting} savedCount={favorites.length} />
-
-        {showTimer ? (
-          <ShareTimer />
+        {ownList ? (
+          <Suspense fallback={null}><MeetingFinder onOpen={openMeeting} savedCount={favorites.length} /></Suspense>
         ) : (
+          <MeetingBrowser onOpen={openMeeting} />
+        )}
+
+        <div>
+        <RowLink
+          href="/room"
+          leading={<RowGlyph strong><Coffee className="h-[1.125rem] w-[1.125rem]" strokeWidth={1.75} aria-hidden="true" /></RowGlyph>}
+          title="In the room"
+          detail="For while you’re sitting there. Catch a line, sort out your share, play bingo."
+          testId="link-in-the-room"
+        />
+        {!showTimer && (
           <RowLink
             href="/meetings?tab=timer"
             leading={
@@ -212,10 +243,12 @@ export default function Meetings() {
               </RowGlyph>
             }
             title="Share timer"
-            detail="For the timekeeper. Opens only when you choose it."
+            detail="For the timekeeper, with buzzers to pick from"
             testId="link-share-timer"
           />
         )}
+        </div>
+        {showTimer && <ShareTimer />}
 
         <Section id="meetings-sms" label="By text" testId="meetings-sms">
           <SmsMeetingLookup />
@@ -235,6 +268,7 @@ export default function Meetings() {
           className="scroll-mt-6"
           testId="meetings-log"
         >
+          <Lure by="meetings" className="my-3" />
           {logged.length === 0 ? (
             <RowButton
               onClick={() => openLog()}
@@ -302,15 +336,17 @@ export default function Meetings() {
         </Section>
       </div>
 
-      <MeetingDetailDialog meeting={sheetMeeting} open={sheetOpen} onOpenChange={setSheetOpen} onLog={logFromSheet} />
+      <MeetingDetailDialog meeting={fromHome ?? sheetMeeting} open={sheetOpen || fromHome !== undefined} onOpenChange={changeSheet} onLog={logFromSheet} />
       <LogMeetingDialog open={logOpen} onOpenChange={setLogOpen} form={form} onFormChange={setForm} onSave={saveMeeting} />
       <UndoBar removal={removal} message="Removed from your log" testId="meetings-undo" undoTestId="button-undo-remove-meeting" />
     </div>
   )
 }
 
-/** Public meetings lookup before setup: no profile, stored data, location prompt or network needed. */
+/** Meetings before setup: no profile, no account, and location only if Near me is tapped. */
 export function GuestMeetings() {
+  const [sheetMeeting, setSheetMeeting] = useState<MeetingRecord | null>(null)
+  const [sheetOpen, setSheetOpen] = useState(false)
   return (
     <div
       className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8"
@@ -318,16 +354,17 @@ export function GuestMeetings() {
     >
       <header className="mb-5">
         <h1
-          className="font-serif text-[2.5rem] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]"
+          className="font-serif text-[min(2.5rem,14vw)] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]"
           data-testid="text-guest-meetings-title"
         >
           Meetings
         </h1>
-        <p className="mt-4 text-base text-muted-foreground">Find an NA meeting in Australia. No account needed.</p>
       </header>
 
       <div className="space-y-7">
-        <Section id="guest-meetings-find" label="Find a meeting" testId="guest-meetings-find">
+        <MeetingBrowser guest onOpen={(meeting) => { setSheetMeeting(meeting); setSheetOpen(true) }} />
+
+        <Section id="guest-meetings-find" label="Other ways to look" testId="guest-meetings-find">
           <RowAnchor
             href={NA_AUSTRALIA_MEETINGS.url}
             external
@@ -368,6 +405,8 @@ export function GuestMeetings() {
           />
         </Section>
       </div>
+
+      <MeetingDetailDialog guest meeting={sheetMeeting} open={sheetOpen} onOpenChange={setSheetOpen} />
     </div>
   )
 }

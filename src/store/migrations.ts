@@ -4,6 +4,7 @@ import { parseCleanDate, sanitizeCleanDateISO } from '@/lib/time'
 import {
   STORE_VERSION,
   createDefaultAnalyticsSettings,
+  createDefaultGarden,
   createDefaultNotificationSettings,
   createDefaultSettings,
   createDefaultStreaks,
@@ -155,6 +156,11 @@ const migrations: Record<number, Migration> = {
     if (!state.reflectionDrafts) state.reflectionDrafts = {}
     if (!state.dailyNotes) state.dailyNotes = {}
     if (!state.keepsakes) state.keepsakes = {}
+    return state
+  },
+  15: (state) => {
+    if (!state.garden) state.garden = createDefaultGarden()
+    if (!state.readingDays) state.readingDays = []
     return state
   },
 }

@@ -1,6 +1,7 @@
 // Local-only, mocked simulation (no deployment or live transfer):
 // PLAYWRIGHT_CORE=/path/to/playwright-core node scripts/check-sponsor-privacy.mjs
 // Uses Vite's dev server so it does not need a checkout build. Older links are seeded with a legacy fixture.
+import { serveNaList } from './na-list.mjs'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { createServer } from 'vite'
@@ -128,6 +129,7 @@ async function profile(role, width) {
     }
     return route.abort()
   })
+  await serveNaList(context)
   return context.newPage()
 }
 

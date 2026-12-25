@@ -5,6 +5,8 @@ import { toMeetingRecord as readStoredMeeting, type MeetingLocation, type Meetin
 
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000
 const TIMEOUT_MS = 10_000
+/** A whole region's list is a few hundred kilobytes, loaded behind whatever is already on the screen. */
+const WHOLE_LIST_TIMEOUT_MS = 45_000
 const RETRY_DELAY_MS = 1000
 /** The most rows asked for at once. Keeps a search for a whole state small on a slow phone. */
 const PAGE_SIZE = 300
@@ -15,7 +17,7 @@ export interface BmltConfig {
 }
 
 /** What one search asks the server for. Only "near" carries a position. */
-export type MeetingSearch = { near: Coordinates; radiusKm: number } | { words: string } | { online: true }
+export type MeetingSearch = { near: Coordinates; radiusKm: number } | { words: string } | { online: true } | { everything: true }
 
 /** The only fields asked for, so replies stay small. All of them are text in a BMLT `GetSearchResults` row. */
 const FIELDS = [
@@ -23,6 +25,7 @@ const FIELDS = [
   'meeting_name',
   'weekday_tinyint',
   'start_time',
+  'duration_time',
   'time_zone',
   'venue_type',
   'formats',
@@ -63,13 +66,13 @@ function toBmltRow(row: unknown): BmltMeetingRow {
  * One more try when the connection drops. A server that answered, or took ten seconds, is not asked again: the member
  * is waiting, and the saved results are on the screen.
  */
-async function request(url: URL, headers: Record<string, string>, signal?: AbortSignal): Promise<{ response: Response; text: string }> {
+async function request(url: URL, headers: Record<string, string>, signal?: AbortSignal, timeoutMs = TIMEOUT_MS): Promise<{ response: Response; text: string }> {
   for (let attempt = 0; ; attempt++) {
     signal?.throwIfAborted()
     const controller = new AbortController()
     const stop = () => controller.abort()
     signal?.addEventListener('abort', stop)
-    const timeout = setTimeout(stop, TIMEOUT_MS)
+    const timeout = setTimeout(stop, timeoutMs)
     try {
       const response = await fetch(url, { headers, signal: controller.signal, cache: 'no-store' })
       return { response, text: await response.text() }
@@ -113,6 +116,12 @@ function cleanTime(value: string | undefined): string | null {
   return `${String(hours).padStart(2, '0')}:${match[2]}`
 }
 
+/** "01:30:00" as 90. */
+function minutesLong(value: string | undefined): number | undefined {
+  const match = /^(\d{1,2}):(\d{2})/.exec(value ?? '')
+  return match ? Number(match[1]) * 60 + Number(match[2]) : undefined
+}
+
 /** `from` must already be coarse, because the distance is saved. */
 function toMeetingRecord(row: BmltMeetingRow, from: Coordinates | null): MeetingRecord | null {
   const dayOfWeek = toDayOfWeek(row.weekday_tinyint)
@@ -130,6 +139,7 @@ function toMeetingRecord(row: BmltMeetingRow, from: Coordinates | null): Meeting
     name: row.meeting_name || 'NA Meeting',
     dayOfWeek,
     time,
+    durationMinutes: minutesLong(row.duration_time),
     timeZone: row.time_zone || undefined,
     format,
     formatKeys,
@@ -220,9 +230,14 @@ export async function searchMeetings(config: BmltConfig, search: MeetingSearch, 
   const url = new URL(`${root.toString().replace(/\/+$/, '')}/client_interface/json/`)
   url.searchParams.set('switcher', 'GetSearchResults')
   url.searchParams.set('data_field_key', FIELDS.join(','))
-  url.searchParams.set('page_size', String(PAGE_SIZE))
-  url.searchParams.set('page_num', '1')
-  if ('near' in search) {
+  const everything = 'everything' in search
+  if (!everything) {
+    url.searchParams.set('page_size', String(PAGE_SIZE))
+    url.searchParams.set('page_num', '1')
+  }
+  if (everything) {
+    // Nothing to add: with no question the server answers with every meeting.
+  } else if ('near' in search) {
     // geo_width is in miles; unknown names are ignored and bring back every meeting on the server.
     url.searchParams.set('lat_val', String(search.near.lat))
     url.searchParams.set('long_val', String(search.near.lng))
@@ -243,7 +258,7 @@ export async function searchMeetings(config: BmltConfig, search: MeetingSearch, 
     headers.Authorization = `Bearer ${config.apiKey}`
   }
 
-  const { response, text } = await request(url, headers, signal)
+  const { response, text } = await request(url, headers, signal, everything ? WHOLE_LIST_TIMEOUT_MS : TIMEOUT_MS)
   if (!response.ok) {
     if (response.status === 401 || response.status === 403)
       throw new Error('BMLT API authentication failed. Please check your API key in Settings.')
@@ -273,7 +288,7 @@ export async function searchMeetings(config: BmltConfig, search: MeetingSearch, 
     if (close.length > 0) meetings = close
     else inexact = meetings.length > 0
   }
-  return { meetings, more: body.length >= PAGE_SIZE, inexact }
+  return { meetings, more: !everything && body.length >= PAGE_SIZE, inexact }
 }
 
 export function latestMeetingCache(cache: MeetingSearchCache | undefined): MeetingRecord[] {

@@ -1,4 +1,5 @@
 // Synthetic BMLT and geolocation fixtures only; all network routes stay local/loopback.
+import { serveNaList } from './na-list.mjs'
 import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
 import {preview} from 'vite'
@@ -72,6 +73,7 @@ async function runContext({geo='grant',onboard=true,path=''}={}){
     external.push(req.url())
     return route.abort()
   })
+  await serveNaList(context)
   const page=await context.newPage()
   const pageErrors=[]
   page.on('pageerror',()=>pageErrors.push('page error'))

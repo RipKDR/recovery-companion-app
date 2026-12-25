@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Lock, Pause, Play, RotateCcw, Volume2 } from 'lucide-react'
 import { Section } from '@/components/ui/section'
+import { useWakeLock } from '@/hooks/use-wake-lock'
 import { haptics } from '@/lib/haptics'
 import { cn } from '@/lib/utils'
 import { useRecoveryStore } from '@/store'
@@ -41,28 +42,6 @@ function spoken(ms: number): string {
   const seconds = total % 60
   const parts = [minutes ? `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}` : '', seconds ? `${seconds} seconds` : '']
   return parts.filter(Boolean).join(' ') || '0 seconds'
-}
-
-/** Keeps the screen awake while a share is timed, where the phone allows it. */
-function useWakeLock(active: boolean) {
-  useEffect(() => {
-    if (!active || !('wakeLock' in navigator)) return
-    let sentinel: WakeLockSentinel | null = null
-    let released = false
-    navigator.wakeLock
-      .request('screen')
-      .then((lock) => {
-        if (released) void lock.release()
-        else sentinel = lock
-      })
-      .catch(() => {
-        // Battery saver or an unsupported browser: the timer still runs.
-      })
-    return () => {
-      released = true
-      void sentinel?.release()
-    }
-  }, [active])
 }
 
 /**

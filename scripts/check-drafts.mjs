@@ -1,3 +1,4 @@
+import { serveNaList } from './na-list.mjs'
 import { preview } from 'vite'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
@@ -8,6 +9,7 @@ const url = server.resolvedUrls.local[0]
 const ctx = await browser.newContext({viewport:{width:360,height:740}, reducedMotion:'reduce', timezoneId:'Australia/Melbourne'})
 ctx.setDefaultTimeout(5500)
 await ctx.route('**/*', r => r.request().url().startsWith(url) && !r.request().url().startsWith(url+'api/') ? r.continue() : r.abort())
+await serveNaList(ctx)
 let p = await ctx.newPage()
 const id = key => p.getByTestId(key)
 const step = () => p.locator('textarea[data-testid^=answer-]').first()
@@ -186,6 +188,7 @@ try {
   const destination = await browser.newContext({viewport:{width:390,height:844},timezoneId:'Australia/Melbourne',reducedMotion:'reduce'})
   destination.setDefaultTimeout(5500)
   await destination.route('**/*',r=>r.request().url().startsWith(url)&&!r.request().url().startsWith(url+'api/')?r.continue():r.abort())
+  await serveNaList(destination)
   p = await destination.newPage()
   observe(p)
   await p.goto(url)

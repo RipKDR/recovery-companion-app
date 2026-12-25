@@ -152,7 +152,7 @@ export function TodayRhythm({ dailyCard, today, requested, onRequestDone, dateLa
                 type="button"
                 onClick={() => start(part.key)}
                 className={cn(
-                  'group relative -mx-3 flex min-h-16 w-[calc(100%+1.5rem)] items-center gap-3.5 rounded-2xl px-3 py-3 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px]',
+                  'group relative -mx-[min(0.75rem,3.75vw)] flex min-h-16 w-[calc(100%+min(1.5rem,7.5vw))] items-center gap-3.5 rounded-2xl px-[min(0.75rem,3.75vw)] py-3 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px]',
                   featured
                     ? 'rounded-3xl border border-border/80 bg-card py-4 shadow-[0_1px_2px_hsl(0_0%_0%/0.06)] hover:bg-card/80 active:bg-foreground/[0.05]'
                     : 'hover:bg-foreground/[0.04] active:bg-foreground/[0.07]',

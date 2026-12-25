@@ -178,7 +178,7 @@ export const NA_AUSTRALIA_MEETINGS = {
   url: 'https://www.na.org.au/multi/meeting-search/',
 } as const
 
-/** NA Australia's own meeting list, the one behind that map. Only ever used after the member picks it. */
+/** NA Australia's own meeting list, the one behind that map, and the list the app uses unless another is set in Settings. */
 export const NA_AUSTRALIA_LIST = 'https://www.na.org.au/main_server'
 
 /** The host, for showing which list is in use without the whole URL. */

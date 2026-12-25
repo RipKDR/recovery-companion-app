@@ -29,6 +29,7 @@ A pipe between members, not a mirror of their data: no account, no ads, no track
 - Stack: React 19, TypeScript, Vite, Tailwind, Radix UI, Zustand, wouter, framer-motion, Capacitor (iOS and Android wrapper plus a PWA). `pnpm`; `pnpm lint` and `pnpm build` must pass. No test script exists.
 - Existing screens: Home, Steps, Journal, Meetings, Emergency, Contacts, Resources, Worksheets, Settings, More, Analytics, Usage Insights, Achievements, AI Sponsor, Sponsor connection, Sponsor view, Onboarding, Landing.
 - Confirmed decision (this session): Achievements, Insights and AI Sponsor are demoted out of the main navigation into More, and streak and points wording leaves the UI. Features keep working; nothing is deleted.
+- Owner's decision, 25 December 2026: the bar is Home, Meetings, Garden, More and Talk. Steps and Journal lead More. The garden is the one playful thing: it grows from clean time and what the member does, and never shrinks, scolds or counts a miss.
 - Privacy rules from `.github/copilot-instructions.md`: no analytics, ads or tracking without explicit opt-in; journal, contacts and sponsor data are highly sensitive; never present AI as medical care or a substitute for meetings, a sponsor or emergency services.
 - Content: original wording only (no copied fellowship literature), first names only, no fellowship logos, never affiliated and always says so.
 - Budget: small, fast on cheap Android, works offline.

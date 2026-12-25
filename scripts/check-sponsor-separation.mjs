@@ -1,5 +1,6 @@
 // Local-only, synthetic: pnpm build, then PLAYWRIGHT_CORE=/path/to/playwright-core node scripts/check-sponsor-separation.mjs
 // One sponsor browser, several member links. Nothing is written to any server: the transport is a map in this file.
+import { serveNaList } from './na-list.mjs'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
@@ -78,6 +79,7 @@ try {
     else await route.fulfill({ status: 200, contentType: 'application/octet-stream', body: records.get(id) })
     held?.done.resolve()
   })
+  await serveNaList(context)
 
   const page = await context.newPage()
   const id = (name) => page.getByTestId(name)

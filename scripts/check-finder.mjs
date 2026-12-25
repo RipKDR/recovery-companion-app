@@ -1,4 +1,5 @@
 // Meeting finder: search, filters, links and states. Synthetic BMLT and geolocation only; every other origin is blocked.
+import { serveNaList } from './na-list.mjs'
 import assert from 'node:assert/strict'
 import {mkdirSync, readFileSync} from 'node:fs'
 import {createRequire} from 'node:module'
@@ -292,6 +293,7 @@ async function open({onboard=true,list=LIST,path='meetings?tab=finder',ready='me
     external.push(r.url())
     return route.abort()
   })
+  await serveNaList(context)
   const page=await context.newPage()
   const errors=[]
   page.on('pageerror',error=>errors.push(error.message))
@@ -752,33 +754,19 @@ try{
   await close(denied)
   console.log('PASS a refused location points to the search field, which still works')
 
-  // NA Australia's list: one tap to choose, nothing sent until a search.
-  const preset=await open({list:NA_AUSTRALIA_LIST})
+  // NA Australia's list needs no choosing. Going back to it from another region's list is one tap in Settings.
+  const settings=await open({path:'settings?section=meeting-search',ready:'settings-meeting-search'})
   requests.length=0
-  assert.equal(await preset.id('input-meeting-search').count(),0)
-  assert.equal(await preset.id('link-finder-na-map').count(),1)
-  assert.equal(await preset.id('button-setup-meeting-search').count(),1)
-  assert.equal((await preset.db()).bmltApiRoot,undefined,'a list was set without being chosen')
-  assert.match(await preset.id('button-use-na-australia').innerText(),/www\.na\.org\.au.*Nothing is sent until you search/)
-  await preset.id('button-use-na-australia').click()
-  await preset.id('input-meeting-search').waitFor()
-  assert.equal(await preset.page.evaluate(()=>document.activeElement?.dataset.testid),'input-meeting-search')
-  await preset.until(async()=>(await preset.db()).bmltApiRoot===NA_AUSTRALIA_LIST,'preset saved')
-  await preset.page.waitForTimeout(300)
-  assert.equal(requests.length,0,'choosing a list sent something')
-  assert.equal(await preset.geoCalls(),0)
-  await preset.search('Brunswick');await preset.expect([201,202,204],'preset search')
-  assert.equal(requests.length,1)
-  await close(preset)
-  requests.length=0
-  const settings=await open({list:NA_AUSTRALIA_LIST,path:'settings?section=meeting-search',ready:'settings-meeting-search'})
   await settings.id('button-use-na-australia').click()
-  await settings.until(async()=>(await settings.db()).bmltApiRoot===NA_AUSTRALIA_LIST,'preset saved from Settings')
+  await settings.until(async()=>[undefined,NA_AUSTRALIA_LIST].includes((await settings.db()).bmltApiRoot),'back to the built-in list')
   assert.equal(await settings.id('button-use-na-australia').count(),0)
-  assert.equal(await settings.id('input-bmlt-api-root').inputValue(),NA_AUSTRALIA_LIST)
-  assert.equal(requests.length,0)
+  await settings.page.goto(base+'meetings')
+  await settings.id('meetings-sentence').waitFor()
+  await settings.page.locator('[data-testid^="meeting-result-bmlt_5"]').first().waitFor()
+  assert.equal(requests.length,0,'the old list was still asked')
+  assert.equal(await settings.geoCalls(),0)
   await close(settings)
-  console.log('PASS the NA Australia choice saves the list and sends nothing until a search')
+  console.log('PASS going back to NA Australia in Settings brings its meetings up with nothing more to do')
 
   // Home leads to the finder, even with saved meetings above it.
   const home=await open({path:'',ready:'home-find-meeting'})
@@ -798,10 +786,12 @@ try{
   requests.length=0
   const guest=await open({onboard:false,path:'meetings',ready:'guest-meetings'})
   assert.equal(await guest.geoCalls(),0)
-  assert.equal(await guest.id('input-meeting-search').count(),0)
+  await guest.page.locator('[data-testid^="meeting-result-"]').first().waitFor()
+  assert.equal(await guest.page.locator('[data-testid^="button-star-"]').count(),0,'nowhere to keep a star before setup')
+  assert.equal(await guest.geoCalls(),0)
   await close(guest)
   assert.equal(requests.length,0)
-  console.log('PASS guest meetings ask no list and no location')
+  console.log('PASS guest meetings show the list and ask for no location')
 
   // How it looks: both themes, three phones and one on its side, then text at twice the size.
   let looks=0

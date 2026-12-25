@@ -1,28 +1,37 @@
 import type { HomeSectionPref } from '@/store/types'
 
-export type HomeSectionId = 'words' | 'today' | 'meetings' | 'people' | 'steps'
+export type HomeSectionId = 'words' | 'jft' | 'meetings' | 'garden' | 'today' | 'people' | 'steps'
 
 export const HOME_SECTIONS: Record<HomeSectionId, string> = {
   words: 'Your words',
-  today: 'Today',
+  jft: 'Just for Today',
   meetings: 'Meetings',
-  people: 'Support',
+  garden: 'Your garden',
+  today: 'Check-ins',
+  people: 'People',
   steps: 'Step work',
 }
 
 export type HomeLayout = (HomeSectionPref & { id: HomeSectionId })[]
 
-const DEFAULT_ORDER: readonly HomeSectionId[] = ['words', 'today', 'meetings', 'people', 'steps']
+const DEFAULT_ORDER: readonly HomeSectionId[] = ['words', 'jft', 'meetings', 'garden', 'today', 'people', 'steps']
+
+/** Never on Home on a shared phone, so not offered there either. */
+export const NOT_WHEN_DISCREET: readonly HomeSectionId[] = ['words', 'jft', 'garden']
 
 const isSection = (id: unknown): id is HomeSectionId => typeof id === 'string' && Object.hasOwn(HOME_SECTIONS, id)
 
-/** The saved arrangement, repaired: unknown and repeated parts go, and a part added in a later version joins the end. */
+/** The saved arrangement, repaired: unknown and repeated parts go, and a part added in a later version sits after its usual neighbour. */
 export function homeLayout(saved: unknown): HomeLayout {
   const layout: HomeLayout = []
   for (const item of Array.isArray(saved) ? saved : []) {
     if (isSection(item?.id) && !layout.some(({ id }) => id === item.id)) layout.push({ id: item.id, shown: item.shown !== false })
   }
-  for (const id of DEFAULT_ORDER) if (!layout.some((item) => item.id === id)) layout.push({ id, shown: id !== 'words' })
+  DEFAULT_ORDER.forEach((id, index) => {
+    if (layout.some((item) => item.id === id)) return
+    const after = layout.findIndex((item) => item.id === DEFAULT_ORDER[index - 1])
+    layout.splice(after < 0 ? layout.length : after + 1, 0, { id, shown: id !== 'words' })
+  })
   return layout
 }
 
@@ -36,10 +45,10 @@ export function moveSection(layout: HomeLayout, id: HomeSectionId, by: -1 | 1): 
 }
 
 export const HOME_PRESETS: readonly { id: string; label: string; order: readonly HomeSectionId[] }[] = [
-  { id: 'everything', label: 'Everything', order: ['today', 'meetings', 'people', 'steps'] },
-  { id: 'new', label: 'New here', order: ['people', 'meetings', 'today'] },
-  { id: 'steps', label: 'Working my steps', order: ['steps', 'today', 'people', 'meetings'] },
-  { id: 'simple', label: 'Keep it simple', order: ['people', 'meetings'] },
+  { id: 'everything', label: 'Everything', order: ['jft', 'meetings', 'garden', 'today', 'people', 'steps'] },
+  { id: 'new', label: 'New here', order: ['people', 'meetings', 'jft', 'garden', 'today'] },
+  { id: 'steps', label: 'Working my steps', order: ['steps', 'today', 'jft', 'people', 'meetings', 'garden'] },
+  { id: 'simple', label: 'Keep it simple', order: ['jft', 'meetings', 'people'] },
 ]
 
 /** Puts the preset's parts first and hides the rest. The member's own words stay as they had them, at the top. */
