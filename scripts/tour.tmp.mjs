@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { preview } from 'vite'
 import { serveNaList } from './na-list.mjs'
@@ -81,9 +81,9 @@ for (const [tag, width, height, scheme] of views) {
   await page.goto(`${url}steps`); await id('shelf').waitFor()
   await id('button-dress').click(); await id('cover-editor').waitFor(); await page.waitForTimeout(600)
   await shot('15-cover')
-  await id('cover-pattern-none').scrollIntoViewIfNeeded(); await page.waitForTimeout(200)
+  await id('tab-cover-stamp').click(); await id('cover-pattern-none').scrollIntoViewIfNeeded(); await page.waitForTimeout(200)
   await shot('16-cover-mid')
-  await id('button-draw').scrollIntoViewIfNeeded(); await shot('17-cover-bottom')
+  await id('tab-cover-picture').click(); await id('button-draw').scrollIntoViewIfNeeded(); await shot('17-cover-bottom')
   await id('button-draw').click(); await id('drawing-canvas').scrollIntoViewIfNeeded(); await page.waitForTimeout(200)
   const pad = await id('drawing-canvas').boundingBox()
   await page.mouse.move(pad.x + 30, pad.y + pad.height * 0.62); await page.mouse.down()

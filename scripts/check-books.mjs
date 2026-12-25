@@ -35,6 +35,7 @@ async function open({ width = 390, height = 844, colorScheme = 'dark', motion = 
   })
   ctx.setDefaultTimeout(8000)
   await ctx.addInitScript({ path: axePath })
+  await ctx.addInitScript((theme) => localStorage.setItem('theme', theme), colorScheme)
   const sent = []
   await ctx.route('**/*', (route) => {
     const request = route.request()
@@ -220,6 +221,12 @@ const CASES = {
     await look('shelf-one')
     await id('book-open').click()
     await id('book-contents').waitFor()
+    assert.equal(await id('nav-home').isVisible(), false, 'the app bar stays out of the reader')
+    await id('button-reader-talk').click()
+    await page.locator('#support-dialog').waitFor()
+    await page.keyboard.press('Escape')
+    await page.locator('#support-dialog').waitFor({ state: 'detached' })
+    await id('book-contents').waitFor()
     await look('contents')
     await id('step-card-1').click()
     await id('step-title-page').waitFor()
@@ -228,6 +235,8 @@ const CASES = {
     await id('button-next').click()
     await id('question-q1').waitFor()
     assert.equal(await field(page).count(), 1, 'one question to a page')
+    assert.equal(await id('nav-home').isVisible(), false)
+    await id('button-reader-talk').waitFor({ state: 'visible' })
     await field(page).fill('Invented answer one')
     await saved(id)
     await look('question')
@@ -256,6 +265,8 @@ const CASES = {
     await page.reload()
     await id('question-q2').waitFor()
     assert.equal(await field(page).inputValue(), 'Invented answer two')
+    assert.equal(await id('nav-home').isVisible(), false, 'the app bar stays hidden after a reload')
+    await id('button-reader-talk').waitFor({ state: 'visible' })
     await page.goBack()
     await id('shelf').waitFor()
     assert.equal(new URL(page.url()).pathname, '/steps', 'Back closes the book, and stays on Steps')
@@ -339,6 +350,56 @@ const CASES = {
     }
   },
 
+  async 'five paper-turn frames in each theme, with the turn measured at four times CPU slowdown'() {
+    for (const colorScheme of ['dark', 'light']) {
+      const member = await open({ colorScheme, motion: 'no-preference' })
+      const { ctx, page, id, seed, shot, state } = member
+      await seed({ settings: { ...(await state()).settings, theme: colorScheme } })
+      await goSteps(member)
+      await openStep(page)
+      await page.clock.install()
+      await page.clock.pauseAt(new Date(Date.now() + 60_000))
+      await id('button-next').click()
+      for (const time of [30, 75, 130, 190, 250]) {
+        await page.evaluate((ms) => {
+          for (const move of document.getAnimations()) {
+            if (move.effect?.getComputedTiming().duration !== 300) continue
+            move.pause()
+            move.currentTime = ms
+          }
+        }, time)
+        await shot(`turn-frame-${time}`)
+      }
+      await page.evaluate(() => document.getAnimations().forEach((move) => move.play()))
+      await page.clock.runFor(400)
+      await page.clock.resume()
+      await id('question-q2').waitFor()
+
+      if (colorScheme === 'dark') {
+        const cdp = await ctx.newCDPSession(page)
+        await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
+        const sampling = page.evaluate(() => new Promise((resolve) => {
+          const frames = []
+          const started = performance.now()
+          const frame = (now) => {
+            frames.push(now)
+            if (now - started < 650) return requestAnimationFrame(frame)
+            const span = frames.at(-1) - frames[0]
+            resolve({ count: frames.length, fps: span > 0 ? ((frames.length - 1) * 1000) / span : 0 })
+          }
+          requestAnimationFrame(frame)
+        }))
+        await id('button-previous').click()
+        const measured = await sampling
+        await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+        assert.ok(measured.count > 10, 'the slowed browser produced frames to measure')
+        console.log(`INFO paper turn at 4x CPU: ${measured.fps.toFixed(1)} fps (${measured.count} frames)`)
+        await id('question-q1').waitFor()
+      }
+      await ctx.close()
+    }
+  },
+
   async 'the book lifts and its cover swings, can be turned back, and a tap or reduced motion skips it'() {
     const member = await open({ motion: 'no-preference' })
     const { ctx, page, id, shot, seed, until } = member
@@ -400,6 +461,57 @@ const CASES = {
     await calm.id('book-contents').waitFor()
     assert.equal(await calm.id('book-opener').count(), 0, 'no flying book with less motion')
     await calm.ctx.close()
+
+    const daylight = await open({ colorScheme: 'light', motion: 'no-preference' })
+    await daylight.seed({
+      settings: { ...(await daylight.state()).settings, theme: 'light' },
+      stepBooks: { 'book-1': { id: 'book-1', cover: { title: 'The long way home', line: 'One day, then the next', colour: 'oxblood', pattern: 'hills' }, startedAtISO: '', answers: {}, lastStepQuestion: {}, updatedAtISO: '2025-03-03T09:00:00.000Z' } },
+    })
+    await daylight.page.clock.install()
+    await goSteps(daylight)
+    await daylight.page.clock.pauseAt(new Date(Date.now() + 60_000))
+    await daylight.id('book-open').click()
+    await daylight.id('book-opener').waitFor()
+    for (const time of [60, 240, 380, 500, 620, 760]) {
+      await daylight.page.evaluate((ms) => {
+        for (const move of document.getAnimations()) {
+          if (move.effect?.getComputedTiming().duration !== 820) continue
+          move.pause()
+          move.currentTime = ms
+        }
+      }, time)
+      await daylight.shot(`opening-${time}`)
+      if (time === 240) await daylight.page.clock.runFor(400)
+    }
+    await daylight.page.evaluate(() => document.getAnimations().forEach((move) => move.play()))
+    await daylight.page.clock.runFor(900)
+    await daylight.page.clock.resume()
+    await daylight.id('book-opener').waitFor({ state: 'detached' })
+    await daylight.ctx.close()
+  },
+
+  async 'backing out before the opening swap keeps the scrolled shelf in place'() {
+    const member = await open({ motion: 'no-preference', height: 640 })
+    const { ctx, page, id, seed, until } = member
+    await seed({
+      stepBooks: Object.fromEntries(Array.from({ length: 11 }, (_, at) => {
+        const number = at + 2
+        return [`book_${number}`, book(number, { title: `Earlier ${number}`, colour: 'graphite' })]
+      })),
+    })
+    await goSteps(member)
+    const last = page.locator('[data-testid=earlier-books] .rc-pick').last()
+    await last.scrollIntoViewIfNeeded()
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+    await last.evaluate((element) => element.addEventListener('click', () => { window.__earlyScroll = window.scrollY }, { once: true }))
+    await last.click()
+    await id('book-opener').waitFor()
+    await page.goBack()
+    await id('book-opener').waitFor({ state: 'detached' })
+    await id('shelf').waitFor()
+    const expected = await page.evaluate(() => window.__earlyScroll)
+    await until(async () => Math.abs((await page.evaluate(() => window.scrollY)) - expected) < 80, 'an interrupted opening returns the shelf scroll')
+    await ctx.close()
   },
 
   async 'the cover takes words, cloth, a stamp, a photo and a drawing, and leaves no stray pictures'() {
@@ -429,9 +541,13 @@ const CASES = {
     await id('input-cover-title').fill('A title that runs on and on to sixty characters, give or take')
     await id('input-cover-line').fill('For the mornings')
     // The radios themselves are visually hidden; their labels are what a finger lands on.
+    await id('tab-cover-colour').click()
     await id('cover-colour-sand').locator('xpath=..').click()
-    await id('cover-pattern-leaves').locator('xpath=..').click()
     assert.equal(await id('cover-colour-sand').isChecked(), true)
+    await id('tab-cover-stamp').click()
+    await id('cover-pattern-leaves').locator('xpath=..').click()
+    await id('tab-cover-picture').click()
+
     await choose('broken.jpg', Buffer.from('not a picture'))
     await page.getByRole('alert').filter({ hasText: "didn't open" }).waitFor()
     await choose('huge.jpg', Buffer.alloc(26 * 1024 * 1024))
@@ -446,7 +562,9 @@ const CASES = {
 
     await id('button-dress').click()
     await id('input-cover-title').fill('Sea wall')
+    await id('tab-cover-colour').click()
     await id('cover-colour-sea').locator('xpath=..').click()
+    await id('tab-cover-picture').click()
     await choose('holiday.jpg', photo)
     await id('button-save-cover').click()
     await id('button-save-cover').waitFor({ state: 'detached' })
@@ -461,6 +579,7 @@ const CASES = {
 
     // A drawing made with a finger replaces the photo, and the photo goes once the cover is saved.
     await id('button-dress').click()
+    await id('tab-cover-picture').click()
     await id('button-draw').click()
     await id('drawing-canvas').scrollIntoViewIfNeeded()
     await shot('drawing-empty')
@@ -548,24 +667,33 @@ const CASES = {
     assert.equal(await id('button-remove-book').count(), 0, 'the book being written stays')
     await id('button-cancel-cover').click()
     await id('button-save-cover').waitFor({ state: 'detached' })
-    await id('button-cover-book-1').click()
+    await id('book-book-1').click()
+    await id('book-contents').waitFor()
+    await id('button-dress-inside').click()
+    await id('tab-cover-picture').click()
     await id('input-cover-photo').setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') })
     await id('button-save-cover').click()
     await id('button-save-cover').waitFor({ state: 'detached' })
     assert.equal((await media()).length, 1)
-    await id('button-cover-book-1').click()
+    await id('button-dress-inside').click()
     await id('button-remove-book').click()
     await id('sheet-remove-book').getByText(/all 2 answers|its 1 answer/).waitFor()
     await look('remove-book')
     await id('button-keep-book').click()
     await id('sheet-remove-book').waitFor({ state: 'detached' })
     assert.equal(Object.keys((await state()).stepBooks).length, 2)
-    await id('button-cover-book-1').click()
+    await id('button-dress-inside').click()
     await id('button-remove-book').click()
     await id('button-confirm-remove-book').click()
     await until(async () => Object.keys((await state()).stepBooks).length === 1, 'the book is removed')
     await until(async () => (await media()).length === 0, 'and its picture')
+    await id('shelf').waitFor()
     assert.equal(await id('earlier-books').count(), 0)
+    // Deleting from inside must not leave a stale reader blocking the next book.
+    await id('book-open').click()
+    await id('book-contents').waitFor()
+    await id('button-close-book').click()
+    await id('shelf').waitFor()
 
     // Offered again, gently, at the end of Step 12, and not in an older book.
     await openStep(page, 12)
@@ -637,9 +765,9 @@ const CASES = {
   },
 
   async 'twelve books fit, read in both themes and at twice the text size'() {
-    await Promise.all([[320, 640, 'dark'], [390, 844, 'light']].map(async ([width, height, colorScheme]) => {
-      const member = await open({ width, height, colorScheme })
-      const { ctx, page, id, seed, look, large, state } = member
+    for (const [width, height, colorScheme] of [[320, 640, 'dark'], [360, 640, 'dark'], [390, 844, 'light']]) {
+      const member = await open({ width, height, colorScheme, touch: width === 360 })
+      const { ctx, page, id, seed, look, large, state, until, shot } = member
       const colours = ['graphite', 'ink', 'sea', 'forest', 'moss', 'ochre', 'rust', 'sand', 'linen', 'oxblood', 'plum', '#d9d4ff']
       const stamps = ['none', 'rules', 'dots', 'waves', 'hills', 'stars', 'leaves', 'scallops', 'weave', 'sunrise', 'path', 'stars']
       const shelved = Object.fromEntries(colours.slice(1).map((colour, at) => [
@@ -659,8 +787,11 @@ const CASES = {
       await page.locator('[data-testid=earlier-books] li').last().scrollIntoViewIfNeeded()
       await look('shelf-bottom')
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
-      const where = await page.evaluate(() => window.scrollY)
-      await page.locator('[data-testid=earlier-books] .rc-pick').last().click()
+      const lastBook = page.locator('[data-testid=earlier-books] .rc-pick').last()
+      await lastBook.evaluate((element) => element.addEventListener('click', () => { window.__shelfScroll = window.scrollY }, { once: true }))
+      await lastBook.click()
+      const where = await page.evaluate(() => window.__shelfScroll)
+      assert.equal(typeof where, 'number', 'the tap recorded its actual shelf position')
       await id('book-contents').waitFor()
       await look('contents-old')
       await large('contents')
@@ -678,14 +809,32 @@ const CASES = {
       await id('step-title-page').waitFor()
       await look('title')
       await large('title')
+      await page.reload()
+      await id('question-q2').waitFor()
       await page.goBack()
       await id('shelf').waitFor()
-      assert.ok(Math.abs((await page.evaluate(() => window.scrollY)) - where) < 80, 'the shelf is where it was left')
+      await until(async () => Math.abs((await page.evaluate(() => window.scrollY)) - where) < 80, `the shelf returns to ${where}`)
       await id('button-dress').click()
       await look('cover-sheet')
       await large('cover-sheet')
+      if (width === 360) {
+        await id('tab-cover-colour').click()
+        await look('cover-colour')
+        await id('tab-cover-stamp').click()
+        await id('cover-pattern-dots').locator('xpath=..').click()
+        await shot('cover-dots')
+        await id('cover-pattern-leaves').locator('xpath=..').click()
+        await shot('cover-leaves')
+        await id('tab-cover-words').click()
+        await id('input-cover-title').focus()
+        await page.setViewportSize({ width: 360, height: 420 })
+        await shot('cover-keyboard')
+        const action = await id('button-save-cover').boundingBox()
+        assert.ok(action && action.y >= 0 && action.y + action.height <= 420, 'the save action stays in a shortened touch viewport')
+        await id('cover-preview').waitFor({ state: 'visible' })
+      }
       await ctx.close()
-    }))
+    }
   },
 
   async 'the shelf leaves no trace on a discreet Home'() {
@@ -703,15 +852,15 @@ const CASES = {
 }
 
 let failures = 0
-await Promise.all(Object.entries(CASES).map(async ([name, run]) => {
+for (const [name, run] of Object.entries(CASES)) {
   try {
     await run()
     console.log(`PASS ${name}`)
   } catch (error) {
     failures++
-    console.log(`FAIL ${name}: ${String(error.stack).slice(0, 900)}`)
+    console.log(`FAIL ${name}: ${String(error.stack).slice(0, 1200)}`)
   }
-}))
+}
 assert.deepEqual(problems, [])
 assert.deepEqual(outside, [], 'nothing left the phone')
 assert.equal(failures, 0, `${failures} failed`)
