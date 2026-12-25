@@ -20,7 +20,7 @@ Gets someone from nothing to a clean date in under a minute, possibly on day one
 - [ ] `onboarding.2` **keep** Privacy rows: Trust has to come before the questions. [slice 13]
 - [ ] `onboarding.3` **fix** Find a meeting first: Right idea. Save the draft before leaving the page. [slice 03]
 - [ ] `onboarding.4` **merge** Gratitude line: It repeats in the evening check-in. Move it there and use the slot for a phone number. [slice 13]
-- [ ] `onboarding.5` **cut** Floating Talk pill: It covers the form. A person who has not started yet does not need it on top of the date field. [slice 01]
+- [x] `onboarding.5` **cut** Floating Talk pill: It covers the form. A person who has not started yet does not need it on top of the date field. [slice 01]
 - [ ] `onboarding.6` **add** “Who gave you their number?”: One contact on day one makes every people feature work from the start. [slice 13]
 
 ### Guest meetings
@@ -262,8 +262,8 @@ Your sponsor, your people, and the nerve to ring them.
 - [ ] `contacts.1` **keep** Call, text, first lines: The core of the whole app. [slice 13]
 - [ ] `contacts.2` **add** Last spoke: One tap after a call. No score, just memory. [slice 13]
 - [ ] `contacts.3` **fix** Where we met: Its own field, filled in when you swap. [slice 13]
-- [ ] `contacts.4` **merge** Talk card, first to call, Home pick: One order of people, used everywhere. [slice 01]
-- [ ] `contacts.5` **cut** Help-line region picker here: A setting for a phone list does not belong among friends. [slice 01]
+- [x] `contacts.4` **merge** Talk card, first to call, Home pick: One order of people, used everywhere. [slice 01]
+- [x] `contacts.5` **cut** Help-line region picker here: A setting for a phone list does not belong among friends. [slice 01]
 
 ### Swap numbers
 
@@ -289,11 +289,11 @@ Should put you through to someone who knows you.
 - **Risk:** The numbers are kept in three separate files, which is how one goes out of date without anyone noticing.
 - **Direction:** You were right about this one. It is a poster of phone numbers, not a person.
 
-- [ ] `talk.1` **fix** Your people: First, always. It is a small reorder in one file. [slice 01]
-- [ ] `talk.2` **fix** Help lines: One quiet row for your country, at the bottom. [slice 01]
-- [ ] `talk.3` **keep** Your own words: Nobody else can write that line. [slice 01]
-- [ ] `talk.4` **cut** Talk everywhere: Once in the bar is enough. [slice 01]
-- [ ] `talk.5` **add** Next person: One tap after a missed call. [slice 01]
+- [x] `talk.1` **fix** Your people: First, always. It is a small reorder in one file. [slice 01]
+- [x] `talk.2` **fix** Help lines: One quiet row for your country, at the bottom. [slice 01]
+- [x] `talk.3` **keep** Your own words: Nobody else can write that line. [slice 01]
+- [x] `talk.4` **cut** Talk everywhere: Once in the bar is enough. [slice 01]
+- [x] `talk.5` **add** Next person: One tap after a missed call. [slice 01]
 
 ### Resources
 

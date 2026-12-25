@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { meetingLine, naAustralia, telHref } from '@/components/emergency/support-lines'
 import { ArrowUpRight, BookOpen, Briefcase, FileText, HeartHandshake, Map as MapIcon, MessageSquare, Phone, Presentation, Users } from 'lucide-react'
 import { RowAnchor, RowGlyph, RowLink, Section } from '@/components/ui/section'
 import { NA_AUSTRALIA_MEETINGS } from '@/components/meetings/meeting-utils'
@@ -122,7 +123,7 @@ export default function Resources() {
           <ul>
             <li>
               <RowAnchor
-                href="tel:1300652820"
+                href={telHref(naAustralia)}
                 testId="link-helpline"
                 leading={
                   <RowGlyph strong>
@@ -130,22 +131,22 @@ export default function Resources() {
                   </RowGlyph>
                 }
                 title="NA Helpline"
-                detail="Someone in recovery, any hour"
-                trailing={<PhoneNumber>1300 652 820</PhoneNumber>}
+                detail={naAustralia.detail}
+                trailing={<PhoneNumber>{naAustralia.number}</PhoneNumber>}
               />
             </li>
             <li>
               <RowAnchor
-                href="tel:0488811247"
+                href={telHref(meetingLine)}
                 testId="link-meeting-info"
                 leading={
                   <RowGlyph>
                     <Phone className={GLYPH} strokeWidth={1.75} aria-hidden="true" />
                   </RowGlyph>
                 }
-                title="Meeting info line"
-                detail="Call for meetings near you"
-                trailing={<PhoneNumber>0488 811 247</PhoneNumber>}
+                title={meetingLine.name}
+                detail={meetingLine.detail}
+                trailing={<PhoneNumber>{meetingLine.number}</PhoneNumber>}
               />
             </li>
             <li>

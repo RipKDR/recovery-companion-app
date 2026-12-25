@@ -1,5 +1,6 @@
 import { lazy, Suspense, useMemo, useRef, useState } from 'react'
 import { Phone, Plus, QrCode } from 'lucide-react'
+import { canReach, inOrder } from '@/lib/people'
 import { useRecoveryStore } from '@/store'
 import { RowButton, RowGlyph, Section } from '@/components/ui/section'
 import { ContactCard, FeaturedContactCard } from '@/components/contacts/ContactCard'
@@ -13,6 +14,7 @@ const SwapNumbersSheet = lazy(() => import('@/components/contacts/SwapNumbersShe
 
 export default function Contacts() {
   const discreet = useRecoveryStore((s) => s.settings.discreetMode)
+  const talkContactId = useRecoveryStore((s) => s.settings.talkContactId)
   const [arrangingTalk, setArrangingTalk] = useState(false)
   const fellowshipContacts = useRecoveryStore((s) => s.fellowshipContacts)
   const addContact = useRecoveryStore((s) => s.addContact)
@@ -28,14 +30,13 @@ export default function Contacts() {
   const addRowRef = useRef<HTMLDivElement>(null)
   const removedRef = useRef(false)
 
-  const contacts = useMemo(() => Object.values(fellowshipContacts)
-    .filter((person) => typeof person?.id === 'string' && typeof person.name === 'string')
-    .sort((a, b) => Date.parse(b.createdAtISO) - Date.parse(a.createdAtISO)), [fellowshipContacts])
-  // The first sponsor gets the card at the top; everyone else, any other sponsor included, stays in the lists.
-  const sponsor = contacts.find((c) => c.relationshipType === 'sponsor')
-  const listed = contacts.filter((c) => c.id !== sponsor?.id)
-  const emergencyContacts = listed.filter((c) => c.isEmergencyContact)
-  const otherContacts = listed.filter((c) => !c.isEmergencyContact)
+  // The order Talk uses. Whoever it calls first gets the card at the top; everyone else follows in one list.
+  const contacts = useMemo(
+    () => inOrder(Object.values(fellowshipContacts).filter((person) => typeof person?.id === 'string' && typeof person.name === 'string'), talkContactId),
+    [fellowshipContacts, talkContactId],
+  )
+  const first = contacts.find(canReach) ?? contacts[0]
+  const others = contacts.filter((person) => person.id !== first?.id)
 
   const openForm = (contact?: FellowshipContact) => {
     if (contact) {
@@ -90,16 +91,6 @@ export default function Contacts() {
     closeForm()
   }
 
-  const list = (people: FellowshipContact[]) => (
-    <ul>
-      {people.map((contact) => (
-        <li key={contact.id}>
-          <ContactCard contact={contact} onEdit={openForm} onText={setTexting} />
-        </li>
-      ))}
-    </ul>
-  )
-
   return (
     <div className="mx-auto max-w-2xl px-6 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-8">
       <header className="mb-5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
@@ -111,9 +102,9 @@ export default function Contacts() {
         )}
       </header>
 
-      {sponsor && (
-        <section aria-label="Your sponsor" className="mb-4">
-          <FeaturedContactCard contact={sponsor} onEdit={openForm} onText={setTexting} />
+      {first && (
+        <section aria-label="First to call" className="mb-4">
+          <FeaturedContactCard contact={first} onEdit={openForm} onText={setTexting} />
         </section>
       )}
 
@@ -140,7 +131,7 @@ export default function Contacts() {
             title="My Talk card"
             detail="Choose who comes first and what to say"
           />
-          <TalkCard contacts={contacts} open={arrangingTalk} onOpenChange={setArrangingTalk} />
+          <TalkCard contacts={fellowshipContacts} open={arrangingTalk} onOpenChange={setArrangingTalk} />
           <RowButton
             onClick={() => setSwapping(true)}
             testId="button-swap-numbers"
@@ -159,18 +150,17 @@ export default function Contacts() {
         {status}
       </p>
 
-      <div className="mt-5 space-y-7">
-        {emergencyContacts.length > 0 && (
-          <Section id="contacts-first" label="First to call" meta={emergencyContacts.length}>
-            {list(emergencyContacts)}
-          </Section>
-        )}
-        {otherContacts.length > 0 && (
-          <Section id="contacts-everyone" label={emergencyContacts.length > 0 ? 'Everyone else' : 'Everyone'} meta={otherContacts.length}>
-            {list(otherContacts)}
-          </Section>
-        )}
-      </div>
+      {others.length > 0 && (
+        <Section id="contacts-everyone" label="Everyone else" meta={others.length} className="mt-5">
+          <ul>
+            {others.map((contact) => (
+              <li key={contact.id}>
+                <ContactCard contact={contact} onEdit={openForm} onText={setTexting} />
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
 
       <OpenerSheet person={texting} onClose={() => setTexting(null)} />
       {!discreet && swapping !== null && (

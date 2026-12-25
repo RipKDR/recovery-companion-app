@@ -16,6 +16,7 @@ const addCallTrap = () => {
   if (a) { e.preventDefault(); window.calls.push(a.getAttribute('href')) }
  }, true)
 }
+const rowTop = async id => Math.round((await id('help-lines-row').boundingBox()).y)
 const positions = dialog => dialog.locator('a[href^="tel:"]').evaluateAll(nodes => nodes.map(a => ({ href: a.getAttribute('href'), y: a.getBoundingClientRect().y })))
 async function finishSetup(page, id, name='River') {
  await page.goto(base); await id('input-name').fill(name); await id('input-clean-date').fill('2026-12-24')
@@ -49,24 +50,25 @@ try {
    await page.evaluate(() => sessionStorage.setItem('arm','1'))
    await page.reload({ waitUntil: 'domcontentloaded' })
    await id('nav-emergency').waitFor(); await id('nav-emergency').click(); await dialog.waitFor()
-   const before = await positions(dialog); assert.equal(before.length, 7)
+   assert.deepEqual(await positions(dialog), [], 'no hotlines while people load')
+   await id('help-lines-row').waitFor(); await page.waitForTimeout(220); const before = await rowTop(id)
    await page.evaluate(() => document.querySelector('[data-talk-heading]')?.focus())
    await screenshot(page, `${width}-${trial}-open`)
    await page.evaluate(() => window.release())
    await page.waitForFunction(() => !document.querySelector('[data-testid="landing"]'), null, { timeout: 5000 })
    await page.waitForTimeout(220)
    assert.ok(await dialog.isVisible(), `${width} ${trial}: Talk survives hydration`)
-   assert.deepEqual(await positions(dialog), before, `${width} ${trial}: phone positions stable`)
+   assert.equal(await rowTop(id), before, `${width} ${trial}: the help-line row stays put`); assert.ok(await id('talk-add').isVisible())
    assert.equal(await dialog.locator('[data-talk-heading]').evaluate(e => document.activeElement === e), true)
    assert.equal(await page.evaluate(() => window.calls.length), 0)
    await screenshot(page, `${width}-${trial}-after`)
    await page.keyboard.press('Escape'); await dialog.waitFor({ state:'hidden' })
    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-controls')), 'support-dialog', 'focus returns to a visible support trigger')
-   await id('nav-emergency').click(); await dialog.waitFor(); assert.equal(await dialog.locator('a[href^="tel:"]').count(), 7); await page.keyboard.press('Escape')
+   await id('nav-emergency').click(); await dialog.waitFor(); await id('help-lines-row').click(); assert.equal(await dialog.locator('a[href^="tel:"]').count(), 7); await page.keyboard.press('Escape')
   } finally { await ctx.close() }
  }
- // Delayed contacts enter below the unconditional public numbers and never shift a dial target.
- {
+ // People who arrive late never move the help-line row, nor the numbers if they are already open.
+ for (const linesOpen of [false, true]) {
   const ctx = await browser.newContext({ viewport:{width:360,height:740}, reducedMotion:'reduce', serviceWorkers:'block', timezoneId:'Australia/Melbourne' }); ctx.setDefaultTimeout(8500)
   try {
    await ctx.route('**/*', route => route.request().url().startsWith(base) && !route.request().url().startsWith(base + 'api/') ? route.continue() : (outside.push(route.request().url()), route.abort()))
@@ -89,17 +91,21 @@ try {
     sessionStorage.setItem('arm','1')
    })
    await page.reload({ waitUntil:'domcontentloaded' }); await id('nav-emergency').waitFor(); await id('nav-emergency').click(); await dialog.waitFor()
-   const before = await positions(dialog); assert.equal(before.length, 7)
-   assert.equal(await dialog.locator('[data-testid="talk-contact"]').count(), 0)
+   assert.equal(await id('talk-first').count(), 0)
+   if (linesOpen) await id('help-lines-row').click()
+   await page.waitForTimeout(220)
+   const before = linesOpen ? await positions(dialog) : await rowTop(id)
+   if (linesOpen) assert.equal(before.length, 7)
    await page.evaluate(() => window.release()); await page.waitForFunction(() => !document.querySelector('[data-testid="landing"]'), null, { timeout:5000 }); await page.waitForTimeout(220)
-   assert.equal(await dialog.locator('[data-testid="talk-contact"]').count(), 2)
-   const after = await positions(dialog); assert.deepEqual(after.slice(0,7), before, 'contacts do not move public numbers'); assert.equal(after.length, 9)
-   assert.ok(after.slice(7).every(p => p.y > Math.max(...before.map(x => x.y))), 'saved contacts sit below public numbers')
+   assert.deepEqual(linesOpen ? await positions(dialog) : await rowTop(id), before, 'people arriving do not move what was already there')
+   if (linesOpen) await id('help-lines-back').click()
+   assert.deepEqual((await positions(dialog)).map(({ href }) => href), ['tel:0400000001', 'tel:0400000002'])
    await screenshot(page, '360-contacts-after-load')
    assert.equal(await page.evaluate(() => window.calls.length), 0)
    await page.keyboard.press('Escape'); await dialog.waitFor({state:'hidden'})
    await id('nav-emergency').click(); await dialog.waitFor()
-   assert.equal(await dialog.locator('a[href^="tel:"]').first().getAttribute('href'),'tel:1737','region preference applies on the next open')
+   assert.match(await id('help-lines-row').innerText(), /New Zealand/); await id('help-lines-row').click()
+   assert.deepEqual((await positions(dialog)).map(({ href }) => href), ['tel:1737', 'tel:0800628632'], 'the saved country applies on the next open')
    await page.keyboard.press('Escape')
   } finally { await ctx.close() }
  }
@@ -128,12 +134,12 @@ try {
     await new Promise((resolve,reject)=>{const tx=db.transaction('keyval','readwrite');tx.objectStore('keyval').put('{damaged','recovery-companion-storage');tx.oncomplete=resolve;tx.onerror=reject}); db.close(); sessionStorage.setItem('arm','1'); return before
    })
    await page.reload({waitUntil:'domcontentloaded'}); await id('nav-emergency').waitFor(); await id('nav-emergency').click(); await dialog.waitFor()
-   assert.equal(await dialog.locator('a[href^="tel:"]').count(),7)
+   assert.equal(await dialog.locator('a[href^="tel:"]').count(),0); await id('help-lines-row').waitFor()
    await page.evaluate(() => window.releaseRead()); await page.getByText('Your saved data didn’t open').waitFor({timeout:5000})
    assert.ok(await dialog.isVisible()); assert.equal(await dialog.locator('a[href^="tel:"]').count(),7)
    await page.evaluate(async good => { const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('keyval-store');r.onsuccess=()=>resolve(r.result);r.onerror=reject}); await new Promise((resolve,reject)=>{const tx=db.transaction('keyval','readwrite');tx.objectStore('keyval').put(good,'recovery-companion-storage');tx.oncomplete=resolve;tx.onerror=reject}); db.close() }, saved)
    await screenshot(page,'360-retry-open'); await id('support-retry-read').click(); await id('nav-home').waitFor(); await dialog.waitFor()
-   assert.ok(await dialog.isVisible()); assert.equal(await dialog.locator('a[href^="tel:"]').count(),7)
+   assert.ok(await dialog.isVisible()); await id('talk-add').waitFor(); assert.equal(await dialog.locator('a[href^="tel:"]').count(),0)
    assert.equal(await page.evaluate(() => sessionStorage.getItem('support-resume-once')),null)
    await page.keyboard.press('Escape'); await dialog.waitFor({state:'hidden'})
    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-controls')), 'support-dialog','retry reload restores focus on close')
@@ -142,5 +148,5 @@ try {
   } finally { await ctx.close() }
  }
  assert.deepEqual(errors, []); assert.deepEqual(outside, [])
- console.log('PASS 9 held-read trials, stable number positions, contacts added below, focus restored, no dials; unreadable explicit retry preserves Talk once')
+ console.log('PASS 9 held-read trials, help-line row and open numbers stay put as people arrive, focus restored, no dials; unreadable shows every number, explicit retry preserves Talk once')
 } finally { await browser.close(); server.httpServer.close() }

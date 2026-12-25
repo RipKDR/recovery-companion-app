@@ -185,8 +185,6 @@ export interface RecoveryActions {
   addContact: (contact: NewFellowshipContact) => void
   updateContact: (id: string, updates: Partial<FellowshipContact>) => void
   deleteContact: (id: string) => void
-  getContacts: () => FellowshipContact[]
-  getEmergencyContacts: () => FellowshipContact[]
   // Quotes
   toggleFavoriteQuote: (quoteId: string) => void
   isFavoriteQuote: (quoteId: string) => boolean

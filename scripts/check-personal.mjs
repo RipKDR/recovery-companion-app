@@ -51,6 +51,29 @@ try {
   assert.equal(oneToCall([], '2026-12-24'), null)
   assert.equal(oneToCall([{ id: 'x', name: 'x', phone: '' }], '2026-12-24'), null)
   assert.equal(new Set(['24', '25', '26'].map((day) => oneToCall(people, `2026-12-${day}`).id)).size, 3)
+  const { inOrder, toCall, callName } = await dev.ssrLoadModule('/src/lib/people.ts')
+  const known = Object.fromEntries([
+    ['old', 'Ash One', '0400 000 001', 'friend'],
+    ['new', 'Ash Two', '0400 000 002', 'friend'],
+    ['flag', 'Bo', '0400 000 003', 'friend', true],
+    ['sponsor', 'Cy', '0400 000 004', 'sponsor'],
+    ['again', 'Cy work', '0400000004', 'other'],
+    ['none', 'Di', '', 'sponsor'],
+    ['broken', 'Ed', 412345678, 'friend'],
+  ].map(([id, name, phone, relationshipType, isEmergencyContact], i) => [id, { id, name, phone, relationshipType, isEmergencyContact, createdAtISO: `2026-12-0${i + 1}T00:00:00Z` }]))
+  const ids = (list) => list.map(({ id }) => id)
+  assert.deepEqual(ids(toCall(known)), ['sponsor', 'flag', 'new', 'old'], 'sponsor, first to call, then newest; one call per number')
+  assert.deepEqual(ids(toCall(known, 'old')), ['old', 'sponsor', 'flag', 'new'], 'the member’s own choice comes first')
+  assert.deepEqual(ids(toCall(known, 'gone')), ['sponsor', 'flag', 'new', 'old'])
+  assert.deepEqual(toCall(undefined), [])
+  assert.equal(inOrder(Object.values(known)).length, 7)
+  assert.deepEqual(toCall(known).map((person) => callName(person, toCall(known))), ['Cy', 'Bo', 'Ash T.', 'Ash O.'])
+  const { countries, meetingLine } = await dev.ssrLoadModule('/src/components/emergency/support-lines.ts')
+  for (const line of [...countries.flatMap(({ lines }) => lines), meetingLine]) {
+    assert.match(line.number, /^[\d ]+$/)
+    assert.equal(new URL(line.source).protocol, 'https:')
+    assert.ok(/^\d{4}-\d\d-\d\d$/.test(line.checked) && !Number.isNaN(Date.parse(line.checked)), `${line.number}: a real check date`)
+  }
   const { contactCard } = await dev.ssrLoadModule('/src/lib/phone.ts')
   assert.match(contactCard('A;b\nTEL:1', '+61 400 000 000'), /FN:A\\;b TEL:1\r\nTEL;TYPE=CELL:\+61400000000/)
   const { detectRiskSignals } = await dev.ssrLoadModule('/src/lib/risk-signals.ts')
@@ -60,7 +83,7 @@ try {
   assert.equal(isImportableBackup({ settings: {}, fellowshipContacts: { a: { id: 'a', name: 'Sam', phone: 412345678 } } }), false)
   assert.equal(isImportableBackup({ settings: {}, fellowshipContacts: { a: { id: 'a', name: 'Sam', phone: '0412345678' } } }), true)
   assert.equal(oneToCall([{ id: 'x', name: 'x', phone: 412345678 }], '2026-12-24'), null)
-  console.log('PASS layout repair, a different person each day, a contact card that cannot be broken out of, no notes for a new member')
+  console.log('PASS layout repair, one order of people, a page and a date on every public number, a different person each day, a contact card that cannot be broken out of, no notes for a new member')
 } finally {
   await dev.close()
 }
@@ -161,9 +184,15 @@ try {
     await shot('hard-moment-360')
     await id('hard-moment-talk').click()
     await page.locator('[data-talk-heading]').waitFor()
-    assert.ok((await page.locator('a[href^="tel:"]').count()) >= 7)
+    // Someone saved here is the button on the check-in from then on, by name.
+    await id('talk-add-name').fill('Sam Synthetic')
+    await id('talk-add-phone').fill('0400 000 021')
+    await id('talk-add-save').click()
+    await id('talk-first').waitFor()
     await page.keyboard.press('Escape')
     await page.locator('[data-talk-heading]').waitFor({ state: 'hidden' })
+    assert.equal(await id('hard-moment-call').getAttribute('href'), 'tel:0400000021')
+    assert.equal((await id('hard-moment-call').innerText()).trim(), 'Call Sam')
     assert.ok(await id('evening-inventory-card').isVisible())
     const cleanDate = (await state()).profile.cleanDate
     await page.clock.runFor(6 * 60_000)

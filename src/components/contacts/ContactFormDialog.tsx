@@ -182,7 +182,7 @@ export function ContactFormDialog({
             <div className="flex items-center justify-between gap-4 rounded-2xl bg-foreground/[0.04] px-4 py-3.5">
               <label htmlFor={emergencyId} className="cursor-pointer">
                 <span className="block text-[0.9375rem] font-semibold text-foreground">First to call</span>
-                <span className="mt-0.5 block text-sm text-muted-foreground">Puts their number near the top of Talk</span>
+                <span className="mt-0.5 block text-sm text-muted-foreground">Comes straight after your sponsor, here and in Talk</span>
               </label>
               <Switch
                 id={emergencyId}

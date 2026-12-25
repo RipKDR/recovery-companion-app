@@ -1,13 +1,13 @@
 # Progress
 
-Next: **slice 01, People first.**
+Next: **slice 02, Upkeep net.**
 
 ## Slices
 
 | | Slice | State | Pull request |
 |---|---|---|---|
-| 01 | People first | next | |
-| 02 | Upkeep net | | |
+| 01 | People first | built, waiting to be merged | [16](https://github.com/RipKDR/recovery-companion-app/pull/16) |
+| 02 | Upkeep net | next | |
 | 03 | Tonight's meeting | | |
 | 04 | The look | | |
 | 05 | Five tabs, shorter app | | |
@@ -36,6 +36,7 @@ Next: **slice 01, People first.**
 
 - [ ] Merge pull requests. That is what puts a slice on the live site.
 - [ ] Confirm or change the three working assumptions in `BRIEF.md`.
+- [ ] Ring someone from Talk on a real iPhone and a real Android phone, hang up, and see that the next person is offered (slice 01).
 - [ ] Give an email address for "Something's broken" (slice 02).
 - [ ] Pick a look (slice 04).
 - [ ] Check the keytag colours match your area (slice 04).
@@ -47,7 +48,10 @@ Next: **slice 01, People first.**
 
 ## Decisions made along the way
 
-None yet.
+- **One order of people** (slice 01): the person the member chose as first, then sponsors, then anyone switched to "comes straight after your sponsor", then everyone else, newest first. It lives in `src/lib/people.ts`; Talk, Contacts and the hard-moment card all use it. Home's daily pick still rotates on purpose.
+- **A call counts as tried** only when the phone leaves the app within a minute of the tap and comes back. It is kept in memory and forgotten when Talk closes, so there is no record of who was rung.
+- **Every help-line number** has its official page and the date it was checked, in `src/components/emergency/support-lines.ts`. All were checked on 25 December 2026. `1800 250 015` was read on the Alcohol and Drug Foundation's page, because health.gov.au refuses scripts, and 911 was not confirmed on a page because 911.gov refuses them too.
+- **Run the checks on Node 24**, as CI does. On Node 22 `sponsor-revocation` fails before it starts.
 
 ## What people said
 

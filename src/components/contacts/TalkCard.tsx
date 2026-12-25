@@ -1,26 +1,25 @@
 import { useId } from 'react'
 import { WritingStatus } from '@/components/WritingStatus'
-import { regions } from '@/components/emergency/support-lines'
 import { Question, Submit } from '@/components/home/check-in-kit'
-import { canReach } from '@/components/home/one-to-call'
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
 import { FIELD, FIELD_MULTILINE } from '@/components/ui/field-styles'
-import { dial, firstName } from '@/lib/phone'
+import { callName, toCall } from '@/lib/people'
+import { dial } from '@/lib/phone'
 import { useRecoveryStore, waitForSave } from '@/store'
 import type { FellowshipContact } from '@/store/types'
 
 interface TalkCardProps {
-  contacts: FellowshipContact[]
+  contacts: Record<string, FellowshipContact>
   open: boolean
   onOpenChange: (open: boolean) => void
 }
 
 /** Nothing here initiates a call or becomes part of a text. The words are for reading aloud. */
 export function TalkCard({ contacts, open, onOpenChange }: TalkCardProps) {
-  const { talkContactId, talkRegion, talkWords } = useRecoveryStore((s) => s.settings)
+  const { talkContactId, talkWords } = useRecoveryStore((s) => s.settings)
   const update = useRecoveryStore((s) => s.updateSettings)
   const id = useId()
-  const people = contacts.filter(canReach)
+  const people = toCall(contacts)
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
       <DrawerContent className="max-h-[94dvh] rounded-t-[1.75rem] bg-background" data-testid="talk-card">
@@ -40,9 +39,9 @@ export function TalkCard({ contacts, open, onOpenChange }: TalkCardProps) {
                   onChange={(e) => update({ talkContactId: e.target.value || undefined })}
                   data-testid="talk-person"
                 >
-                  <option value="">Usual contacts</option>
+                  <option value="">Usual order: your sponsor first</option>
                   {people.map((person) => (
-                    <option key={person.id} value={person.id}>{firstName(person.name)} · …{dial(person.phone).slice(-3)}</option>
+                    <option key={person.id} value={person.id}>{callName(person, people)} · …{dial(person.phone).slice(-3)}</option>
                   ))}
                 </select>
               ) : <p className="text-sm text-muted-foreground">Add a contact with a phone number to put them first.</p>}
@@ -61,14 +60,6 @@ export function TalkCard({ contacts, open, onOpenChange }: TalkCardProps) {
                 data-testid="talk-words"
               />
               <p className="text-sm text-muted-foreground">A line to read aloud. It’s never sent. Clear it to use the suggested words.</p>
-            </div>
-            <div className="space-y-2">
-              <Question htmlFor={`${id}-region`}>Show these helplines first</Question>
-              <select id={`${id}-region`} className={FIELD} value={talkRegion ?? ''} onChange={(e) => update({ talkRegion: e.target.value || undefined })} data-testid="talk-region">
-                <option value="">No preference</option>
-                {regions.map((region) => <option key={region}>{region}</option>)}
-              </select>
-              <p className="text-sm text-muted-foreground">All numbers stay available. No location access needed.</p>
             </div>
             <WritingStatus />
             <Submit onPress={async () => { if (await waitForSave()) onOpenChange(false) }} testId="talk-done">Done</Submit>

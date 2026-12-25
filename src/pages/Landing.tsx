@@ -16,7 +16,7 @@ export default function Landing() {
 
   return (
     <main
-      className="flex min-h-dvh flex-col items-center justify-center bg-background px-6 text-center"
+      className="flex min-h-[calc(100dvh-3.5rem-env(safe-area-inset-top))] flex-col items-center justify-center bg-background px-6 text-center"
       aria-busy="true"
       data-testid="landing"
     >

@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react'
 import { isStepData } from './src/components/steps/types.ts'
 import { defineConfig } from 'vite'
 import path from 'node:path'
-import { danger, firstWords, lines, nextPerson } from './src/components/emergency/support-lines.ts'
+import { countries, danger, firstWords, nextPerson, telHref } from './src/components/emergency/support-lines.ts'
 
 // Only question IDs are needed for progress. Don't fetch and parse all twelve books to show Home.
 const questions = Array.from({ length: 12 }, (_, i) => {
@@ -26,10 +26,10 @@ export default defineConfig({
         handler(html) {
           // Trusted, checked-in public data only. Keep CSS downloading without blocking the first paint.
           const text = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;')
-          const links = lines.map(([label, number]) => {
-            if (!/^[0-9 ]+$/.test(number)) throw new Error('Invalid public phone number')
-            return `<a href="tel:${number.replaceAll(' ', '')}">${text(label)}<strong>${number}</strong></a>`
-          })
+          const links = countries.flatMap(({ name, lines }) => lines.map((line) => {
+            if (!/^[0-9 ]+$/.test(line.number)) throw new Error('Invalid public phone number')
+            return `<a href="${telHref(line)}">${text(`${name} · ${line.name}`)}<strong>${line.number}</strong>${text(line.detail)}</a>`
+          }))
           return html
             .replace('<!--support-lines-->', links.join(''))
             .replace('<!--first-words-->', text(firstWords))
