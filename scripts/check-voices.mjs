@@ -185,7 +185,7 @@ async function record(id, wait = 1400) {
 }
 
 /** Home without a reload, then the app is looked at again, which is when it collects. */
-async function goHome({ page, id }) {
+async function goHome({ id }) {
   await id('button-close-ask-voice').tap()
   await id('ask-voice-sheet').waitFor({ state: 'hidden' })
   await id('nav-home').tap()
@@ -333,6 +333,14 @@ async function reachable(page, locator, what) {
     const view = page.viewportSize()
     return box && box.x >= -1 && box.y >= -1 && box.x + box.width <= view.width + 1 && box.y + box.height <= view.height + 1
   }, `${what} is on screen`)
+}
+
+/** Without scrolling there: it has to be in view already. */
+async function onScreen(page, locator, what) {
+  await until(async () => {
+    const box = await locator.boundingBox()
+    return box && box.y >= -1 && box.y + box.height <= page.viewportSize().height + 1
+  }, `${what} is on screen without scrolling`)
 }
 
 async function addFile({ id }) {
@@ -713,11 +721,11 @@ const CASES = {
       await friend.id('button-record').tap()
       await friend.id('record-time').waitFor()
       await friend.shot('leave-recording')
-      await reachable(friend.page, friend.id('button-stop-recording'), `stop at ${width}`)
+      await onScreen(friend.page, friend.id('button-stop-recording'), `stop at ${width}`)
       await new Promise((done) => setTimeout(done, 900))
       await friend.id('button-stop-recording').tap()
       await friend.look('leave-review')
-      await reachable(friend.page, friend.id('button-use-recording'), `send at ${width}`)
+      await onScreen(friend.page, friend.id('button-use-recording'), `send at ${width}`)
       await friend.ctx.close()
       await home.ctx.close()
     }

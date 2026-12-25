@@ -52,7 +52,11 @@ export function Recorder({ maxSeconds, doneLabel, onDone, onUnavailable, onHoldi
 
   // The button just pressed is gone, so focus goes to the one that took its place.
   useEffect(() => {
-    if (moved.current) primary.current?.focus({ preventScroll: true })
+    if (moved.current) {
+      primary.current?.focus({ preventScroll: true })
+      // A phone on its side is shorter than the recorder, so Stop and Send are brought up to the thumb.
+      primary.current?.scrollIntoView({ block: 'nearest' })
+    }
     onHolding?.(phase === 'asking' || phase === 'recording' || phase === 'review')
   }, [phase, onHolding])
 
@@ -229,7 +233,7 @@ export function Recorder({ maxSeconds, doneLabel, onDone, onUnavailable, onHoldi
               finish.current()
             }}
             aria-label="Stop recording"
-            className="flex h-24 w-24 items-center justify-center rounded-full bg-[#c4483a] text-white transition-transform duration-150 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+            className="flex h-24 w-24 scroll-mb-4 items-center justify-center rounded-full bg-[#c4483a] text-white transition-transform duration-150 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
             data-testid="button-stop-recording"
           >
             <Square className="h-7 w-7" fill="currentColor" aria-hidden="true" />
@@ -242,7 +246,7 @@ export function Recorder({ maxSeconds, doneLabel, onDone, onUnavailable, onHoldi
           <div className="mb-4">
             <TakePlayer blob={take.blob} seconds={take.seconds} onFail={() => setNote('This phone couldn’t play it back.')} />
           </div>
-          <button ref={primary} type="button" disabled={busy} onClick={() => onDone(take.blob, take.seconds)} className={PRIMARY} data-testid="button-use-recording">
+          <button ref={primary} type="button" disabled={busy} onClick={() => onDone(take.blob, take.seconds)} className={`${PRIMARY} scroll-mb-4`} data-testid="button-use-recording">
             {doneLabel}
           </button>
           <button type="button" disabled={busy} onClick={again} className={QUIET} data-testid="button-record-again">

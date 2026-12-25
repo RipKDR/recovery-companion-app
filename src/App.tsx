@@ -133,7 +133,8 @@ function SponsorGate() {
 /** Whoever opens a voice link is not the member: none of the app around it. */
 function LeaveGate() {
   return (
-    <Suspense fallback={<PageLoading />}>
+    // Nothing while it loads: the app's list skeleton is not what this page looks like.
+    <Suspense fallback={null}>
       <Leave />
     </Suspense>
   )
