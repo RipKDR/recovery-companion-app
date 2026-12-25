@@ -19,7 +19,14 @@ function inspect() {
   // Paints the element's own layers from the page up, so a see-through fill counts as what it looks like.
   const seen = (element, withText) => {
     const layers = []
-    for (let at = element; at; at = at.parentElement) layers.unshift(getComputedStyle(at).backgroundColor)
+    const mark = document.querySelector('[data-testid=nav-mark]')
+    for (let at = element; at; at = at.parentElement) {
+      layers.unshift(getComputedStyle(at).backgroundColor)
+      // The bar's chosen tab is filled by the mark lying behind it, which counts only if it is solid and really there.
+      if (!mark || !at.matches('nav [aria-current=page]') || getComputedStyle(mark).opacity !== '1') continue
+      const [under, over] = [mark.getBoundingClientRect(), at.getBoundingClientRect()]
+      if (Math.abs(under.x - over.x) < 2 && Math.abs(under.width - over.width) < 2) layers.unshift(getComputedStyle(mark).backgroundColor)
+    }
     if (withText) layers.push(getComputedStyle(element).color)
     pen.clearRect(0, 0, 1, 1)
     for (const colour of layers) {

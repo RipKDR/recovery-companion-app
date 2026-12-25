@@ -10,6 +10,7 @@
   animation-duration: .01ms !important;
   animation-iteration-count: 1 !important;
   transition-duration: .01ms !important;
+  transition-delay: 0ms !important;
 }
 
 /* The bar's mark, and the icon that answers a press before anything has loaded. */
@@ -24,8 +25,9 @@
   :root:not([data-still]) .nav-mark { transition: opacity 150ms ease; }
 
   /* Content is readable from the first frame: it starts mostly opaque and only travels a little. */
-  :root:not([data-still]) .page-deeper { animation: page-deeper 240ms cubic-bezier(.23, 1, .32, 1); }
-  :root:not([data-still]) .page-back { animation: page-back 240ms cubic-bezier(.23, 1, .32, 1); }
+  /* Not while the page's code is still on its way, or the slide is spent on an empty screen before the page is there. */
+  :root:not([data-still]) .page-deeper:not(:has(> [data-testid="page-loading"])) { animation: page-deeper 240ms cubic-bezier(.23, 1, .32, 1); }
+  :root:not([data-still]) .page-back:not(:has(> [data-testid="page-loading"])) { animation: page-back 240ms cubic-bezier(.23, 1, .32, 1); }
 
   :root:not([data-still]) .motion-rise { animation: motion-rise 240ms cubic-bezier(.23, 1, .32, 1) var(--motion-delay, 0ms) backwards; }
   :root:not([data-still]) .motion-fade { animation: motion-fade 200ms ease-out var(--motion-delay, 0ms) backwards; }

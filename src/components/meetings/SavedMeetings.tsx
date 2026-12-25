@@ -64,15 +64,15 @@ export function SavedMeetings({ meetings, onOpen }: SavedMeetingsProps) {
             .filter(Boolean)
             .join(' · ')
           return (
-            <li key={meeting.id} data-flip={meeting.id} className="-mx-[min(0.75rem,3.75vw)] flex items-center gap-2 rounded-2xl px-[min(0.75rem,3.75vw)]" data-testid={`saved-meeting-${meeting.id}`}>
+            <li key={meeting.id} data-flip={meeting.id} className="-mx-[min(0.75rem,3.75vw)] flex flex-wrap items-center justify-end gap-x-2 rounded-2xl px-[min(0.75rem,3.75vw)]" data-testid={`saved-meeting-${meeting.id}`}>
               <button
                 type="button"
                 onClick={() => onOpen(meeting)}
-                className="group flex min-h-16 min-w-0 flex-1 items-center gap-3.5 rounded-2xl py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2"
+                className="group flex min-h-16 min-w-0 flex-1 basis-40 flex-wrap items-center gap-x-3.5 rounded-2xl py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2"
                 data-testid={`button-open-saved-${meeting.id}`}
               >
                 <StartTime time={local.time} />
-                <span className="min-w-0 flex-1">
+                <span className="min-w-0 flex-1 basis-32">
                   <span className="block truncate text-[0.9375rem] font-semibold leading-snug text-foreground group-hover:underline group-hover:underline-offset-4">
                     {meeting.name || 'Meeting'}
                   </span>

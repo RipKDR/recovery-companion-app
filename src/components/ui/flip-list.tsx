@@ -52,6 +52,9 @@ export class FlipList extends Component<FlipListProps> {
     const after = measure(root)
     const items = [...root.querySelectorAll<HTMLElement>('[data-flip]')]
     let arrivals = 0
+    // Some gone and some new is a different list, not a rearranged one. Sliding what stayed would carry it across the
+    // new rows, so a tap could land on the wrong one. What stayed cuts to its place and only the new arrives.
+    const swapped = [...before.keys()].some((key) => !after.has(key)) && [...after.keys()].some((key) => !before.has(key))
     // One new thing on its own is something saved or brought back, worth showing even if it is below the fold.
     const alone = this.props.delay !== undefined && [...after.keys()].filter((key) => !before.has(key)).length === 1
     for (const item of items) {
@@ -68,7 +71,7 @@ export class FlipList extends Component<FlipListProps> {
         else if (alone) this.arriveWhenSeen(item)
         continue
       }
-      if (!was.seen && !now.seen) continue
+      if (swapped || (!was.seen && !now.seen)) continue
       const carried = outer === undefined ? 0 : (before.get(outer)?.top ?? 0) - (after.get(outer)?.top ?? 0)
       const by = was.top - now.top - (outer !== undefined && before.has(outer) ? carried : 0)
       if (Math.abs(by) < 1) continue

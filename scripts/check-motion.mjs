@@ -86,6 +86,8 @@ const moved = (page, pattern) => page.waitForFunction((source) => document.getAn
 /** Invented journal entries, written straight into the phone's store, then the app reopened on them. */
 async function seed(page, count = 8) {
   await page.waitForTimeout(300)
+  // Written from a page with no app on it, so a late save cannot put the old store back over the invented one.
+  await page.goto(`${url}privacy.html`)
   await page.evaluate((many) => new Promise((done, fail) => {
     const request = indexedDB.open('keyval-store')
     request.onerror = () => fail(request.error)
@@ -104,7 +106,7 @@ async function seed(page, count = 8) {
       }
     }
   }), count)
-  await page.reload()
+  await page.goto(url)
 }
 
 const state = (page) => page.evaluate(() => new Promise((done, fail) => {
@@ -263,6 +265,7 @@ const CASES = {
     await page.mouse.move(2, 2)
     await id('button-undo-delete').click()
     await moved(page, /^script e1$/)
+    await until(async () => (await id('journal-undo').count()) === 0, 'the undo bar leaves once it has been used')
     await settle()
     assert.equal(Math.round(await carried(card)), 0, 'it comes back square')
 

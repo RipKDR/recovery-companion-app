@@ -13,6 +13,10 @@ const NAV_ITEMS = [
   { path: '/more', icon: Ellipsis, label: 'More', testId: 'nav-more' },
 ]
 
+// The chosen label turns dark only once the mark is under it, and the one left behind turns back at once, so neither is
+// ever dark words on a dark bar.
+const ACTIVE = 'text-primary-foreground motion-safe:transition-colors motion-safe:duration-100 motion-safe:delay-[60ms]'
+
 /**
  * The four places members open most, and Talk, which opens over the screen rather than leaving it. Steps and Journal
  * lead More. Always visible, except in a meeting. The original hid it on touch devices behind a swipe-up from the bottom edge; removed for the
@@ -58,7 +62,7 @@ export function BottomNav() {
                   <Link
                     key={path}
                     href={path}
-                    className={`relative flex flex-col items-center justify-center gap-1 px-0.5 py-2.5 flex-1 rounded-xl nav-tab transition-colors duration-150 min-h-[44px] min-w-[44px] ${isActive ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground active-elevate-2'}`}
+                    className={`relative flex flex-col items-center justify-center gap-1 px-0.5 py-2.5 flex-1 rounded-xl nav-tab min-h-[44px] min-w-[44px] ${isActive ? ACTIVE : 'text-muted-foreground hover:text-foreground active-elevate-2'}`}
                     data-testid={testId}
                     aria-label={label}
                     aria-current={isActive ? 'page' : undefined}
