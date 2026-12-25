@@ -26,10 +26,14 @@ const NINE = ['welcome', '30d', '60d', '90d', '6m', '9m', '1y', '18m', '2y']
 
 const primary = (colour, scheme = 'dark', depth = 'soft', high = false) => palette(colour, depth, scheme, high).vars['--primary']
 
-async function open({ width = 390, height = 844, at = EVENING, clean = LONG, theme = 'dark', motion = 'reduce' } = {}) {
-  const ctx = await browser.newContext({ viewport: { width, height }, colorScheme: theme === 'light' ? 'light' : 'dark', reducedMotion: motion, timezoneId: 'Australia/Melbourne', locale: 'en-AU', serviceWorkers: 'block', hasTouch: false })
+// RC_MOTION=no-preference runs every case with movement on.
+const MOTION = process.env.RC_MOTION || 'reduce'
+
+async function open({ width = 390, height = 844, at = EVENING, clean = LONG, theme = 'dark', motion = MOTION, transitions = true, touch = false } = {}) {
+  const ctx = await browser.newContext({ viewport: { width, height }, colorScheme: theme === 'light' ? 'light' : 'dark', reducedMotion: motion, timezoneId: 'Australia/Melbourne', locale: 'en-AU', serviceWorkers: 'block', hasTouch: touch, isMobile: touch })
   ctx.setDefaultTimeout(8000)
   await ctx.addInitScript({ path: axePath })
+  if (!transitions) await ctx.addInitScript(() => { document.startViewTransition = undefined })
   await ctx.addInitScript((first) => {
     if (!localStorage.getItem('theme')) localStorage.setItem('theme', first)
     // What the page wore as React first drew. Watched from the start: the app's script runs before DOMContentLoaded.
@@ -98,14 +102,15 @@ async function open({ width = 390, height = 844, at = EVENING, clean = LONG, the
     await id('button-colour').click()
     await id('colour-chooser').waitFor()
   }
-  return { ctx, page, id, worn, wears, until, look, shot, settled, openColours }
+  return { ctx, page, id, worn, wears, until, look, shot, settled, openColours, motion }
 }
 
 /** Text at twice the size still fits, the open sheet included. */
 async function large(page, name) {
-  const over = await page.evaluate(async () => {
-    document.documentElement.style.fontSize = '200%'
-    await new Promise((done) => setTimeout(done, 200))
+  await page.evaluate(() => (document.documentElement.style.fontSize = '200%'))
+  await new Promise((done) => setTimeout(done, 300))
+  if (out) await page.screenshot({ path: join(out, `big-${name.replaceAll(' ', '-')}.png`) })
+  const over = await page.evaluate(() => {
     const boxes = [document.documentElement, ...document.querySelectorAll('[role=dialog], [role=dialog] > div')]
     const wide = boxes.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => `${el.tagName} ${el.dataset.testid ?? ''} ${el.scrollWidth - el.clientWidth}`)
     document.documentElement.style.fontSize = ''
@@ -192,7 +197,7 @@ const CASES = {
   },
 
   async 'a keytag earned while the app is open changes it, and a reset date is white without a word about it'() {
-    const { ctx, page, id, wears, openColours } = await open({ at: '2026-12-23T23:58:00+11:00', clean: '2026-11-24' })
+    const { ctx, page, id, wears, openColours } = await open({ at: '2026-12-23T23:58:00+11:00', clean: '2026-11-24', motion: 'reduce' })
     await wears(primary('welcome'), 'white to begin with')
     await page.clock.fastForward('03:00')
     await wears(primary('30d'), 'orange the moment it is earned')
@@ -207,55 +212,38 @@ const CASES = {
     await ctx.close()
   },
 
+  async 'without view transitions the colours ease across, and nothing is left switched on'() {
+    const { ctx, page, id, wears, openColours } = await open({ motion: 'no-preference', transitions: false })
+    await openColours()
+    // Watched, not polled: it is only on for half a second.
+    await page.evaluate(() => new MutationObserver(() => (window.faded ||= 'fade' in document.documentElement.dataset)).observe(document.documentElement, { attributes: true }))
+    await id('ink-jade').click()
+    await wears(primary('jade'), 'jade')
+    await page.waitForFunction(() => window.faded)
+    await page.clock.fastForward(600)
+    await page.waitForFunction(() => !('fade' in document.documentElement.dataset))
+    await ctx.close()
+  },
+
   async 'the colour spreads as a wave, and a tap during it still lands'() {
-    const { ctx, page, id, worn, wears, shot, openColours } = await open({ at: '2026-12-23T23:58:00+11:00', clean: '2026-11-24', motion: 'no-preference' })
+    // The smallest phone is driven by touch, as a phone is.
+    for (const [width, height, theme, touch] of [[390, 844, 'dark'], [390, 844, 'light'], [320, 640, 'dark', true]]) await waves({ width, height, theme, touch })
+  },
+  async 'a tag earned on another page is not taken off again on coming Home'() {
+    const { ctx, page, id, wears } = await open({ at: '2026-12-23T23:58:00+11:00', clean: '2026-11-24' })
     await wears(primary('welcome'), 'white to begin with')
-    const hold = (time) => page.evaluate((time) => {
-      const wave = document.getAnimations().find((move) => move.effect?.pseudoElement === '::view-transition-new(root)')
-      wave.pause()
-      wave.currentTime = time
-    }, time)
-    const waving = () => page.waitForFunction(() => document.getAnimations().some((move) => move.effect?.pseudoElement === '::view-transition-new(root)'), null, { polling: 20 })
-    // From the ring, as the new tag catches.
+    await id('nav-more').click()
     await page.clock.fastForward('03:00')
-    await waving()
-    for (const time of [180, 420, 660]) {
-      await hold(time)
-      await shot(`wave-ring-${time}`)
-    }
-    await page.evaluate(() => document.getAnimations().find((move) => move.effect?.pseudoElement === '::view-transition-new(root)')?.finish())
-    await wears(primary('30d'), 'orange')
-    await page.waitForFunction(() => !('wave' in document.documentElement.dataset))
-
-    // From the finger. With the wave held part way, the next tap must reach what is under it and leave the sheet open.
-    await openColours()
-    await id('ink-berry').scrollIntoViewIfNeeded()
-    await new Promise((done) => setTimeout(done, 600))
-    const jade = await id('ink-jade').boundingBox()
-    await page.mouse.click(jade.x + jade.width / 2, jade.y + jade.height / 2)
-    await waving()
-    await hold(300)
-    await shot('wave-finger-300')
-    const berry = await id('ink-berry').boundingBox()
-    await page.mouse.click(berry.x + berry.width / 2, berry.y + berry.height / 2)
-    await wears(primary('berry'), 'the second tap landed')
-    assert.equal((await worn()).source, 'berry')
-    assert.equal(await id('colour-sheet').count(), 1)
-
-    // And Talk is never behind it.
-    await id('button-colour-done').click()
-    await id('colour-sheet').waitFor({ state: 'hidden' })
-    await openColours()
-    await new Promise((done) => setTimeout(done, 600))
-    await id('ink-ocean').click()
-    await waving()
-    await hold(200)
-    await page.keyboard.press('Escape')
-    await id('colour-sheet').waitFor({ state: 'hidden' })
-    // A real tap at Talk, with the wave still held: a locator click would wait for the wave to end.
-    const talk = await id('nav-emergency').boundingBox()
-    await page.mouse.click(talk.x + talk.width / 2, talk.y + talk.height / 2)
-    await page.locator('[data-talk-heading]').waitFor()
+    await wears(primary('30d'), 'orange while away from Home')
+    // Every colour it wears from here, the tag still waiting to drop.
+    await page.evaluate(() => {
+      window.seen = []
+      new MutationObserver(() => window.seen.push(document.documentElement.style.getPropertyValue('--primary')))
+        .observe(document.documentElement, { attributes: true, attributeFilter: ['style'] })
+    })
+    await id('nav-home').click()
+    await id('keytag-pickup').getByText('orange keytag').waitFor()
+    assert.deepEqual(await page.evaluate((orange) => window.seen.filter((worn) => worn !== orange), primary('30d')), [])
     await ctx.close()
   },
 
@@ -289,6 +277,23 @@ const CASES = {
     const shots = []
     await Promise.all([[390, 844, 'light'], [320, 640, 'dark'], [390, 844, 'dark']].map(async ([width, height, theme]) => {
       const { ctx, page, id, wears, look, openColours } = await open({ width, height, theme })
+      await page.goto(`${url}settings`)
+      await id('button-colour').scrollIntoViewIfNeeded()
+      await look('settings')
+      await id('button-colour').click()
+      await id('colour-chooser').waitFor()
+      await look('sheet')
+      await id('colour-own').click()
+      await id('input-hex').scrollIntoViewIfNeeded()
+      await look('own')
+      await large(page, `own colour ${width} ${theme}`)
+      await id('ink-depth-soft').scrollIntoViewIfNeeded()
+      await page.keyboard.press('Escape')
+      await id('colour-sheet').waitFor({ state: 'hidden' })
+      await openColours()
+      await id('colour-follow').click()
+      await id('button-colour-done').click()
+      await id('colour-sheet').waitFor({ state: 'hidden' })
       for (const tag of NINE) {
         await openColours()
         await id(`colour-tag-${tag}`).click()
@@ -315,6 +320,61 @@ const CASES = {
     }))
     if (out) await contactSheet(shots)
   },
+}
+
+/** The wave from the ring as a tag catches, then from the finger, with taps made while it is held part way. */
+async function waves(size) {
+  const { width, theme, touch } = size
+  const { ctx, page, id, worn, wears, shot, openColours } = await open({ ...size, at: '2026-12-23T23:58:00+11:00', clean: '2026-11-24', motion: 'no-preference' })
+    await wears(primary('welcome', theme), 'white to begin with')
+    const tap = (x, y) => (touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y))
+  const hold = (time) => page.evaluate((time) => {
+      const wave = document.getAnimations().find((move) => move.effect?.pseudoElement === '::view-transition-new(root)')
+      wave.pause()
+      wave.currentTime = time
+    }, time)
+    const waving = () => page.waitForFunction(() => document.getAnimations().some((move) => move.effect?.pseudoElement === '::view-transition-new(root)'), null, { polling: 20 })
+    // From the ring, as the new tag catches.
+    await page.clock.fastForward('03:00')
+    await waving()
+    for (const time of [180, 420, 660]) {
+      await hold(time)
+      await shot(`wave-ring-${time}-${width}-${theme}`)
+    }
+    await page.evaluate(() => document.getAnimations().find((move) => move.effect?.pseudoElement === '::view-transition-new(root)')?.finish())
+    await wears(primary('30d', theme), 'orange')
+    await page.waitForFunction(() => !('wave' in document.documentElement.dataset))
+
+    // From the finger. With the wave held part way, the next tap must reach what is under it and leave the sheet open.
+    await openColours()
+    await id('ink-berry').scrollIntoViewIfNeeded()
+    await new Promise((done) => setTimeout(done, 600))
+    const jade = await id('ink-jade').boundingBox()
+    await tap(jade.x + jade.width / 2, jade.y + jade.height / 2)
+    await waving()
+    await hold(300)
+    await shot(`wave-finger-${width}-${theme}`)
+    const berry = await id('ink-berry').boundingBox()
+    await tap(berry.x + berry.width / 2, berry.y + berry.height / 2)
+    await wears(primary('berry', theme), 'the second tap landed')
+    assert.equal((await worn()).source, 'berry')
+    assert.equal(await id('colour-sheet').count(), 1)
+
+    // And Talk is never behind it.
+    await id('button-colour-done').click()
+    await id('colour-sheet').waitFor({ state: 'hidden' })
+    await openColours()
+    await new Promise((done) => setTimeout(done, 600))
+    await id('ink-ocean').click()
+    await waving()
+    await hold(200)
+    await page.keyboard.press('Escape')
+    await id('colour-sheet').waitFor({ state: 'hidden' })
+    // A real tap at Talk, with the wave still held: a locator click would wait for the wave to end.
+    const talk = await id('nav-emergency').boundingBox()
+    await tap(talk.x + talk.width / 2, talk.y + talk.height / 2)
+    await page.locator('[data-talk-heading]').waitFor()
+    await ctx.close()
 }
 
 /** All eighteen Homes on one page, to be looked at side by side. */
