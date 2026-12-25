@@ -260,13 +260,13 @@ function InTheRoom({ room, onChange, onClose, onEnd }: InTheRoomProps) {
                   aria-pressed={room.marked.includes(at)}
                   onClick={() => mark(at)}
                   className={cn(
-                    'flex aspect-[4/5] min-w-0 items-center justify-center rounded-xl p-1 text-center text-[clamp(0.75rem,3.2vw,0.9375rem)] font-medium leading-tight [overflow-wrap:anywhere] transition-[background-color,transform] duration-150 active:scale-95',
+                    'flex aspect-[4/5] min-w-0 items-center justify-center rounded-xl p-0.5 text-center text-[clamp(0.75rem,3.2vw,0.9375rem)] max-[359px]:text-[0.6875rem] font-medium leading-tight [overflow-wrap:anywhere] transition-[background-color,transform] duration-150 active:scale-95',
                     FOCUS,
                     won.has(at) ? 'bg-[#f7c93c] text-[#1b1508]' : room.marked.includes(at) ? LIT : 'bg-[#1f1b17] text-[#d9cdbc]',
                   )}
                   data-testid={`square-${at}`}
                 >
-                  <span className={cn(stamped === at && 'motion-pop')}>{square}</span>
+                  <span className={cn(stamped === at && 'motion-tap')}>{square}</span>
                 </button>
               ))}
             </div>

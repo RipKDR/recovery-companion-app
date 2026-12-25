@@ -88,6 +88,11 @@ interface GardenSceneProps {
   hopped?: { id: Visitor['id']; times: number }
 }
 
+/** The sky carried up behind a phone's status bar, so the scene and its title start below a notch. */
+export function SkyStrip({ hour }: { hour: number }) {
+  return <div aria-hidden="true" className="h-[env(safe-area-inset-top)]" style={{ backgroundColor: skyAt(hour).bands[0] }} />
+}
+
 /** The garden, at this hour. Drawn from the member's own record; nothing in it ever wilts. */
 export const GardenScene = memo(function GardenScene({ days, clean, hour, marks, plots = {}, visitors = [], standing = [], picked, crop = false, className, grew, hopped }: GardenSceneProps) {
   const sky = skyAt(hour)

@@ -3,7 +3,7 @@ import { format } from 'date-fns'
 import { ChevronLeft, ChevronRight, Play, Square } from 'lucide-react'
 import { Link } from 'wouter'
 import { PLOTS, VISITORS, dayMarks, seedFrom, seedLabel, visitorsNow, type Visitor } from '@/components/garden/garden'
-import { GardenScene, SpriteIcon } from '@/components/garden/GardenScene'
+import { GardenScene, SkyStrip, SpriteIcon } from '@/components/garden/GardenScene'
 import { Motes, NewLeaf, type Touch } from '@/components/garden/touches'
 import { SEED, VISITOR_SPRITES, plantFor } from '@/components/garden/sprites'
 import { SCENE, dateOfDay, dayKey } from '@/components/garden/tree'
@@ -173,9 +173,11 @@ export default function Garden() {
   return (
     <div className="mx-auto max-w-2xl [overflow-wrap:anywhere] pb-[calc(7rem+env(safe-area-inset-bottom))]">
       {/* Touching the picture away from anything in it only stirs it, so there is nothing here for a keyboard to do. */}
+      <SkyStrip hour={hour} />
       <div
         ref={scene}
-        className="relative overflow-hidden"
+        // On a phone lying down the whole scene fits above the bar, not just its sky.
+        className="relative overflow-hidden [@media(max-height:500px)]:mx-auto [@media(max-height:500px)]:w-[calc((100dvh-6rem-env(safe-area-inset-bottom))*48/52)]"
         onClick={(event) => {
           if (event.target instanceof Element && event.target.closest('button')) return
           haptics.light()
@@ -201,7 +203,7 @@ export default function Garden() {
         {touch && !isStill() && <Motes key={touch.id} touch={touch} night={hour < 5 || hour >= 20} onDone={() => setTouch(undefined)} />}
         <h1
           className={cn(
-            'absolute left-6 top-[calc(1.25rem+env(safe-area-inset-top))] font-serif text-[2.25rem] font-medium leading-none tracking-[-0.025em]',
+            'absolute left-6 top-5 font-serif text-[2.25rem] font-medium leading-none tracking-[-0.025em]',
             hour >= 8 && hour < 17 ? 'text-[#10212b]' : 'text-white',
           )}
         >

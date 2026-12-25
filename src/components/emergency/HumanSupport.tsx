@@ -89,7 +89,7 @@ export function HumanSupportProvider({ children }: { children: ReactNode }) {
 
 const TRIGGER = {
   /** The same as the other tabs beside it. */
-  tab: 'min-h-[44px] min-w-[44px] flex-1 flex-col gap-1 rounded-xl px-0.5 py-2.5 text-[clamp(12px,min(0.75rem,3.7vw),16px)] font-medium text-muted-foreground transition-all duration-200 hover:text-foreground active-elevate-2',
+  tab: 'min-h-[44px] min-w-[44px] flex-1 flex-col gap-1 rounded-xl px-0.5 py-2.5 [@media(max-height:500px)]:flex-row [@media(max-height:500px)]:gap-2 [@media(max-height:500px)]:py-1 text-[clamp(12px,min(0.75rem,3.7vw),16px)] font-medium text-muted-foreground transition-all duration-200 hover:text-foreground active-elevate-2',
   strong: 'min-h-[52px] w-full gap-2 rounded-full bg-foreground px-5 font-semibold text-background focus-visible:outline-offset-2',
   plain: 'min-h-11 shrink-0 gap-2 whitespace-nowrap rounded-full px-3 text-[0.9375rem] font-semibold text-foreground',
 }

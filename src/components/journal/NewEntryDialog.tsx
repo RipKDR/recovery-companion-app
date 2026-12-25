@@ -353,7 +353,7 @@ export function NewEntryDialog({ open, onOpenChange, today, prompt = 'What actua
                 onChange={(e) => update({ tagsText: e.target.value })}
                 placeholder="Your own tags, separated by commas"
                 autoCapitalize="off"
-                className="h-11 w-full rounded-full bg-foreground/[0.06] px-4 text-[0.9375rem] text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="h-11 w-full rounded-full bg-foreground/[0.06] px-4 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 data-testid="input-tags"
               />
             </div>

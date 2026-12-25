@@ -32,6 +32,8 @@
   :root:not([data-still]) .motion-rise { animation: motion-rise 240ms cubic-bezier(.23, 1, .32, 1) var(--motion-delay, 0ms) backwards; }
   :root:not([data-still]) .motion-fade { animation: motion-fade 200ms ease-out var(--motion-delay, 0ms) backwards; }
   :root:not([data-still]) .motion-pop { animation: motion-pop 280ms cubic-bezier(.23, 1, .32, 1) var(--motion-delay, 0ms) backwards; }
+  /* For words that fill their own tile: it never grows past the edge. */
+  :root:not([data-still]) .motion-tap { animation: motion-tap 240ms cubic-bezier(.23, 1, .32, 1) var(--motion-delay, 0ms) backwards; }
   :root:not([data-still]) .motion-stamp { animation: motion-stamp 320ms cubic-bezier(.34, 1.45, .64, 1) var(--motion-delay, 0ms) backwards; }
   :root:not([data-still]) .motion-fill { transform-origin: left; animation: motion-fill 280ms cubic-bezier(.23, 1, .32, 1) var(--motion-delay, 0ms) backwards; }
   :root:not([data-still]) .motion-ring { transform-origin: 50% 12%; animation: motion-ring 420ms ease-out; }
@@ -49,6 +51,7 @@
 @keyframes motion-rise { from { opacity: .35; transform: translateY(8px); } }
 @keyframes motion-fade { from { opacity: .35; } }
 @keyframes motion-pop { 0% { transform: scale(.7); } 55% { transform: scale(1.2); } 100% { transform: scale(1); } }
+@keyframes motion-tap { 0% { transform: scale(.82); } 60% { transform: scale(1.03); } 100% { transform: scale(1); } }
 @keyframes motion-stamp { from { opacity: 0; transform: scale(.35); } }
 @keyframes motion-fill { from { transform: scaleX(0); } }
 @keyframes motion-ring { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(16deg); } 55% { transform: rotate(-11deg); } 80% { transform: rotate(5deg); } }

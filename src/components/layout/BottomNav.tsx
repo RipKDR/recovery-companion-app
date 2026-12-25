@@ -15,7 +15,7 @@ const NAV_ITEMS = [
 
 // The chosen label turns dark only once the mark is under it, and the one left behind turns back at once, so neither is
 // ever dark words on a dark bar.
-const ACTIVE = 'text-primary-foreground motion-safe:transition-colors motion-safe:duration-100 motion-safe:delay-[60ms]'
+const ACTIVE = 'text-primary-foreground motion-safe:transition-colors motion-safe:duration-100 motion-safe:[transition-delay:60ms]'
 
 /**
  * The four places members open most, and Talk, which opens over the screen rather than leaving it. Steps and Journal
@@ -37,16 +37,19 @@ export function BottomNav() {
   return (
     <>
       <nav
-        className="fixed inset-x-0 bottom-0 z-40 bg-background px-[min(0.75rem,3vw)] pt-1.5 sm:px-4"
+        className="fixed inset-x-0 bottom-0 z-40 bg-background pt-1.5"
         role="navigation"
         aria-label="Main navigation"
+        // Clear of the home indicator, and of the notch when the phone is on its side.
         style={{
-          paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))',
+          paddingBottom: 'max(min(0.75rem, 1.6vh), env(safe-area-inset-bottom))',
+          paddingLeft: 'max(min(0.75rem, 3vw), env(safe-area-inset-left))',
+          paddingRight: 'max(min(0.75rem, 3vw), env(safe-area-inset-right))',
         }}
       >
         <div className="flex items-center gap-2.5 max-w-2xl mx-auto">
           <div className="min-w-0 flex-1 rounded-2xl border border-card-border bg-card shadow-sm">
-            <div className="p-[min(0.375rem,1.6vw)] sm:p-2">
+            <div className="p-[min(0.375rem,1.6vw)] sm:p-2 [@media(max-height:500px)]:!p-1">
             <div className="relative flex items-center justify-around gap-0.5">
               {/* Five equal places, four gaps of 0.125rem between them. */}
               <span
@@ -62,7 +65,7 @@ export function BottomNav() {
                   <Link
                     key={path}
                     href={path}
-                    className={`relative flex flex-col items-center justify-center gap-1 px-0.5 py-2.5 flex-1 rounded-xl nav-tab min-h-[44px] min-w-[44px] ${isActive ? ACTIVE : 'text-muted-foreground hover:text-foreground active-elevate-2'}`}
+                    className={`relative flex flex-col items-center justify-center gap-1 px-0.5 py-2.5 flex-1 rounded-xl nav-tab [@media(max-height:500px)]:flex-row [@media(max-height:500px)]:gap-2 [@media(max-height:500px)]:py-1 min-h-[44px] min-w-[44px] ${isActive ? ACTIVE : 'text-muted-foreground hover:text-foreground active-elevate-2'}`}
                     data-testid={testId}
                     aria-label={label}
                     aria-current={isActive ? 'page' : undefined}

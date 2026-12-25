@@ -49,7 +49,7 @@ export function Choice({ pressed, onPress, children, testId, id, shape = 'row' }
       {shape === 'row' && (
         <Check
           aria-hidden="true"
-          className={cn('h-4 w-4 shrink-0 transition-[opacity,transform] duration-200 ease-[cubic-bezier(.23,1,.32,1)]', pressed ? 'scale-100 opacity-100' : 'scale-50 opacity-0')}
+          className={cn('h-4 w-4 shrink-0 transition-[opacity,transform] duration-200 [transition-timing-function:cubic-bezier(.23,1,.32,1)]', pressed ? 'scale-100 opacity-100' : 'scale-50 opacity-0')}
           strokeWidth={3}
         />
       )}

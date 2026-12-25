@@ -238,7 +238,7 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
           value={query}
           placeholder={`${townWord}, postcode or name`}
           onChange={(event) => change(() => setQuery(event.target.value))}
-          className={cn(FIELD, 'pl-11 pr-12 [&::-webkit-search-cancel-button]:hidden')}
+          className={cn(FIELD, 'pl-10 [&::-webkit-search-cancel-button]:hidden', words ? 'pr-12' : 'pr-2')}
           data-testid="input-meeting-search"
         />
         {query && (
@@ -255,7 +255,7 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
       </div>
 
       {!words && (
-        <div className="mt-3 grid grid-cols-7 gap-1" role="group" aria-label="Day" data-testid="meeting-days">
+        <div className="mt-3 grid grid-cols-7 gap-1 max-[379px]:-mx-[min(1.25rem,6vw)] max-[379px]:gap-0" role="group" aria-label="Day" data-testid="meeting-days">
           {days.map((date, index) => {
             const chosen = index === dayIndex
             return (

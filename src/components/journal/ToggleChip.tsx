@@ -14,7 +14,7 @@ export function ToggleChip({ selected, onToggle, className, children, ...props }
       aria-pressed={selected}
       onClick={onToggle}
       className={cn(
-        'inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[0.8125rem] font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.96]',
+        'inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[0.8125rem] font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.96]',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
         selected
           ? 'bg-foreground text-background'

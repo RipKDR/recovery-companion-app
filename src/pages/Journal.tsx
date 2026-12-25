@@ -283,7 +283,7 @@ export default function Journal() {
               placeholder="Search words and tags"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="h-12 w-full rounded-full bg-foreground/[0.05] pl-11 pr-4 text-[0.9375rem] text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-search-cancel-button]:hidden"
+              className="h-12 w-full rounded-full bg-foreground/[0.05] pl-11 pr-4 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-search-cancel-button]:hidden"
               aria-label="Search entries"
               data-testid="input-search"
             />
@@ -307,7 +307,7 @@ export default function Journal() {
             >
               <Select value={sortOrder} onValueChange={(value) => isSortOrder(value) && setSortOrder(value)}>
                 <SelectTrigger
-                  className="h-10 w-auto shrink-0 gap-1.5 rounded-full border-0 bg-foreground/[0.06] px-3.5 text-[0.8125rem] font-medium"
+                  className="h-11 w-auto shrink-0 gap-1.5 rounded-full border-0 bg-foreground/[0.06] px-3.5 text-[0.8125rem] font-medium"
                   data-testid="select-sort"
                   aria-label="Sort entries"
                 >
@@ -346,7 +346,7 @@ export default function Journal() {
                 <button
                   type="button"
                   onClick={clearFilters}
-                  className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-full px-3 text-[0.8125rem] font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full px-3 text-[0.8125rem] font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   data-testid="button-clear-filters"
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
