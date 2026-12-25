@@ -1,6 +1,7 @@
 import { useRef, type ComponentProps } from 'react'
 import { Drawer as DrawerPrimitive } from 'vaul'
 import { cn } from '@/lib/utils'
+import { CloseOnBack } from './close-on-back'
 
 export function Drawer({ shouldScaleBackground = true, ...props }: ComponentProps<typeof DrawerPrimitive.Root>) {
   return <DrawerPrimitive.Root shouldScaleBackground={shouldScaleBackground} {...props} />
@@ -51,6 +52,7 @@ export function DrawerContent({
         }}
         {...props}
       >
+        <CloseOnBack />
         <div className="mx-auto mt-4 h-2 w-[100px] rounded-full bg-muted" />
         {children}
       </DrawerPrimitive.Content>
