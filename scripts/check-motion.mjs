@@ -1,5 +1,6 @@
 // Motion: it explains where something came from, confirms a touch or shortens a wait, and it never gets in the way.
 // Invented data only. The meeting list is answered here and every other origin is blocked.
+// The phone is the product, so every context is one: touch, no mouse.
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -22,6 +23,25 @@ const wide = []
 const MORNING = '2026-12-23T08:45:00+11:00'
 const PAGES = ['', 'journal', 'meetings', 'garden', 'more', 'steps', 'worksheets', 'room', 'resources', 'achievements', 'today-reflection', 'contacts', 'settings']
 
+/** Keeps hold of each CloseWatcher the app makes, so a case can press the phone's Back on the newest one. */
+const BACK = () => {
+  const Real = window.CloseWatcher
+  if (!Real) return
+  window.__watchers = []
+  window.CloseWatcher = class extends Real {
+    constructor() {
+      super()
+      this.live = true
+      window.__watchers.push(this)
+    }
+    destroy() {
+      this.live = false
+      super.destroy()
+    }
+  }
+}
+const pressBack = (page) => page.evaluate(() => window.__watchers.filter((watcher) => watcher.live).at(-1).requestClose())
+
 /** Layout shift that no tap asked for, added up from the first paint. */
 const SHIFTS = () => {
   window.__cls = 0
@@ -31,10 +51,11 @@ const SHIFTS = () => {
 }
 
 async function open({ width = 390, height = 844, colorScheme = 'dark', reducedMotion = 'no-preference', slowList = 0 } = {}) {
-  const ctx = await browser.newContext({ viewport: { width, height }, colorScheme, reducedMotion, timezoneId: 'Australia/Melbourne', locale: 'en-AU', serviceWorkers: 'block' })
+  const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, colorScheme, reducedMotion, timezoneId: 'Australia/Melbourne', locale: 'en-AU', serviceWorkers: 'block' })
   ctx.setDefaultTimeout(8000)
   await ctx.addInitScript({ path: axePath })
   await ctx.addInitScript(SHIFTS)
+  await ctx.addInitScript(BACK)
   await ctx.route('**/*', (route) => {
     const target = route.request().url()
     if (target.startsWith(url) && !target.startsWith(`${url}api/`)) return route.continue()
@@ -54,7 +75,7 @@ async function open({ width = 390, height = 844, colorScheme = 'dark', reducedMo
   await page.goto(url)
   await id('input-name').fill('Demo')
   await id('input-clean-date').fill('2026-02-10')
-  for (const key of ['button-continue-step-1', 'button-continue-step-2', 'button-finish-onboarding']) await id(key).click()
+  for (const key of ['button-continue-step-1', 'button-continue-step-2', 'button-finish-onboarding']) await id(key).tap()
   await id('nav-home').waitFor()
   const shot = async (name) => {
     if (out) await page.screenshot({ path: join(out, `${name}-${width}-${colorScheme}.png`) })
@@ -138,22 +159,53 @@ const blocked = (page) => page.evaluate(() => [...document.querySelectorAll('mai
   return seen < 0.3 || !(el.contains(hit) || hit?.contains(el)) ? [`${el.dataset.testid ?? el.textContent.slice(0, 30)} opacity ${seen.toFixed(2)}`] : []
 }))
 
-async function swipe(page, locator, distance, { release = true } = {}) {
-  await locator.scrollIntoViewIfNeeded()
-  const box = await locator.boundingBox()
-  const x = box.x + box.width - 30, y = box.y + box.height / 2
-  await page.mouse.move(x, y)
-  await page.mouse.down()
-  // Slowly, so it is a drag and not a flick.
-  for (let step = 1; step <= 12; step++) {
-    await page.mouse.move(x + (distance * step) / 12, y)
-    await page.waitForTimeout(30)
-  }
-  if (release) {
-    await page.waitForTimeout(150)
-    await page.mouse.up()
+/** One finger, through touch events, so the browser itself decides between a scroll and a drag. */
+async function touch(page) {
+  const cdp = await page.context().newCDPSession(page)
+  const send = (type, at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [at] : [] })
+  return {
+    down: (at) => send('touchStart', at),
+    async move(from, to, steps = 12) {
+      // Slowly, so it is a drag and not a flick.
+      for (let step = 1; step <= steps; step++) {
+        await send('touchMove', { x: from.x + ((to.x - from.x) * step) / steps, y: from.y + ((to.y - from.y) * step) / steps })
+        await page.waitForTimeout(30)
+      }
+    },
+    async up() {
+      await send('touchEnd')
+      await cdp.detach()
+    },
+    async cancel() {
+      await send('touchCancel')
+      await cdp.detach()
+    },
   }
 }
+
+async function swipe(page, locator, distance) {
+  await locator.scrollIntoViewIfNeeded()
+  const box = await locator.boundingBox()
+  const from = { x: box.x + box.width - 30, y: box.y + box.height / 2 }
+  const to = { x: from.x + distance, y: from.y }
+  const finger = await touch(page)
+  await finger.down(from)
+  await finger.move(from, to)
+  await page.waitForTimeout(150)
+  await finger.up()
+}
+
+/** Once a flung page has come to rest. */
+const rest = (page) => page.evaluate(() => new Promise((done) => {
+  let last = scrollY, same = 0
+  const look = () => {
+    same = scrollY === last ? same + 1 : 0
+    last = scrollY
+    if (same > 10) done(scrollY)
+    else requestAnimationFrame(look)
+  }
+  requestAnimationFrame(look)
+}))
 
 /** How far the row has been carried sideways. */
 const carried = (locator) => locator.evaluate((el) => {
@@ -173,29 +225,42 @@ const CASES = {
       assert.ok(Math.abs(mark.x - link.x) < 1.5 && Math.abs(mark.width - link.width) < 1.5, `the mark sits on ${tab}: ${JSON.stringify([mark, link])}`)
     }
     await marks('nav-home')
-    await id('nav-meetings').click()
+    await id('nav-meetings').tap()
     await moved(page, /^transform nav-mark/)
     await shot('nav-mid-glide')
     assert.equal(await page.locator('[data-arrival]').getAttribute('data-arrival'), 'cut', 'a tab is a plain cut')
     assert.equal((await running(page)).filter((name) => name.startsWith('page-')).length, 0)
     await marks('nav-meetings')
-    await id('nav-more').click()
+    await id('nav-more').tap()
     await marks('nav-more')
 
-    const icon = id('nav-home').locator('.nav-icon')
-    const box = await id('nav-home').boundingBox()
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
-    await page.mouse.down()
-    await page.waitForTimeout(90)
-    assert.ok(await icon.evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a < 0.95), 'pressed in before anything loads')
-    await page.mouse.move(2, 2)
-    await page.mouse.up()
+    // A real tap presses the icon in. Headless Chrome only marks :active as the finger lifts, so the held look is
+    // asked for directly.
+    await id('nav-home').tap()
+    await moved(page, /^transform nav-icon/)
+    await settle()
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('DOM.enable')
+    await cdp.send('CSS.enable')
+    const { root } = await cdp.send('DOM.getDocument')
+    const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '[data-testid=nav-home]' })
+    await cdp.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: ['active'] })
+    await page.waitForTimeout(120)
+    assert.ok(await id('nav-home').locator('.nav-icon').evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a < 0.95), 'pressed in')
+    await cdp.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: [] })
+    await cdp.detach()
+    await id('nav-more').tap()
+    await marks('nav-more')
 
-    await page.mouse.wheel(0, 500)
-    await page.waitForTimeout(300)
-    const was = await page.evaluate(() => scrollY)
-    assert.ok(was > 100)
-    await id('more-worksheets').click()
+    const finger = await touch(page)
+    await finger.down({ x: 200, y: 600 })
+    await finger.move({ x: 200, y: 600 }, { x: 200, y: 150 })
+    await finger.up()
+    await rest(page)
+    await id('more-worksheets').scrollIntoViewIfNeeded()
+    const was = await rest(page)
+    assert.ok(was > 100, `a finger scrolls More: ${was}`)
+    await id('more-worksheets').tap()
     await moved(page, /^page-deeper/)
     await shot('page-deeper-mid')
     assert.deepEqual(await blocked(page), [], 'tappable on the way in')
@@ -211,17 +276,17 @@ const CASES = {
 
   async 'a check-in settles into its done state where it was, once'() {
     const { ctx, page, id, shot, settle } = await open()
-    await id('rhythm-morning').click()
-    await page.locator('[data-testid^=intention-]').first().click()
-    await id('complete-morning-intention').click()
+    await id('rhythm-morning').tap()
+    await page.locator('[data-testid^=intention-]').first().tap()
+    await id('complete-morning-intention').tap()
     await moved(page, /^motion-stamp/)
     await page.waitForTimeout(420)
     await shot('checkin-settling')
     await settle()
     assert.equal(await id('rhythm-done-mark').count(), 1)
     await shot('checkin-done')
-    await id('nav-more').click()
-    await id('nav-home').click()
+    await id('nav-more').tap()
+    await id('nav-home').tap()
     await id('rhythm-done-mark').waitFor()
     assert.equal(await id('rhythm-done-mark').evaluate((el) => el.classList.contains('motion-stamp')), false, 'not again on the way back')
     await until(async () => (await state(page)).dailyCards['2026-12-23']?.morningIntention, 'kept')
@@ -234,24 +299,28 @@ const CASES = {
   async 'the journal lands a new entry, follows a swipe with weight, and closes the gap'() {
     const { ctx, page, id, shot, settle } = await open()
     await seed(page)
-    await id('nav-more').click()
-    await id('nav-journal').click()
+    await id('nav-more').tap()
+    await id('nav-journal').tap()
     await id('journal-week').waitFor()
     await settle()
     const card = page.locator('[data-entry-id=e1]')
 
-    await swipe(page, card, -90, { release: false })
+    await card.scrollIntoViewIfNeeded()
+    const row = await card.boundingBox()
+    const from = { x: row.x + row.width - 30, y: row.y + row.height / 2 }
+    const finger = await touch(page)
+    await finger.down(from)
+    await finger.move(from, { x: from.x - 90, y: from.y })
     const under = await carried(card)
     assert.ok(Math.abs(under + 90) < 8, `under the finger: ${under}`)
     await shot('swipe-following')
-    await page.mouse.move(2, 2, { steps: 1 })
-    await page.mouse.move((await card.boundingBox()).x - 200, (await card.boundingBox()).y + 20)
+    await finger.move({ x: from.x - 90, y: from.y }, { x: 6, y: from.y })
     const past = await carried(card)
     assert.ok(past < -150 && past > -230, `heavy past the line: ${past}`)
     await shot('swipe-armed')
-    await page.mouse.move(360, (await card.boundingBox()).y + 20, { steps: 8 })
+    await finger.move({ x: 6, y: from.y }, from)
     await page.waitForTimeout(150)
-    await page.mouse.up()
+    await finger.up()
 
     await swipe(page, card, -40)
     await until(async () => Math.abs(await carried(card)) < 1, 'a short swipe springs home')
@@ -262,16 +331,15 @@ const CASES = {
     await shot('journal-gap-closing')
     await id('button-undo-delete').waitFor()
     assert.equal(await card.count(), 0)
-    await page.mouse.move(2, 2)
-    await id('button-undo-delete').click()
+    await id('button-undo-delete').tap()
     await moved(page, /^script e1$/)
     await until(async () => (await id('journal-undo').count()) === 0, 'the undo bar leaves once it has been used')
     await settle()
     assert.equal(Math.round(await carried(card)), 0, 'it comes back square')
 
-    await id('button-new-entry').click()
+    await id('button-new-entry').tap()
     await id('input-content').fill('Invented line written just now.')
-    await id('button-save').click()
+    await id('button-save').tap()
     await until(async () => Object.keys((await state(page)).journalEntries).length === 9, 'saved')
     const written = page.locator('li[data-flip]', { hasText: 'written just now' })
     // It may be below the fold, so it lands when it is first looked at.
@@ -282,9 +350,9 @@ const CASES = {
     assert.deepEqual(await blocked(page), [])
     await shot('journal')
 
-    await id('nav-home').click()
-    await id('nav-more').click()
-    await id('nav-journal').click()
+    await id('nav-home').tap()
+    await id('nav-more').tap()
+    await id('nav-journal').tap()
     await id('journal-week').waitFor()
     await page.waitForTimeout(60)
     assert.deepEqual((await running(page)).filter((name) => !name.startsWith('page-') && !/^(opacity|transform) /.test(name)), [], 'coming back, nothing lands again')
@@ -296,30 +364,30 @@ const CASES = {
 
   async 'meetings filter smoothly, a kept one answers the tap, and a logged one lands'() {
     const { ctx, page, id, shot, settle } = await open({ slowList: 900 })
-    await id('nav-meetings').click()
+    await id('nav-meetings').tap()
     await page.getByLabel('Getting the meeting list').first().waitFor()
     await shot('meetings-waiting')
     await page.locator('[data-testid^=meeting-result-]').first().waitFor()
     await settle()
-    await id('meeting-day-1').click()
+    await id('meeting-day-1').tap()
     await moved(page, /^script bmlt/)
     await shot('meetings-rearranging')
     assert.deepEqual(await blocked(page), [], 'tappable while rows arrive')
     await settle()
 
     const star = page.locator('[data-testid^=button-star-]').first()
-    await star.click()
+    await star.tap()
     await moved(page, /^motion-pop/)
     await moved(page, /^script saved/)
     await shot('meetings-saving')
     await id('meetings-mine').waitFor()
     await settle()
-    await page.locator('[data-testid^=button-reminder-]').first().click()
+    await page.locator('[data-testid^=button-reminder-]').first().tap()
     await moved(page, /^motion-ring/)
 
-    await id('button-add-meeting').click()
+    await id('button-add-meeting').tap()
     await id('input-meeting-name').fill('Invented Hall')
-    await id('button-save-meeting').click()
+    await id('button-save-meeting').tap()
     await until(async () => (await state(page)).meetings.some((meeting) => meeting.name === 'Invented Hall'), 'logged')
     await settle()
     await id('meetings-log').scrollIntoViewIfNeeded()
@@ -333,51 +401,51 @@ const CASES = {
 
   async 'the garden stirs to a touch, grows what is new once, and the room answers'() {
     const { ctx, page, id, shot, settle } = await open()
-    await id('nav-garden').click()
+    await id('nav-garden').tap()
     await id('new-leaf').waitFor({ state: 'attached' })
     await moved(page, /^garden-bud/)
     await page.waitForTimeout(550)
     await shot('garden-new-leaf')
     await settle()
-    await id('garden-scene').click({ position: { x: 80, y: 120 } })
+    await id('garden-scene').tap({ position: { x: 80, y: 120 } })
     await moved(page, /^garden-mote/)
     await page.waitForTimeout(140)
     await shot('garden-touched')
     await until(async () => (await id('garden-motes').count()) === 0, 'the specks clear up after themselves')
     for (const [name, plot] of [['30d', 0], ['90d', 3], ['9m', 5]]) {
-      await id(`seed-${name}`).click()
-      await id(`plot-${plot}`).click()
+      await id(`seed-${name}`).tap()
+      await id(`plot-${plot}`).tap()
       await moved(page, /^garden-grow/)
     }
     await page.waitForTimeout(200)
     await shot('garden-planting')
     const visitor = page.locator('[data-testid^=visitor-]:not([data-testid^=visitor-card])').first()
-    await visitor.click()
+    await visitor.tap()
     await moved(page, /^garden-hop/)
-    await id('nav-home').click()
-    await id('nav-garden').click()
+    await id('nav-home').tap()
+    await id('nav-garden').tap()
     await id('garden-count').waitFor()
     assert.equal(await id('new-leaf').count(), 0, 'today’s leaf only comes out once')
     assert.equal((await running(page)).filter((name) => name.startsWith('garden-')).length, 0)
 
     await page.goto(`${url}room`)
-    await id('button-room-start').click()
+    await id('button-room-start').tap()
     await id('input-room-line').fill('Invented line one')
-    await id('button-keep-line').click()
+    await id('button-keep-line').tap()
     await moved(page, /^script Invented line one/)
-    await id('room-share').click()
-    await id('button-shuffle').click()
+    await id('room-share').tap()
+    await id('button-shuffle').tap()
     await moved(page, /^motion-rise/)
-    await id('room-bingo').click()
-    for (const at of [0, 5, 10]) await id(`square-${at}`).click()
-    await id('square-15').click()
-    await moved(page, /^motion-pop/)
+    await id('room-bingo').tap()
+    for (const at of [0, 5, 10]) await id(`square-${at}`).tap()
+    await id('square-15').tap()
+    await moved(page, /^motion-tap/)
     await shot('room-bingo')
 
     await page.goto(`${url}worksheets`)
-    await id('button-start-demo-halt').click()
-    for (const name of ['hungry', 'angry', 'lonely', 'tired']) await page.locator(`#${name} [data-testid^=option-], #${name} button`).first().click()
-    await id('button-save-worksheet').click()
+    await id('button-start-demo-halt').tap()
+    for (const name of ['hungry', 'angry', 'lonely', 'tired']) await page.locator(`#${name} [data-testid^=option-], #${name} button`).first().tap()
+    await id('button-save-worksheet').tap()
     await id('worksheets-saved').waitFor()
     await moved(page, /^script saved/)
     await settle()
@@ -388,14 +456,14 @@ const CASES = {
   async 'the Talk sheet and its numbers are there at once and stay put'() {
     const { ctx, page, id, shot } = await open()
     // With someone saved, their number is the first thing on the sheet.
-    await id('nav-emergency').click()
+    await id('nav-emergency').tap()
     await id('talk-add-name').fill('Sam')
     await id('talk-add-phone').fill('0400 000 000')
-    await id('talk-add-save').click()
+    await id('talk-add-save').tap()
     await id('talk-call').waitFor()
     await page.keyboard.press('Escape')
     await page.locator('#support-dialog').waitFor({ state: 'detached' })
-    await id('nav-emergency').click()
+    await id('nav-emergency').tap()
     const read = () => page.evaluate(() => ({
       moving: document.getAnimations().filter((move) => move.playState === 'running' && move.effect?.target?.closest?.('[role=dialog]')).length,
       numbers: [...document.querySelectorAll('#support-dialog a[href^="tel:"], #support-dialog a[href^="sms:"]')].map((el) => {
@@ -420,7 +488,7 @@ const CASES = {
       await seed(page)
       if (by === 'Settings') {
         await page.goto(`${url}settings`)
-        await id('switch-reduced-motion').click()
+        await id('switch-reduced-motion').tap()
         await until(async () => (await state(page)).settings.reducedMotion, 'saved')
         await page.goto(url)
       }
@@ -436,19 +504,19 @@ const CASES = {
         await still(`/${path}`)
       }
       await page.goto(url)
-      await id('rhythm-morning').click()
-      await page.locator('[data-testid^=intention-]').first().click()
+      await id('rhythm-morning').tap()
+      await page.locator('[data-testid^=intention-]').first().tap()
       await still('the check-in sheet')
-      await id('complete-morning-intention').click()
+      await id('complete-morning-intention').tap()
       await still('a finished check-in')
-      await id('nav-meetings').click()
+      await id('nav-meetings').tap()
       await still('arriving by tab')
-      await id('meeting-day-1').click()
+      await id('meeting-day-1').tap()
       await still('a new day of meetings')
-      await page.locator('[data-testid^=button-star-]').first().click()
+      await page.locator('[data-testid^=button-star-]').first().tap()
       await still('a kept meeting')
-      await id('nav-more').click()
-      await id('nav-journal').click()
+      await id('nav-more').tap()
+      await id('nav-journal').tap()
       await still('going deeper')
       await page.locator('[data-entry-id=e1]').focus().catch(async (error) => {
         console.log(by, page.url(), Object.keys((await state(page)).journalEntries).join(), (await page.locator('main, body').first().innerText()).slice(0, 400))
@@ -458,9 +526,9 @@ const CASES = {
       await still('a deleted entry')
       await swipe(page, page.locator('[data-entry-id=e2]'), -220)
       await still('a swiped entry')
-      await id('nav-garden').click()
+      await id('nav-garden').tap()
       assert.equal(await id('new-leaf').count(), 0)
-      await id('garden-scene').click({ position: { x: 80, y: 120 } })
+      await id('garden-scene').tap({ position: { x: 80, y: 120 } })
       assert.equal(await id('garden-motes').count(), 0)
       await still('a touched garden')
       await settle()
@@ -495,6 +563,69 @@ const CASES = {
     await ctx.close()
   },
 
+  async 'on a phone, a finger still scrolls, Back closes the top sheet, and nothing hides under the keyboard'() {
+    for (const [width, height] of [[360, 640], [390, 844], [844, 390]]) {
+      const { ctx, page, id, shot, settle } = await open({ width, height })
+      const small = () => page.evaluate(() => [...document.querySelectorAll('input:not([type=range]),textarea,select')]
+        .filter((el) => el.getClientRects().length && parseFloat(getComputedStyle(el).fontSize) < 16)
+        .map((el) => el.dataset.testid ?? el.getAttribute('aria-label')))
+      await seed(page)
+      await page.goto(`${url}journal`)
+      const card = page.locator('[data-entry-id=e1]')
+      await card.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+      await settle()
+      const box = await card.boundingBox()
+      const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+      const was = await rest(page)
+      const finger = await touch(page)
+      await finger.down(from)
+      await finger.move(from, { x: from.x + 8, y: from.y - 130 })
+      await finger.up()
+      assert.ok(await rest(page) > was + 60, 'a finger moving up a swipeable row scrolls the page')
+      assert.equal(await id('button-undo-delete').count(), 0)
+      assert.deepEqual(await small(), [], 'nothing small enough to make iOS zoom on /journal')
+
+      await page.evaluate(() => scrollTo(0, 0))
+      await id('button-new-entry').tap()
+      await id('input-content').tap()
+      assert.deepEqual(await small(), [], 'nor in the new entry sheet')
+      // Roughly what is left above an open keyboard.
+      await page.setViewportSize({ width: Math.min(width, 360), height: 340 })
+      await page.waitForTimeout(500)
+      const field = await id('input-content').boundingBox()
+      await shot(`keyboard-${height}`)
+      assert.ok(field.y >= 0 && field.y + 44 <= 340, `the field being written in stays in view: ${JSON.stringify(field)}`)
+      await page.setViewportSize({ width, height })
+      await pressBack(page)
+      await page.locator('[role=dialog]').waitFor({ state: 'detached' })
+      assert.equal(new URL(page.url()).pathname, '/journal', 'Back closed the sheet, not the page')
+
+      await id('nav-home').tap()
+      await id('rhythm-morning').tap()
+      await page.locator('[role=dialog]').waitFor()
+      await pressBack(page)
+      await page.locator('[role=dialog]').waitFor({ state: 'detached' })
+      await id('nav-emergency').tap()
+      await page.locator('#support-dialog').waitFor()
+      await pressBack(page)
+      await page.locator('#support-dialog').waitFor({ state: 'detached' })
+      assert.equal(await page.evaluate(() => scrollY >= 0 && location.pathname), '/', 'and left the member where they were')
+
+      await id('nav-meetings').tap()
+      await page.locator('[data-testid^=meeting-result-]').first().waitFor()
+      assert.deepEqual(await small(), [], 'nor on /meetings')
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
+      await rest(page)
+      const covered = await page.evaluate(() => {
+        const bar = document.querySelector('nav[aria-label="Main navigation"]').getBoundingClientRect()
+        const last = [...document.querySelectorAll('main :is(a,button,input), .page-slides :is(a,button,input)')].filter((el) => el.getClientRects().length).at(-1)
+        return Math.round(last.getBoundingClientRect().bottom - bar.top)
+      })
+      assert.ok(covered <= 0, `the last control clears the bar: ${covered}`)
+      await ctx.close()
+    }
+  },
+
   async 'what moved still reads and fits, at 320 dark, 390 light and twice the text'() {
     for (const [width, height, colorScheme] of [[320, 640, 'dark'], [390, 844, 'light']]) {
       const { ctx, page, id, shot, settle } = await open({ width, height, colorScheme })
@@ -524,25 +655,25 @@ const CASES = {
         await page.evaluate(() => { document.documentElement.style.fontSize = '' })
         if (over.by > 0 || over.off > 2) wide.push(`${name} at 200%: ${JSON.stringify(over)}`)
       }
-      await id('rhythm-morning').click()
-      await page.locator('[data-testid^=intention-]').first().click()
-      await id('complete-morning-intention').click()
+      await id('rhythm-morning').tap()
+      await page.locator('[data-testid^=intention-]').first().tap()
+      await id('complete-morning-intention').tap()
       await id('rhythm-done-mark').waitFor()
       await look('home-after')
-      await id('nav-meetings').click()
-      await page.locator('[data-testid^=button-star-]').first().click()
+      await id('nav-meetings').tap()
+      await page.locator('[data-testid^=button-star-]').first().tap()
       await id('meetings-mine').waitFor()
       await look('meetings-after')
-      await id('nav-more').click()
+      await id('nav-more').tap()
       await look('more')
-      await id('nav-journal').click()
+      await id('nav-journal').tap()
       await id('journal-week').waitFor().catch(async (error) => { await shot('debug'); console.log(page.url()); throw error })
       await look('journal-after')
       await page.locator('[data-entry-id=e0]').focus()
       await page.keyboard.press('Delete')
       await id('button-undo-delete').waitFor()
       assert.equal(await page.evaluate(() => document.activeElement?.dataset.testid), 'button-undo-delete', 'focus is not lost with the row')
-      await id('nav-garden').click()
+      await id('nav-garden').tap()
       await id('garden-count').waitFor()
       await look('garden-after')
       await ctx.close()
