@@ -83,6 +83,15 @@ async function context(mail, { width = 390, height = 844, colorScheme = 'dark', 
   const ctx = await browser.newContext({ viewport: { width, height }, colorScheme, reducedMotion: motion, hasTouch: true, isMobile: true, locale: 'en-AU', permissions: ['microphone'], serviceWorkers: offline ? 'allow' : 'block', userAgent })
   ctx.setDefaultTimeout(10_000)
   await ctx.addInitScript({ path: axePath })
+  // Marks a history traversal that has not landed yet. See sheetGone.
+  await ctx.addInitScript(() => {
+    const go = history.go.bind(history)
+    history.go = (steps) => {
+      window.__traversing = true
+      addEventListener('popstate', () => { window.__traversing = false }, { once: true })
+      go(steps)
+    }
+  })
   await ctx.route('**/*', async (route) => {
     const target = route.request().url()
     if (target.startsWith(`${url}api/voice-link`)) return mail.serve(route)
@@ -344,6 +353,12 @@ async function onScreen(page, locator, what) {
   }, `${what} is on screen without scrolling`)
 }
 
+/** A closing voice sheet takes its Back entry off, and a page load started before that lands is cancelled. */
+async function sheetGone(page, sheet) {
+  await page.getByTestId(sheet).waitFor({ state: 'hidden' })
+  await page.waitForFunction(() => !window.__traversing)
+}
+
 async function addFile({ id }) {
   await id('way-file').tap()
   await id('input-voice-file').setInputFiles(wav(20))
@@ -385,6 +400,7 @@ const CASES = {
     await until(async () => (await voices(page)).length === 2, 'both kept')
     assert.deepEqual((await voices(page)).map((note) => note.source).sort(), ['file', 'here'])
 
+    await sheetGone(page, 'ask-voice-sheet')
     await page.goto(url)
     await id('button-keytags').tap()
     await id('keytag-sheet').waitFor()
@@ -401,8 +417,7 @@ const CASES = {
     await look('remove')
     await id('button-confirm-remove-voice').tap()
     await until(async () => (await voices(page)).length === 1, 'removed')
-    await id('voice-remove-sheet').waitFor({ state: 'hidden' })
-    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+    await sheetGone(page, 'voice-remove-sheet')
 
     await page.goto(`${url}contacts`)
     await ask.tap()
@@ -556,8 +571,7 @@ const CASES = {
     await home.id(`remove-${added.id}`).tap()
     await home.id('button-confirm-remove-voice').tap()
     await until(async () => (await voices(home.page)).length === 1, 'the member removed the second voice')
-    await home.id('voice-remove-sheet').waitFor({ state: 'hidden' })
-    await home.page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+    await sheetGone(home.page, 'voice-remove-sheet')
     assert.equal(box.notes.size, 1, 'its server copy waits for the removal pass')
     await home.page.reload()
     await home.id('keyring').waitFor()
@@ -573,6 +587,7 @@ const CASES = {
     const home = await member(mail, {})
     const link = await makeLink(home)
     await home.id('button-close-ask-voice').tap()
+    await sheetGone(home.page, 'ask-voice-sheet')
     await home.page.goto(`${url}settings`)
     mail.offline = true
     const started = Date.now()
@@ -648,6 +663,7 @@ const CASES = {
     const home = await member(mail, {})
     await home.ask.tap()
     await addFile(home)
+    await sheetGone(home.page, 'ask-voice-sheet')
     await home.page.goto(url)
     await home.page.evaluate(() => {
       Object.defineProperty(HTMLMediaElement.prototype, 'play', {
