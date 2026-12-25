@@ -1,8 +1,9 @@
-import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type CSSProperties, type ReactNode } from 'react'
 import { ImagePlus, PenLine } from 'lucide-react'
 import { FIELD } from '@/components/ui/field-styles'
-import { FieldProblem, FormSheet } from '@/components/ui/form-sheet'
-import { Question } from '@/components/home/check-in-kit'
+import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
+import { FieldProblem } from '@/components/ui/form-sheet'
+import { Question, Submit } from '@/components/home/check-in-kit'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
 import { DEFAULT_COVER } from '@/store/step-books'
@@ -12,6 +13,7 @@ import { COVER_COLOURS, PATTERNS, coverPaint, isCustomColour, patternId } from '
 import { DrawingPad } from './DrawingPad'
 import { Pattern } from './Pattern'
 import { MAX_PHOTO_BYTES, kindOf, preparePhoto, usePicture, type Picture, type PictureChange } from './picture'
+import { SHORT, useSeen } from './use-seen'
 
 interface CoverSheetProps {
   open: boolean
@@ -49,6 +51,8 @@ export function CoverSheet({ open, onOpenChange, initial, eyebrow, title, descri
   const titleId = useId()
   const lineId = useId()
   const problemId = useId()
+  const seen = useSeen()
+  const short = seen.height < SHORT
 
   const kept = usePicture(initial.pictureId)
   const fresh = useMemo<Picture | null>(
@@ -100,62 +104,61 @@ export function CoverSheet({ open, onOpenChange, initial, eyebrow, title, descri
     }
   }
 
-  return (
-    <FormSheet
-      open={open}
-      onOpenChange={(next) => !working.current && onOpenChange(next)}
-      eyebrow={eyebrow}
-      title={title}
-      description={dressing ? description : ask?.description}
-      submitLabel={busy ? 'Saving…' : dressing ? submitLabel : 'Choose its cover'}
-      onSubmit={() => (dressing ? void save(() => onSubmit(cover, change)) : setDressing(true))}
-      submitDisabled={busy}
-      submitTestId="button-save-cover"
-      cancelTestId="button-cancel-cover"
-      pinActions
-      className="rc-cover-sheet"
-    >
-      {!dressing && ask ? (
-        <>
-          {ask.note}
-          <button type="button" className={cn(SECOND, 'w-full')} onClick={() => void save(ask.onSkip)} disabled={busy} data-testid="button-plain-cover">
-            Start with a plain cover
-          </button>
-          {problem && <FieldProblem id={problemId}>{problem}</FieldProblem>}
-        </>
-      ) : drawing ? (
-        <div className="space-y-5" data-testid="cover-editor">
-          <DrawingPad
-            under={<CoverFace cover={{ ...cover, title: '' }} picture={null} label={false} />}
-            over={
-              <span className="rc-label">
-                <span className="rc-title">{cover.title}</span>
-                {cover.line && <span className="rc-subtitle">{cover.line}</span>}
-              </span>
-            }
-            baseUrl={drawingBase}
-            onChange={(blob) => setChange(blob ? { kind: 'new', blob } : { kind: 'none' })}
-          />
-          <button type="button" className={cn(SECOND, 'w-full')} onClick={() => setDrawing(false)} data-testid="button-done-drawing">
-            Done drawing
-          </button>
-          {problem && <FieldProblem id={problemId}>{problem}</FieldProblem>}
-        </div>
-      ) : (
-        <Tabs defaultValue="words" data-testid="cover-editor">
-          <div className="rc-cover-sticky sticky top-0 z-10 -mx-6 bg-background px-6 pt-1">
-            <div className="rc-cover-preview flex justify-center py-2" data-testid="cover-preview">
-              <BookObject cover={cover} picture={picture} />
-            </div>
-            <TabsList className="grid h-12 w-full grid-cols-4 rounded-full bg-foreground/[0.06] p-1" aria-label="Cover choices">
-              <TabsTrigger value="words" className={TAB} data-testid="tab-cover-words">Words</TabsTrigger>
-              <TabsTrigger value="colour" className={TAB} data-testid="tab-cover-colour">Colour</TabsTrigger>
-              <TabsTrigger value="stamp" className={TAB} data-testid="tab-cover-stamp">Stamp</TabsTrigger>
-              <TabsTrigger value="picture" className={TAB} data-testid="tab-cover-picture">Picture</TabsTrigger>
-            </TabsList>
-          </div>
+  const submit = () => (dressing ? void save(() => onSubmit(cover, change)) : setDressing(true))
 
-          <div className="pt-5">
+  return (
+    // Sized from what can be seen, so the library's own keyboard handling is left off: it leaves the sheet stuck short.
+    <Drawer open={open} onOpenChange={(next) => !working.current && onOpenChange(next)} repositionInputs={false}>
+      <DrawerContent
+        className="rc-cover-sheet overflow-hidden rounded-t-[1.75rem] border-border/80 bg-background"
+        style={{ bottom: seen.below, height: dressing ? seen.height * 0.95 : undefined, maxHeight: seen.height * 0.95, '--seen': `${seen.height}px` } as CSSProperties}
+      >
+        <div className={cn('shrink-0 px-6 pt-3', dressing && short && 'sr-only')}>
+          <p className="text-[0.8125rem] font-semibold text-muted-foreground">{eyebrow}</p>
+          <DrawerTitle className="mt-1 font-serif text-[1.5rem] font-medium leading-[1.1] tracking-[-0.02em] [font-optical-sizing:auto] text-foreground">
+            {title}
+          </DrawerTitle>
+          <DrawerDescription className={dressing ? 'sr-only' : 'mt-2 text-base text-muted-foreground'}>
+            {dressing ? description : ask?.description}
+          </DrawerDescription>
+        </div>
+
+        {!dressing && ask ? (
+          <div className="min-h-0 space-y-5 overflow-y-auto px-6 py-5">
+            {ask.note}
+            <button type="button" className={cn(SECOND, 'w-full')} onClick={() => void save(ask.onSkip)} disabled={busy} data-testid="button-plain-cover">
+              Start with a plain cover
+            </button>
+            {problem && <FieldProblem id={problemId}>{problem}</FieldProblem>}
+          </div>
+        ) : drawing ? (
+          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-3" data-vaul-no-drag="" data-testid="cover-editor">
+            <DrawingPad
+              under={<CoverFace cover={{ ...cover, title: '' }} picture={null} label={false} />}
+              over={
+                <span className="rc-label">
+                  <span className="rc-title">{cover.title}</span>
+                  {cover.line && <span className="rc-subtitle">{cover.line}</span>}
+                </span>
+              }
+              baseUrl={drawingBase}
+              onChange={(blob) => setChange(blob ? { kind: 'new', blob } : { kind: 'none' })}
+            />
+            {problem && <FieldProblem id={problemId}>{problem}</FieldProblem>}
+          </div>
+        ) : (
+        <Tabs defaultValue="words" className="rc-cover-tabbed flex min-h-0 flex-1 flex-col" data-short={short || undefined} data-testid="cover-editor">
+          <div className="rc-cover-preview flex shrink-0 justify-center py-2" data-testid="cover-preview">
+            <BookObject cover={cover} picture={picture} />
+          </div>
+          <TabsList className="rc-cover-tabs mx-6 grid h-[3.25rem] shrink-0 grid-cols-4 rounded-full bg-foreground/[0.06] p-1" aria-label="Cover choices">
+            <TabsTrigger value="words" className={TAB} data-testid="tab-cover-words">Words</TabsTrigger>
+            <TabsTrigger value="colour" className={TAB} data-testid="tab-cover-colour">Colour</TabsTrigger>
+            <TabsTrigger value="stamp" className={TAB} data-testid="tab-cover-stamp">Stamp</TabsTrigger>
+            <TabsTrigger value="picture" className={TAB} data-testid="tab-cover-picture">Picture</TabsTrigger>
+          </TabsList>
+
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-4" data-vaul-no-drag="">
             <TabsContent value="words" className="space-y-5">
               <div className="space-y-2.5">
                 <Question htmlFor={titleId}>Title</Question>
@@ -262,14 +265,14 @@ export function CoverSheet({ open, onOpenChange, initial, eyebrow, title, descri
                 It stays on this phone, and where a photo was taken is left out.
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
-                <label className={cn(SECOND, 'flex-1 basis-36')}>
+                <label className={cn(SECOND, 'flex-1 basis-36 whitespace-nowrap px-3')}>
                   <ImagePlus className="size-4 shrink-0" aria-hidden="true" />
                   Add a photo
                   <input type="file" accept="image/*" className="sr-only" onChange={(event) => void choosePhoto(event)} data-testid="input-cover-photo" />
                 </label>
                 <button
                   type="button"
-                  className={cn(SECOND, 'flex-1 basis-36')}
+                  className={cn(SECOND, 'flex-1 basis-36 whitespace-nowrap px-3')}
                   onClick={() => {
                     setDrawingBase(picture?.kind === 'drawing' ? picture.url : undefined)
                     setDrawing(true)
@@ -291,10 +294,33 @@ export function CoverSheet({ open, onOpenChange, initial, eyebrow, title, descri
                 </button>
               )}
             </TabsContent>
+            {problem && <div className="pt-4"><FieldProblem id={problemId}>{problem}</FieldProblem></div>}
           </div>
-          {problem && <div className="pt-4"><FieldProblem id={problemId}>{problem}</FieldProblem></div>}
         </Tabs>
-      )}
-    </FormSheet>
+        )}
+
+        <div className="flex shrink-0 items-center gap-2 border-t border-border/70 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2">
+          <button
+            type="button"
+            onClick={() => !working.current && onOpenChange(false)}
+            className="flex min-h-12 shrink-0 items-center justify-center rounded-full px-3 text-[0.9375rem] font-medium text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            data-testid="button-cancel-cover"
+          >
+            Cancel
+          </button>
+          <div className="min-w-0 flex-1">
+            {drawing ? (
+              <Submit onPress={() => setDrawing(false)} testId="button-done-drawing">
+                Done drawing
+              </Submit>
+            ) : (
+              <Submit onPress={submit} disabled={busy} testId="button-save-cover">
+                {busy ? 'Saving…' : dressing ? submitLabel : 'Choose its cover'}
+              </Submit>
+            )}
+          </div>
+        </div>
+      </DrawerContent>
+    </Drawer>
   )
 }

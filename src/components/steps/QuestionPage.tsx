@@ -6,27 +6,19 @@ import type { StepQuestion } from './types'
 
 export type Side = 'before' | 'current' | 'after'
 
-/** Both faces are real paper. Light, shade and two thin curls move without changing the writing's geometry. */
-export function PaperFurniture({ stepNumber, pageNumber }: { stepNumber: number; pageNumber: number }) {
+/** The back of the sheet, the shine along its fold and the shadow it throws. All hidden until the page is turned. */
+export function PaperFurniture() {
   return (
     <>
-      <span className="rc-page-back" aria-hidden="true">
-        <span className="rc-back-step">Step {stepNumber}</span>
-        <span className="rc-back-number">{pageNumber === 0 ? 'Title page' : pageNumber}</span>
-      </span>
-      <span className="rc-turn-shade" aria-hidden="true" />
+      <span className="rc-page-back" aria-hidden="true" />
       <span className="rc-cast" aria-hidden="true" />
       <span className="rc-turn-light" aria-hidden="true" />
-      <span className="rc-curl" aria-hidden="true">
-        {[0, 1].map((strip) => <span key={strip} />)}
-      </span>
     </>
   )
 }
 
 interface QuestionPageProps {
   question: StepQuestion
-  stepNumber: number
   number: number
   total: number
   coverColour: string
@@ -46,7 +38,6 @@ const GROWS_BY_ITSELF = typeof CSS !== 'undefined' && CSS.supports('field-sizing
 /** One question on one leaf of paper, with the member's answer written under it. */
 export const QuestionPage = memo(function QuestionPage({
   question,
-  stepNumber,
   number,
   total,
   coverColour,
@@ -127,7 +118,7 @@ export const QuestionPage = memo(function QuestionPage({
           {number}
         </p>
       </article>
-      <PaperFurniture stepNumber={stepNumber} pageNumber={number} />
+      <PaperFurniture />
     </div>
   )
 })

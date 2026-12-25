@@ -108,24 +108,25 @@ export const Shelf = memo(
         </section>
 
         {earlier.length > 0 && (
-          <section aria-labelledby="earlier-books" className="mt-12" data-testid="earlier-books">
+          <section aria-labelledby="earlier-books" className="mt-7" data-testid="earlier-books">
             <h2 id="earlier-books" className="border-t border-border/70 pt-5 text-[1.0625rem] font-semibold text-foreground">
               On the shelf
             </h2>
-            <ul className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(min(8.5rem,100%),1fr))] gap-x-4 gap-y-9">
+            {/* One row that runs off the side, so it shows there is more and no book is left half under the bottom bar. */}
+            <ul className="-mx-6 mt-1 flex snap-x scroll-px-4 overflow-x-auto overscroll-x-contain px-4 pb-1">
               {earlier.map((book) => (
-                <li key={book.id} className="flex min-w-0 flex-col p-1">
+                <li key={book.id} className="flex w-[7.25rem] shrink-0 snap-start flex-col">
                   <Pick book={book} size="rc-small" onOpen={onOpen} />
                   <div className="rc-ledge" aria-hidden="true" />
-                  <p className="mt-4 line-clamp-2 text-[0.9375rem] font-semibold leading-snug text-foreground [overflow-wrap:anywhere]">
+                  <p className="mx-2 mt-4 line-clamp-2 text-[0.9375rem] font-semibold leading-snug text-foreground [overflow-wrap:anywhere]">
                     {book.cover.title}
                   </p>
-                  <p className="mt-1 text-[0.8125rem] leading-snug text-muted-foreground">{upTo(book)}</p>
-                  <p className="text-[0.8125rem] leading-snug text-muted-foreground">{startedOn(book)}</p>
+                  <p className="mx-2 mt-1 text-[0.8125rem] leading-snug text-muted-foreground">{upTo(book)}</p>
+                  <p className="mx-2 text-[0.8125rem] leading-snug text-muted-foreground">{startedOn(book)}</p>
                   <button
                     type="button"
                     onClick={() => onDress(book.id)}
-                    className="-ml-3 mt-auto flex min-h-11 items-center self-start rounded-full px-3 text-sm font-semibold text-foreground underline decoration-foreground/30 underline-offset-4"
+                    className="-ml-1 mt-auto flex min-h-11 items-center self-start rounded-full px-3 text-sm font-semibold text-foreground underline decoration-foreground/30 underline-offset-4"
                     aria-label={`Cover of ${book.cover.title}`}
                     data-testid={`button-cover-${book.id}`}
                   >

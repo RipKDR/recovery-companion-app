@@ -2,26 +2,40 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'rea
 import { flushSync } from 'react-dom'
 import { haptics } from '@/lib/haptics'
 
-/** Past 90 degrees the blank back of the sheet, rather than mirrored writing, is what shows. */
-const TURNED = -118
-const DURATION = 300
+const DURATION = 320
 const EASE = 'cubic-bezier(0.3, 0.7, 0.2, 1)'
+/** The paper carries on to the screen edge, past the stage's side padding, before it is gone. */
+const MARGIN = 24
+/** Enough steps for the shine and shadow to rise and fall along the way, not only at the ends. */
+const STEPS = [0, 0.1, 0.2, 0.35, 0.5, 0.65, 0.8, 0.9, 1]
 
 const clamp = (value: number) => Math.min(Math.max(value, 0), 1)
-const rotate = (turned: number, width = 0) => {
-  const angle = TURNED * turned
-  // Past edge-on, a real leaf comes back into the open spread rather than vanishing off the left of the phone.
-  const returning = Math.max(0, -Math.cos((angle * Math.PI) / 180)) * width * 0.7
-  return `translateX(${returning}px) rotateY(${angle}deg)`
-}
-
 interface Leaves {
   moving: HTMLDivElement
   under: HTMLDivElement
-  shade: HTMLElement | null
-  cast: HTMLElement | null
+  front: HTMLElement | null
+  flap: HTMLElement | null
   light: HTMLElement | null
-  curls: HTMLElement[]
+  cast: HTMLElement | null
+}
+
+/**
+ * A sheet peeled toward the spine, `turned` from flat (0) to gone (1). The leaf slides left and its writing slides right
+ * by the same amount, so the words stay put and unsquashed while the paper to their right folds back over them.
+ */
+const poses = (parts: Leaves, turned: number) => {
+  const width = parts.moving.offsetWidth
+  const travel = (width + MARGIN) * turned
+  const fold = `translateX(${width - travel}px)`
+  const lift = String(Math.min(1, turned * 8, (1 - turned) * 8))
+  const all: [HTMLElement | null, Record<string, string>][] = [
+    [parts.moving, { transform: `translateX(${-travel}px)` }],
+    [parts.front, { transform: `translateX(${travel}px)` }],
+    [parts.flap, { transform: fold, opacity: turned > 0 ? '1' : '0' }],
+    [parts.light, { opacity: lift }],
+    [parts.cast, { transform: fold, opacity: lift }],
+  ]
+  return all.flatMap(([element, style]) => (element ? [{ element, style }] : []))
 }
 
 interface Drag {
@@ -39,8 +53,8 @@ interface Drag {
 }
 
 /**
- * Turning leaves about the spine, by button, key or finger. The DOM is moved directly, so a turn costs no rendering.
- * Two light curls and a travelling highlight suggest a bend without duplicating or squeezing the member's words.
+ * Turning leaves toward the spine, by button, key or finger. The DOM is moved directly, so a turn costs no rendering.
+ * Only transforms and opacity change while it moves.
  */
 export function usePageTurn(initial: number, last: number, reduce: boolean) {
   const [page, setPage] = useState(initial)
@@ -67,50 +81,29 @@ export function usePageTurn(initial: number, last: number, reduce: boolean) {
     return {
       moving,
       under,
-      shade: moving.querySelector<HTMLElement>(':scope > .rc-turn-shade'),
-      cast: under.querySelector<HTMLElement>(':scope > .rc-cast'),
+      front: moving.querySelector<HTMLElement>(':scope > .rc-page-front'),
+      flap: moving.querySelector<HTMLElement>(':scope > .rc-page-back'),
       light: moving.querySelector<HTMLElement>(':scope > .rc-turn-light'),
-      curls: Array.from(moving.querySelectorAll<HTMLElement>(':scope > .rc-curl > span')),
+      cast: under.querySelector<HTMLElement>(':scope > .rc-cast'),
     }
   }
 
   const turnedFor = (direction: 1 | -1, progress: number) => direction > 0 ? progress : 1 - progress
-  const curlPose = (turned: number, index: number) => {
-    const bend = Math.sin(turned * Math.PI)
-    return {
-      opacity: bend * 0.65,
-      transform: `translateZ(${bend * (index + 1) * 1.5}px) rotateY(${bend * (index + 1) * -1.5}deg)`,
-    }
-  }
 
   const hold = (parts: Leaves, direction: 1 | -1, progress: number) => {
-    const turned = turnedFor(direction, progress)
-    const bend = Math.sin(turned * Math.PI)
     parts.moving.style.visibility = 'visible'
     parts.under.style.visibility = 'visible'
-    parts.moving.style.transform = rotate(turned, parts.moving.clientWidth)
-    if (parts.shade) parts.shade.style.opacity = String(turned * 0.82)
-    if (parts.cast) parts.cast.style.opacity = String(bend * 0.65)
-    if (parts.light) {
-      parts.light.style.opacity = String(bend * 0.55)
-      parts.light.style.transform = `translateX(${turned * 90}%)`
-    }
-    parts.curls.forEach((curl, index) => {
-      const pose = curlPose(turned, index)
-      curl.style.opacity = String(pose.opacity)
-      curl.style.transform = pose.transform
-    })
+    parts.moving.dataset.turning = ''
+    for (const { element, style } of poses(parts, turnedFor(direction, progress))) Object.assign(element.style, style)
   }
 
   const clear = (parts: Leaves) => {
-    for (const leaf of [parts.moving, parts.under]) {
-      leaf.style.transform = ''
-      leaf.style.visibility = ''
-    }
-    for (const item of [parts.shade, parts.cast, parts.light, ...parts.curls]) {
-      if (!item) continue
-      item.style.opacity = ''
-      item.style.transform = ''
+    delete parts.moving.dataset.turning
+    parts.under.style.visibility = ''
+    parts.moving.style.visibility = ''
+    for (const { element } of poses(parts, 0)) {
+      element.style.transform = ''
+      element.style.opacity = ''
     }
   }
 
@@ -119,16 +112,9 @@ export function usePageTurn(initial: number, last: number, reduce: boolean) {
     const end = turnedFor(direction, to)
     const options: KeyframeAnimationOptions = { duration: Math.max(130, DURATION * Math.abs(to - from)), easing: EASE, fill: 'forwards' }
     const target = pageRef.current + (to === 1 ? direction : 0)
-    const moves = [
-      parts.moving.animate([{ transform: rotate(start, parts.moving.clientWidth) }, { transform: rotate(end, parts.moving.clientWidth) }], options),
-      ...(parts.shade ? [parts.shade.animate([{ opacity: start * 0.82 }, { opacity: end * 0.82 }], options)] : []),
-      ...(parts.cast ? [parts.cast.animate([{ opacity: Math.sin(start * Math.PI) * 0.65 }, { opacity: Math.sin(end * Math.PI) * 0.65 }], options)] : []),
-      ...(parts.light ? [parts.light.animate([
-        { opacity: Math.sin(start * Math.PI) * 0.55, transform: `translateX(${start * 90}%)` },
-        { opacity: Math.sin(end * Math.PI) * 0.55, transform: `translateX(${end * 90}%)` },
-      ], options)] : []),
-      ...parts.curls.flatMap((curl, index) => [curl.animate([curlPose(start, index), curlPose(end, index)], options)]),
-    ]
+    const frames = STEPS.map((step) => poses(parts, start + (end - start) * step))
+    const moves = frames[0].map(({ element }, part) =>
+      element.animate(frames.map((frame, index) => ({ ...frame[part].style, offset: STEPS[index] })), options))
     const land = () => {
       if (inFlight.current !== land) return
       inFlight.current = null

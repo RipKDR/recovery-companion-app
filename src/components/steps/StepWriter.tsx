@@ -11,6 +11,7 @@ import { QuestionScrubber } from './QuestionScrubber'
 import { ReaderHeader, ROUND } from './ReaderHeader'
 import type { StepData, StepQuestion } from './types'
 import { usePageTurn } from './use-page-turn'
+import { SHORT, useSeen } from './use-seen'
 
 interface StepWriterProps {
   stepNumber: number
@@ -81,6 +82,14 @@ export function StepWriter({
     if (top && top.getBoundingClientRect().top < 0) top.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' })
   }, [page, reduce])
 
+  // With a keyboard up there is room for the question and the answer and little else.
+  const seen = useSeen()
+  const short = seen.height < SHORT
+  useEffect(() => {
+    const active = document.activeElement
+    if (short && active instanceof HTMLTextAreaElement) active.scrollIntoView({ block: 'nearest' })
+  }, [short, seen.height])
+
   const turnRef = useRef(turn)
   const writeRef = useRef({ onAnswer, onTalkItThrough })
   useEffect(() => {
@@ -121,7 +130,7 @@ export function StepWriter({
         headingRef={headingRef}
       />
 
-      <div ref={topRef} className="scroll-mt-4 pb-2">
+      <div ref={topRef} className={cn('scroll-mt-4 pb-2', short && 'sr-only')}>
         {/* The title page keeps the track's space, so the paper does not jump when it turns. */}
         <div className={cn(page === 0 && 'invisible')}>
           <QuestionScrubber questions={questions} answered={answered} index={Math.max(page - 1, 0)} onCommit={(index) => goTo(index + 1)} />
@@ -162,7 +171,7 @@ export function StepWriter({
                       </ul>
                     )}
                   </div>
-                  <PaperFurniture stepNumber={stepNumber} pageNumber={0} />
+                  <PaperFurniture />
                 </div>
               )
             }
@@ -172,7 +181,6 @@ export function StepWriter({
               <QuestionPage
                 key={question.id}
                 question={question}
-                stepNumber={stepNumber}
                 number={number}
                 total={total}
                 coverColour={coverColour}
@@ -188,7 +196,7 @@ export function StepWriter({
         </div>
       </div>
 
-      <nav aria-label="Turn the pages" className="rc-reader-controls flex items-center gap-3">
+      <nav aria-label="Turn the pages" className="rc-reader-controls flex items-center gap-3" data-short={short || undefined} style={{ bottom: seen.below }}>
         <button
           type="button"
           onMouseDown={keepFocus}

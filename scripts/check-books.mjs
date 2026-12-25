@@ -317,7 +317,7 @@ const CASES = {
       assert.equal(await id('question-q1').count(), 1)
       if (motion === 'no-preference') {
         await swipe(cdp, right, { x: box.x + box.width * 0.45, y }, { end: false })
-        assert.match(await page.locator('.rc-page[data-side=current]').getAttribute('style'), /rotateY\(-\d/, 'the page follows the finger')
+        assert.match(await page.locator('.rc-page[data-side=current]').getAttribute('style'), /translateX\(-\d/, 'the page follows the finger')
         await shot('turning-forward')
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] })
         await still()

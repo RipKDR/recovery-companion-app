@@ -223,8 +223,9 @@
 @media (hover: hover) and (pointer: fine) {
   .rc-pick:hover .rc-body { transform: rotateX(-6deg) rotateY(14deg); }
 }
-.rc-big { --w: min(58vw, 13.5rem); }
-.rc-small { --w: min(32vw, 7.5rem); }
+/* Short phones give the book less, so the button under it stays clear of the bar. */
+.rc-big { --w: min(58vw, 13.5rem, max(8rem, 22dvh)); }
+.rc-small { --w: min(22vw, 5.25rem); }
 /* The plank they stand on, and the light it loses under each one. */
 .rc-ledge {
   position: relative;
@@ -338,37 +339,13 @@
 }
 .rc-leaves {
   position: relative;
-  perspective: 1800px;
 }
 .rc-page {
   display: flex;
   flex-direction: column;
   min-height: clamp(19rem, 52dvh, 34rem);
-  transform-origin: left center;
-  transform-style: preserve-3d;
   touch-action: pan-y pinch-zoom;
 }
-.rc-page-front {
-  backface-visibility: hidden;
-  transform: translateZ(0.02px);
-}
-.rc-page-back {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1rem;
-  border-radius: inherit;
-  background: hsl(var(--page));
-  color: hsl(var(--muted-foreground));
-  font-family: var(--font-serif);
-  backface-visibility: hidden;
-  transform: rotateY(180deg) translateZ(0.02px);
-}
-.rc-back-step { font-size: 1.25rem; font-style: italic; }
-.rc-back-number { font-size: 0.9375rem; }
 /* The app's reduced motion rule gives everything a tiny transition, which holds a page hidden for the instant in which
    the next answer is being given the focus. */
 .rc-page,
@@ -377,45 +354,45 @@
 .rc-page[data-side='current'] { position: relative; z-index: 2; }
 .rc-page[data-side='before'] { position: absolute; inset: 0; z-index: 3; overflow: hidden; visibility: hidden; }
 .rc-page[data-side='after'] { position: absolute; inset: 0; z-index: 1; overflow: hidden; visibility: hidden; }
-.rc-turn-shade,
-.rc-cast {
-  position: absolute;
-  inset: 0;
-  z-index: 5;
-  border-radius: inherit;
-  pointer-events: none;
-  opacity: 0;
-}
-.rc-turn-shade { background: linear-gradient(to right, rgba(0, 0, 0, 0.04), rgba(0, 0, 0, 0.4)); }
-.rc-cast { background: linear-gradient(to right, rgba(0, 0, 0, 0.62), transparent 75%); }
+/* While it is being turned the sheet is cut at its fold, and leaves its edges to the pages lying under it. */
+.rc-page[data-turning] { overflow: hidden; box-shadow: none; }
+.rc-page-back,
+.rc-cast,
 .rc-turn-light {
   position: absolute;
-  inset: 0;
-  z-index: 6;
-  border-radius: inherit;
+  top: 0;
+  bottom: 0;
   pointer-events: none;
   opacity: 0;
-  background: linear-gradient(to right, transparent 18%, rgba(255, 244, 216, 0.2) 48%, transparent 72%);
 }
-.rc-curl {
-  position: absolute;
-  inset: 0;
+/* The back of the sheet, folded over from the right: a shade lighter than the front, its free edge throwing a shadow. */
+.rc-page-back {
+  left: 0;
+  right: 0;
+  z-index: 5;
+  border-radius: 10px 0 0 10px;
+  background:
+    linear-gradient(rgba(255, 244, 216, 0.07), rgba(255, 244, 216, 0.07)),
+    hsl(var(--page));
+  border-left: 1px solid hsl(var(--border));
+  box-shadow: -10px 0 18px -6px rgba(0, 0, 0, 0.45);
+}
+/* The roll at the fold: it sits on the sheet's cut edge, so it travels with it. */
+.rc-turn-light {
+  right: 0;
   z-index: 6;
-  display: flex;
-  border-radius: inherit;
-  overflow: hidden;
-  pointer-events: none;
+  width: 4.5rem;
+  background: linear-gradient(to left, rgba(0, 0, 0, 0.22), rgba(255, 244, 216, 0.3) 28%, rgba(0, 0, 0, 0.05) 70%, transparent);
 }
-.rc-curl > span {
-  width: 50%;
-  height: 100%;
-  opacity: 0;
-  transform-origin: left center;
-  background: linear-gradient(to right, transparent, rgba(255, 244, 216, 0.12), rgba(0, 0, 0, 0.1));
+/* What the lifted paper throws on the page beneath, just past the fold. */
+.rc-cast {
+  left: 0;
+  z-index: 5;
+  width: 3.5rem;
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.42), rgba(0, 0, 0, 0.12) 45%, transparent);
 }
-.rc-curl > span:nth-child(even) {
-  background: linear-gradient(to right, rgba(0, 0, 0, 0.08), transparent, rgba(255, 244, 216, 0.1));
-}
+.light .rc-page-back { background: hsl(var(--page)) linear-gradient(to right, rgba(80, 60, 30, 0.1), rgba(255, 255, 255, 0.5)); }
+.light .rc-cast { background: linear-gradient(to right, rgba(80, 60, 30, 0.3), rgba(80, 60, 30, 0.08) 45%, transparent); }
 
 .rc-ruled {
   --rule: 1.9rem;
@@ -456,44 +433,32 @@
   background: hsl(var(--background));
   transform: translateX(-50%);
 }
-.rc-cover-preview { --w: clamp(84px, 18dvh, 128px); }
-.rc-cover-sticky { box-shadow: 0 12px 14px -14px rgba(0, 0, 0, 0.65); }
-.rc-cover-sticky [role='tablist'] { height: 48px; }
-.rc-cover-sticky [role='tab'] { min-height: 44px; padding-inline: 0; font-size: clamp(12px, 3.4vw, 13px); }
+.rc-reader-controls[data-short] { padding-block: 0.25rem; }
+/* Kept clear of the header above and the page controls below when the phone scrolls to the writing. */
+.rc-page textarea { scroll-margin: 5rem 0 6rem; }
+/* The book on the editor shrinks with what can be seen, so a keyboard never pushes it or the fields away. */
+.rc-cover-preview { --w: clamp(56px, calc(var(--seen, 100dvh) * 0.18), 148px); }
+.rc-cover-tabs [role='tab'] { min-height: 44px; padding-inline: 0; font-size: clamp(12px, 3.4vw, 13px); }
+/* A keyboard over an upright phone leaves room for a small book, the tabs and the field being typed in. */
+@media (max-width: 599px) {
+  div.rc-cover-tabbed[data-short] > .rc-cover-preview { padding-block: 0.25rem; --w: 44px; }
+  div.rc-cover-tabbed[data-short] > [data-vaul-no-drag] { padding-block: 0.5rem; }
+}
+/* A phone on its side has width to spare and no height: the book stands beside the choices instead of above them. */
+@media (min-width: 600px) and (max-height: 500px) {
+  div.rc-cover-tabbed { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  div.rc-cover-tabbed > .rc-cover-preview { grid-row: span 2; align-items: center; padding-left: 1.5rem; --w: clamp(56px, calc(var(--seen, 100dvh) * 0.3), 148px); }
+}
 .rc-reader-header [data-testid='button-reader-talk'] { margin-inline-start: auto; }
-@media (max-height: 650px) {
-  .rc-cover-preview { --w: 64px; }
-  .rc-cover-sheet .rc-cover-description { display: none; }
-  .rc-cover-sheet .rc-form-sheet-heading { padding-top: 0.75rem; }
-  .rc-cover-sheet .rc-form-sheet-title { font-size: 1.375rem; }
-  .rc-cover-sheet .rc-form-sheet-actions > button:first-child {
-    min-height: 48px;
-    padding-inline: 16px;
-    font-size: clamp(14px, 4vw, 16px);
-  }
-  .rc-cover-sheet .rc-form-sheet-actions > button:last-child {
-    min-height: 44px;
-    font-size: clamp(13px, 4vw, 15px);
-  }
-}
-@media (max-height: 520px) {
-  .rc-cover-sheet .rc-form-sheet-actions {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 0.5rem;
-  }
-  .rc-cover-sheet .rc-form-sheet-actions > button:last-child { width: auto; padding-inline: 0.75rem; }
-}
 @media (prefers-reduced-motion: reduce) {
   .rc-drop, .rc-fade { animation: none; }
-  .rc-turn-light, .rc-curl { display: none; }
 }
 
 /* ---------- Drawing on the cover ---------- */
 
 .rc-easel {
-  --w: min(70vw, 16rem);
+  /* Leaves room under it for the pens, the title and the button. */
+  --w: min(70vw, 16rem, max(8rem, calc((var(--seen, 100dvh) - 21rem) / 1.38)));
   position: relative;
   width: var(--w);
   height: calc(var(--w) * 1.38);
