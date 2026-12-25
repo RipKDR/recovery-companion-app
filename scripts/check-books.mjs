@@ -379,11 +379,12 @@ const CASES = {
     await id('book-open').waitFor()
     assert.equal(await id('book-reader').count(), 0)
 
-    const started = Date.now()
     await id('book-open').click()
+    // Frozen part way, so it can never finish by itself: only the tap can be what ends it.
+    await page.evaluate(() => document.getAnimations().forEach((move) => move.pause()))
     await id('book-opener').click()
     await id('book-opener').waitFor({ state: 'detached' })
-    assert.ok(Date.now() - started < 700, 'a tap skips to the end')
+    await id('book-contents').waitFor()
     await id('step-card-1').click()
     await id('question-q2').waitFor()
     await id('button-back').click()
@@ -530,6 +531,7 @@ const CASES = {
     await look('shelf-two')
 
     // Writing in the older book stays in the older book.
+    await id('book-opener').waitFor({ state: 'detached' })
     await id('book-book-1').click()
     await openStep(page)
     assert.equal(await field(page).count(), 1)
