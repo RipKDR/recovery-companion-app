@@ -31,7 +31,7 @@ const CLEAN = new Date(Date.now() - 100 * 86_400_000).toISOString().slice(0, 10)
 
 /** The mailbox server, as small as it can be while still refusing the wrong token. */
 function mailbox() {
-  const mail = { boxes: new Map(), calls: [], failPut: false, offline: false }
+  const mail = { boxes: new Map(), calls: [], failPut: false, offline: false, putDelay: 0 }
   mail.serve = async (route) => {
     const request = route.request()
     if (mail.offline) return route.abort('internetdisconnected')
@@ -49,12 +49,18 @@ function mailbox() {
     }
     if (!box) return done(method === 'DELETE' ? 204 : 404, '{}')
     if (method === 'PUT') {
+      if (mail.putDelay) {
+        const delay = mail.putDelay
+        mail.putDelay = 0
+        await new Promise((resolve) => setTimeout(resolve, delay))
+      }
       if (mail.failPut) {
         mail.failPut = false
         return done(503, '{}')
       }
       if (box.stopped) return done(403, '{}')
       if (createHash('sha256').update(token).digest('base64url') !== box.w) return done(401, '{}')
+      if (box.notes.size >= 5) return done(409, '{}')
       box.notes.set(randomBytes(16).toString('base64url'), request.postDataBuffer())
       return done(204)
     }
@@ -246,7 +252,10 @@ async function trip(motion) {
   await friend.id('button-listen-back').tap()
   await friend.look('leave-review')
   mail.failPut = true
+  mail.putDelay = 600
   await friend.id('button-use-recording').tap()
+  await friend.id('button-use-recording').filter({ hasText: 'Sending…' }).waitFor()
+  await friend.shot('leave-sending')
   await friend.id('leave-problem').waitFor()
   assert.equal(await friend.id('button-use-recording').innerText(), 'Try again', 'the recording is still in hand')
   await friend.id('button-use-recording').tap()
@@ -282,9 +291,10 @@ async function trip(motion) {
     await home.shot('sheet-playing')
   } else {
     await until(async () => (await home.id('tag-voice').evaluate((el) => el.style.transform)).includes('rotate'), 'the tag sways')
-    await home.shot('sheet-playing-a')
-    await new Promise((done) => setTimeout(done, 350))
-    await home.shot('sheet-playing-b')
+    for (const frame of ['a', 'b', 'c', 'd', 'e']) {
+      await home.shot(`sheet-playing-${frame}`)
+      await new Promise((done) => setTimeout(done, 140))
+    }
   }
 
   await home.page.reload()
@@ -368,6 +378,7 @@ const CASES = {
 
     await page.goto(url)
     await id('button-keytags').tap()
+    await id('keytag-sheet').waitFor()
     await look('sheet-two')
     const newest = (await voices(page)).find((note) => note.source === 'file')
     await id(`options-${newest.id}`).tap()
@@ -381,6 +392,8 @@ const CASES = {
     await look('remove')
     await id('button-confirm-remove-voice').tap()
     await until(async () => (await voices(page)).length === 1, 'removed')
+    await id('voice-remove-sheet').waitFor({ state: 'hidden' })
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
 
     await page.goto(`${url}contacts`)
     await ask.tap()
@@ -395,6 +408,7 @@ const CASES = {
     await record(friend.id, 900)
     await friend.id('button-use-recording').tap()
     await friend.page.getByRole('heading', { name: 'This link is off' }).waitFor()
+    await friend.look('leave-off')
     await friend.ctx.close()
     await home.ctx.close()
   },
@@ -460,6 +474,23 @@ const CASES = {
     await home.ctx.close()
   },
 
+  async 'the link page says when five voices are already waiting'() {
+    const mail = mailbox()
+    const home = await member(mail, {})
+    const link = await makeLink(home)
+    const [box] = mail.boxes.values()
+    for (let i = 0; i < 5; i++) box.notes.set(randomBytes(16).toString('base64url'), Buffer.from([1]))
+    const friend = await context(mail, {})
+    await friend.page.goto(link)
+    await record(friend.id, 900)
+    await friend.id('button-use-recording').tap()
+    await friend.id('leave-problem').getByText('They have five waiting already. Try again once they’ve collected them.').waitFor()
+    assert.equal(box.notes.size, 5, 'a sixth was not added')
+    await friend.look('leave-full')
+    await friend.ctx.close()
+    await home.ctx.close()
+  },
+
   async 'a stale second tab cannot erase a voice, and a removed voice never returns'() {
     const mail = mailbox()
     const home = await member(mail, {})
@@ -516,6 +547,8 @@ const CASES = {
     await home.id(`remove-${added.id}`).tap()
     await home.id('button-confirm-remove-voice').tap()
     await until(async () => (await voices(home.page)).length === 1, 'the member removed the second voice')
+    await home.id('voice-remove-sheet').waitFor({ state: 'hidden' })
+    await home.page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
     assert.equal(box.notes.size, 1, 'its server copy waits for the removal pass')
     await home.page.reload()
     await home.id('keyring').waitFor()
@@ -634,6 +667,7 @@ const CASES = {
       const home = await member(mail, { width, height })
       const { page, id, ask, look } = home
       await ask.tap()
+      await id('way-file').waitFor()
       await look('ways')
       await reachable(page, id('way-file'), `add a recording at ${width}`)
       await id('way-link').tap()
@@ -663,11 +697,17 @@ const CASES = {
       await id('button-voice-name').tap()
       await addFile(home)
       await id('ask-voice-sheet').waitFor({ state: 'hidden' })
+      await id('keytag-sheet').waitFor()
+      await new Promise((done) => setTimeout(done, 650))
+      const sheetBox = await id('keytag-sheet').boundingBox()
+      assert.ok(sheetBox && sheetBox.y < height * 0.15, `the parent sheet recovers its height after the keyboard at ${width}`)
       await look('sheet')
       await reachable(page, id('big-tag-90d'), `the tag at ${width}`)
 
       const friend = await context(mail, { width, height })
       await friend.page.goto(link)
+      await friend.id('leave-page').waitFor()
+      await friend.id('button-record').waitFor()
       await friend.look('leave')
       await reachable(friend.page, friend.id('button-record'), `record at ${width}`)
       await friend.id('button-record').tap()
@@ -771,6 +811,8 @@ const CASES = {
 
       const friend = await context(mail, { width, height, colorScheme })
       await friend.page.goto(link)
+      await friend.id('leave-page').waitFor()
+      await friend.id('button-record').waitFor()
       await friend.look('leave')
       await large(friend.page, `leave ${width}`)
       await record(friend.id)

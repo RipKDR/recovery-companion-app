@@ -186,6 +186,7 @@ export default function KeytagSheet({ tagIds, initialTagId, open, onOpenChange }
   // null until first asked, so that code loads only when it is wanted.
   const [asking, setAsking] = useState<boolean | null>(null)
   const [asked, setAsked] = useState(0)
+  const sheet = useRef<HTMLDivElement>(null)
   const reduce = useReduceMotion()
   useBackCloses(open, () => onOpenChange(false))
   const current = tags.find((tag) => tag.id === currentId) ?? tags.at(-1)
@@ -209,6 +210,16 @@ export default function KeytagSheet({ tagIds, initialTagId, open, onOpenChange }
     if (!open) stop()
   }, [open, stop])
 
+  useEffect(() => {
+    if (asking !== false) return
+    const frame = requestAnimationFrame(() => {
+      // Vaul measures a nested input against the parent too. Once it closes, the parent's own height wins again.
+      sheet.current?.style.removeProperty('height')
+      sheet.current?.style.removeProperty('bottom')
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [asking])
+
   const inHand = player.playing || player.time > 0 ? player.activeId : null
   const voice = voiceToPlay(here.filter((note) => recordings.get(note.mediaId) !== 'missing'), inHand)
   const sounding = player.playing && here.some((note) => note.id === player.activeId)
@@ -216,7 +227,7 @@ export default function KeytagSheet({ tagIds, initialTagId, open, onOpenChange }
   if (!current) return null
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
-      <DrawerContent className="max-h-[94dvh] rounded-t-[1.75rem] border-border/80 bg-background" data-testid="keytag-sheet">
+      <DrawerContent ref={sheet} className="max-h-[94dvh] rounded-t-[1.75rem] border-border/80 bg-background" data-testid="keytag-sheet">
         <div className="overflow-y-auto overflow-x-hidden px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5">
           <DrawerTitle className="font-serif text-[1.875rem] font-medium leading-[1.1] tracking-[-0.02em] text-foreground [font-optical-sizing:auto]">
             Your keytags

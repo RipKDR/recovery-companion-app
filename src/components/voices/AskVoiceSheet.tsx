@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { ChevronLeft, Link2, Mic, Upload } from 'lucide-react'
 import { ConfirmSheet } from '@/components/ui/confirm-sheet'
-import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
+import { Drawer, DrawerContent, DrawerDescription, DrawerNested, DrawerTitle } from '@/components/ui/drawer'
 import { FIELD, FIELD_MULTILINE } from '@/components/ui/field-styles'
 import { keytagLabel, keytagsFromIds } from '@/components/home/keytags'
 import { haptics } from '@/lib/haptics'
@@ -353,9 +353,10 @@ export default function AskVoiceSheet({ open, onOpenChange, contactId, tagId, on
     onOpenChange(false)
   })
 
+  const Sheet = tagId ? DrawerNested : Drawer
   return (
     // A take in hand is not thrown away by a stray swipe; Back and Close still work.
-    <Drawer open={open} onOpenChange={onOpenChange} dismissible={!holding}>
+    <Sheet open={open} onOpenChange={onOpenChange} dismissible={!holding}>
       <DrawerContent
         className="max-h-[94dvh] rounded-t-[1.75rem] border-border/80 bg-background"
         // vaul cancels the usual focus on open, which would leave it behind the overlay.
@@ -485,6 +486,6 @@ export default function AskVoiceSheet({ open, onOpenChange, contactId, tagId, on
           {error && <p role="alert" className="mt-4 text-base text-foreground">{error}</p>}
         </div>
       </DrawerContent>
-    </Drawer>
+    </Sheet>
   )
 }
