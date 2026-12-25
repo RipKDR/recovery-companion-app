@@ -5,9 +5,14 @@ import type { PatternId } from './catalogue'
 const TILES: Partial<Record<PatternId, { width: number; height: number; art: ReactNode }>> = {
   rules: { width: 18, height: 18, art: <path d="M9 0V18" strokeWidth="1.4" /> },
   dots: {
-    width: 26,
-    height: 26,
-    art: <path d="M6 6h.1M19 19h.1" strokeWidth="7" />,
+    width: 42,
+    height: 42,
+    art: (
+      <>
+        <circle cx="11" cy="11" r="5" fill="currentColor" stroke="none" />
+        <circle cx="32" cy="32" r="5" fill="currentColor" stroke="none" />
+      </>
+    ),
   },
   waves: { width: 60, height: 26, art: <path d="M0 13q15-11 30 0t30 0" strokeWidth="1.8" /> },
   stars: {
@@ -21,12 +26,13 @@ const TILES: Partial<Record<PatternId, { width: number; height: number; art: Rea
     ),
   },
   leaves: {
-    width: 64,
-    height: 74,
+    width: 72,
+    height: 84,
     art: (
       <>
-        <path d="M18 62V14" strokeWidth="1.4" />
-        <path d="M18 26q14-2 15-16Q19 12 18 26ZM18 40Q4 38 3 24q14 2 15 16ZM18 54q14-2 15-16-14 2-15 16Z" strokeWidth="1.4" />
+        <path d="M36 76V8" strokeWidth="2" />
+        <path d="M36 28C20 28 13 19 13 8c15 0 23 8 23 20ZM36 46c16 0 23-9 23-20-15 0-23 8-23 20ZM36 64C20 64 13 55 13 44c15 0 23 8 23 20Z" strokeWidth="2" />
+        <path d="M18 14l18 14M54 32L36 46M18 50l18 14" strokeWidth="1.2" />
       </>
     ),
   },
@@ -77,6 +83,7 @@ export function Pattern({ id, ink }: { id: PatternId; ink: string }) {
       preserveAspectRatio="xMidYMid slice"
       fill="none"
       stroke={ink}
+      style={{ color: ink }}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"

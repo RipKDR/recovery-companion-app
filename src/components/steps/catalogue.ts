@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import type { StepBook } from '@/store/types'
 import { stepProgress } from './use-step-progress'
 
@@ -46,6 +47,16 @@ export function coverPaint(colour: string): { hex: string; material: 'cloth' | '
   const [r, g, b] = [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16))
   // Only picks the stamp's ink. The title sits on its own paper label, so it never depends on this.
   return { hex, material: known?.material ?? 'cloth', light: 0.299 * r + 0.587 * g + 0.114 * b > 150 }
+}
+
+/** The back cover rim and the leaves on either side move as the member goes through the step. */
+export function leafStyle(number: number, total: number, colour: string): CSSProperties {
+  const progress = total > 0 ? number / total : 0
+  return {
+    '--cover': coverPaint(colour).hex,
+    '--leaf-left': `${2 + progress * 7}px`,
+    '--leaf-right': `${9 - progress * 7}px`,
+  } as CSSProperties
 }
 
 /** A colour no book on the shelf is wearing yet, so a plain new one is still told apart. */

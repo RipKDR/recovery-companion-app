@@ -3,6 +3,9 @@
  * object (cloth weave, a rounded spine, the fall of a shadow), never ornament. Only transform and opacity move.
  */
 
+/* The reader supplies its own navigation and human support, so nothing sits over the paper. */
+.rc-reading nav[aria-label='Main navigation'] { display: none; }
+
 /* ---------- The closed book ---------- */
 
 .rc-book {
@@ -135,6 +138,13 @@
   inset: 0;
   width: 100%;
   height: 100%;
+  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.12)) drop-shadow(0 -1px 0 rgba(0, 0, 0, 0.28));
+}
+/* Stamps stop inside the stitched leather border rather than crossing the thread. */
+.rc-face[data-material='leather'] .rc-pattern {
+  inset: 5% 6% 5% 12%;
+  width: 82%;
+  height: 90%;
 }
 .rc-drawing {
   position: absolute;
@@ -223,6 +233,8 @@
   border-top: 1px solid hsl(var(--foreground) / 0.16);
   background: hsl(var(--foreground) / 0.07);
   box-shadow: 0 14px 18px -12px rgba(0, 0, 0, 0.55);
+  transform: perspective(14rem) rotateX(38deg);
+  transform-origin: center bottom;
 }
 .rc-ledge::before {
   content: '';
@@ -263,44 +275,31 @@
   transform-origin: 0 0;
 }
 /* The first page is already the colour of the pages it turns into. */
-.rc-opener .rc-block { background: hsl(33 9% 12.5%); transform-origin: top center; }
+.rc-opener .rc-block { background: hsl(35 20% 16%); transform-origin: top center; }
 .light .rc-opener .rc-block { background: hsl(44 48% 96%); }
-
-/* The title page under the cover. Flat and on its own, so the settling page never stretches the words. */
-.rc-frontis {
-  position: absolute;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 2rem;
-  opacity: 0;
-  text-align: center;
-  overflow-wrap: anywhere;
-  color: hsl(var(--foreground));
-}
-.rc-frontis-title { font-family: var(--font-serif); font-size: 1.875rem; font-weight: 500; line-height: 1.12; letter-spacing: -0.02em; }
-.rc-frontis-rule { display: block; width: 3rem; height: 1px; margin: 1.25rem 0; background: hsl(var(--foreground) / 0.3); }
-.rc-frontis-line { font-family: var(--font-serif); font-size: 1.0625rem; font-style: italic; color: hsl(var(--muted-foreground)); }
 
 /* ---------- Paper ---------- */
 
 .rc-paper {
-  --foreground: 40 22% 90%;
-  --muted-foreground: 37 10% 66%;
-  --border: 36 9% 25%;
-  --page: 33 9% 12.5%;
+  --foreground: 40 24% 92%;
+  --muted-foreground: 38 16% 72%;
+  --border: 36 13% 31%;
+  --page: 35 20% 16%;
+  --cover: #3a4046;
+  --leaf-left: 2px;
+  --leaf-right: 9px;
   color: hsl(var(--foreground));
   background-color: hsl(var(--page));
   border: 1px solid hsl(var(--border) / 0.7);
   border-radius: 4px 14px 14px 4px;
-  /* The leaves under this one. */
+  /* Leaves to either side, then the coloured back board showing as a rim. */
   box-shadow:
-    3px 3px 0 -1px hsl(var(--page)),
-    3px 3px 0 0 hsl(var(--border)),
-    6px 6px 0 -1px hsl(var(--page)),
-    6px 6px 0 0 hsl(var(--border) / 0.7),
-    0 18px 28px -18px rgba(0, 0, 0, 0.55);
+    calc(var(--leaf-left) * -1) 1px 0 -1px hsl(var(--page)),
+    calc(var(--leaf-left) * -1) 1px 0 0 hsl(var(--border)),
+    var(--leaf-right) 2px 0 -1px hsl(var(--page)),
+    var(--leaf-right) 2px 0 0 hsl(var(--border)),
+    0 5px 0 2px var(--cover),
+    0 20px 28px -18px rgba(0, 0, 0, 0.65);
 }
 .light .rc-paper {
   --foreground: 28 18% 12%;
@@ -323,9 +322,9 @@
   width: 1.25rem;
   border-radius: 4px 0 0 4px;
   pointer-events: none;
-  background: linear-gradient(to right, rgba(0, 0, 0, 0.2), transparent);
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.42), rgba(0, 0, 0, 0.12) 45%, transparent);
 }
-.light .rc-gutter::before { background: linear-gradient(to right, rgba(80, 60, 30, 0.14), transparent); }
+.light .rc-gutter::before { background: linear-gradient(to right, rgba(80, 60, 30, 0.24), rgba(80, 60, 30, 0.07) 45%, transparent); }
 
 /* ---------- Turning ---------- */
 
@@ -344,10 +343,32 @@
 .rc-page {
   display: flex;
   flex-direction: column;
-  min-height: clamp(21rem, 56dvh, 36rem);
+  min-height: clamp(19rem, 52dvh, 34rem);
   transform-origin: left center;
+  transform-style: preserve-3d;
   touch-action: pan-y pinch-zoom;
 }
+.rc-page-front {
+  backface-visibility: hidden;
+  transform: translateZ(0.02px);
+}
+.rc-page-back {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  border-radius: inherit;
+  background: hsl(var(--page));
+  color: hsl(var(--muted-foreground));
+  font-family: var(--font-serif);
+  backface-visibility: hidden;
+  transform: rotateY(180deg) translateZ(0.02px);
+}
+.rc-back-step { font-size: 1.25rem; font-style: italic; }
+.rc-back-number { font-size: 0.9375rem; }
 /* The app's reduced motion rule gives everything a tiny transition, which holds a page hidden for the instant in which
    the next answer is being given the focus. */
 .rc-page,
@@ -366,7 +387,35 @@
   opacity: 0;
 }
 .rc-turn-shade { background: linear-gradient(to right, rgba(0, 0, 0, 0.04), rgba(0, 0, 0, 0.4)); }
-.rc-cast { background: linear-gradient(to right, rgba(0, 0, 0, 0.55), transparent 75%); }
+.rc-cast { background: linear-gradient(to right, rgba(0, 0, 0, 0.62), transparent 75%); }
+.rc-turn-light {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(to right, transparent 18%, rgba(255, 244, 216, 0.2) 48%, transparent 72%);
+}
+.rc-curl {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+}
+.rc-curl > span {
+  width: 50%;
+  height: 100%;
+  opacity: 0;
+  transform-origin: left center;
+  background: linear-gradient(to right, transparent, rgba(255, 244, 216, 0.12), rgba(0, 0, 0, 0.1));
+}
+.rc-curl > span:nth-child(even) {
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.08), transparent, rgba(255, 244, 216, 0.1));
+}
 
 .rc-ruled {
   --rule: 1.9rem;
@@ -380,6 +429,65 @@
     hsl(var(--border)) var(--rule)
   );
   background-attachment: local;
+}
+
+/* ---------- Reader and editor chrome ---------- */
+
+.rc-reader-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  padding-top: env(safe-area-inset-top);
+  background: hsl(var(--background));
+}
+.rc-reader-header [data-testid='button-reader-talk'] {
+  gap: min(0.5rem, 2vw);
+  padding-inline: min(0.75rem, 3vw);
+}
+.rc-reader-controls {
+  position: fixed;
+  left: 50%;
+  bottom: 0;
+  z-index: 30;
+  width: min(100%, 42rem);
+  margin: 0;
+  padding: 0.625rem 1.5rem calc(0.75rem + env(safe-area-inset-bottom));
+  border-top: 1px solid hsl(var(--border) / 0.7);
+  background: hsl(var(--background));
+  transform: translateX(-50%);
+}
+.rc-cover-preview { --w: clamp(84px, 18dvh, 128px); }
+.rc-cover-sticky { box-shadow: 0 12px 14px -14px rgba(0, 0, 0, 0.65); }
+.rc-cover-sticky [role='tablist'] { height: 48px; }
+.rc-cover-sticky [role='tab'] { min-height: 44px; padding-inline: 0; font-size: clamp(12px, 3.4vw, 13px); }
+.rc-reader-header [data-testid='button-reader-talk'] { margin-inline-start: auto; }
+@media (max-height: 650px) {
+  .rc-cover-preview { --w: 64px; }
+  .rc-cover-sheet .rc-cover-description { display: none; }
+  .rc-cover-sheet .rc-form-sheet-heading { padding-top: 0.75rem; }
+  .rc-cover-sheet .rc-form-sheet-title { font-size: 1.375rem; }
+  .rc-cover-sheet .rc-form-sheet-actions > button:first-child {
+    min-height: 48px;
+    padding-inline: 16px;
+    font-size: clamp(14px, 4vw, 16px);
+  }
+  .rc-cover-sheet .rc-form-sheet-actions > button:last-child {
+    min-height: 44px;
+    font-size: clamp(13px, 4vw, 15px);
+  }
+}
+@media (max-height: 520px) {
+  .rc-cover-sheet .rc-form-sheet-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .rc-cover-sheet .rc-form-sheet-actions > button:last-child { width: auto; padding-inline: 0.75rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rc-drop, .rc-fade { animation: none; }
+  .rc-turn-light, .rc-curl { display: none; }
 }
 
 /* ---------- Drawing on the cover ---------- */

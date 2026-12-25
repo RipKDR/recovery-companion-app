@@ -2,19 +2,26 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'rea
 import { flushSync } from 'react-dom'
 import { haptics } from '@/lib/haptics'
 
-/** How far round a turned leaf goes. Past here it is off the edge of the phone. */
-const TURNED = -112
+/** Past 90 degrees the blank back of the sheet, rather than mirrored writing, is what shows. */
+const TURNED = -118
 const DURATION = 300
 const EASE = 'cubic-bezier(0.3, 0.7, 0.2, 1)'
 
 const clamp = (value: number) => Math.min(Math.max(value, 0), 1)
-const rotate = (turned: number) => `rotateY(${TURNED * turned}deg)`
+const rotate = (turned: number, width = 0) => {
+  const angle = TURNED * turned
+  // Past edge-on, a real leaf comes back into the open spread rather than vanishing off the left of the phone.
+  const returning = Math.max(0, -Math.cos((angle * Math.PI) / 180)) * width * 0.7
+  return `translateX(${returning}px) rotateY(${angle}deg)`
+}
 
 interface Leaves {
   moving: HTMLDivElement
   under: HTMLDivElement
   shade: HTMLElement | null
   cast: HTMLElement | null
+  light: HTMLElement | null
+  curls: HTMLElement[]
 }
 
 interface Drag {
@@ -32,9 +39,8 @@ interface Drag {
 }
 
 /**
- * Turning leaves about the spine, by button, key or finger. Forward lifts the current page off; back lays the previous
- * one down on top. The DOM is moved directly, so a turn costs no rendering, and asking for another turn lands the one
- * in the air first.
+ * Turning leaves about the spine, by button, key or finger. The DOM is moved directly, so a turn costs no rendering.
+ * Two light curls and a travelling highlight suggest a bend without duplicating or squeezing the member's words.
  */
 export function usePageTurn(initial: number, last: number, reduce: boolean) {
   const [page, setPage] = useState(initial)
@@ -63,37 +69,65 @@ export function usePageTurn(initial: number, last: number, reduce: boolean) {
       under,
       shade: moving.querySelector<HTMLElement>(':scope > .rc-turn-shade'),
       cast: under.querySelector<HTMLElement>(':scope > .rc-cast'),
+      light: moving.querySelector<HTMLElement>(':scope > .rc-turn-light'),
+      curls: Array.from(moving.querySelectorAll<HTMLElement>(':scope > .rc-curl > span')),
     }
   }
 
-  const clear = ({ moving, under, shade, cast }: Leaves) => {
-    for (const leaf of [moving, under]) {
+  const turnedFor = (direction: 1 | -1, progress: number) => direction > 0 ? progress : 1 - progress
+  const curlPose = (turned: number, index: number) => {
+    const bend = Math.sin(turned * Math.PI)
+    return {
+      opacity: bend * 0.65,
+      transform: `translateZ(${bend * (index + 1) * 1.5}px) rotateY(${bend * (index + 1) * -1.5}deg)`,
+    }
+  }
+
+  const hold = (parts: Leaves, direction: 1 | -1, progress: number) => {
+    const turned = turnedFor(direction, progress)
+    const bend = Math.sin(turned * Math.PI)
+    parts.moving.style.visibility = 'visible'
+    parts.under.style.visibility = 'visible'
+    parts.moving.style.transform = rotate(turned, parts.moving.clientWidth)
+    if (parts.shade) parts.shade.style.opacity = String(turned * 0.82)
+    if (parts.cast) parts.cast.style.opacity = String(bend * 0.65)
+    if (parts.light) {
+      parts.light.style.opacity = String(bend * 0.55)
+      parts.light.style.transform = `translateX(${turned * 90}%)`
+    }
+    parts.curls.forEach((curl, index) => {
+      const pose = curlPose(turned, index)
+      curl.style.opacity = String(pose.opacity)
+      curl.style.transform = pose.transform
+    })
+  }
+
+  const clear = (parts: Leaves) => {
+    for (const leaf of [parts.moving, parts.under]) {
       leaf.style.transform = ''
       leaf.style.visibility = ''
     }
-    if (shade) shade.style.opacity = ''
-    if (cast) cast.style.opacity = ''
-  }
-
-  /** `progress` is how far through the turn, whichever way it goes. */
-  const hold = (parts: Leaves, direction: 1 | -1, progress: number) => {
-    const turned = direction > 0 ? progress : 1 - progress
-    parts.moving.style.visibility = 'visible'
-    parts.under.style.visibility = 'visible'
-    parts.moving.style.transform = rotate(turned)
-    if (parts.shade) parts.shade.style.opacity = String(turned * 0.9)
-    if (parts.cast) parts.cast.style.opacity = String((1 - turned) * 0.55)
+    for (const item of [parts.shade, parts.cast, parts.light, ...parts.curls]) {
+      if (!item) continue
+      item.style.opacity = ''
+      item.style.transform = ''
+    }
   }
 
   const settle = (parts: Leaves, direction: 1 | -1, from: number, to: 0 | 1) => {
-    const start = direction > 0 ? from : 1 - from
-    const end = direction > 0 ? to : 1 - to
+    const start = turnedFor(direction, from)
+    const end = turnedFor(direction, to)
     const options: KeyframeAnimationOptions = { duration: Math.max(130, DURATION * Math.abs(to - from)), easing: EASE, fill: 'forwards' }
     const target = pageRef.current + (to === 1 ? direction : 0)
     const moves = [
-      parts.moving.animate([{ transform: rotate(start) }, { transform: rotate(end) }], options),
-      ...(parts.shade ? [parts.shade.animate([{ opacity: start * 0.9 }, { opacity: end * 0.9 }], options)] : []),
-      ...(parts.cast ? [parts.cast.animate([{ opacity: (1 - start) * 0.55 }, { opacity: (1 - end) * 0.55 }], options)] : []),
+      parts.moving.animate([{ transform: rotate(start, parts.moving.clientWidth) }, { transform: rotate(end, parts.moving.clientWidth) }], options),
+      ...(parts.shade ? [parts.shade.animate([{ opacity: start * 0.82 }, { opacity: end * 0.82 }], options)] : []),
+      ...(parts.cast ? [parts.cast.animate([{ opacity: Math.sin(start * Math.PI) * 0.65 }, { opacity: Math.sin(end * Math.PI) * 0.65 }], options)] : []),
+      ...(parts.light ? [parts.light.animate([
+        { opacity: Math.sin(start * Math.PI) * 0.55, transform: `translateX(${start * 90}%)` },
+        { opacity: Math.sin(end * Math.PI) * 0.55, transform: `translateX(${end * 90}%)` },
+      ], options)] : []),
+      ...parts.curls.flatMap((curl, index) => [curl.animate([curlPose(start, index), curlPose(end, index)], options)]),
     ]
     const land = () => {
       if (inFlight.current !== land) return
@@ -147,9 +181,8 @@ export function usePageTurn(initial: number, last: number, reduce: boolean) {
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     // A mouse selects words. Turning with one is what the buttons and arrow keys are for.
     if (event.pointerType === 'mouse' || !event.isPrimary || drag.current || !(event.target instanceof Element)) return
-    if (event.target.closest('button, a, input')) return
-    // Writing or choosing words is never a swipe.
-    if (event.target instanceof HTMLTextAreaElement && document.activeElement === event.target) return
+    // Fields and controls keep their own gestures, whether or not the field has received focus yet.
+    if (event.target.closest('button, a, input, textarea, select, [contenteditable="true"]')) return
     if (window.getSelection()?.isCollapsed === false) return
     inFlight.current?.()
     drag.current = {

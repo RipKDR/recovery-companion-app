@@ -24,7 +24,13 @@ function readHistory(): Reading | null {
   return { bookId: state.rcBook, step: 'rcStep' in state && typeof state.rcStep === 'number' ? state.rcStep : null }
 }
 
-const historyFor = ({ bookId, step }: Reading) => ({ rcBook: bookId, rcStep: step })
+const historyFor = ({ bookId, step }: Reading, shelfScroll: number) => ({ rcBook: bookId, rcStep: step, rcShelfScroll: shelfScroll })
+
+function readShelfScroll(): number {
+  const state: unknown = window.history.state
+  if (typeof state !== 'object' || state === null || !('rcShelfScroll' in state)) return 0
+  return typeof state.rcShelfScroll === 'number' && Number.isFinite(state.rcShelfScroll) ? Math.max(0, state.rcShelfScroll) : 0
+}
 
 /** The sheet over the shelf or the book. Kept after closing so it can slide away with its words still in it. */
 type Sheet = { kind: 'dress' | 'remove'; book: StepBook } | { kind: 'new'; book: StepBook }
@@ -55,10 +61,18 @@ export default function Steps() {
 
   const book = reading ? books.find((item) => item.id === reading.bookId) : undefined
   const showPages = Boolean(book) && (moving ? moving.pages : true)
+  const readerVisible = Boolean(book && reading)
+
+  // The reader has its own thumb controls and Talk trigger, so the app's bar never covers its paper.
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    root.classList.toggle('rc-reading', readerVisible)
+    return () => root.classList.remove('rc-reading')
+  }, [readerVisible])
 
   const readingRef = useRef(reading)
   const reduceRef = useRef(reduce)
-  const place = useRef<{ from: Box | null; scroll: number }>({ from: null, scroll: 0 })
+  const place = useRef<{ from: Box | null; scroll: number }>({ from: null, scroll: readShelfScroll() })
   const dropTimer = useRef<number | undefined>(undefined)
   useLayoutEffect(() => {
     readingRef.current = reading
@@ -82,7 +96,7 @@ export default function Steps() {
     const box = from.querySelector('.rc-book')?.getBoundingClientRect() ?? null
     const next = { bookId, step: step ?? null }
     place.current = { from: box, scroll: window.scrollY }
-    window.history.pushState(historyFor(next), '')
+    window.history.pushState(historyFor(next, place.current.scroll), '')
     readingRef.current = next
     setReading(next)
     setMoving(box && !reduceRef.current ? { from: box, closing: false, pages: false } : null)
@@ -119,7 +133,7 @@ export default function Steps() {
     const now = readingRef.current
     if (!now) return
     const next = { ...now, step }
-    window.history.replaceState(historyFor(next), '')
+    window.history.replaceState(historyFor(next, place.current.scroll), '')
     readingRef.current = next
     setReading(next)
   }, [])
@@ -139,7 +153,16 @@ export default function Steps() {
   useLayoutEffect(() => {
     if (sawPages.current === showPages) return
     sawPages.current = showPages
-    window.scrollTo(0, showPages ? 0 : place.current.scroll)
+    const top = showPages ? 0 : place.current.scroll
+    window.scrollTo(0, top)
+    // A tall shelf can be clamped to the reader's shorter document until its unhidden layout has settled.
+    const frame = requestAnimationFrame(() => window.scrollTo(0, top))
+    // Native history restoration can land after React's layout and frame work on Android WebView.
+    const timer = window.setTimeout(() => window.scrollTo(0, top), 100)
+    return () => {
+      cancelAnimationFrame(frame)
+      window.clearTimeout(timer)
+    }
   }, [showPages])
   // Starts from the history entry, so closing after a reload still hands focus to the right book.
   const lastRead = useRef(reading?.bookId ?? null)
@@ -200,6 +223,13 @@ export default function Steps() {
     setRemoving(false)
     if (!removed) return setRemoveError("That didn't save, so the book is still here. Check free space and try again.")
     setSheetOpen(false)
+    if (readingRef.current?.bookId === sheet.book.id) {
+      // Its reader is gone too. Clear it before Back, whose listener must not start a closing animation with no book.
+      readingRef.current = null
+      setReading(null)
+      setMoving(null)
+      if (readHistory()) window.history.back()
+    }
   }
 
   const lost = sheet?.kind === 'remove' ? writtenCount(sheet.book) : 0
@@ -224,12 +254,13 @@ export default function Steps() {
         />
       </div>
 
-      {showPages && book && reading && (
+      {readerVisible && book && reading && (
         <div className={reduce ? 'rc-fade' : undefined} data-testid="book-reader">
           <BookReader
             book={book}
             isOpen={book.id === openBookId}
             sharedWithSponsor={sharesAll && book.id === openBookId}
+            visible={showPages}
             step={reading.step}
             onStep={setStep}
             onClose={close}

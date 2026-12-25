@@ -1,18 +1,21 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react'
-import { ArrowLeft, ArrowRight, ChevronLeft, Download, ListOrdered } from 'lucide-react'
+import { ArrowRight, ChevronLeft, Download, ListOrdered } from 'lucide-react'
 import { useReduceMotion } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import { stepAnswerKey } from '@/store/step-answer-key'
 import type { StepAnswer } from '@/store/types'
+import { leafStyle } from './catalogue'
 import { QuestionIndexSheet } from './QuestionIndexSheet'
-import { QuestionPage, type Side } from './QuestionPage'
+import { PaperFurniture, QuestionPage, type Side } from './QuestionPage'
 import { QuestionScrubber } from './QuestionScrubber'
+import { ReaderHeader, ROUND } from './ReaderHeader'
 import type { StepData, StepQuestion } from './types'
 import { usePageTurn } from './use-page-turn'
 
 interface StepWriterProps {
   stepNumber: number
   content: StepData
+  coverColour: string
   /** This book's answers, every step of them. */
   answers: Record<string, StepAnswer>
   /** The last question written on in this step, in this book. */
@@ -26,9 +29,6 @@ interface StepWriterProps {
   onStartNewBook?: () => void
 }
 
-export const ROUND =
-  'flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-foreground transition-colors duration-150 hover:bg-foreground/[0.06] active:bg-foreground/[0.1] focus-visible:outline-2 focus-visible:outline-offset-2'
-
 const PRIMARY =
   'flex min-h-12 min-w-0 flex-[1_1_9rem] items-center justify-center gap-2 rounded-full bg-foreground px-[min(1.5rem,5vw)] py-2 text-center text-[0.9375rem] font-semibold text-background transition-[background-color,transform] duration-150 hover:bg-foreground/90 active:scale-[0.98]'
 
@@ -39,6 +39,7 @@ const PRIMARY =
 export function StepWriter({
   stepNumber,
   content,
+  coverColour,
   answers,
   lastQuestionId,
   sharedWithSponsor,
@@ -112,29 +113,18 @@ export function StepWriter({
 
   return (
     <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-3">
-      <header className="-mx-2.5 flex min-h-14 items-center gap-2">
-        <button type="button" onClick={onBack} className={ROUND} aria-label="Back to contents" data-testid="button-back">
-          <ArrowLeft className="h-5 w-5" aria-hidden="true" />
-        </button>
-        <h1 ref={headingRef} tabIndex={-1} className="min-w-0 flex-1 text-[0.8125rem] font-semibold text-muted-foreground focus:outline-none">
-          Step {stepNumber}
-          {sharedWithSponsor && <span className="font-normal">, shared with your sponsor</span>}
-        </h1>
-        <button
-          type="button"
-          onClick={() => setIsIndexOpen(true)}
-          className={ROUND}
-          aria-label="All questions in this step"
-          data-testid="button-questions"
-        >
-          <ListOrdered className="h-5 w-5" aria-hidden="true" />
-        </button>
-      </header>
+      <ReaderHeader
+        step={stepNumber}
+        sharedWithSponsor={sharedWithSponsor}
+        onClose={onBack}
+        onBack={onBack}
+        headingRef={headingRef}
+      />
 
       <div ref={topRef} className="scroll-mt-4 pb-2">
         {/* The title page keeps the track's space, so the paper does not jump when it turns. */}
         <div className={cn(page === 0 && 'invisible')}>
-          <QuestionScrubber answered={answered} index={Math.max(page - 1, 0)} onCommit={(index) => goTo(index + 1)} />
+          <QuestionScrubber questions={questions} answered={answered} index={Math.max(page - 1, 0)} onCommit={(index) => goTo(index + 1)} />
         </div>
         <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-3 text-[0.8125rem] text-muted-foreground">
           <span role="status">{page === 0 ? `${total} questions` : `Question ${page} of ${total}`}</span>
@@ -153,9 +143,10 @@ export function StepWriter({
                   className="rc-page rc-paper rc-gutter"
                   data-side={sideOf(0)}
                   inert={page !== 0}
+                  style={leafStyle(0, total, coverColour)}
                 >
                   <div
-                    className="flex min-w-0 flex-1 flex-col items-center justify-center px-6 py-10 text-center [overflow-wrap:anywhere]"
+                    className="rc-page-front flex min-w-0 flex-1 flex-col items-center justify-center px-6 py-10 text-center [overflow-wrap:anywhere]"
                     data-testid={page === 0 ? 'step-title-page' : undefined}
                   >
                     <h2 className="font-serif text-[2rem] font-medium leading-[1.1] tracking-[-0.022em] text-foreground [font-optical-sizing:auto]">
@@ -171,8 +162,7 @@ export function StepWriter({
                       </ul>
                     )}
                   </div>
-                  <span className="rc-turn-shade" aria-hidden="true" />
-                  <span className="rc-cast" aria-hidden="true" />
+                  <PaperFurniture stepNumber={stepNumber} pageNumber={0} />
                 </div>
               )
             }
@@ -182,8 +172,10 @@ export function StepWriter({
               <QuestionPage
                 key={question.id}
                 question={question}
+                stepNumber={stepNumber}
                 number={number}
                 total={total}
+                coverColour={coverColour}
                 value={saved?.answer ?? ''}
                 touched={saved !== undefined}
                 side={sideOf(number)}
@@ -196,7 +188,7 @@ export function StepWriter({
         </div>
       </div>
 
-      <nav aria-label="Turn the pages" className="mt-4 flex flex-wrap items-center gap-3">
+      <nav aria-label="Turn the pages" className="rc-reader-controls flex items-center gap-3">
         <button
           type="button"
           onMouseDown={keepFocus}
@@ -206,11 +198,20 @@ export function StepWriter({
             turn(-1)
           }}
           aria-disabled={page === 0}
-          className={cn(ROUND, 'h-12 w-12 bg-foreground/[0.07] aria-disabled:opacity-35 aria-disabled:hover:bg-foreground/[0.07]')}
+          className={cn(ROUND, 'h-[48px] w-[48px] bg-foreground/[0.07] aria-disabled:opacity-35 aria-disabled:hover:bg-foreground/[0.07]')}
           aria-label="Previous page"
           data-testid="button-previous"
         >
           <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          onClick={() => setIsIndexOpen(true)}
+          className={cn(ROUND, 'h-[48px] w-[48px] bg-foreground/[0.07]')}
+          aria-label="All questions in this step"
+          data-testid="button-questions"
+        >
+          <ListOrdered className="h-5 w-5" aria-hidden="true" />
         </button>
         <button
           ref={nextRef}

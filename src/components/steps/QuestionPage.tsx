@@ -1,14 +1,35 @@
 import { memo, useLayoutEffect, useRef } from 'react'
 import { Sparkles } from 'lucide-react'
 import { WritingStatus } from '@/components/WritingStatus'
+import { leafStyle } from './catalogue'
 import type { StepQuestion } from './types'
 
 export type Side = 'before' | 'current' | 'after'
 
+/** Both faces are real paper. Light, shade and two thin curls move without changing the writing's geometry. */
+export function PaperFurniture({ stepNumber, pageNumber }: { stepNumber: number; pageNumber: number }) {
+  return (
+    <>
+      <span className="rc-page-back" aria-hidden="true">
+        <span className="rc-back-step">Step {stepNumber}</span>
+        <span className="rc-back-number">{pageNumber === 0 ? 'Title page' : pageNumber}</span>
+      </span>
+      <span className="rc-turn-shade" aria-hidden="true" />
+      <span className="rc-cast" aria-hidden="true" />
+      <span className="rc-turn-light" aria-hidden="true" />
+      <span className="rc-curl" aria-hidden="true">
+        {[0, 1].map((strip) => <span key={strip} />)}
+      </span>
+    </>
+  )
+}
+
 interface QuestionPageProps {
   question: StepQuestion
+  stepNumber: number
   number: number
   total: number
+  coverColour: string
   value: string
   /** The member has typed in this one, even if they took it all out again. */
   touched: boolean
@@ -25,8 +46,10 @@ const GROWS_BY_ITSELF = typeof CSS !== 'undefined' && CSS.supports('field-sizing
 /** One question on one leaf of paper, with the member's answer written under it. */
 export const QuestionPage = memo(function QuestionPage({
   question,
+  stepNumber,
   number,
   total,
+  coverColour,
   value,
   touched,
   side,
@@ -49,10 +72,11 @@ export const QuestionPage = memo(function QuestionPage({
       className="rc-page rc-paper rc-gutter"
       data-side={side}
       inert={!current}
+      style={leafStyle(number, total, coverColour)}
     >
       <article
         aria-labelledby={`question-title-${question.id}`}
-        className="flex min-w-0 flex-1 flex-col px-5 pb-3 pt-6 sm:px-8"
+        className="rc-page-front flex min-w-0 flex-1 flex-col px-5 pb-3 pt-6 sm:px-8"
         data-testid={current ? `question-${question.id}` : undefined}
       >
         {question.section && (
@@ -103,8 +127,7 @@ export const QuestionPage = memo(function QuestionPage({
           {number}
         </p>
       </article>
-      <span className="rc-turn-shade" aria-hidden="true" />
-      <span className="rc-cast" aria-hidden="true" />
+      <PaperFurniture stepNumber={stepNumber} pageNumber={number} />
     </div>
   )
 })

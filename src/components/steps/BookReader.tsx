@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'wouter'
-import { ArrowLeft } from 'lucide-react'
 import { EncryptedBackupDialog } from '@/components/settings/EncryptedBackupDialog'
 import { loadStepContent } from '@/lib/content-loader'
 import { useRecoveryStore } from '@/store'
 import type { StepBook } from '@/store/types'
-import { startedOn } from './catalogue'
+import { leafStyle, startedOn } from './catalogue'
+import { ReaderHeader } from './ReaderHeader'
 import { StepDetailSkeleton } from './StepDetailSkeleton'
 import { StepHero } from './StepHero'
 import { StepSelector } from './StepSelector'
-import { ROUND, StepWriter } from './StepWriter'
+import { StepWriter } from './StepWriter'
 import { isStepData, type StepData, type StepQuestion } from './types'
 import { stepProgress } from './use-step-progress'
 import './book.css'
@@ -24,6 +24,8 @@ interface BookReaderProps {
   /** The book being written, the only one a sponsor link sends. */
   isOpen: boolean
   sharedWithSponsor: boolean
+  /** False while the opener still has the shelf underneath: do not scroll that shelf away. */
+  visible: boolean
   /** Null is the contents page. */
   step: number | null
   onStep: (step: number | null) => void
@@ -33,7 +35,7 @@ interface BookReaderProps {
 }
 
 /** Inside a book: the contents on the first page, then each step. */
-export function BookReader({ book, isOpen, sharedWithSponsor, step, onStep, onClose, onDress, onStartNew }: BookReaderProps) {
+export function BookReader({ book, isOpen, sharedWithSponsor, visible, step, onStep, onClose, onDress, onStartNew }: BookReaderProps) {
   const [, navigate] = useLocation()
   const saveBookAnswer = useRecoveryStore((s) => s.saveBookAnswer)
   const [opened, setOpened] = useState<Opened | null>(null)
@@ -44,7 +46,7 @@ export function BookReader({ book, isOpen, sharedWithSponsor, step, onStep, onCl
   const left = useRef<number | null>(null)
 
   useEffect(() => {
-    if (step === null) return
+    if (step === null || !visible) return
     let cancelled = false
     window.scrollTo({ top: 0 })
     loadStepContent(step)
@@ -58,7 +60,7 @@ export function BookReader({ book, isOpen, sharedWithSponsor, step, onStep, onCl
     return () => {
       cancelled = true
     }
-  }, [step, attempt])
+  }, [step, attempt, visible])
 
   // Focus goes to the contents heading on the way in, and back to the step's own row on the way out of a step.
   useEffect(() => {
@@ -95,13 +97,20 @@ export function BookReader({ book, isOpen, sharedWithSponsor, step, onStep, onCl
   // What the open step shows: loading until its content for this step arrives.
   const view: Opened | null = step === null ? null : opened?.step === step ? opened : { status: 'loading', step }
 
-  if (view?.status === 'loading') return <StepDetailSkeleton />
+  if (view?.status === 'loading') {
+    return (
+      <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-3">
+        <ReaderHeader step={view.step} sharedWithSponsor={sharedWithSponsor} onClose={onClose} onBack={backToContents} />
+        <StepDetailSkeleton />
+      </div>
+    )
+  }
 
   if (view?.status === 'missing') {
     return (
-      <div className="mx-auto max-w-2xl px-6 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-16">
-        <p className="text-[0.8125rem] font-semibold text-muted-foreground">Step {view.step}</p>
-        <h1 className="mt-2 font-serif text-[1.875rem] font-medium leading-[1.1] tracking-[-0.02em] [font-optical-sizing:auto] text-foreground">
+      <div className="mx-auto max-w-2xl px-6 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-3">
+        <ReaderHeader step={view.step} sharedWithSponsor={sharedWithSponsor} onClose={onClose} onBack={backToContents} />
+        <h1 className="mt-6 font-serif text-[1.875rem] font-medium leading-[1.1] tracking-[-0.02em] [font-optical-sizing:auto] text-foreground">
           These questions didn't load
         </h1>
         <p className="mt-2 text-base text-muted-foreground">
@@ -139,6 +148,7 @@ export function BookReader({ book, isOpen, sharedWithSponsor, step, onStep, onCl
           key={view.step}
           stepNumber={view.step}
           content={view.content}
+          coverColour={book.cover.colour}
           answers={book.answers}
           lastQuestionId={book.lastStepQuestion[view.step]}
           sharedWithSponsor={sharedWithSponsor}
@@ -156,17 +166,9 @@ export function BookReader({ book, isOpen, sharedWithSponsor, step, onStep, onCl
   const { steps, current } = stepProgress(book.answers)
   return (
     <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-3" data-testid="book-contents">
-      <header className="-mx-2.5 flex min-h-14 items-center gap-2">
-        <button type="button" onClick={onClose} className={ROUND} aria-label="Close the book" data-testid="button-close-book">
-          <ArrowLeft className="h-5 w-5" aria-hidden="true" />
-        </button>
-        <p className="min-w-0 flex-1 text-[0.8125rem] font-semibold text-muted-foreground">
-          Contents
-          {sharedWithSponsor && <span className="font-normal">, shared with your sponsor</span>}
-        </p>
-      </header>
+      <ReaderHeader step={null} sharedWithSponsor={sharedWithSponsor} onClose={onClose} onBack={backToContents} />
 
-      <div className="rc-paper rc-gutter mt-2 px-4 pb-4 pt-7 sm:px-8">
+      <div className="rc-paper rc-gutter mt-2 px-4 pb-4 pt-7 sm:px-8" style={leafStyle(0, 12, book.cover.colour)}>
         <p className="text-[0.8125rem] text-muted-foreground">{startedOn(book)}</p>
         <h1
           ref={headingRef}
