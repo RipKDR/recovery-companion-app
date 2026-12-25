@@ -8,7 +8,7 @@ Next: **slice 02, Upkeep net.**
 |---|---|---|---|
 | 01 | People first | live | [16](https://github.com/RipKDR/recovery-companion-app/pull/16) |
 | 02 | Upkeep net | next | |
-| 03 | Tonight's meeting | NA Australia's list loads by itself; worldwide list, home group and "this one has moved" still to do | |
+| 03 | Tonight's meeting | NA's lists load by themselves worldwide; home group and "this one has moved" still to do | |
 | 04 | The look | | |
 | 05 | Five tabs, shorter app | new bar done; the clean-up still to do | |
 | 06 | Today | | |
@@ -53,6 +53,8 @@ Next: **slice 02, Upkeep net.**
 - **A call counts as tried** only when the phone leaves the app within a minute of the tap and comes back. It is kept in memory and forgotten when Talk closes, so there is no record of who was rung.
 - **Every help-line number** has its official page and the date it was checked, in `src/components/emergency/support-lines.ts`. All were checked on 25 December 2026. `1800 250 015` was read on the Alcohol and Drug Foundation's page, because health.gov.au refuses scripts, and 911 was not confirmed on a page because 911.gov refuses them too.
 - **Meetings are the default, not a setting.** New members had no list set, so they saw a setup row and no meetings. The whole of NA Australia's list now loads by itself, is kept in its own storage key, and is refreshed after 12 hours. `scripts/na-list.mjs` answers it in every browser check.
+- **Worldwide meetings use the aggregator's daily files** (25 December 2026). Its terms leave the live API to NA service bodies, ask for the source to be named, and want a way to confirm a meeting. The app loads only the member's region. The UK, Sweden, Norway, Spain, Portugal, the Netherlands, South Africa, Japan, Mexico and others have no region there, so members see Virtual NA's online meetings and a link to na.org. UKNA's own finder refuses scripts; ask them for a feed rather than working around it. Virtual NA publishes no terms for its list: ask them before relying on it heavily.
+- **Regional rows are placed on the phone** by the country and state typed on the row, then by map square. The index put 99.9% of mapped meetings in the right state when it was made. Rerun `scripts/make-places.mjs` when regions join.
 - **The JFT is a link.** The card on Home opens NA World Services' page for the day. Their FIPT FAQ says nobody else may reproduce or post approved literature, and that a registered service body can sign an agreement for the daily text. A licensed copy would go in `src/lib/daily-reading.ts`. The one-liners on the card are written for this app.
 - **The garden** (`src/components/garden`) gives a leaf a day, a seed for each keytag, and a visitor for things that matter: meetings, a saved number, step answers, writing. Anything earned stays earned.
 - **The room** (`/room`) has no bottom bar. Bingo squares are about the room, never what anyone shares or who they are.

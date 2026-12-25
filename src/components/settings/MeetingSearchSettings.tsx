@@ -10,8 +10,8 @@ import { usesNaList } from '@/components/meetings/na-list'
 import { NA_AUSTRALIA_LIST, hostOf } from '@/components/meetings/meeting-utils'
 
 /**
- * Which meeting list the finder searches. NA regions publish theirs on a BMLT server; the member's area or region can
- * give them its address.
+ * NA's public lists load by themselves. A member whose region's list isn't among them can give the address of its BMLT
+ * server here, and the finder searches that instead.
  */
 export function MeetingSearchSection() {
   const savedApiRoot = useRecoveryStore((s) => s.bmltApiRoot)
@@ -58,7 +58,7 @@ export function MeetingSearchSection() {
     setApiRoot(NA_AUSTRALIA_LIST)
     setApiKey('')
     setProblem(null)
-    toast({ title: 'Meeting list saved', description: "NA Australia's, loaded by itself" })
+    toast({ title: 'Meeting list saved', description: "NA's public lists, loaded by themselves" })
   }
 
   return (
@@ -66,15 +66,15 @@ export function MeetingSearchSection() {
       card
       id="settings-meeting-search"
       label="Meeting search"
-      meta={hostOf(savedApiRoot || NA_AUSTRALIA_LIST)}
+      meta={usesNaList(savedApiRoot) ? 'NA’s public lists' : hostOf(savedApiRoot ?? '')}
       testId="settings-meeting-search"
     >
       {!usesNaList(savedApiRoot) && (
         <div>
           <RowButton
             onClick={chooseNAAustralia}
-            title="Go back to NA Australia's meeting list"
-            detail="The whole country, loaded by itself."
+            title="Go back to NA's public lists"
+            detail="For wherever you are, loaded by themselves."
             testId="button-use-na-australia"
           />
         </div>

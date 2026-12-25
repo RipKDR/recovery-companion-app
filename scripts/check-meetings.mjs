@@ -317,7 +317,7 @@ try {
   await sid('link-guest-setup').click()
   await sid('onboarding').waitFor()
   assert.equal(await sid('link-guest-meetings').getAttribute('href'),'/meetings')
-  assert.equal(await sp.getByRole('link',{name:/Find a meeting first.*See NA meetings in Australia without setting up/}).count(),1)
+  assert.equal(await sp.getByRole('link',{name:/Find a meeting first.*See NA meetings near you without setting up/}).count(),1)
   assert.equal(await sp.evaluate(()=>window.__geo.calls),0)
   await finishSetup(sp,sid)
   await sid('meetings-find').waitFor()

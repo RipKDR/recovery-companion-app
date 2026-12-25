@@ -3,7 +3,6 @@ import { CalendarPlus, Coffee, ExternalLink, MapPin, Phone, Quote, Star, Video }
 import { useRecoveryStore } from '@/store'
 import { downloadBlob } from '@/lib/export'
 import { haptics } from '@/lib/haptics'
-import { formatDistance } from '@/lib/location'
 import { dial } from '@/lib/phone'
 import { cn } from '@/lib/utils'
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
@@ -28,6 +27,7 @@ import { reflectOn } from './reflect-on'
 import type { MeetingRecord } from './types'
 import { useLiveMeeting } from './use-favorite-meetings'
 import { canScheduleReminders, ensureNotificationPermission } from '@/components/settings/notification-manager'
+import { formatDistance } from './places'
 
 const REMINDERS = [
   { minutes: 0, label: 'Off' },
@@ -264,6 +264,12 @@ export function MeetingDetailDialog({ meeting: passed, open, onOpenChange, onLog
           {meeting.notes && (
             <p className="mt-4 whitespace-pre-wrap rounded-2xl bg-foreground/[0.04] px-4 py-3 text-[0.9375rem] leading-relaxed text-foreground">
               {meeting.notes}
+            </p>
+          )}
+
+          {meeting.listedBy && (
+            <p className="mt-3 text-[0.8125rem] leading-snug text-muted-foreground" data-testid="meeting-listed-by">
+              Listed by {meeting.listedBy}, through the BMLT aggregator. Check with them before a long trip.
             </p>
           )}
 

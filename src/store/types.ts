@@ -299,7 +299,7 @@ export interface Settings {
   shareTimerSeconds?: number
   /** The member's figure beside their Home. Off until they turn it on; never shown in discreet mode. */
   avatarOnHome?: boolean
-  /** Where to look for meetings: { state } or { near }, a point rounded to about a kilometre. Read through meetingPlace. */
+  /** Where to look for meetings: { state }, { area } or { near }, a point rounded to about a kilometre. Read through meetingPlace. */
   meetingPlace?: unknown
 }
 

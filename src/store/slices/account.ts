@@ -1,6 +1,6 @@
 import { deleteSponsorSnapshot } from '@/lib/sponsor-link/client'
 import { createStreak, isStreakBroken, recordStreakActivity, resetStreak } from '@/lib/streaks'
-import { NA_LIST_KEY, storageManager } from '@/lib/storage'
+import { NA_LIST_KEY, ONLINE_LIST_KEY, storageManager } from '@/lib/storage'
 import { sanitizeCleanDateISO } from '@/lib/time'
 import { initialRecoveryData, longIdSuffix } from '../state'
 import { rekeyStepAnswers } from '../step-answer-key'
@@ -363,8 +363,8 @@ export const createAccountSlice: Slice<
     const link = get().sponsorLink
     // Zustand merges by default: explicitly clear optional fields that older snapshots may carry.
     set({ ...initialRecoveryData, safetyPlan: undefined, meetingCache: undefined, bmltApiRoot: undefined, bmltApiKey: undefined })
-    // NA's public meeting list is nobody's private data, but "delete everything" leaves nothing behind.
-    void storageManager.removeItem(NA_LIST_KEY).catch(() => {})
+    // NA's public meeting lists are nobody's private data, but "delete everything" leaves nothing behind.
+    for (const key of [NA_LIST_KEY, ONLINE_LIST_KEY]) void storageManager.removeItem(key).catch(() => {})
     // ponytail: best-effort. Local wipe still happens when the network delete fails.
     if (link) void deleteSponsorSnapshot(link).catch(() => {})
   },

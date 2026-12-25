@@ -76,7 +76,7 @@ Before touching a feature, read the matching guide in `.github/skills/`: `recove
 
 The owner has not confirmed these. Build on them, and change course if told otherwise.
 
-- The bar is **Today, Meetings, People, Steps, You**.
+- The bar is **Home, Meetings, Garden, More, Talk**, as the owner chose on 25 December 2026. Where a slice below says People, read Talk and Contacts; where it says You, read More.
 - AI shrinks to one tool, **Prepare a share**, on the phone itself where the phone can do it.
 - **NA first.** Words, tag colours and step questions sit in swappable files, so other fellowships can follow.
 
@@ -102,7 +102,7 @@ The owner has not confirmed these. Build on them, and change course if told othe
 - *Done when* a deliberately broken migration, a dead link and an out-of-date number each turn something red. Prove each once, then put it back.
 
 **03. Tonight's meeting.** Open Meetings and see what you can get to in the next two hours, nearest first, with no setup.
-- The worldwide list is `https://aggregator.bmltenabled.org/main_server/`. On by default. The server-address boxes go.
+- The worldwide lists are the BMLT aggregator's daily export files, `https://cdn.aws.bmlt.app/aggregator/`, not its live API, which its terms keep for NA service bodies. On by default. The server-address boxes go.
 - Saved stars and reminders are tied to a server's own meeting numbers. Move anyone with a stored `bmltApiRoot` over with a migration that does what `setBMLTConfig` does through `leaveList`, or a star lands on the wrong meeting.
 - "Starting soon" is a real search covering two hours, not a one-hour filter on the last one. Show the last good results instantly, with their age, then refresh.
 - The first visit has no location yet, so it leads with one big "Near me" and a suburb box, with online meetings starting soon underneath. Location is asked for on tap and rounded before it is sent, as now. After that the page opens straight onto nearby meetings.

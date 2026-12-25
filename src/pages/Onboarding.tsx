@@ -326,7 +326,7 @@ export default function Onboarding() {
               <RowLink
                 href="/meetings"
                 title="Find a meeting first"
-                detail="See NA meetings in Australia without setting up"
+                detail="See NA meetings near you without setting up"
                 testId="link-guest-meetings"
               />
             </div>

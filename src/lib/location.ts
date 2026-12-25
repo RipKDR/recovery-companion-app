@@ -64,7 +64,3 @@ export function calculateDistance(from: Coordinates, to: Coordinates): number {
     Math.sin(deltaLat / 2) ** 2 + Math.cos(toRadians(from.lat)) * Math.cos(toRadians(to.lat)) * Math.sin(deltaLng / 2) ** 2
   return Math.max(1, Math.round(6371 * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)))))
 }
-
-export function formatDistance(km: number): string {
-  return `${Math.max(1, Math.round(km))} km`
-}
