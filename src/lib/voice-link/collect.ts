@@ -1,33 +1,130 @@
 // Brings waiting voices onto the phone, and retries closing links that could not be closed. Member app only.
-import { deleteMedia, putMedia } from '@/lib/media'
+import { deleteMedia, getMedia, putMedia } from '@/lib/media'
 import { base64UrlToBytes, bytesToBuffer } from '@/lib/sponsor-link/format'
 import { earnedKeytags } from '@/components/home/keytags'
 import { parseCleanDate } from '@/lib/time'
+import { storageManager } from '@/lib/storage'
 import { saveOrRevert, useRecoveryStore } from '@/store'
-import type { VoiceLink } from '@/store/types'
+import { STORE_NAME } from '@/store/state'
+import type { VoiceLink, VoiceNote } from '@/store/types'
 import { closeMailbox, deleteNote, fetchNote, listNotes } from './client'
-import { openNote } from './format'
+import { NOTE_NAME_PATTERN, openNote } from './format'
 
 const EVERY_MS = 60_000
-/** Names already brought in. Outlives the note itself, so one the member removed is never fetched back. */
-const COLLECTED = 'rc-voice-collected'
+/** A recovery index, not a skip list. It puts a note back if a stale tab overwrites the main store. */
+const KEPT = 'rc-voice-kept'
+/** Only voices the member removed. These are never fetched back. */
+const REMOVED = 'rc-voice-removed'
+const removedNow = new Set<string>()
 let lastRun = 0
 let running = false
+let followUp: number | undefined
 
-function collected(): string[] {
+function removedNames(): string[] {
   try {
-    const value: unknown = JSON.parse(localStorage.getItem(COLLECTED) ?? '[]')
-    return Array.isArray(value) ? value.filter((name): name is string => typeof name === 'string') : []
+    const value: unknown = JSON.parse(localStorage.getItem(REMOVED) ?? '[]')
+    return Array.isArray(value) ? value.filter((name): name is string => typeof name === 'string' && NOTE_NAME_PATTERN.test(name)) : []
   } catch {
     return []
   }
 }
 
-function remember(name: string) {
+function isRemoved(name: string): boolean {
+  return removedNow.has(name) || removedNames().includes(name)
+}
+
+function isVoiceNote(value: unknown): value is VoiceNote {
+  if (typeof value !== 'object' || value === null) return false
+  const note = value as Partial<VoiceNote>
+  return typeof note.id === 'string' && typeof note.from === 'string' && typeof note.tagId === 'string' &&
+    typeof note.mediaId === 'string' && typeof note.duration === 'number' && typeof note.remoteName === 'string' &&
+    NOTE_NAME_PATTERN.test(note.remoteName) && (note.source === 'link' || note.source === 'here' || note.source === 'file') &&
+    typeof note.receivedAtISO === 'string' && typeof note.updatedAtISO === 'string'
+}
+
+function keptVoices(): Record<string, VoiceNote> {
   try {
-    localStorage.setItem(COLLECTED, JSON.stringify([...collected(), name].slice(-200)))
+    const value: unknown = JSON.parse(localStorage.getItem(KEPT) ?? '{}')
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) return {}
+    return Object.fromEntries(Object.entries(value).filter(([, note]) => isVoiceNote(note)))
   } catch {
-    // The note record names it too; only a removed note could then come back.
+    return {}
+  }
+}
+
+function forgetKept(name: string) {
+  try {
+    const all = keptVoices()
+    delete all[name]
+    localStorage.setItem(KEPT, JSON.stringify(all))
+  } catch {
+    // The removed name still stops a fetch in this session.
+  }
+}
+
+/** Written before the store, so an interrupted save can be put back without another recording or an orphan. */
+function keepForRecovery(note: VoiceNote): boolean {
+  const name = note.remoteName
+  if (!name) return false
+  try {
+    const all = keptVoices()
+    const old = all[name]
+    if (old?.updatedAtISO === note.updatedAtISO && old.mediaId === note.mediaId) return true
+    all[name] = note
+    localStorage.setItem(KEPT, JSON.stringify(all))
+    return true
+  } catch {
+    // Without the recovery index a stale tab could erase the only copy after the server one goes.
+    return false
+  }
+}
+
+/** Called only after the local removal has been saved. */
+export function markVoiceRemoved(note: Pick<VoiceNote, 'remoteName'>) {
+  if (!note.remoteName) return
+  removedNow.add(note.remoteName)
+  forgetKept(note.remoteName)
+  try {
+    localStorage.setItem(REMOVED, JSON.stringify([...new Set([...removedNames(), note.remoteName])].slice(-200)))
+  } catch {
+    // The in-memory tombstone still covers this session.
+  }
+}
+
+/** Read the durable record, never the Zustand snapshot another tab may have overwritten. */
+async function savedVoice(name: string): Promise<VoiceNote | null> {
+  const stored = await storageManager.getItem(STORE_NAME)
+  if (stored === null) return null
+  const record = JSON.parse(stored) as { state?: { voiceNotes?: Record<string, VoiceNote> } } | null
+  return Object.values(record?.state?.voiceNotes ?? {}).find((note) => note?.remoteName === name) ?? null
+}
+
+async function hasRecording(note: VoiceNote): Promise<boolean> {
+  return ((await getMedia(note.mediaId))?.size ?? 0) > 0
+}
+
+async function saveVoice(note: VoiceNote): Promise<boolean> {
+  return saveOrRevert(() => {
+    useRecoveryStore.setState((state) => {
+      const voiceNotes = Object.fromEntries(Object.entries(state.voiceNotes).filter(([, other]) => other.remoteName !== note.remoteName))
+      voiceNotes[note.id] = note
+      return { voiceNotes }
+    })
+  })
+}
+
+/** A server delete is not the end of recovery: an old tab can still write its old whole-store snapshot afterwards. */
+async function restoreKeptVoices() {
+  for (const note of Object.values(keptVoices())) {
+    const name = note.remoteName
+    if (!name || isRemoved(name) || !useRecoveryStore.getState().onboardingComplete) continue
+    const saved = await savedVoice(name)
+    if (saved) {
+      keepForRecovery(saved)
+      continue
+    }
+    if (!useRecoveryStore.getState().onboardingComplete) return
+    await saveVoice(note)
   }
 }
 
@@ -44,49 +141,93 @@ function current(link: VoiceLink): boolean {
   return now !== undefined && !now.stopRequested
 }
 
+function laterPass() {
+  if (followUp !== undefined) return
+  followUp = window.setTimeout(() => {
+    followUp = undefined
+    if (document.hidden) return
+    lastRun = 0
+    void collectVoices()
+  }, EVERY_MS)
+}
+
 async function collectLink(link: VoiceLink) {
   const key = base64UrlToBytes(link.key)
   if (!key) return
   for (const name of (await listNotes(link)) ?? []) {
     if (!current(link)) return
-    const have = collected().includes(name) || Object.values(useRecoveryStore.getState().voiceNotes).some((note) => note.remoteName === name)
-    if (have) {
-      await deleteNote(link, name)
+    if (isRemoved(name)) {
+      if (await deleteNote(link, name)) forgetKept(name)
       continue
     }
+
+    const saved = await savedVoice(name)
+    if (saved && (await hasRecording(saved))) {
+      // Never on the pass that first saves. This read-back and the recording must both be real.
+      if (keepForRecovery(saved)) await deleteNote(link, name)
+      continue
+    }
+
+    const previous = keptVoices()[name]
+    const local = Object.values(useRecoveryStore.getState().voiceNotes).find((note) => note.remoteName === name)
+    const existing = saved ?? previous ?? local
+    if (!saved && existing && (await hasRecording(existing))) {
+      // A stale tab erased the record, not the sound. Put the same record and media id back.
+      if (keepForRecovery(existing)) await saveVoice(existing)
+      continue
+    }
+
     const sealed = await fetchNote(link, name)
     if (sealed === null) return
-    const note = sealed === 'missing' ? null : await openNote(key, link.id, sealed)
-    if (!note) {
+    const opened = sealed === 'missing' ? null : await openNote(key, link.id, sealed)
+    if (!opened) {
+      if (sealed !== 'missing') await deleteNote(link, name)
+      continue
+    }
+    if (isRemoved(name)) {
       await deleteNote(link, name)
       continue
     }
-    const mediaId = await putMedia(new Blob([bytesToBuffer(note.audio)], { type: note.type }))
+
+    const mediaId = await putMedia(new Blob([bytesToBuffer(opened.audio)], { type: opened.type }))
     if (!current(link)) {
       await deleteMedia(mediaId)
       return
     }
-    let added = ''
-    const saved = await saveOrRevert(() => {
-      added = useRecoveryStore.getState().addVoiceNote({
-        from: link.name,
-        contactId: link.contactId || undefined,
-        tagId: newestTagId(),
-        mediaId,
-        duration: note.duration,
-        source: 'link',
-        remoteName: name,
-      })
-    })
-    // Not kept, so it stays on the server for next time.
-    if (!saved) {
-      // saveOrRevert keeps a record that others changed meanwhile. It must not outlive its recording.
-      useRecoveryStore.getState().removeVoiceNote(added)
+    // Another tab may have finished while this one was fetching. Its copy wins and this new media is not orphaned.
+    const latest = await savedVoice(name)
+    if (latest && (await hasRecording(latest))) {
+      keepForRecovery(latest)
+      await deleteMedia(mediaId)
+      continue
+    }
+
+    const base = latest ?? existing
+    const nowISO = new Date().toISOString()
+    const note: VoiceNote = base ? { ...base, mediaId, updatedAtISO: nowISO } : {
+      id: `voice_${crypto.randomUUID()}`,
+      from: link.name,
+      contactId: link.contactId || undefined,
+      tagId: newestTagId(),
+      mediaId,
+      duration: opened.duration,
+      source: 'link',
+      remoteName: name,
+      receivedAtISO: nowISO,
+      updatedAtISO: nowISO,
+    }
+    if (!keepForRecovery(note)) {
       await deleteMedia(mediaId)
       return
     }
-    remember(name)
-    await deleteNote(link, name)
+    if (!(await saveVoice(note))) {
+      if (previous) keepForRecovery(previous)
+      else forgetKept(name)
+      await deleteMedia(mediaId)
+      return
+    }
+    // The next open, visibility change, or this timer does the read-back and frees the waiting slot.
+    laterPass()
   }
 }
 
@@ -107,17 +248,19 @@ export function stopVoiceLinksFor(contactId: string) {
 }
 
 export async function collectVoices(): Promise<void> {
-  const links = Object.values(useRecoveryStore.getState().voiceLinks)
-  if (!links.length || running || !navigator.onLine || Date.now() - lastRun < EVERY_MS) return
-  lastRun = Date.now()
+  if (running) return
   running = true
-  const run = async () => {
-    for (const link of links) {
-      if (link.stopRequested) await stopVoiceLink(link)
-      else await collectLink(link)
-    }
-  }
   try {
+    await restoreKeptVoices()
+    const links = Object.values(useRecoveryStore.getState().voiceLinks)
+    if (!links.length || !navigator.onLine || Date.now() - lastRun < EVERY_MS) return
+    lastRun = Date.now()
+    const run = async () => {
+      for (const link of links) {
+        if (link.stopRequested) await stopVoiceLink(link)
+        else await collectLink(link)
+      }
+    }
     // Another tab already collecting is enough.
     if (navigator.locks) await navigator.locks.request('rc-voice-collect', { ifAvailable: true }, async (lock) => (lock ? run() : undefined))
     else await run()
@@ -141,5 +284,7 @@ export function startVoiceCollector(): () => void {
     unsubscribe()
     document.removeEventListener('visibilitychange', wake)
     window.removeEventListener('online', wake)
+    if (followUp !== undefined) window.clearTimeout(followUp)
+    followUp = undefined
   }
 }

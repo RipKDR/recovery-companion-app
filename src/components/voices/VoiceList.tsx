@@ -5,6 +5,7 @@ import { Slider } from '@/components/ui/slider'
 import { haptics } from '@/lib/haptics'
 import { deleteMedia } from '@/lib/media'
 import { formatDuration } from '@/lib/voice'
+import { markVoiceRemoved } from '@/lib/voice-link/collect'
 import { saveOrRevert, useRecoveryStore, type VoiceNote } from '@/store'
 import { keytagLabel, type KeytagSpec } from '@/components/home/keytags'
 import { useBackCloses } from './useBackCloses'
@@ -58,6 +59,8 @@ export function VoiceList({ notes, player, recordings, tags, onGone }: VoiceList
       setError('This phone couldn’t save that. Try again.')
       return
     }
+    // A removed remote voice has its own tombstone: it must never be fetched back.
+    markVoiceRemoved(removing)
     // The record goes first: a recording with no record is harmless, a record with no recording is not.
     await deleteMedia(removing.mediaId).catch(() => {})
     setRemoved(true)

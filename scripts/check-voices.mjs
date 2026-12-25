@@ -31,9 +31,10 @@ const CLEAN = new Date(Date.now() - 100 * 86_400_000).toISOString().slice(0, 10)
 
 /** The mailbox server, as small as it can be while still refusing the wrong token. */
 function mailbox() {
-  const mail = { boxes: new Map(), calls: [], failPut: false }
+  const mail = { boxes: new Map(), calls: [], failPut: false, offline: false }
   mail.serve = async (route) => {
     const request = route.request()
+    if (mail.offline) return route.abort('internetdisconnected')
     const target = new URL(request.url())
     const id = target.searchParams.get('id')
     const note = target.searchParams.get('note')
@@ -127,6 +128,14 @@ const stored = (page) => page.evaluate(() => new Promise((resolve, reject) => {
   }
 }))
 const voices = async (page) => Object.values((await stored(page)).voiceNotes)
+const mediaCount = (page) => page.evaluate(() => new Promise((resolve, reject) => {
+  const request = indexedDB.open('recovery-companion-media')
+  request.onerror = () => reject(request.error)
+  request.onsuccess = () => {
+    const count = request.result.transaction('media').objectStore('media').count()
+    count.onsuccess = () => { request.result.close(); resolve(count.result) }
+  }
+}))
 async function until(check, what) {
   for (let tries = 0; tries < 100; tries++) {
     if (await check()) return
@@ -248,7 +257,11 @@ async function trip(motion) {
 
   await comeBack(home.page)
   await home.id('voice-arrived').getByText('Sam left you their voice. Tap your 90 days keytag.').waitFor()
-  await until(() => box.notes.size === 0, 'collected from the server once saved')
+  await until(async () => (await voices(home.page)).length === 1, 'saved on the phone before any server delete')
+  assert.equal(box.notes.size, 1, 'the first pass keeps the server copy')
+  await home.page.reload()
+  await home.id('keyring').waitFor()
+  await until(() => box.notes.size === 0, 'a later pass reads the saved note and recording back, then deletes')
   assert.match(await home.id('keyring').getAttribute('aria-label'), /Voices on: 90 days\. Not heard yet: 90 days\./)
   await home.look('home-arrived')
 
@@ -436,6 +449,99 @@ const CASES = {
     await half.page.goto(`${url}leave#1.short`)
     await half.page.getByRole('heading', { name: 'This link isn’t complete' }).waitFor()
     await half.ctx.close()
+    await home.ctx.close()
+  },
+
+  async 'a stale second tab cannot erase a voice, and a removed voice never returns'() {
+    const mail = mailbox()
+    const home = await member(mail, {})
+    const link = await makeLink(home)
+    await goHome(home)
+    const stale = await home.ctx.newPage()
+    stale.on('pageerror', (error) => problems.push(error.message))
+    await stale.goto(`${url}settings`)
+    await stale.getByTestId('switch-high-contrast').waitFor()
+
+    const friend = await context(mail, {})
+    await friend.page.goto(link)
+    await record(friend.id, 900)
+    await friend.id('button-use-recording').tap()
+    await friend.id('leave-sent').waitFor()
+    const [box] = mail.boxes.values()
+    await comeBack(home.page)
+    await until(async () => (await voices(home.page)).length === 1, 'collected in tab A')
+    const [original] = await voices(home.page)
+    assert.equal(await mediaCount(home.page), 1)
+    assert.equal(box.notes.size, 1, 'not deleted on the saving pass')
+
+    await stale.getByTestId('switch-high-contrast').tap()
+    await until(async () => (await stored(stale)).settings.highContrast && (await voices(stale)).length === 0, 'stale tab B saved its old store')
+    assert.equal(box.notes.size, 1, 'the overwritten note is still on the server')
+    await home.page.reload()
+    await home.id('keyring').waitFor()
+    await until(() => box.notes.size === 0, 'read-back on a later pass frees the server slot')
+    await until(async () => (await voices(home.page)).length === 1, 'the stale overwrite was put right')
+    assert.equal((await voices(home.page))[0].id, original.id)
+    assert.equal((await voices(home.page))[0].mediaId, original.mediaId)
+    assert.equal(await mediaCount(home.page), 1, 'recovery did not orphan another recording')
+
+    // Even after the server copy has gone, an old tab cannot destroy the only local record.
+    await stale.getByTestId('switch-high-contrast').tap()
+    await until(async () => (await voices(stale)).length === 0, 'stale tab B saved again after server deletion')
+    await stale.close()
+    await home.page.reload()
+    await home.id('keyring').waitFor()
+    await until(async () => (await voices(home.page)).length === 1, 'the local recovery index restores it without the server')
+    assert.equal((await voices(home.page))[0].mediaId, original.mediaId)
+    assert.equal(await mediaCount(home.page), 1)
+
+    await friend.id('button-leave-another').tap()
+    await record(friend.id, 900)
+    await friend.id('button-use-recording').tap()
+    await friend.id('leave-sent').waitFor()
+    await home.page.reload()
+    await home.id('keyring').waitFor()
+    await until(async () => (await voices(home.page)).length === 2, 'a second voice arrived')
+    const added = (await voices(home.page)).find((note) => note.id !== original.id)
+    await home.id('button-keytags').tap()
+    await home.id(`options-${added.id}`).tap()
+    await home.id(`remove-${added.id}`).tap()
+    await home.id('button-confirm-remove-voice').tap()
+    await until(async () => (await voices(home.page)).length === 1, 'the member removed the second voice')
+    assert.equal(box.notes.size, 1, 'its server copy waits for the removal pass')
+    await home.page.reload()
+    await home.id('keyring').waitFor()
+    await until(() => box.notes.size === 0, 'the tombstone deletes without fetching it back')
+    assert.equal((await voices(home.page)).length, 1, 'the removed voice did not return')
+    assert.equal(await mediaCount(home.page), 1, 'only the voice that is still wanted has media')
+    await friend.ctx.close()
+    await home.ctx.close()
+  },
+
+  async 'delete everything tries voice links first and warns when they stay on'() {
+    const mail = mailbox()
+    const home = await member(mail, {})
+    const link = await makeLink(home)
+    await home.id('button-close-ask-voice').tap()
+    await home.page.goto(`${url}settings`)
+    mail.offline = true
+    const started = Date.now()
+    await home.id('button-reset-data').tap()
+    await home.id('button-reset-confirm').tap()
+    await home.id('input-name').waitFor()
+    assert.ok(Date.now() - started < 5000, 'the local wipe never waits more than the two second closure attempt')
+    await home.id('voice-wipe-warning').waitFor()
+    const [box] = mail.boxes.values()
+    assert.equal(box.stopped, false, 'an unreachable mailbox really did stay on')
+    mail.offline = false
+
+    const friend = await context(mail, {})
+    await friend.page.goto(link)
+    await record(friend.id, 900)
+    await friend.id('button-use-recording').tap()
+    await friend.id('leave-sent').waitFor()
+    assert.equal(box.notes.size, 1, 'the warning is true: the old link can still accept a voice')
+    await friend.ctx.close()
     await home.ctx.close()
   },
 

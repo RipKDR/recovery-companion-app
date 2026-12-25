@@ -371,9 +371,10 @@ export const createAccountSlice: Slice<
     if (link) void deleteSponsorSnapshot(link).catch(() => {})
     for (const voiceLink of voiceLinks) void closeMailbox(voiceLink)
     try {
-      localStorage.removeItem('rc-voice-collected')
+      localStorage.removeItem('rc-voice-kept')
+      localStorage.removeItem('rc-voice-removed')
     } catch {
-      // Random names with nothing attached to them.
+      // Recovery metadata and removal tombstones leave with everything else.
     }
   },
 

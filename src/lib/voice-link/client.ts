@@ -51,6 +51,23 @@ export async function closeMailbox(link: Mailbox): Promise<boolean> {
   }
 }
 
+/** Give remote closure a short chance before a local wipe, without keeping the member's data waiting. */
+export async function closeMailboxesBeforeWipe(links: readonly Mailbox[]): Promise<boolean> {
+  if (!links.length) return true
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const deadline = new Promise<false>((resolve) => {
+    timer = setTimeout(() => resolve(false), 2000)
+  })
+  try {
+    return await Promise.race([
+      Promise.all(links.map((link) => closeMailbox(link))).then((closed) => closed.every(Boolean)),
+      deadline,
+    ])
+  } finally {
+    if (timer !== undefined) clearTimeout(timer)
+  }
+}
+
 export async function listNotes(link: Mailbox): Promise<string[] | null> {
   try {
     const res = await call(link.id, link.readToken, 'GET')
