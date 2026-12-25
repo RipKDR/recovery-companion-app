@@ -3,7 +3,7 @@ import { haptics } from '@/lib/haptics'
 import type { KeyringFeedback } from '@/store/types'
 import { clink, feedbackAllowedUnprompted, makeAudio } from './keyring-sound'
 import { metalFor, strapFor, type Metal, type Strap } from './keyring-style'
-import { keytagsFromIds, type KeytagSpec } from './keytags'
+import { keytagLabel, keytagsFromIds, type KeytagSpec } from './keytags'
 
 interface Pt {
   x: number
@@ -151,9 +151,29 @@ interface DrawContext {
   tiltX: number
   ax: number
   ay: number
+  /** Keytag ids holding voices; true while one is unheard. */
+  voices: ReadonlyMap<string, boolean>
 }
 
-function drawTag(ctx: CanvasRenderingContext2D, b: Body, { dpr, dark, discreet, metal, tiltX, ax, ay }: DrawContext) {
+/** A few short strokes like a voice, stamped low on the tag. Stronger while one is waiting to be heard. */
+function drawVoiceMark(ctx: CanvasRenderingContext2D, ink: string, unheard: boolean) {
+  ctx.save()
+  ctx.globalAlpha = unheard ? 1 : 0.45
+  ctx.strokeStyle = ink
+  ctx.lineCap = 'round'
+  ctx.lineWidth = unheard ? 2.6 : 2
+  ctx.beginPath()
+  const heights = [4, 9, 13, 7, 4]
+  heights.forEach((height, i) => {
+    const x = (i - 2) * 5
+    ctx.moveTo(x, 108 - height / 2)
+    ctx.lineTo(x, 108 + height / 2)
+  })
+  ctx.stroke()
+  ctx.restore()
+}
+
+function drawTag(ctx: CanvasRenderingContext2D, b: Body, { dpr, dark, discreet, metal, tiltX, ax, ay, voices }: DrawContext) {
   const { h, t, tag } = b
   const theta = Math.atan2(t.x - h.x, t.y - h.y)
   const phi = -theta
@@ -252,6 +272,8 @@ function drawTag(ctx: CanvasRenderingContext2D, b: Body, { dpr, dark, discreet, 
     ctx.fillStyle = tag.ink
     ctx.fillText(tag.unit, 1, fy + 19)
     ctx.letterSpacing = '0px'
+    const unheard = voices.get(tag.id)
+    if (unheard !== undefined) drawVoiceMark(ctx, tag.ink, unheard)
   }
   ctx.restore()
 
@@ -283,6 +305,17 @@ interface KeyringProps {
   metal?: string
   strap?: string
   className?: string
+  /** "id:1" for a tag holding voices, "id:2" while one is unheard, comma-separated. */
+  voices?: string
+  /** A keytag was tapped. */
+  onPick?: (tagId: string) => void
+}
+
+function voiceMarks(voices: string): Map<string, boolean> {
+  return new Map(voices.split(',').filter(Boolean).map((entry) => {
+    const [id = '', state] = entry.split(':')
+    return [id, state === '2']
+  }))
 }
 
 /**
@@ -301,8 +334,12 @@ export function Keyring({
   metal,
   strap,
   className,
+  voices = '',
+  onPick,
 }: KeyringProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const voicesRef = useRef(voiceMarks(voices))
+  const onPickRef = useRef(onPick)
   const jingleRef = useRef<() => void>(() => {})
   const feedbackRef = useRef(feedback)
   const styleRef = useRef({ metal: metalFor(metal), strap: strapFor(strap) })
@@ -317,7 +354,14 @@ export function Keyring({
     feedbackRef.current = feedback
     arrivingRef.current = arriving
     onArriveRef.current = onArrive
+    onPickRef.current = onPick
   })
+
+  // A new voice marks its tag where it hangs.
+  useEffect(() => {
+    voicesRef.current = voiceMarks(voices)
+    redrawRef.current()
+  }, [voices])
 
   // A new look repaints the ring where it hangs, without rebuilding the physics.
   useEffect(() => {
@@ -533,6 +577,7 @@ export function Keyring({
         tiltX,
         ax,
         ay,
+        voices: voicesRef.current,
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       ctx.clearRect(0, 0, width, HEIGHT)
@@ -669,6 +714,8 @@ export function Keyring({
         body.t.px -= (Math.random() > 0.5 ? 1 : -1) * 7
         sound(body.pitch, 4)
         buzz('light')
+        // Long enough to feel the tag answer before the sheet comes up.
+        timers.push(window.setTimeout(() => onPickRef.current?.(body.tag.id), 90))
       } else {
         const vx = body.t.x - body.t.px
         const vy = body.t.y - body.t.py
@@ -756,6 +803,13 @@ export function Keyring({
     canvas.addEventListener('pointermove', onMove)
     canvas.addEventListener('pointerup', onUp)
     canvas.addEventListener('pointercancel', onCancel)
+    // At rest nothing can be grabbed, but a tag can still be tapped.
+    const onClick = (event: MouseEvent) => {
+      const rect = canvas.getBoundingClientRect()
+      const body = hit(event.clientX - rect.left, event.clientY - rect.top)
+      if (body) onPickRef.current?.(body.tag.id)
+    }
+    if (reduce) canvas.addEventListener('click', onClick)
     if (!reduce) {
       canvas.addEventListener('touchstart', onTouchStart, { passive: false })
       canvas.addEventListener('touchmove', stopIfGrabbed)
@@ -776,6 +830,7 @@ export function Keyring({
       canvas.removeEventListener('pointermove', onMove)
       canvas.removeEventListener('pointerup', onUp)
       canvas.removeEventListener('pointercancel', onCancel)
+      canvas.removeEventListener('click', onClick)
       canvas.removeEventListener('touchstart', onTouchStart)
       canvas.removeEventListener('touchmove', stopIfGrabbed)
       canvas.removeEventListener('touchend', stopIfGrabbed)
@@ -792,9 +847,16 @@ export function Keyring({
   }
 
   const tags = keytagsFromIds(tagIds)
+  const marks = voiceMarks(voices)
+  const labels = (only: (unheard: boolean) => boolean) =>
+    tags.filter((tag) => marks.has(tag.id) && only(marks.get(tag.id) === true)).map(keytagLabel).join(', ')
+  const withVoices = labels(() => true)
+  const waiting = labels((unheard) => unheard)
   const summary = discreet
     ? `Your keyring, ${tags.length} ${tags.length === 1 ? 'piece' : 'pieces'}.`
-    : `Your keyring: ${tags.length} ${tags.length === 1 ? 'keytag' : 'keytags'}, ${tags.map((tag) => tag.name).join(', ')}.`
+    : `Your keyring: ${tags.length} ${tags.length === 1 ? 'keytag' : 'keytags'}, ${tags.map((tag) => tag.name).join(', ')}.` +
+      (withVoices ? ` Voices on: ${withVoices}.` : '') +
+      (waiting ? ` Not heard yet: ${waiting}.` : '')
   const canvas = (
     <canvas ref={canvasRef} aria-hidden="true" className="block w-full touch-pan-y select-none" style={{ height: HEIGHT }} />
   )

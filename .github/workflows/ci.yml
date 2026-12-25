@@ -27,6 +27,7 @@ jobs:
       - run: pnpm check:sponsor
       - run: pnpm check:clean-time
       - run: pnpm check:ai-budget
+      - run: pnpm check:voice-link
       - run: node scripts/backup-roundtrip-self-check.mjs
       - run: pnpm build
       - run: pnpm exec playwright-core install --with-deps chromium-headless-shell

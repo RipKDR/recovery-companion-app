@@ -1,4 +1,4 @@
-import { Mail, MessageCircle, Phone } from 'lucide-react'
+import { Mail, MessageCircle, Mic, Phone } from 'lucide-react'
 import { haptics } from '@/lib/haptics'
 import { relationshipLabel } from '@/lib/people'
 import { dial, isDialable } from '@/lib/phone'
@@ -94,7 +94,7 @@ const WIDE =
  * The person Talk calls first, lifted out of the list into a card of their own.
  * Call and Text are wide buttons rather than round icons, and the name opens their details as a row does.
  */
-export function FeaturedContactCard({ contact, onEdit, onText }: Omit<ContactCardProps, 'className'>) {
+export function FeaturedContactCard({ contact, onEdit, onText, onVoice }: Omit<ContactCardProps, 'className'> & { onVoice?: (contact: FellowshipContact) => void }) {
   const detail = [relationshipLabel(contact.relationshipType), contact.notes].filter(Boolean).join(', ')
 
   return (
@@ -156,6 +156,17 @@ export function FeaturedContactCard({ contact, onEdit, onText }: Omit<ContactCar
           </a>
         </div>
       ) : null}
+      {onVoice && (
+        <button
+          type="button"
+          onClick={() => onVoice(contact)}
+          className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          data-testid={`button-voice-${contact.id}`}
+        >
+          <Mic className="h-4 w-4" aria-hidden="true" />
+          Ask for their voice
+        </button>
+      )}
     </div>
   )
 }

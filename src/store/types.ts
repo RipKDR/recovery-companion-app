@@ -65,6 +65,8 @@ export interface VoiceNote {
   /** Seconds. */
   duration: number
   source: 'link' | 'here' | 'file'
+  /** Its name in the mailbox, so a note collected once is never collected twice. */
+  remoteName?: string
   receivedAtISO: ISODateString
   heardAtISO?: ISODateString
   updatedAtISO: ISODateString

@@ -18,5 +18,5 @@ console.log('PASS live headers:', Object.keys(expected).join(', '))
 
 // A missing file must say so. Answered with the home page, the offline worker would keep that page as the app's code.
 for (const path of ['/assets/missing.js', '/assets/missing.css']) assert.equal((await fetch(base + path)).status, 404, `${path} should be missing`)
-for (const path of ['/meetings', '/today-reflection', '/sponsor', '/privacy.html']) assert.equal((await fetch(base + path)).status, 200, `${path} should open`)
+for (const path of ['/meetings', '/today-reflection', '/sponsor', '/leave', '/privacy.html']) assert.equal((await fetch(base + path)).status, 200, `${path} should open`)
 console.log('PASS missing files are missing, and every page opens by its address')

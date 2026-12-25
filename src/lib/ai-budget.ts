@@ -47,9 +47,10 @@ export function aiBudgetDay(nowMs = Date.now()): string {
   return new Date(nowMs).toISOString().slice(0, 10)
 }
 
-export function aiBudgetPath(day: string): string {
+/** `prefix` keeps other shared ceilings, such as voice mailboxes, apart from the Writing Helper's. */
+export function aiBudgetPath(day: string, prefix = 'ops/ai-budget'): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new AiBudgetDataError('Invalid AI budget day')
-  return `ops/ai-budget/${day}.json`
+  return `${prefix}/${day}.json`
 }
 
 function recordUsed(record: unknown): number {
@@ -69,12 +70,13 @@ export async function consumeAiBudget(
   day: string,
   limit: number,
   attempts = 6,
+  prefix?: string,
 ): Promise<{ allowed: boolean; used: number }> {
   if (typeof limit !== 'number' || !Number.isInteger(limit) || limit < 0) {
     throw new AiBudgetDataError('Invalid AI budget limit')
   }
   if (limit === 0) return { allowed: false, used: 0 }
-  const path = aiBudgetPath(day)
+  const path = aiBudgetPath(day, prefix)
   for (let attempt = 0; attempt < attempts; attempt++) {
     const current = await store.read(path)
     const used = current ? recordUsed(current.record) : 0

@@ -23,7 +23,8 @@ self.addEventListener('fetch', (event) => {
   const { request } = event
   const url = new URL(request.url)
   if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return
-  const page = request.mode === 'navigate' && !url.pathname.includes('.')
+  // /leave has its own page, which says nothing about this app. The cached one would.
+  const page = request.mode === 'navigate' && !url.pathname.includes('.') && !/^\/leave\/?$/i.test(url.pathname)
   if (!page && (url.search || !files.has(url.pathname))) return
   event.respondWith((async () => {
     const cache = await caches.open(cacheName)

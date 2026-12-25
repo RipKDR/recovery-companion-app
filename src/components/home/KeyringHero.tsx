@@ -4,7 +4,7 @@ import { metalFor } from './keyring-style'
 import { formatDateTime, getCleanDays, getTodayDateKey, parseCleanDate } from '@/lib/time'
 import { useRecoveryStore } from '@/store'
 import { Keyring } from './Keyring'
-import { earnedKeytags, formatCleanDuration, keytagLabel, keytagToPickUp, nextKeytag, pickupId, type KeytagSpec } from './keytags'
+import { earnedKeytags, formatCleanDuration, keytagLabel, keytagToPickUp, keytagsFromIds, nextKeytag, pickupId, type KeytagSpec } from './keytags'
 
 const KeytagSheet = lazy(() => import('./KeytagSheet'))
 
@@ -70,6 +70,15 @@ export function KeyringHero({ cleanDate, now, timezone, figure }: KeyringHeroPro
   const strap = useRecoveryStore((state) => state.settings.keyringStrap)
   // null until first opened, so the sheet's code loads only when it is wanted and it can animate closed.
   const [sheetOpen, setSheetOpen] = useState<boolean | null>(null)
+  // A new number each time, so the sheet opens on the tag just tapped.
+  const [opened, setOpened] = useState<{ tagId?: string; n: number }>({ n: 0 })
+  const openSheet = (tagId?: string) => {
+    setOpened((was) => ({ tagId, n: was.n + 1 }))
+    setSheetOpen(true)
+  }
+  const voiceNotes = useRecoveryStore((state) => state.voiceNotes)
+  // What was already here when Home opened. Anything from a link after that has just arrived.
+  const [known] = useState(() => new Set(Object.keys(useRecoveryStore.getState().voiceNotes)))
   const pickedUp = useRecoveryStore((state) => state.celebratedMilestones)
   const celebrateMilestone = useRecoveryStore((state) => state.celebrateMilestone)
   // The tag picked up during this visit. Kept after the store records it, so the caption stays while Home is open.
@@ -96,6 +105,21 @@ export function KeyringHero({ cleanDate, now, timezone, figure }: KeyringHeroPro
   // The keyring keys its physics on this string, so it only rebuilds when a tag is earned, not every minute.
   const tags = earnedKeytags(clean, now)
   const tagIds = tags.map((tag) => tag.id).join(',')
+  const held = Object.values(voiceNotes)
+  const voices = discreet
+    ? ''
+    : tags
+        .flatMap((tag) => {
+          const here = held.filter((note) => note.tagId === tag.id)
+          return here.length ? [`${tag.id}:${here.some((note) => !note.heardAtISO) ? 2 : 1}`] : []
+        })
+        .join(',')
+  const arrived = discreet
+    ? undefined
+    : held
+        .filter((note) => note.source === 'link' && !note.heardAtISO && !known.has(note.id))
+        .sort((a, b) => b.receivedAtISO.localeCompare(a.receivedAtISO))[0]
+  const arrivedOn = arrived && keytagsFromIds(arrived.tagId)[0]
   const arriving = discreet ? null : keytagToPickUp(clean, now, pickedUp || {})
 
   const days = getCleanDays(cleanDate, now.getTime()) ?? 0
@@ -122,7 +146,7 @@ export function KeyringHero({ cleanDate, now, timezone, figure }: KeyringHeroPro
     const trim = metalFor(metal)
     return (
       <div className="pt-5" data-testid="clean-time-hero">
-        <button type="button" className="flex min-h-28 w-full items-center gap-4 rounded-xl text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring" onClick={() => setSheetOpen(true)} data-testid="button-keytags">
+        <button type="button" className="flex min-h-28 w-full items-center gap-4 rounded-xl text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring" onClick={() => openSheet()} data-testid="button-keytags">
           <svg className="w-[30%] max-w-[7rem] shrink-0" viewBox="0 0 110 124" aria-hidden="true" data-testid="pocket-tags">
             <circle cx="55" cy="24" r="19" fill="none" stroke={trim.deep} strokeWidth="7" />
             <circle cx="55" cy="23" r="19" fill="none" stroke={trim.light} strokeWidth="3" />
@@ -147,7 +171,10 @@ export function KeyringHero({ cleanDate, now, timezone, figure }: KeyringHeroPro
           </span>
         </button>
         {figure && <div className="mt-4">{figure}</div>}
-        {sheetOpen !== null && <Suspense fallback={null}><KeytagSheet tagIds={tagIds} open={sheetOpen} onOpenChange={setSheetOpen} /></Suspense>}
+        <div aria-live="polite" className="mt-3 empty:hidden" data-testid="voice-arrived">
+          {arrived && arrivedOn && <p className="text-base font-medium text-foreground [overflow-wrap:anywhere]">{arrived.from} left you their voice. Open your keytags.</p>}
+        </div>
+        {sheetOpen !== null && <Suspense fallback={null}><KeytagSheet key={opened.n} tagIds={tagIds} initialTagId={arrived?.tagId} open={sheetOpen} onOpenChange={setSheetOpen} /></Suspense>}
       </div>
     )
   }
@@ -164,6 +191,8 @@ export function KeyringHero({ cleanDate, now, timezone, figure }: KeyringHeroPro
         metal={discreet ? undefined : metal}
         strap={discreet ? undefined : strap}
         className="-mx-[min(1.5rem,6vw)] rounded-none focus-visible:outline-offset-[-2px]"
+        voices={voices}
+        onPick={discreet ? undefined : openSheet}
       />
       {discreet ? <h2 id="sobriety-heading" className="sr-only">Home</h2> : (
         <>
@@ -192,6 +221,14 @@ export function KeyringHero({ cleanDate, now, timezone, figure }: KeyringHeroPro
           <div aria-live="polite" className="empty:hidden mt-5 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 motion-safe:duration-500" data-testid="keytag-pickup">
             {pickup && <Pickup tag={pickup} discreet={discreet} />}
           </div>
+          {/* A voice that came in while Home was open. Always mounted, so it is read out when it lands. */}
+          <div aria-live="polite" className="mt-5 empty:hidden motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300" data-testid="voice-arrived">
+            {arrived && arrivedOn && (
+              <p className="text-base font-medium text-foreground [overflow-wrap:anywhere]">
+                {arrived.from} left you their voice. Tap your {keytagLabel(arrivedOn)} keytag.
+              </p>
+            )}
+          </div>
           {next && !pickup && (
             <p className="mt-4 text-sm text-muted-foreground" data-testid="next-keytag">
               <span className="font-semibold text-foreground">
@@ -202,7 +239,7 @@ export function KeyringHero({ cleanDate, now, timezone, figure }: KeyringHeroPro
           )}
           <button
             type="button"
-            onClick={() => setSheetOpen(true)}
+            onClick={() => openSheet(arrived?.tagId)}
             className="mt-3 min-h-11 text-sm font-semibold text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             data-testid="button-keytags"
           >
@@ -212,7 +249,7 @@ export function KeyringHero({ cleanDate, now, timezone, figure }: KeyringHeroPro
       )}
       {!discreet && sheetOpen !== null && (
         <Suspense fallback={null}>
-          <KeytagSheet tagIds={tagIds} open={sheetOpen} onOpenChange={setSheetOpen} />
+          <KeytagSheet key={opened.n} tagIds={tagIds} initialTagId={opened.tagId} open={sheetOpen} onOpenChange={setSheetOpen} />
         </Suspense>
       )}
     </div>

@@ -1,4 +1,5 @@
 import { deleteSponsorSnapshot } from '@/lib/sponsor-link/client'
+import { closeMailbox } from '@/lib/voice-link/client'
 import { createStreak, isStreakBroken, recordStreakActivity, resetStreak } from '@/lib/streaks'
 import { clearMedia } from '@/lib/media'
 import { NA_LIST_KEY, ONLINE_LIST_KEY, storageManager } from '@/lib/storage'
@@ -360,6 +361,7 @@ export const createAccountSlice: Slice<
 
   clearAllData: () => {
     const link = get().sponsorLink
+    const voiceLinks = Object.values(get().voiceLinks)
     // Zustand merges by default: explicitly clear optional fields that older snapshots may carry.
     set({ ...initialRecoveryData, safetyPlan: undefined, meetingCache: undefined, bmltApiRoot: undefined, bmltApiKey: undefined })
     // NA's public meeting lists are nobody's private data, but "delete everything" leaves nothing behind.
@@ -367,6 +369,12 @@ export const createAccountSlice: Slice<
     void clearMedia().catch(() => {})
     // ponytail: best-effort. Local wipe still happens when the network delete fails.
     if (link) void deleteSponsorSnapshot(link).catch(() => {})
+    for (const voiceLink of voiceLinks) void closeMailbox(voiceLink)
+    try {
+      localStorage.removeItem('rc-voice-collected')
+    } catch {
+      // Random names with nothing attached to them.
+    }
   },
 
   updateStreakForJournal: () => set(streakUpdater('journaling')),
