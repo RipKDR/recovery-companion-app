@@ -26,6 +26,15 @@ function restingBox(): Box {
   return { left: (window.innerWidth - width) / 2, top, width, height: width * 1.38 }
 }
 
+/** Sends the whole timeline one way or the other from where it stands, or from its far end. */
+function run(timeline: Animation[], backwards: boolean, fromEnd: boolean) {
+  for (const animation of timeline) {
+    if (fromEnd) animation.currentTime = DURATION
+    animation.playbackRate = backwards ? -1 : 1
+    animation.play()
+  }
+}
+
 interface BookOpenerProps {
   cover: BookCover
   /** Where the book stands on the shelf. */
@@ -82,16 +91,11 @@ export function BookOpener({ cover, from, closing, onSwap, onDone }: BookOpenerP
   }, [from, to])
 
   useEffect(() => {
-    const list = timeline.current
-    const lead = list[0]
+    const lead = timeline.current[0]
     if (!lead) return
     // Mounted already open (the pages were reached another way): start from the far end.
-    if (closing && !started.current) for (const animation of list) animation.currentTime = DURATION
+    run(timeline.current, closing, closing && !started.current)
     started.current = true
-    for (const animation of list) {
-      animation.playbackRate = closing ? -1 : 1
-      animation.play()
-    }
     const now = Number(lead.currentTime ?? 0)
     const timer = window.setTimeout(() => onSwap(!closing), Math.max(0, closing ? now - SWAP : SWAP - now))
     lead.onfinish = () => onDone()

@@ -1,4 +1,4 @@
-import type { BookCover, StepBook } from '@/store/types'
+import type { StepBook } from '@/store/types'
 import { stepProgress } from './use-step-progress'
 
 /** Cloth and leather. The id is what a cover keeps, so a colour can be tuned later without repainting anyone's book. */
