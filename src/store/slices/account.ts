@@ -5,7 +5,7 @@ import { sanitizeCleanDateISO } from '@/lib/time'
 import { initialRecoveryData, longIdSuffix } from '../state'
 import { rekeyStepAnswers } from '../step-answer-key'
 import type { Slice } from '../slice-types'
-import type { DailyCard, DailyNote, FoundKeepsake, Garden, RecoveryPoints, Reflection, ReflectionDraft, StreakType, Streaks } from '../types'
+import type { DailyCard, DailyNote, FoundKeepsake, Garden, RecoveryPoints, Reflection, ReflectionDraft, RoomSession, StreakType, Streaks } from '../types'
 
 interface Timestamped {
   updatedAtISO?: string
@@ -98,6 +98,13 @@ function mergeReflections(local: Record<string, Reflection>, incoming: Record<st
     if (!nothingLost && !merged[copyId]) merged[copyId] = { ...older, id: copyId }
   }
   return merged
+}
+
+/** An unfinished meeting on this phone stays the one in hand, and gains any lines only the backup has. */
+function mergeRooms(local: RoomSession | undefined, incoming: RoomSession | undefined): RoomSession | undefined {
+  if (!local || !incoming) return local ?? incoming
+  const theirs = [...incoming.lines, incoming.draft?.trim() ?? ''].filter(Boolean)
+  return { ...local, lines: [...new Set([...local.lines, ...theirs])], share: mergeWords(local.share, incoming.share) }
 }
 
 /** A draft with words keeps them, its day and its meeting, and gains the backup's words. A blank one gives way. */
@@ -316,6 +323,7 @@ export const createAccountSlice: Slice<
       avatar: state.avatar ?? data.avatar,
       keepsakes: mergeKeepsakes(state.keepsakes, data.keepsakes ?? {}),
       garden: mergeGardens(state.garden, data.garden),
+      room: mergeRooms(state.room, data.room),
       readingDays: [...new Set([...(data.readingDays ?? []), ...state.readingDays])].sort(),
       lastStepQuestion: { ...data.lastStepQuestion, ...state.lastStepQuestion },
       celebratedMilestones: { ...data.celebratedMilestones, ...state.celebratedMilestones },

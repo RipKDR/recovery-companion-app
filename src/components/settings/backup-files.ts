@@ -116,11 +116,26 @@ function validKeeping(data: Record<string, unknown>): boolean {
       && Array.isArray(avatar.wearing) && avatar.wearing.every((id) => typeof id === 'string')))
 }
 
+/** The garden, reading days and an unfinished meeting (version 15). Older backups have none of these. */
+function validGarden(data: Record<string, unknown>): boolean {
+  const { garden, readingDays, room } = data
+  const texts = (value: unknown) => Array.isArray(value) && value.every((item) => typeof item === 'string')
+  const textMap = (value: unknown) => value === undefined || (record(value) && Object.values(value).every((item) => typeof item === 'string'))
+  return (garden === undefined || (record(garden)
+      && textMap(garden.seeds) && textMap(garden.plots) && textMap(garden.visitors)
+      && (garden.standing === undefined || (Array.isArray(garden.standing) && garden.standing.every((tree) => record(tree) && typeof tree.cleanDateISO === 'string')))))
+    && (readingDays === undefined || texts(readingDays))
+    && (room === undefined || (record(room)
+      && stamped(room.startedAtISO) && texts(room.lines) && typeof room.share === 'string'
+      && Array.isArray(room.marked) && room.marked.every((square) => Number.isInteger(square))
+      && optionalText(room, ['draft', 'meetingId', 'meetingName'])))
+}
+
 /** Validate editor fields before they can replace a usable profile. Older backups may omit drafts. */
 export function isImportableBackup(data: unknown): data is Partial<RecoveryData> {
   if (!record(data) || !['profile', 'stepAnswers', 'journalEntries', 'journalDrafts', 'dailyCards', 'settings', 'reflections', 'dailyNotes'].some((key) => key in data)) return false
   if ('version' in data && (typeof data.version !== 'number' || !Number.isInteger(data.version) || data.version > STORE_VERSION || data.version < 0)) return false
-  if (!validKeeping(data)) return false
+  if (!validKeeping(data) || !validGarden(data)) return false
   if ('dailyCards' in data && (!record(data.dailyCards) || !Object.values(data.dailyCards).every(validDailyCard))) return false
   if ('journalDrafts' in data && (!record(data.journalDrafts) || !Object.entries(data.journalDrafts).every(([key, draft]) =>
     (key === 'new' || key.startsWith('edit:')) && validDraft(draft)))) return false

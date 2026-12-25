@@ -159,6 +159,8 @@ export interface RoomSession {
   meetingId?: string
   meetingName?: string
   lines: string[]
+  /** A line still being typed, kept so a page the phone drops from memory comes back with it. */
+  draft?: string
   /** Their own words for a share, or a starter they are holding on to. */
   share: string
   /** Squares marked on the bingo card. */

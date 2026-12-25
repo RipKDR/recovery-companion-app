@@ -123,6 +123,22 @@ assert.ok(isImportableBackup(kept))
 const reader = profile()
 reader().importData(kept)
 for (const key of ['reflections', 'reflectionDrafts', 'dailyNotes', 'avatar', 'keepsakes']) assert.deepEqual(reader()[key], JSON.parse(JSON.stringify(writer()[key])), key)
+// Version 15: a meeting still open when the backup was made comes back, and never replaces the one in hand.
+const seated = profile()
+const session = { startedAtISO: created, meetingName: 'Synthetic Group', lines: ['Synthetic line'], draft: 'Synthetic half', share: 'Synthetic share', marked: [3] }
+seated().setRoom(session)
+const seatedBackup = await encryptedRoundTrip(seated().exportData())
+assert.ok(isImportableBackup(seatedBackup))
+const arrived = profile()
+arrived().importData(seatedBackup)
+assert.deepEqual(arrived().room, session)
+const elsewhere = profile()
+elsewhere().setRoom({ startedAtISO: created, meetingName: 'Another', lines: ['Local line'], draft: 'Local half', share: '', marked: [1] })
+elsewhere().importData(seatedBackup)
+assert.deepEqual(elsewhere().room, { startedAtISO: created, meetingName: 'Another', lines: ['Local line', 'Synthetic line', 'Synthetic half'], draft: 'Local half', share: 'Synthetic share', marked: [1] })
+for (const damaged of [{ room: { ...session, lines: 'x' } }, { garden: { standing: 'x' } }, { readingDays: [1] }]) {
+  assert.equal(isImportableBackup({ ...seatedBackup, ...damaged }), false, 'a damaged garden or room is rejected')
+}
 const mine = profile()
 mine().setAvatar({ ...figure, hair: 'mine' })
 mine().setDailyNote(date, { share: 'Newer and local' })

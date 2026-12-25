@@ -90,7 +90,7 @@ function Arrive({ left, onClose, onStart }: ArriveProps) {
     started.current = true
     haptics.light()
     // Lines from a meeting that was never finished come along rather than being lost.
-    onStart({ startedAtISO: new Date().toISOString(), meetingId: meeting?.id, meetingName: meeting?.name, lines: left?.lines ?? [], share: left?.share ?? '', marked: [] })
+    onStart({ startedAtISO: new Date().toISOString(), meetingId: meeting?.id, meetingName: meeting?.name, lines: left?.lines ?? [], draft: left?.draft, share: left?.share ?? '', marked: [] })
   }
 
   const close = useMemo(() => {
@@ -155,7 +155,7 @@ interface InTheRoomProps {
 
 function InTheRoom({ room, onChange, onClose, onEnd }: InTheRoomProps) {
   const [part, setPart] = useState<Part>('lines')
-  const [draft, setDraft] = useState('')
+  const draft = room.draft ?? ''
   const [starter, setStarter] = useState(() => new Date(room.startedAtISO).getMinutes() % STARTERS.length)
   const addToGarden = useRecoveryStore((state) => state.addToGarden)
   const now = useLocalClock()
@@ -165,13 +165,12 @@ function InTheRoom({ room, onChange, onClose, onEnd }: InTheRoomProps) {
 
   const withDraft = (): RoomSession => {
     const line = draft.trim()
-    return line ? { ...room, lines: [...room.lines, line] } : room
+    return line ? { ...room, lines: [...room.lines, line], draft: undefined } : room
   }
 
   const keep = () => {
     if (!draft.trim()) return
     onChange(withDraft())
-    setDraft('')
     haptics.light()
   }
 
@@ -212,7 +211,7 @@ function InTheRoom({ room, onChange, onClose, onEnd }: InTheRoomProps) {
         {part === 'lines' && (
           <>
             <label htmlFor="room-line" className="sr-only">Something someone said</label>
-            <textarea id="room-line" rows={3} maxLength={400} value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="What did someone say that got you?" className={PAPER} data-testid="input-room-line" />
+            <textarea id="room-line" rows={3} maxLength={400} value={draft} onChange={(event) => onChange({ ...room, draft: event.target.value })} placeholder="What did someone say that got you?" className={PAPER} data-testid="input-room-line" />
             <div className="mt-2 flex items-center justify-between gap-3">
               <p className="text-sm text-[#a2968a]">The words, not who said them.</p>
               <button type="button" onClick={keep} className={cn(BUTTON, 'shrink-0', draft.trim() ? LIT : DIM)} data-testid="button-keep-line">Keep it</button>

@@ -53,7 +53,11 @@ async function open({ width = 390, height = 844, at = EVENING, clean = '2026-02-
   }
   const look = async (name) => {
     await page.evaluate((light) => document.documentElement.classList.toggle('light', light), colorScheme === 'light')
-    await new Promise((done) => setTimeout(done, 250))
+    // Colours fade between themes. Measure once the fades are over, however slow the machine.
+    await page.evaluate(async () => {
+      const moving = () => document.getAnimations().filter((move) => move.playState === 'running' && Number.isFinite(move.effect?.getComputedTiming().endTime))
+      for (let rounds = 0; rounds < 20 && moving().length > 0; rounds++) await Promise.allSettled(moving().map((move) => move.finished))
+    })
     const report = await page.evaluate(async () => {
       const audit = await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } })
       const small = [...document.querySelectorAll('main :is(a,button,input,select,textarea), [data-testid=garden-seeds] button, [data-testid=home-jft] a')]
@@ -205,9 +209,13 @@ const CASES = {
     await id('input-room-line').fill('Invented line one')
     await id('button-keep-line').click()
     await id('input-room-line').fill('Invented line two, not kept yet')
+    await until(async () => (await state()).room.draft, 'the line being typed is saved')
+    await page.reload()
+    assert.equal(await id('input-room-line').inputValue(), 'Invented line two, not kept yet', 'a dropped page keeps the line being typed')
     await id('button-room-close').click()
     await id('home-room').getByText('Back to the room').click()
     await id('room-lines').getByText('Invented line two').waitFor()
+    assert.equal(await id('input-room-line').inputValue(), '', 'kept once, not twice')
     await look('room')
     await id('room-share').click()
     const first = await id('room-starter').innerText()
