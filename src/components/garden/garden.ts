@@ -1,8 +1,10 @@
 import { earnedKeytags, type KeytagSpec } from '@/components/home/keytags'
 import type { RecoveryData } from '@/store/state'
+import { everyStepAnswer } from '@/store/step-books'
 import { parseCleanDate } from '@/lib/time'
 
-type Records = Pick<RecoveryData, 'profile' | 'meetings' | 'fellowshipContacts' | 'stepAnswers' | 'journalEntries' | 'reflections' | 'garden'>
+// Step answers are counted from every book, here and below: starting a new one takes nothing out of the garden.
+type Records = Pick<RecoveryData, 'profile' | 'meetings' | 'fellowshipContacts' | 'stepAnswers' | 'stepBooks' | 'journalEntries' | 'reflections' | 'garden'>
 
 export interface Visitor {
   id: string
@@ -29,8 +31,8 @@ export const VISITORS: readonly Visitor[] = [
   { id: 'wombat', name: 'Wombat', hint: 'Log 50 meetings, then look after dark', says: 'Fifty. It has moved in under the tree, and that’s that.', when: 'night', spot: { x: 2, y: 47 } },
 ]
 
-const wrote = ({ journalEntries, reflections, stepAnswers }: Records) =>
-  Object.keys(journalEntries).length + Object.keys(reflections).length + Object.values(stepAnswers).filter((answer) => answer.answer.trim()).length
+const wrote = (records: Records) =>
+  Object.keys(records.journalEntries).length + Object.keys(records.reflections).length + everyStepAnswer(records).filter((answer) => answer.answer.trim()).length
 
 /** Who the member's record has brought so far. The store only ever adds to it. */
 export function visitorsReached(records: Records): string[] {
@@ -39,7 +41,7 @@ export function visitorsReached(records: Records): string[] {
     magpie: been >= 1,
     lorikeet: Object.keys(records.fellowshipContacts).length > 0,
     bee: Object.keys(records.garden.plots).length >= 3,
-    bluetongue: Object.values(records.stepAnswers).some((answer) => answer.answer.trim()),
+    bluetongue: everyStepAnswer(records).some((answer) => answer.answer.trim()),
     frog: been >= 5,
     possum: been >= 10,
     echidna: wrote(records) >= 10,
@@ -73,14 +75,14 @@ export function visitorsNow(found: Record<string, string>, now: Date, hour: numb
 
 /** Gold for a meeting, coral for something written, by calendar day. */
 export type DayMark = 'meeting' | 'wrote'
-export function dayMarks(records: Pick<Records, 'meetings' | 'journalEntries' | 'reflections' | 'stepAnswers'>): Map<string, DayMark> {
+export function dayMarks(records: Pick<Records, 'meetings' | 'journalEntries' | 'reflections' | 'stepAnswers' | 'stepBooks'>): Map<string, DayMark> {
   const marks = new Map<string, DayMark>()
   const local = (iso: string | undefined) => {
     const at = new Date(iso ?? '')
     return Number.isNaN(at.getTime()) ? '' : `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`
   }
   for (const entry of Object.values(records.journalEntries)) marks.set(local(entry.date), 'wrote')
-  for (const answer of Object.values(records.stepAnswers)) if (answer.answer.trim()) marks.set(local(answer.updatedAtISO), 'wrote')
+  for (const answer of everyStepAnswer(records)) if (answer.answer.trim()) marks.set(local(answer.updatedAtISO), 'wrote')
   for (const reflection of Object.values(records.reflections)) marks.set(reflection.date, 'wrote')
   for (const meeting of records.meetings) if (meeting.date) marks.set(meeting.date.slice(0, 10), 'meeting')
   marks.delete('')

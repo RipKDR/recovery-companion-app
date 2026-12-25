@@ -50,7 +50,7 @@ export async function loadAchievements(): Promise<Achievement[]> {
 
 type AchievementState = Pick<
   RecoveryData,
-  'profile' | 'stepAnswers' | 'journalEntries' | 'streaks' | 'dailyCards' | 'meetings' | 'fellowshipContacts' | 'unlockedAchievements'
+  'profile' | 'stepAnswers' | 'stepBooks' | 'journalEntries' | 'streaks' | 'dailyCards' | 'meetings' | 'fellowshipContacts' | 'unlockedAchievements'
 >
 
 function countDailyCards(state: AchievementState, predicate: (card: RecoveryData['dailyCards'][string]) => boolean) {
@@ -64,10 +64,12 @@ export function getAchievementProgress(achievement: Achievement, state: Achievem
       return state.profile?.cleanDate ? daysSince(state.profile.cleanDate) : 0
     case 'step_completed': {
       const step = criteria.target
-      const answered = Object.values(state.stepAnswers).filter(
-        (answer) => answer.stepNumber === step && answer.answer.trim(),
-      ).length
-      return answered > 0 ? step : 0
+      // Every book: a step written the first time round stays written. Spelt out rather than imported as everyStepAnswer,
+      // because the clean-time self-check loads this file in plain node, which cannot follow that module's imports.
+      const written = [state.stepAnswers, ...Object.values(state.stepBooks).map((book) => book.answers)].some((answers) =>
+        Object.values(answers).some((answer) => answer.stepNumber === step && answer.answer.trim()),
+      )
+      return written ? step : 0
     }
     case 'journal_count':
       return Object.keys(state.journalEntries).length

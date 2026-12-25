@@ -1,6 +1,7 @@
 import { earnedKeytags } from '@/components/home/keytags'
 import { parseCleanDate } from '@/lib/time'
 import type { RecoveryData } from '@/store/state'
+import { everyStepAnswer } from '@/store/step-books'
 
 export interface KeepsakeSpec {
   id: string
@@ -27,17 +28,17 @@ export const KEEPSAKES: readonly KeepsakeSpec[] = [
   { id: 'jacket', label: 'Work jacket', from: 'From one year', slot: 'over', view: '16 108 128 82' },
 ]
 
-type KeepsakeSources = Pick<RecoveryData, 'profile' | 'meetings' | 'fellowshipContacts' | 'stepAnswers'>
+type KeepsakeSources = Pick<RecoveryData, 'profile' | 'meetings' | 'fellowshipContacts' | 'stepAnswers' | 'stepBooks'>
 
 /** Every keepsake the member's record reaches today. The store adds these to what was found before and never takes one away. */
-export function keepsakesReached({ profile, meetings, fellowshipContacts, stepAnswers }: KeepsakeSources, now: Date): string[] {
+export function keepsakesReached({ profile, meetings, fellowshipContacts, stepAnswers, stepBooks }: KeepsakeSources, now: Date): string[] {
   const clean = parseCleanDate(profile?.cleanDate, now.getTime())
   const tags = new Set(clean ? earnedKeytags(clean, now).map((tag) => tag.id) : [])
   const reached: Record<string, boolean> = {
     pin: tags.has('welcome'),
     // A starred listing has no date; a meeting they went to does.
     tote: meetings.some((meeting) => Boolean(meeting.date)),
-    notebook: Object.values(stepAnswers).some((answer) => Boolean(answer.answer.trim())),
+    notebook: everyStepAnswer({ stepAnswers, stepBooks }).some((answer) => Boolean(answer.answer.trim())),
     sprig: Object.keys(fellowshipContacts).length > 0,
     scarf: tags.has('30d'),
     beanie: tags.has('90d'),

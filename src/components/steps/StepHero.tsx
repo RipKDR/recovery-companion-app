@@ -29,14 +29,15 @@ export function StepHero({ steps, currentStep, onContinue }: StepHeroProps) {
 
   return (
     <section aria-labelledby="current-step-heading" className="pb-8" data-testid="current-step">
-      <div className="flex items-end gap-5">
+      {/* Wraps and shrinks with the screen, so large text never pushes the words off a small phone. */}
+      <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
         <span
           aria-hidden="true"
-          className="font-serif text-[7.5rem] font-medium leading-[0.78] tracking-[-0.04em] text-foreground tabular-nums [font-optical-sizing:auto]"
+          className="font-serif text-[min(7.5rem,26vw)] font-medium leading-[0.78] tracking-[-0.04em] text-foreground tabular-nums [font-optical-sizing:auto]"
         >
           {allDone ? '12' : currentStep}
         </span>
-        <div className="min-w-0 pb-1">
+        <div className="min-w-0 flex-1 basis-[7rem] pb-1 [overflow-wrap:anywhere]">
           <p className="text-[0.8125rem] font-semibold text-muted-foreground">
             {allDone ? 'Every step' : `Step ${currentStep}, where you are`}
           </p>

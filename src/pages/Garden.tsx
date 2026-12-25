@@ -30,6 +30,7 @@ export default function Garden() {
   const journalEntries = useRecoveryStore((state) => state.journalEntries)
   const reflections = useRecoveryStore((state) => state.reflections)
   const stepAnswers = useRecoveryStore((state) => state.stepAnswers)
+  const stepBooks = useRecoveryStore((state) => state.stepBooks)
   const discreet = useRecoveryStore((state) => state.settings.discreetMode)
   const plant = useRecoveryStore((state) => state.plant)
   const removeStandingTree = useRecoveryStore((state) => state.removeStandingTree)
@@ -47,7 +48,7 @@ export default function Garden() {
   const frame = useRef(0)
   const shown = Math.min(looking ?? today, today)
 
-  const marks = useMemo(() => dayMarks({ meetings, journalEntries, reflections, stepAnswers }), [meetings, journalEntries, reflections, stepAnswers])
+  const marks = useMemo(() => dayMarks({ meetings, journalEntries, reflections, stepAnswers, stepBooks }), [meetings, journalEntries, reflections, stepAnswers, stepBooks])
   const visitors = useMemo(() => visitorsNow(garden.visitors, now, hour), [garden.visitors, now, hour])
   const planted = Object.values(garden.plots)
   const waiting = Object.keys(garden.seeds).filter((seed) => !planted.includes(seed))

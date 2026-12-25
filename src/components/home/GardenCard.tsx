@@ -13,7 +13,8 @@ export function GardenCard({ clean, days, hour, now }: { clean: Date; days: numb
   const journalEntries = useRecoveryStore((state) => state.journalEntries)
   const reflections = useRecoveryStore((state) => state.reflections)
   const stepAnswers = useRecoveryStore((state) => state.stepAnswers)
-  const marks = useMemo(() => dayMarks({ meetings, journalEntries, reflections, stepAnswers }), [meetings, journalEntries, reflections, stepAnswers])
+  const stepBooks = useRecoveryStore((state) => state.stepBooks)
+  const marks = useMemo(() => dayMarks({ meetings, journalEntries, reflections, stepAnswers, stepBooks }), [meetings, journalEntries, reflections, stepAnswers, stepBooks])
   const planted = Object.values(garden.plots)
   const waiting = Object.keys(garden.seeds).filter((seed) => !planted.includes(seed)).length
   const visitor = visitorsNow(garden.visitors, now, hour)[0]

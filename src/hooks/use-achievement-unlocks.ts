@@ -9,6 +9,7 @@ import { useRecoveryStore } from '@/store'
 export function useAchievementUnlocks() {
   const cleanDate = useRecoveryStore((state) => state.profile?.cleanDate)
   const stepAnswers = useRecoveryStore((state) => state.stepAnswers)
+  const stepBooks = useRecoveryStore((state) => state.stepBooks)
   const journalEntries = useRecoveryStore((state) => state.journalEntries)
   const dailyCards = useRecoveryStore((state) => state.dailyCards)
   const meetings = useRecoveryStore((state) => state.meetings)
@@ -41,6 +42,7 @@ export function useAchievementUnlocks() {
   }, [
     cleanDate,
     stepAnswers,
+    stepBooks,
     journalEntries,
     dailyCards,
     meetings,
