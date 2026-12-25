@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Check } from 'lucide-react'
 import { Recorder } from '@/components/voices/Recorder'
-import { PRIMARY, QUIET, SOFT, microphoneAvailable } from '@/components/voices/shared'
+import { PRIMARY, QUIET, microphoneAvailable } from '@/components/voices/shared'
 import { prepareAudioFile, type Prepared } from '@/components/voices/audio'
 import { TakePlayer } from '@/components/voices/TakePlayer'
 import { isInAppBrowser } from '@/lib/sponsor-link/format'
@@ -39,12 +39,15 @@ const PROBLEMS: Record<Exclude<SendResult, 'sent' | 'gone'>, string> = {
 
 const TITLE = 'font-serif text-[min(2.75rem,13vw)] font-medium leading-[1.02] tracking-[-0.025em] text-foreground [font-optical-sizing:auto] focus:outline-none'
 
-function FileFallback({ busy, sendLabel, onSend }: { busy: boolean; sendLabel: string; onSend: (recording: Blob, seconds: number) => void }) {
+function FileFallback({ busy, sendLabel, onSend, onReady }: { busy: boolean; sendLabel: string; onSend: (recording: Blob, seconds: number) => void; onReady: (ready: boolean) => void }) {
   const [prepared, setPrepared] = useState<Prepared | null>(null)
+  const ready = prepared?.ok === true
+  // With a file in hand there is one thing to do, so the notice about the microphone steps aside.
+  useEffect(() => onReady(ready), [ready, onReady])
   const [checking, setChecking] = useState(false)
   const id = useId()
   return (
-    <div className="mt-6 space-y-3">
+    <div className="mt-6 flex flex-col gap-3">
       <input
         id={id}
         type="file"
@@ -66,8 +69,8 @@ function FileFallback({ busy, sendLabel, onSend }: { busy: boolean; sendLabel: s
         }}
         data-testid="input-leave-file"
       />
-      <label htmlFor={id} className={`${SOFT} cursor-pointer peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring`}>
-        {checking ? 'Checking it…' : 'Add a recording from your phone'}
+      <label htmlFor={id} className={`${ready ? `${QUIET} order-last flex items-center justify-center` : PRIMARY} cursor-pointer peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring`}>
+        {checking ? 'Checking it…' : ready ? 'Choose another recording' : 'Add a recording from your phone'}
       </label>
       {prepared && !prepared.ok && <p role="alert" className="text-base text-foreground">{prepared.problem}</p>}
       {prepared?.ok && (
@@ -90,6 +93,7 @@ export default function Leave() {
   const [round, setRound] = useState(0)
   const [refused, setRefused] = useState(() => !microphoneAvailable())
   const [stay, setStay] = useState(false)
+  const [fileReady, setFileReady] = useState(false)
   const [copied, setCopied] = useState('')
   const heading = useRef<HTMLHeadingElement>(null)
   const inApp = isInAppBrowser(navigator.userAgent)
@@ -127,12 +131,12 @@ export default function Leave() {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-6 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-[calc(3.5rem+env(safe-area-inset-top))]" data-testid="leave-page">
       {!link || state === 'gone' ? (
-        <>
+        <div className="flex flex-1 flex-col justify-center text-center">
           <h1 ref={heading} tabIndex={-1} className={TITLE}>
             {state === 'gone' ? 'This link is off' : 'This link isn’t complete'}
           </h1>
           <p className="mt-4 text-lg leading-relaxed text-muted-foreground">Ask the person who sent it for a new one.</p>
-        </>
+        </div>
       ) : state === 'sent' ? (
         <div className="flex flex-1 flex-col items-center justify-center text-center" data-testid="leave-sent">
           <span aria-hidden="true" className="relative mb-16 flex h-24 w-24 items-center justify-center">
@@ -166,7 +170,7 @@ export default function Leave() {
           </p>
 
           {inApp && !stay ? (
-            <div className="mt-10 space-y-3" data-testid="leave-in-app">
+            <div className="flex flex-1 flex-col justify-end gap-3 pt-8" data-testid="leave-in-app">
               <p className="border-l-2 border-foreground/25 pl-4 text-base text-foreground">
                 You’re inside another app, where recording often doesn’t work. Open the link in your phone’s browser.
               </p>
@@ -190,16 +194,18 @@ export default function Leave() {
           ) : (
             // At the foot of the screen, where the thumb is.
             <div className="flex flex-1 flex-col justify-end pt-8">
-              <Recorder
+              {problem && <p role="alert" className="mb-4 text-center text-base text-foreground" data-testid="leave-problem">{problem}</p>}
+              <div className={fileReady ? 'hidden' : undefined}>
+                <Recorder
                 key={round}
                 maxSeconds={LINK_PAGE_SECONDS}
                 doneLabel={sendLabel}
                 busy={state === 'sending'}
                 onDone={(recording, seconds) => void send(recording, seconds)}
                 onUnavailable={unavailable}
-              />
-              {refused && <FileFallback key={`file-${round}`}busy={state === 'sending'} sendLabel={sendLabel} onSend={(recording, seconds) => void send(recording, seconds)} />}
-              {problem && <p role="alert" className="mt-4 text-center text-base text-foreground" data-testid="leave-problem">{problem}</p>}
+                />
+              </div>
+              {refused && <FileFallback key={`file-${round}`} busy={state === 'sending'} sendLabel={sendLabel} onReady={setFileReady} onSend={(recording, seconds) => void send(recording, seconds)} />}
             </div>
           )}
         </>

@@ -243,6 +243,7 @@ async function trip(motion) {
   assert.equal(new URL(friend.page.url()).hash, '', 'the key leaves the address bar')
   assert.doesNotMatch(await friend.page.locator('body').innerText(), /recovery|Demo|meeting|clean/i)
   await friend.page.reload()
+  await friend.id('button-record').waitFor()
   await friend.look('leave')
   await friend.id('button-record').tap()
   await friend.id('record-time').waitFor()
