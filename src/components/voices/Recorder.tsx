@@ -10,7 +10,7 @@ import { TakePlayer } from './TakePlayer'
 const BARS = 32
 const BAR_EVERY_MS = 70
 /** AAC first, because every iPhone and Android phone plays it; older iPhones can't play Opus from another phone. */
-const TYPES = ['audio/mp4;codecs=mp4a.40.2', 'audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus']
+const TYPES = ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/webm;codecs=opus', 'audio/ogg;codecs=opus']
 
 interface Take {
   blob: Blob
@@ -65,9 +65,16 @@ export function Recorder({ maxSeconds, doneLabel, onDone, onUnavailable, onHoldi
     setNote('')
     setPhase('asking')
     haptics.light()
-    // Made inside the tap, or some phones leave it suspended.
-    const context = typeof AudioContext === 'function' ? new AudioContext() : null
-    void context?.resume()
+    // Made and resumed inside the tap, or some phones leave it suspended. Sound does not depend on it.
+    let context: AudioContext | null = null
+    try {
+      if (typeof AudioContext === 'function') {
+        context = new AudioContext()
+        void context.resume().catch(() => {})
+      }
+    } catch {
+      context = null
+    }
     let stream: MediaStream
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true })
@@ -137,27 +144,31 @@ export function Recorder({ maxSeconds, doneLabel, onDone, onUnavailable, onHoldi
         if (at >= maxSeconds) stop()
       }, 200)
 
-      const analyser = context?.createAnalyser()
-      if (context && analyser) {
-        analyser.fftSize = 512
-        context.createMediaStreamSource(stream).connect(analyser)
-        const wave = new Uint8Array(analyser.fftSize)
-        const heights = new Array<number>(BARS).fill(0.08)
-        let drawn = 0
-        const draw = (now: number) => {
+      try {
+        const analyser = context?.createAnalyser()
+        if (context && analyser) {
+          analyser.fftSize = 512
+          context.createMediaStreamSource(stream).connect(analyser)
+          const wave = new Uint8Array(analyser.fftSize)
+          const heights = new Array<number>(BARS).fill(0.08)
+          let drawn = 0
+          const draw = (now: number) => {
+            frame = requestAnimationFrame(draw)
+            if (now - drawn < BAR_EVERY_MS) return
+            drawn = now
+            analyser.getByteTimeDomainData(wave)
+            let sum = 0
+            for (const value of wave) sum += ((value - 128) / 128) ** 2
+            heights.push(Math.min(1, Math.max(0.08, Math.sqrt(sum / wave.length) * 4)))
+            heights.shift()
+            bars.current.forEach((bar, i) => {
+              if (bar) bar.style.transform = `scaleY(${heights[i]})`
+            })
+          }
           frame = requestAnimationFrame(draw)
-          if (now - drawn < BAR_EVERY_MS) return
-          drawn = now
-          analyser.getByteTimeDomainData(wave)
-          let sum = 0
-          for (const value of wave) sum += ((value - 128) / 128) ** 2
-          heights.push(Math.min(1, Math.max(0.08, Math.sqrt(sum / wave.length) * 4)))
-          heights.shift()
-          bars.current.forEach((bar, i) => {
-            if (bar) bar.style.transform = `scaleY(${heights[i]})`
-          })
         }
-        frame = requestAnimationFrame(draw)
+      } catch {
+        // The take and its sound still work when this phone cannot show a live level.
       }
     } catch {
       stopTracks()

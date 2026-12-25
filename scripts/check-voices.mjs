@@ -342,8 +342,16 @@ const CASES = {
     const { page, id, ask, look } = home
     const link = await makeLink(home)
     await id('button-voice-back').tap()
+    await page.evaluate(() => {
+      AudioContext.prototype.resume = function () {
+        window.__voiceResume = true
+        return Promise.reject(new DOMException('No audio graph', 'NotSupportedError'))
+      }
+      AudioContext.prototype.createAnalyser = () => { throw new DOMException('No analyser', 'NotSupportedError') }
+    })
     await id('way-here').tap()
     await record(id)
+    assert.ok(await page.evaluate(() => window.__voiceResume), 'resume was attempted inside the tap')
     await look('record-here')
     await id('button-use-recording').tap()
     await id('button-voice-done').tap()
@@ -590,6 +598,33 @@ const CASES = {
     await shut('keytag-sheet')
     await page.goBack()
     await until(() => new URL(page.url()).pathname === '/contacts', 'back to Contacts')
+    await home.ctx.close()
+  },
+
+  async 'a voice this phone cannot play can still be saved as a file'() {
+    const mail = mailbox()
+    const home = await member(mail, {})
+    await home.ask.tap()
+    await addFile(home)
+    await home.page.goto(url)
+    await home.page.evaluate(() => {
+      Object.defineProperty(HTMLMediaElement.prototype, 'play', {
+        configurable: true,
+        value: () => Promise.reject(new DOMException('Unsupported recording', 'NotSupportedError')),
+      })
+    })
+    await home.id('button-keytags').tap()
+    const [note] = await voices(home.page)
+    await home.id('big-tag-90d').tap()
+    await home.id(`save-${note.id}`).waitFor()
+    assert.equal((await voices(home.page))[0].heardAtISO, undefined, 'a failed play is not marked heard')
+    const waiting = home.page.waitForEvent('download')
+    await home.id(`save-${note.id}`).tap()
+    const download = await waiting
+    assert.equal(download.suggestedFilename(), 'voice-note.wav')
+    const saved = readFileSync(await download.path())
+    const expected = wav(20).buffer
+    assert.ok(saved.equals(expected), `the saved file is the original recording (${saved.length} bytes, expected ${expected.length})`)
     await home.ctx.close()
   },
 

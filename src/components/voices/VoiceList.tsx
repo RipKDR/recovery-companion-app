@@ -3,6 +3,7 @@ import { Ellipsis, Pause, Play } from 'lucide-react'
 import { ConfirmSheet } from '@/components/ui/confirm-sheet'
 import { Slider } from '@/components/ui/slider'
 import { haptics } from '@/lib/haptics'
+import { downloadBlob } from '@/lib/export'
 import { deleteMedia } from '@/lib/media'
 import { formatDuration } from '@/lib/voice'
 import { markVoiceRemoved } from '@/lib/voice-link/collect'
@@ -10,6 +11,12 @@ import { saveOrRevert, useRecoveryStore, type VoiceNote } from '@/store'
 import { keytagLabel, type KeytagSpec } from '@/components/home/keytags'
 import { useBackCloses } from './useBackCloses'
 import type { Recording, VoicePlayer } from './useVoices'
+
+function recordingName(blob: Blob): string {
+  const subtype = blob.type.split('/')[1]?.split(';')[0]?.toLowerCase() ?? ''
+  const extension = ({ mp4: 'm4a', mpeg: 'mp3', 'x-caf': 'caf' } as Record<string, string>)[subtype] ?? subtype
+  return `voice-note.${/^[a-z0-9]+$/.test(extension) ? extension : 'audio'}`
+}
 
 function when(iso: string) {
   const date = new Date(iso)
@@ -39,6 +46,7 @@ export function VoiceList({ notes, player, recordings, tags, onGone }: VoiceList
   const [removing, setRemoving] = useState<VoiceNote | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState('')
+  const [saveProblem, setSaveProblem] = useState('')
   const [removed, setRemoved] = useState(false)
   const baseId = useId()
   useBackCloses(confirming, () => setConfirming(false))
@@ -135,7 +143,24 @@ export function VoiceList({ notes, player, recordings, tags, onGone }: VoiceList
                 />
               )}
               {player.failedId === note.id && (
-                <p role="status" className="text-sm text-foreground">This phone couldn’t play this recording.</p>
+                <div className="mt-2">
+                  <p role="status" className="text-sm text-foreground">This phone couldn’t play this recording.</p>
+                  {recording && recording !== 'missing' && (
+                    <button
+                      type="button"
+                      aria-label={`Save ${note.from}’s voice as a file`}
+                      onClick={() => {
+                        setSaveProblem('')
+                        void downloadBlob(recording.blob, recordingName(recording.blob)).catch(() => setSaveProblem('This phone couldn’t save the file.'))
+                      }}
+                      className="flex min-h-11 items-center text-sm font-semibold text-foreground underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      data-testid={`save-${note.id}`}
+                    >
+                      Save the recording
+                    </button>
+                  )}
+                  {saveProblem && <p role="status" className="text-sm text-foreground">{saveProblem}</p>}
+                </div>
               )}
 
               <div id={panel} hidden={options !== note.id}>
