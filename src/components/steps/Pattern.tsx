@@ -7,7 +7,7 @@ const TILES: Partial<Record<PatternId, { width: number; height: number; art: Rea
   dots: {
     width: 26,
     height: 26,
-    art: <path d="M6 6h.1M19 19h.1" strokeWidth="4.5" />,
+    art: <path d="M6 6h.1M19 19h.1" strokeWidth="7" />,
   },
   waves: { width: 60, height: 26, art: <path d="M0 13q15-11 30 0t30 0" strokeWidth="1.8" /> },
   stars: {
@@ -16,7 +16,7 @@ const TILES: Partial<Record<PatternId, { width: number; height: number; art: Rea
     art: (
       <>
         <path d="M22 14v14M15 21h14M67 54v10M62 59h10" strokeWidth="1.4" />
-        <path d="M60 18h.1M14 66h.1M42 46h.1M80 82h.1M40 78h.1" strokeWidth="3" />
+        <path d="M60 18h.1M14 66h.1M42 46h.1M80 82h.1M40 78h.1" strokeWidth="4.5" />
       </>
     ),
   },
@@ -45,22 +45,22 @@ const TILES: Partial<Record<PatternId, { width: number; height: number; art: Rea
 const STAMPS: Partial<Record<PatternId, ReactNode>> = {
   hills: (
     <>
-      <path d="M0 300q70-62 140-14t160-34" strokeWidth="2.4" />
-      <path d="M0 336q90-44 170-6t130-18" strokeWidth="2.4" />
-      <path d="M0 370q60-24 150-6t150-14" strokeWidth="2.4" />
-      <path d="M212 176a22 22 0 1 0 .1 0" strokeWidth="2.4" />
+      <path d="M0 300q70-62 140-14t160-34" strokeWidth="3.2" />
+      <path d="M0 336q90-44 170-6t130-18" strokeWidth="3.2" />
+      <path d="M0 370q60-24 150-6t150-14" strokeWidth="3.2" />
+      <path d="M212 176a22 22 0 1 0 .1 0" strokeWidth="3.2" />
     </>
   ),
   sunrise: (
     <>
-      <path d="M0 338H300M92 338a58 58 0 0 1 116 0" strokeWidth="2.4" />
-      <path d="M150 252v-30M90 278l-22-22M210 278l22-22M62 322l-32-8M238 322l32-8" strokeWidth="2.4" />
+      <path d="M0 338H300M92 338a58 58 0 0 1 116 0" strokeWidth="3.2" />
+      <path d="M150 252v-30M90 278l-22-22M210 278l22-22M62 322l-32-8M238 322l32-8" strokeWidth="3.2" />
     </>
   ),
   path: (
     <>
-      <path d="M96 400q-4-58 70-84t20-74q-50-36 26-78" strokeWidth="2.4" strokeDasharray="11 9" />
-      <path d="M150 400q-2-42 60-66t24-96q-42-40 14-70" strokeWidth="2.4" strokeDasharray="11 9" />
+      <path d="M96 400q-4-58 70-84t20-74q-50-36 26-78" strokeWidth="3.2" strokeDasharray="11 9" />
+      <path d="M150 400q-2-42 60-66t24-96q-42-40 14-70" strokeWidth="3.2" strokeDasharray="11 9" />
     </>
   ),
 }

@@ -70,5 +70,5 @@ export function upTo(book: Pick<StepBook, 'answers'>): string {
 export function startedOn(book: Pick<StepBook, 'startedAtISO'>): string {
   const at = new Date(book.startedAtISO)
   if (!book.startedAtISO || Number.isNaN(at.getTime())) return 'Your first book'
-  return `Started ${at.toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' })}`
+  return `Started ${at.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' })}`
 }

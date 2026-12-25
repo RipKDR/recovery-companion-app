@@ -158,11 +158,10 @@ export function StepWriter({
                     className="flex min-w-0 flex-1 flex-col items-center justify-center px-6 py-10 text-center [overflow-wrap:anywhere]"
                     data-testid={page === 0 ? 'step-title-page' : undefined}
                   >
-                    <p className="font-serif text-[1.0625rem] text-muted-foreground">Step {stepNumber}</p>
-                    <span className="mt-4 block h-px w-12 bg-foreground/30" aria-hidden="true" />
-                    <h2 className="mt-5 font-serif text-[2rem] font-medium leading-[1.1] tracking-[-0.022em] text-foreground [font-optical-sizing:auto]">
+                    <h2 className="font-serif text-[2rem] font-medium leading-[1.1] tracking-[-0.022em] text-foreground [font-optical-sizing:auto]">
                       {content.title}
                     </h2>
+                    <span className="mt-5 block h-px w-12 bg-foreground/30" aria-hidden="true" />
                     {content.subtitle && <p className="mt-4 max-w-sm text-base leading-relaxed text-muted-foreground">{content.subtitle}</p>}
                     {content.overviewLabels && content.overviewLabels.length > 0 && (
                       <ul className="mt-7 flex flex-wrap justify-center gap-x-4 gap-y-1 font-serif text-[0.9375rem] italic text-muted-foreground" aria-label="Key themes">

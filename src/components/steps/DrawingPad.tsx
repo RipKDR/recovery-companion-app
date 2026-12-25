@@ -136,7 +136,7 @@ export function DrawingPad({ under, over, baseUrl, onChange }: DrawingPadProps) 
         />
         <span className="rc-ghost" aria-hidden="true">{over}</span>
       </div>
-      <div className="flex flex-wrap justify-center gap-1" role="group" aria-label="Pen colour">
+      <div className="mx-auto grid max-w-[18rem] grid-cols-[repeat(auto-fit,minmax(2.75rem,1fr))] justify-items-center" role="group" aria-label="Pen colour">
         {PENS.map((item) => (
           <button
             key={item.hex}

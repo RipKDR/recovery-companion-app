@@ -59,6 +59,7 @@ export function BookOpener({ cover, from, closing, onSwap, onDone }: BookOpenerP
   const leaf = useRef<HTMLSpanElement>(null)
   const page = useRef<HTMLSpanElement>(null)
   const shade = useRef<HTMLSpanElement>(null)
+  const front = useRef<HTMLDivElement>(null)
   const timeline = useRef<Animation[]>([])
   const started = useRef(false)
 
@@ -82,6 +83,12 @@ export function BookOpener({ cover, from, closing, onSwap, onDone }: BookOpenerP
         { opacity: 0, transform: 'scaleX(0.2)', offset: 0.86 },
         { opacity: 0, transform: 'scaleX(0.2)' },
       ]),
+      // The page edges are only there while it is a closed object; laid flat they would be two stray lines.
+      ...Array.from(flyer.current?.querySelectorAll('.rc-top, .rc-edge') ?? []).flatMap((edge) =>
+        play(edge, [{ opacity: 1 }, { opacity: 1, offset: 0.4 }, { opacity: 0, offset: 0.55 }, { opacity: 0 }]),
+      ),
+      // Once the cover is out of the way there is a title page to see, not a blank.
+      ...play(front.current, [{ opacity: 0 }, { opacity: 0, offset: 0.46 }, { opacity: 1, offset: 0.66 }, { opacity: 1 }]),
       ...play(page.current, [{ transform: 'none' }, { transform: 'none', offset: 0.55, easing: LIFT }, { transform: `scaleY(${stretch})`, offset: 0.9 }, { transform: `scaleY(${stretch})` }]),
     ]
     return () => {
@@ -115,6 +122,11 @@ export function BookOpener({ cover, from, closing, onSwap, onDone }: BookOpenerP
       <div ref={backdrop} className="rc-opener-backdrop" />
       <div ref={flyer} className="rc-flyer" style={{ left: to.left, top: to.top, ['--w' as string]: `${to.width}px` }}>
         <BookObject cover={cover} picture={picture} bodyRef={body} coverRef={leaf} pageRef={page} shadeRef={shade} />
+      </div>
+      <div ref={front} className="rc-frontis" style={to}>
+        <p className="rc-frontis-title">{cover.title}</p>
+        <span className="rc-frontis-rule" />
+        {cover.line && <p className="rc-frontis-line">{cover.line}</p>}
       </div>
     </div>
   )

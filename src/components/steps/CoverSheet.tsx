@@ -119,7 +119,7 @@ export function CoverSheet({ open, onOpenChange, initial, eyebrow, title, descri
           {problem && <FieldProblem id={problemId}>{problem}</FieldProblem>}
         </>
       ) : (
-        <div className="space-y-7" data-testid="cover-editor">
+        <div className="space-y-7 [&_input]:scroll-mt-48" data-testid="cover-editor">
           {drawing ? (
             <>
               <DrawingPad
@@ -138,7 +138,11 @@ export function CoverSheet({ open, onOpenChange, initial, eyebrow, title, descri
               </button>
             </>
           ) : (
-            <div className="flex justify-center py-2 [--w:min(34vw,8.5rem)]" data-testid="cover-preview">
+            // Stays in view while they choose, so every tap shows on the book. Not on a screen too short to spare the room.
+            <div
+              className="z-10 -mx-6 -mb-3 flex justify-center bg-background py-3 [--w:min(28vw,7.5rem)] [@media(min-height:560px)]:sticky [@media(min-height:560px)]:-top-5"
+              data-testid="cover-preview"
+            >
               <BookObject cover={cover} picture={picture} />
             </div>
           )}
@@ -231,14 +235,14 @@ export function CoverSheet({ open, onOpenChange, initial, eyebrow, title, descri
               Your own photo or drawing. It stays on this phone, and where a photo was taken is left out.
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <label className={cn(SECOND, 'flex-1 basis-32')}>
+              <label className={cn(SECOND, 'flex-1 basis-36')}>
                 <ImagePlus className="size-4 shrink-0" aria-hidden="true" />
                 Add a photo
                 <input type="file" accept="image/*" className="sr-only" onChange={(event) => void choosePhoto(event)} data-testid="input-cover-photo" />
               </label>
               <button
                 type="button"
-                className={cn(SECOND, 'flex-1 basis-32')}
+                className={cn(SECOND, 'flex-1 basis-36')}
                 onClick={() => {
                   setDrawingBase(picture?.kind === 'drawing' ? picture.url : undefined)
                   setDrawing(true)

@@ -266,6 +266,23 @@
 .rc-opener .rc-block { background: hsl(33 9% 12.5%); transform-origin: top center; }
 .light .rc-opener .rc-block { background: hsl(44 48% 96%); }
 
+/* The title page under the cover. Flat and on its own, so the settling page never stretches the words. */
+.rc-frontis {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+  opacity: 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+  color: hsl(var(--foreground));
+}
+.rc-frontis-title { font-family: var(--font-serif); font-size: 1.875rem; font-weight: 500; line-height: 1.12; letter-spacing: -0.02em; }
+.rc-frontis-rule { display: block; width: 3rem; height: 1px; margin: 1.25rem 0; background: hsl(var(--foreground) / 0.3); }
+.rc-frontis-line { font-family: var(--font-serif); font-size: 1.0625rem; font-style: italic; color: hsl(var(--muted-foreground)); }
+
 /* ---------- Paper ---------- */
 
 .rc-paper {
