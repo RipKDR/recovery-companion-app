@@ -113,6 +113,14 @@ async function large(page, name) {
   const over = await page.evaluate(() => {
     const boxes = [document.documentElement, ...document.querySelectorAll('[role=dialog], [role=dialog] > div')]
     const wide = boxes.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => `${el.tagName} ${el.dataset.testid ?? ''} ${el.scrollWidth - el.clientWidth}`)
+    // Done stays on the screen, and what is above it has room to be scrolled through.
+    const done = document.querySelector('[data-testid=button-colour-done]')?.getBoundingClientRect()
+    if (done) {
+      if (done.bottom > innerHeight + 1) wide.push(`Done is ${Math.round(done.bottom - innerHeight)}px off the bottom`)
+      if (done.top < innerHeight * 0.6) wide.push(`the footer leaves too little room: Done starts at ${Math.round(done.top)}`)
+    }
+    const choices = document.querySelector('[data-testid=colour-choices]')
+    if (choices && choices.clientHeight < 150) wide.push(`only ${choices.clientHeight}px left to choose in`)
     document.documentElement.style.fontSize = ''
     return wide
   })
@@ -132,7 +140,23 @@ const CASES = {
     assert.equal((await worn()).source, 'tag')
     await id('ink-jade').click()
     await wears(primary('jade'), 'the jade look')
+    const marked = () => page.locator('[data-testid=colour-chooser] [data-chosen]').count()
+    assert.equal(await marked(), 1, 'one look marked, nothing else')
     await id('colour-own').click()
+    await id('colour-back').click()
+    assert.equal(await marked(), 1, 'your own marked, nothing else')
+    assert.equal(await page.evaluate(() => document.activeElement?.dataset.testid), 'colour-own', 'focus comes back to the row')
+    await id('colour-own').click()
+    // The preview wears what the slider shows before the finger lifts; the app and the store wait.
+    const previewed = () => id('colour-preview').evaluate((el) => el.style.getPropertyValue('--primary'))
+    const [saved, seen] = [(await worn()).primary, await previewed()]
+    await id('range-hue').evaluate((el) => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, String((Number(el.value) + 120) % 360))
+      el.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    assert.notEqual(await previewed(), seen, 'the preview follows')
+    assert.equal((await worn()).primary, saved, 'nothing saved yet')
+    await id('range-hue').dispatchEvent('pointercancel')
     await id('input-hex').fill('fdfde8')
     await id('input-hex').press('Enter')
     await wears(primary('#fdfde8'), 'a pale pick')
@@ -150,6 +174,7 @@ const CASES = {
     await page.waitForFunction((was) => document.documentElement.style.getPropertyValue('--primary') !== was, before)
     assert.match(await id('range-hue').getAttribute('aria-valuetext'), /^(red|orange|pink)$/)
     const flat = (await worn()).background
+    await id('colour-back').click()
     await id('ink-depth-deep').click()
     await page.waitForFunction((was) => document.documentElement.style.getPropertyValue('--background') !== was, flat)
     await look('chooser-deep')
@@ -157,6 +182,29 @@ const CASES = {
     await id('ink-depth-none').click()
     await id('colour-follow').click()
     await wears(primary('2y', 'dark', 'none'), 'back to following')
+    await ctx.close()
+  },
+
+  async 'yellow presses in true yellow and reads in ochre'() {
+    const { ctx, page, id, wears, openColours } = await open({ theme: 'light' })
+    await openColours()
+    await id('colour-tag-9m').click()
+    await wears(primary('9m', 'light'), 'yellow')
+    await id('button-colour-done').click()
+    await id('colour-sheet').waitFor({ state: 'hidden' })
+    await id('nav-home').click()
+    await id('clean-days').waitFor()
+    const { vars } = palette('9m', 'soft', 'light', false)
+    const paint = (triple) => page.evaluate((value) => {
+      const probe = document.body.appendChild(document.createElement('i'))
+      probe.style.color = `hsl(${value})`
+      const found = getComputedStyle(probe).color
+      probe.remove()
+      return found
+    }, triple)
+    assert.equal(await id('nav-home').evaluate((el) => getComputedStyle(el).backgroundColor), await paint(vars['--primary']), 'the tab is filled yellow')
+    assert.equal(await id('clean-days').evaluate((el) => getComputedStyle(el).color), await paint(vars['--primary-text']), 'the number is ochre')
+    assert.notEqual(vars['--primary'], vars['--primary-text'])
     await ctx.close()
   },
 
@@ -275,25 +323,38 @@ const CASES = {
 
   async 'Home wears all nine keytag colours, light and dark, and reads at 320 and 390'() {
     const shots = []
-    await Promise.all([[390, 844, 'light'], [320, 640, 'dark'], [390, 844, 'dark']].map(async ([width, height, theme]) => {
-      const { ctx, page, id, wears, look, openColours } = await open({ width, height, theme })
+    const chooser = []
+    await Promise.all([[390, 844, 'light'], [360, 640, 'light'], [320, 640, 'dark'], [360, 640, 'dark', true], [390, 844, 'dark']].map(async ([width, height, theme, touch]) => {
+      const { ctx, page, id, wears, look, openColours } = await open({ width, height, theme, touch })
+      const picture = (name) => chooser.push({ label: `${name} ${width} ${theme}`, file: join(out ?? '', `${name}-${width}-${theme}.png`) })
       await page.goto(`${url}settings`)
       await id('button-colour').scrollIntoViewIfNeeded()
       await look('settings')
       await id('button-colour').click()
       await id('colour-chooser').waitFor()
       await look('sheet')
+      picture('sheet')
+      await large(page, `choices ${width} ${theme}`)
       await id('colour-own').click()
-      await id('input-hex').scrollIntoViewIfNeeded()
+      await id('input-hex').waitFor()
       await look('own')
+      picture('own')
+      for (const part of ['range-hue', 'range-strength']) {
+        assert.ok((await id(part).boundingBox()).y > height / 2, `${part} is under the thumb at ${width}x${height}`)
+      }
       await large(page, `own colour ${width} ${theme}`)
-      await id('ink-depth-soft').scrollIntoViewIfNeeded()
+      await id('colour-back').click()
       await page.keyboard.press('Escape')
       await id('colour-sheet').waitFor({ state: 'hidden' })
       await openColours()
       await id('colour-follow').click()
       await id('button-colour-done').click()
       await id('colour-sheet').waitFor({ state: 'hidden' })
+      // The new tag says its piece once; after that all nine are pictured on the same Home.
+      await id('nav-home').click()
+      await id('keyring').waitFor()
+      await page.reload()
+      await id('keyring').waitFor()
       for (const tag of NINE) {
         await openColours()
         await id(`colour-tag-${tag}`).click()
@@ -307,9 +368,15 @@ const CASES = {
       }
       await large(page, `home ${width} ${theme}`)
       await id('button-arrange-top').click()
-      await id('colour-chooser').scrollIntoViewIfNeeded()
+      await id('button-colour').scrollIntoViewIfNeeded()
       await look('arrange')
       await large(page, `arrange ${width} ${theme}`)
+      await id('button-colour').click()
+      await id('colour-chooser').waitFor()
+      await look('arrange-colour')
+      await id('button-colour-done').click()
+      await id('colour-sheet').waitFor({ state: 'hidden' })
+      assert.equal(await id('arrange-home').count(), 1, 'back in Arrange Home')
       await page.keyboard.press('Escape')
       for (const [path, ready] of [['garden', 'garden-count'], ['meetings', 'meetings-sentence'], ['more', 'nav-steps'], ['contacts', 'lure-people']]) {
         await page.goto(url + path)
@@ -318,7 +385,11 @@ const CASES = {
       }
       await ctx.close()
     }))
-    if (out) await contactSheet(shots)
+    if (out) {
+      const order = (item) => `${item.label.split(' ').slice(1).join(' ')} ${item.label}`
+      await contactSheet('contact-sheet', 9, ['dark', 'light'].flatMap((theme) => NINE.map((tag) => shots.find((shot) => shot.tag === tag && shot.theme === theme))).map((shot) => ({ label: `${shot.tag} ${shot.theme}`, file: shot.file })))
+      await contactSheet('contact-sheet-chooser', 5, chooser.sort((a, b) => a.label.split(' ')[0].localeCompare(b.label.split(' ')[0]) || order(a).localeCompare(order(b))))
+    }
   },
 }
 
@@ -377,13 +448,12 @@ async function waves(size) {
     await ctx.close()
 }
 
-/** All eighteen Homes on one page, to be looked at side by side. */
-async function contactSheet(shots) {
+/** Screens side by side on one page, to be looked at together. */
+async function contactSheet(name, across, shots) {
   const page = await browser.newPage({ viewport: { width: 1800, height: 900 } })
-  const cells = ['dark', 'light'].flatMap((theme) => NINE.map((tag) => shots.find((shot) => shot.tag === tag && shot.theme === theme)))
-    .map((shot) => `<figure><img src="data:image/png;base64,${readFileSync(shot.file).toString('base64')}"><figcaption>${shot.tag} ${shot.theme}</figcaption></figure>`)
-  await page.setContent(`<style>body{margin:0;padding:12px;background:#777;display:grid;grid-template-columns:repeat(9,1fr);gap:8px;font:13px system-ui}figure{margin:0}img{width:100%;display:block}</style>${cells.join('')}`)
-  await page.screenshot({ path: join(out, 'contact-sheet.png'), fullPage: true })
+  const cells = shots.map(({ label, file }) => `<figure><img src="data:image/png;base64,${readFileSync(file).toString('base64')}"><figcaption>${label}</figcaption></figure>`)
+  await page.setContent(`<style>body{margin:0;padding:12px;background:#777;display:grid;grid-template-columns:repeat(${across},1fr);gap:8px;align-items:start;font:13px system-ui}figure{margin:0}img{width:100%;display:block}</style>${cells.join('')}`)
+  await page.screenshot({ path: join(out, `${name}.png`), fullPage: true })
   await page.close()
 }
 

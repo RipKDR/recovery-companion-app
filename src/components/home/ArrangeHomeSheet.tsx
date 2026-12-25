@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { ArrowDown, ArrowUp, Check } from 'lucide-react'
-import { ColourChooser } from '@/components/colour/ColourChooser'
+import { ColourRow } from '@/components/colour/ColourRow'
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
 import { Switch } from '@/components/ui/switch'
 import { WritingStatus } from '@/components/WritingStatus'
@@ -185,7 +185,11 @@ export default function ArrangeHomeSheet({ open, onOpenChange }: ArrangeHomeShee
             )}
 
             {/* Last, so arranging stays at the top of its own sheet. */}
-            {!discreet && <ColourChooser />}
+            {!discreet && (
+              <div className="rounded-3xl border border-border/80 bg-card px-2.5">
+                <ColourRow />
+              </div>
+            )}
           </div>
         </div>
         <div className="mx-auto flex w-full max-w-lg shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border px-[min(1.25rem,5vw)] pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3">

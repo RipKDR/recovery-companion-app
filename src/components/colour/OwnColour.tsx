@@ -1,6 +1,7 @@
-import { useId, useState, useSyncExternalStore, type CSSProperties } from 'react'
-import { hexOf, isHex, nudged, oklchOf, palette, type Depth, type Scheme } from '@/lib/palette'
+import { useId, useState, type CSSProperties } from 'react'
+import { hexOf, isHex, nudged, oklchOf } from '@/lib/palette'
 import { FIELD } from '@/components/ui/field-styles'
+import { WritingStatus } from '@/components/WritingStatus'
 
 // Every pick from the sliders sits at one lightness, mid enough to be read in either theme without being moved far.
 const LIGHTNESS = 0.65
@@ -12,13 +13,6 @@ const HUES = [
 const hueName = (hue: number) => HUES.find(([below]) => hue < below)?.[1] ?? 'pink'
 const track = (stops: string[]) => ({ '--track': `linear-gradient(to right, ${stops.join(', ')})` })
 
-function subscribeScheme(changed: () => void) {
-  const observer = new MutationObserver(changed)
-  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
-  return () => observer.disconnect()
-}
-const readScheme = (): Scheme => (document.documentElement.classList.contains('light') ? 'light' : 'dark')
-
 /** Where the sliders sit for a colour. */
 function dials(hex: string) {
   const { c, h } = oklchOf(hex)
@@ -27,19 +21,18 @@ function dials(hex: string) {
 
 interface OwnColourProps {
   value: string
-  depth: Depth
-  highContrast: boolean
+  /** Told as the finger moves, before anything is saved. */
+  onPreview: (hex: string) => void
   /** `byKey` picks take no wave: a key held down would set one off per step. */
   onPick: (hex: string, byKey: boolean) => void
 }
 
 /**
- * Hue and strength, or a colour code. The preview follows the finger; the app takes the colour as the finger lifts,
+ * Hue and strength, or a colour code. The preview above follows the finger; the app takes the colour as the finger lifts,
  * so a drag never writes the whole store sixty times a second.
  */
-export function OwnColour({ value, depth, highContrast, onPick }: OwnColourProps) {
+export function OwnColour({ value, onPreview, onPick }: OwnColourProps) {
   const id = useId()
-  const scheme = useSyncExternalStore(subscribeScheme, readScheme)
   // `from` is the saved colour these sliders were set from: a change made elsewhere resets them.
   const [draft, setDraft] = useState(() => ({ from: value, hex: value, ...dials(value) }))
   const [typed, setTyped] = useState<string | null>(null)
@@ -49,7 +42,9 @@ export function OwnColour({ value, depth, highContrast, onPick }: OwnColourProps
   const move = (next: { hue?: number; strength?: number }) => {
     const hue = next.hue ?? draft.hue
     const strength = next.strength ?? draft.strength
-    setDraft({ from: value, hue, strength, hex: hexOf(LIGHTNESS, (strength / 100) * FULL, hue) })
+    const hex = hexOf(LIGHTNESS, (strength / 100) * FULL, hue)
+    setDraft({ from: value, hue, strength, hex })
+    onPreview(hex)
   }
   const commit = (hex: string, byKey: boolean) => {
     if (hex !== value) onPick(hex, byKey)
@@ -71,26 +66,18 @@ export function OwnColour({ value, depth, highContrast, onPick }: OwnColourProps
   ]
 
   return (
-    <div className="space-y-4" data-testid="own-colour" data-vaul-no-drag>
-      {/* A page in miniature that wears the colour itself, ahead of the app. */}
-      <div
-        aria-hidden="true"
-        data-testid="colour-preview"
-        className="rounded-3xl border border-border bg-background p-3 [overflow-wrap:anywhere]"
-        style={palette(draft.hex, depth, scheme, highContrast).vars}
-      >
-        <p className="px-1 pb-3 pt-1 font-serif text-[min(2.25rem,11vw)] font-medium leading-none tracking-tight text-primary">Today</p>
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card p-3">
-          <p className="min-w-0 text-sm text-muted-foreground">This is how words read.</p>
-          <span className="inline-flex min-h-9 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground">A button</span>
-        </div>
+    <div className="space-y-3" data-testid="own-colour" data-vaul-no-drag>
+      {/* The save status sits up here, so nothing under the sliders pushes them out of the thumb's reach. */}
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <p className="font-semibold">Your own colour</p>
+        <WritingStatus />
       </div>
 
       {sliders.map((slider) => (
         <div key={slider.key}>
-          <label htmlFor={`${id}-${slider.key}`} className="flex flex-wrap justify-between gap-x-3 text-sm font-semibold">
+          <label htmlFor={`${id}-${slider.key}`} className="flex flex-wrap justify-between gap-x-3 text-[0.9375rem] font-semibold">
             {slider.label}
-            <span aria-hidden="true" className="font-medium text-muted-foreground first-letter:uppercase">{slider.text}</span>
+            <span aria-hidden="true" className="font-medium text-foreground/80 first-letter:uppercase">{slider.text}</span>
           </label>
           <input
             id={`${id}-${slider.key}`}
@@ -105,7 +92,10 @@ export function OwnColour({ value, depth, highContrast, onPick }: OwnColourProps
             }}
             onPointerUp={() => commit(draft.hex, false)}
             // The page took the touch to scroll: whatever the slider jumped to on the way wasn't meant.
-            onPointerCancel={() => setDraft({ from: value, hex: value, ...dials(value) })}
+            onPointerCancel={() => {
+              setDraft({ from: value, hex: value, ...dials(value) })
+              onPreview(value)
+            }}
             onKeyUp={() => commit(draft.hex, true)}
             onBlur={() => commit(draft.hex, true)}
             className="colour-range"
@@ -140,11 +130,11 @@ export function OwnColour({ value, depth, highContrast, onPick }: OwnColourProps
         />
       </div>
 
-      <p id={`${id}-note`} role="status" className="text-sm text-muted-foreground empty:hidden" data-testid="colour-note">
+      <p id={`${id}-note`} role="status" className="text-[0.9375rem] text-foreground/85 empty:hidden" data-testid="colour-note">
         {wrong
           ? 'A code is six letters or numbers, like #2f6fdb.'
           : moved
-            ? `That one is very ${moved}, so it’s nudged a little to keep words readable.`
+            ? `That one is very ${moved}, so words use a shade of it you can read.`
             : ''}
       </p>
     </div>
