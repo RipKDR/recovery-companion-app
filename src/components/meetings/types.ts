@@ -47,6 +47,10 @@ export interface MeetingRecord extends Meeting {
   /** How long it runs, when the list says. */
   durationMinutes?: number
   notes?: string
+  /** The country or state it is in, by code, for meetings outside Australia. */
+  area?: string
+  /** The NA service body that publishes it, when the list says. */
+  listedBy?: string
   /**
    * Starred or reminded, and missing from the latest search. Kept in the cache so the star outlives that search; never
    * listed as a search result.
@@ -154,6 +158,8 @@ export function toMeetingRecord(meeting: Meeting): MeetingRecord {
     timeZone: readString(meeting.timeZone),
     durationMinutes: readNumber(meeting.durationMinutes),
     notes: readString(meeting.notes),
+    area: readString(meeting.area),
+    listedBy: readString(meeting.listedBy),
     keptAfterSearch: meeting.keptAfterSearch === true,
   }
 }

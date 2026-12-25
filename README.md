@@ -10,13 +10,21 @@ It is not medical care, not an emergency service, and not affiliated with or end
 - Recovery data is stored on the device in IndexedDB (Zustand store, `idb-keyval`). It is not encrypted at rest by the app. Discreet mode changes what is shown; it is not a lock.
 - In production web builds, a service worker caches the app shell and step content, so it opens offline. Native builds bundle the same files.
 
-The app fetches NA Australia's public meeting list from `www.na.org.au` by itself, at most twice a day, wherever meetings are shown. The request is the same for everyone and carries nothing about the member, but like any web request it shows that server the phone's internet address. Searching, Near me, the state and the day are all worked out on the phone.
+The app fetches NA's public meeting lists by itself, at most twice a day, wherever meetings are shown:
+
+| Where the member is | List |
+| --- | --- |
+| Australia | NA Australia's, from `www.na.org.au` |
+| Countries with a region on the BMLT aggregator | That region's file from the [daily export](https://cdn.aws.bmlt.app/aggregator/responsible-use.html) on `cdn.aws.bmlt.app` |
+| Online anywhere, and countries with neither | Virtual NA's, from `bmlt.virtual-na.org` |
+
+The requests carry nothing about the member, but like any web request they show the server the phone's internet address, and the CDN sees which region's file was asked for. Searching, Near me, the place and the day are all worked out on the phone. Do not call the aggregator's live API: its terms keep that for NA service bodies. They also ask for the source to be named and the facts left as they are. `scripts/make-places.mjs` rebuilds the index of which region covers where, for when regions join.
 
 Only these features send member data over the network, and each one starts with the member:
 
 | Feature | What leaves the phone |
 | --- | --- |
-| Meeting search, with another region's list set in Settings | The words typed in search, or, after tapping Near me, coordinates rounded to about a kilometre and a distance, or a request for online meetings. Sent to the meeting directory (BMLT) server the member chose. Filters stay on the phone |
+| Meeting search, with the member's own list address set in Settings | The words typed in search, or, after tapping Near me, coordinates rounded to about a kilometre and a distance, or a request for online meetings. Sent to the meeting directory (BMLT) server the member chose. Filters stay on the phone |
 | Sponsor link | Only the step answers the member picks, previews and confirms, with their question ids and edit and send times. Encrypted on the phone; the key stays in the link and is never sent to our server |
 | Writing Helper (AI) | After consent, the text the member sends or confirms, through `/api/ai-sponsor/chat` to an AI provider |
 

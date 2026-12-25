@@ -12,7 +12,8 @@ import { emptyLogMeetingForm, type LogMeetingForm } from '@/components/meetings/
 import { MeetingDetailDialog } from '@/components/meetings/MeetingDetailDialog'
 import { Lure } from '@/components/garden/Lure'
 import { MeetingBrowser } from '@/components/meetings/MeetingBrowser'
-import { useNaList, usesNaList } from '@/components/meetings/na-list'
+import { useMeetingPlace, useNaList, useOnlineList, usesNaList } from '@/components/meetings/na-list'
+import { inAustralia } from '@/components/meetings/places'
 import { MeetingReflections } from '@/components/meetings/MeetingReflections'
 import { SavedMeetings } from '@/components/meetings/SavedMeetings'
 import { SmsMeetingLookup } from '@/components/meetings/SmsMeetingLookup'
@@ -83,8 +84,10 @@ export default function Meetings() {
   const favorites = useFavoriteMeetings()
   const [, navigate] = useLocation()
   const { meetings: listed } = useNaList(!ownList)
+  const australian = inAustralia(useMeetingPlace())
   const cached = useRecoveryStore((s) => s.meetingCache)
   const asked = new URLSearchParams(search).get('meeting')
+  const { meetings: anywhere } = useOnlineList(asked?.startsWith('bmlt_v') ?? false)
   const rawMeetings = useRecoveryStore((s) => s.meetings)
   const removal = useDeferredRemoval(removeLoggedMeeting)
 
@@ -115,7 +118,7 @@ export default function Meetings() {
   }, [search])
 
   // Home links here with ?meeting=. Closing it cleans the address, so going back does not open it again.
-  const fromHome = asked ? [...favorites, ...listed, ...(cached?.meetings ?? []).map(toMeetingRecord)].find(({ id }) => id === asked) : undefined
+  const fromHome = asked ? [...favorites, ...listed, ...anywhere, ...(cached?.meetings ?? []).map(toMeetingRecord)].find(({ id }) => id === asked) : undefined
   const changeSheet = (open: boolean) => {
     if (fromHome) {
       // Kept while the sheet slides away.
@@ -250,9 +253,11 @@ export default function Meetings() {
         </div>
         {showTimer && <ShareTimer />}
 
-        <Section id="meetings-sms" label="By text" testId="meetings-sms">
-          <SmsMeetingLookup />
-        </Section>
+        {australian && (
+          <Section id="meetings-sms" label="By text" testId="meetings-sms">
+            <SmsMeetingLookup />
+          </Section>
+        )}
 
         <Section
           id="meetings-log"

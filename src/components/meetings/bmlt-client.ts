@@ -183,12 +183,18 @@ function toMeetingRecord(row: BmltMeetingRow, from: Coordinates | null): Meeting
   return meeting
 }
 
+/** One row of a `GetSearchResults` reply, however it got here. Null when it has no day or time to go by. */
+export const readRow = (row: unknown): MeetingRecord | null => toMeetingRecord(toBmltRow(row), null)
+
+/** Without accents, so "sao" finds São Paulo and "lodz" finds Łódź. */
+const folded = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replaceAll('ł', 'l').replaceAll('ø', 'o')
+
 /** Whether every word is somewhere in the meeting's name, venue, suburb, state or postcode. */
 export function matchesWords(meeting: MeetingRecord, words: string): boolean {
   const { location } = meeting
   const place = typeof location === 'string' ? [location] : [location?.name, location?.city, location?.state, location?.zip]
-  const text = [meeting.name, ...place].join(' ').toLowerCase()
-  return words.toLowerCase().split(/[\s,]+/).every((word) => text.includes(word))
+  const text = folded([meeting.name, ...place].join(' '))
+  return folded(words).split(/[\s,]+/).every((word) => text.includes(word))
 }
 
 export function applyFilters(meetings: MeetingRecord[], filters: SearchFilters, now: Date = new Date()): MeetingRecord[] {

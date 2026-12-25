@@ -1,19 +1,20 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { ExternalLink, Map as MapIcon, MessageCircle, Navigation, Search, Settings2, X } from 'lucide-react'
+import { ExternalLink, Globe, Map as MapIcon, MessageCircle, Navigation, Search, Settings2, X } from 'lucide-react'
 import { useLocalClock } from '@/hooks/use-local-clock'
 import { haptics } from '@/lib/haptics'
-import { locateForSearch } from '@/lib/location'
+import { locateForSearch, type Coordinates } from '@/lib/location'
 import { cn } from '@/lib/utils'
 import { useRecoveryStore } from '@/store'
 import { Choice } from '@/components/home/check-in-kit'
 import { FIELD } from '@/components/ui/field-styles'
 import { RowAnchor, RowButton, RowGlyph, RowLink, Section } from '@/components/ui/section'
 import { matchesWords } from './bmlt-client'
-import { AA_FINDER_URL, DAY_NAMES, KIND_LABELS, NA_AUSTRALIA_MEETINGS, dayLabel, kindsOf } from './meeting-utils'
+import { AA_FINDER_URL, DAY_NAMES, KIND_LABELS, NA_AUSTRALIA_MEETINGS, NA_WORLD_MEETINGS, UKNA_MEETINGS, dayLabel, kindsOf } from './meeting-utils'
 import { MeetingRow } from './MeetingRow'
-import { loadNaList, useNaList } from './na-list'
-import { STATES, STATE_CODES, meetingPlace, stateFromZone, type StateCode } from './places'
-import { NEAR_KM, dayFrom, inPlace, isOn, onDay, sittings, startsIn, type Sitting } from './tonight'
+import { retryNaList, retryOnlineList, useMeetingPlace, useNaList, useOnlineList } from './na-list'
+import { PlaceSelect } from './PlaceSelect'
+import { formatDistance, ELSEWHERE, countryName, inAustralia, listsOf, needsState, placeFromZone, placeName, type MeetingPlace } from './places'
+import { NEAR_KM, dayFrom, inPlace, isOn, onDay, onlineFrom, sittings, startsIn, type Sitting } from './tonight'
 import type { MeetingRecord } from './types'
 import { useStar } from './use-star'
 
@@ -69,20 +70,42 @@ interface MeetingBrowserProps {
   guest?: boolean
 }
 
+/** Around a point, with the regions that cover it. Australia has one list, so there is nothing to look up. */
+async function placeNear(near: Coordinates): Promise<MeetingPlace> {
+  const inside = near.lat > -44.5 && near.lat < -9 && near.lng > 112 && near.lng < 154.5
+  if (inside) return { near }
+  const { regionsNear } = await import('./world')
+  return { near, lists: regionsNear(near, NEAR_KM) }
+}
+
+const withArticle = (country: string) => (/^(United|Netherlands|Dominican|Central African|Maldives|Seychelles)\b/.test(country) ? `the ${country}` : country)
+
+/** Why only online meetings are showing, and what to do about it. */
+function OnlineOnly({ place }: { place: MeetingPlace }) {
+  const word = needsState(place)
+  if (word) return <>Pick your {word} for rooms near you. These are online, from anywhere.</>
+  if ('near' in place) return <>No list we can read covers where you are. These are online, from anywhere.</>
+  if (!('area' in place) || place.area === ELSEWHERE) return <>Not every country shares a list apps can read. The local NA site has the rooms. These are online, from anywhere.</>
+  return <>NA in {withArticle(countryName(place.area))} doesn’t share a list apps can read yet. Its own site has the rooms. These are online, from anywhere.</>
+}
+
 /**
- * NA Australia's meetings, on the screen before anyone asks. Opens on today, in the member's state; a tap changes the day
- * or the place, and typing looks across the whole country. Everything is matched on the phone, so it works offline and
- * nobody is told where the member is or what they typed.
+ * NA's meetings, on the screen before anyone asks. Opens on today, where the phone's clock says the member is; a tap
+ * changes the day or the place, and typing looks across the whole list. Everything is matched on the phone, so it works
+ * offline and nobody is told what they typed. Where no list can be read, it opens on meetings online.
  */
 export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
-  const { status, meetings, checkedAt } = useNaList()
   const now = useLocalClock()
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
-  const savedPlace = useRecoveryStore((state) => state.settings.meetingPlace)
   const updateSettings = useRecoveryStore((state) => state.updateSettings)
-  const place = useMemo(() => meetingPlace(savedPlace, zone), [savedPlace, zone])
+  const place = useMeetingPlace()
+  const rooms = useNaList()
   const [dayIndex, setDayIndex] = useState(0)
-  const [online, setOnline] = useState(false)
+  const [wantsOnline, setOnline] = useState(false)
+  const unlisted = listsOf(place) === null
+  const online = wantsOnline || unlisted
+  const anywhere = useOnlineList(online)
+  const home = inAustralia(place)
   const [kinds, setKinds] = useState<string[]>([])
   const [query, setQuery] = useState('')
   const [showAll, setShowAll] = useState(false)
@@ -98,17 +121,21 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
   const words = query.trim()
   const days = useMemo(() => Array.from({ length: 7 }, (_, index) => dayFrom(now, index)), [now])
   const nearby = useMemo(
-    () => (online ? meetings.filter((meeting) => meeting.format !== 'in-person') : inPlace(meetings, place)),
-    [meetings, online, place],
+    () => (online ? onlineFrom(rooms.meetings, anywhere.meetings, place) : inPlace(rooms.meetings, place)),
+    [rooms.meetings, anywhere.meetings, online, place],
+  )
+  const searchable = useMemo(
+    () => (online ? [...new Map([...rooms.meetings, ...nearby].map((meeting) => [meeting.id, meeting])).values()] : rooms.meetings),
+    [rooms.meetings, nearby, online],
   )
   const offered = useMemo(() => {
     const present = new Set(nearby.flatMap(kindsOf))
     return KIND_LABELS.filter((kind) => present.has(kind) || kinds.includes(kind))
   }, [nearby, kinds])
   const all = useMemo(() => {
-    const from = words ? meetings.filter((meeting) => matchesWords(meeting, words)) : nearby
+    const from = words ? searchable.filter((meeting) => matchesWords(meeting, words)) : nearby
     return sittings(kinds.length > 0 ? from.filter((meeting) => kindsOf(meeting).some((kind) => kinds.includes(kind))) : from, now)
-  }, [words, meetings, nearby, kinds, now])
+  }, [words, searchable, nearby, kinds, now])
   const label = dayLabel(days[dayIndex], now)
   // Today also holds one that began before midnight and is still going.
   const day = useMemo(() => {
@@ -134,43 +161,52 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
     const run = new AbortController()
     locate.current = run
     const { coordinates, reason } = await locateForSearch(run.signal)
+    const around = coordinates && (await placeNear(coordinates).catch(() => null))
     if (run.signal.aborted) return
     setLocating(false)
-    if (coordinates) {
-      change(() => { updateSettings({ meetingPlace: { near: coordinates } }); setOnline(false); setQuery('') })
+    if (around) {
+      change(() => { updateSettings({ meetingPlace: around }); setOnline(false); setQuery('') })
       return
     }
     setLocationNote(
       reason === 'denied'
-        ? 'Location was not shared. Pick a state or type a suburb instead.'
-        : "Couldn't find where you are. Pick a state or type a suburb instead.",
+        ? 'Location was not shared. Pick a place or type a town instead.'
+        : "Couldn't find where you are. Pick a place or type a town instead.",
     )
   }
 
-  const chooseState = (state: StateCode) => {
+  const choosePlace = (next: MeetingPlace) => {
     locate.current?.abort()
     setLocating(false)
     setLocationNote('')
-    change(() => updateSettings({ meetingPlace: { state } }))
+    change(() => { setOnline(false); updateSettings({ meetingPlace: next }) })
   }
 
   const near = 'near' in place
-  const loading = status === 'loading' && meetings.length === 0
-  const failed = status === 'failed' && meetings.length === 0
-  const checked = checkedAt ? new Date(checkedAt) : null
+  const site = home ? NA_AUSTRALIA_MEETINGS : NA_WORLD_MEETINGS
+  // Online, whichever answers first is worth showing.
+  const from = online && anywhere.meetings.length > 0 ? anywhere : online && rooms.meetings.length === 0 ? anywhere : rooms
+  const ready = nearby.length > 0 || rooms.meetings.length > 0
+  const loading = !ready && (rooms.status === 'loading' || (online && anywhere.status === 'loading'))
+  const failed = !ready && !loading && (from.status === 'failed' || rooms.status === 'failed')
+  const checked = from.checkedAt ? new Date(from.checkedAt) : null
+  const source = from === anywhere ? 'Virtual NA' : home ? 'na.org.au' : 'the BMLT aggregator’s daily copy of NA’s own lists'
   const checkedNote = checked
-    ? `From na.org.au, ${dayLabel(checked, now) === 'Today' ? 'checked today' : `checked ${checked.toLocaleDateString('en-AU', { day: 'numeric', month: 'long' })}`}. Halls change, so ring ahead if it’s a long drive.`
+    ? `From ${source}, ${dayLabel(checked, now) === 'Today' ? 'checked today' : `checked ${checked.toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}`}.${online ? '' : home ? ' Halls change, so ring ahead if it’s a long drive.' : ' Halls change, so check with the local site before a long drive.'}`
     : ''
+  const here = placeFromZone(zone)
+  const wider = listsOf(here) && !unlisted ? here : null
+  const townWord = home ? 'Suburb' : 'Town'
   const emptyText = words
-    ? `Nothing matches “${words}”. Try a suburb, a postcode or part of the name.`
+    ? `Nothing matches “${words}”. Try a ${townWord.toLowerCase()}, a postcode or part of the name.`
     : near && !online
-      ? `No meetings within ${NEAR_KM} km ${label === 'Today' ? 'for the rest of today' : `on ${label}`}. Try another day, your whole state, or online.`
+      ? `No meetings within ${formatDistance(NEAR_KM)} ${label === 'Today' ? 'for the rest of today' : `on ${label}`}. Try another day, somewhere wider, or online.`
       : `No meetings like that ${label === 'Today' ? 'for the rest of today' : `on ${label}`}. Try another day${online ? '' : ' or online'}.`
 
   return (
     <Section id="meetings-find" label="Find a meeting" className="scroll-mt-6 border-t-0 pt-0 [&>div:first-child]:sr-only" testId="meetings-find">
       <p className="font-serif text-[min(1.9rem,8.4vw)] font-medium leading-[1.12] tracking-[-0.02em] text-foreground [font-optical-sizing:auto] [text-wrap:balance]" data-testid="meetings-sentence">
-        {loading ? 'Getting tonight’s meetings.' : failed ? 'The meeting list didn’t load.' : words ? `${count(all.length)} ${all.length === 1 ? 'meeting' : 'meetings'} for “${words}”.` : daySentence(day, label, now)}
+        {loading ? (online ? 'Getting what’s on online.' : 'Getting tonight’s meetings.') : failed ? 'The meeting list didn’t load.' : words ? `${count(all.length)} ${all.length === 1 ? 'meeting' : 'meetings'} for “${words}”.` : daySentence(day, label, now)}
       </p>
 
       <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Where">
@@ -178,28 +214,16 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
           <Navigation className="mr-1.5 size-4" aria-hidden="true" />
           {locating ? 'Finding you' : 'Near me'}
         </Choice>
-        <label htmlFor={placeId} className="sr-only">State or territory</label>
-        <select
-          id={placeId}
-          value={near ? '' : place.state}
-          onChange={(event) => { setOnline(false); chooseState(event.target.value as StateCode) }}
-          className={cn(
-            'min-h-11 max-w-full [field-sizing:content] rounded-full border-0 px-4 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-            !near && !online ? 'bg-foreground text-background' : 'bg-foreground/[0.06] text-foreground hover:bg-foreground/[0.1]',
-          )}
-          data-testid="select-state"
-        >
-          {near && <option value="" disabled>Pick a state</option>}
-          {STATE_CODES.map((code) => <option key={code} value={code}>{STATES[code].name}</option>)}
-        </select>
-        <Choice shape="chip" pressed={online} onPress={() => change(() => setOnline((on) => !on))} testId="button-online">
+        <PlaceSelect id={placeId} place={place} chosen={!near && !online} zone={zone} onChoose={choosePlace} />
+        <Choice shape="chip" pressed={online} onPress={() => !unlisted && change(() => setOnline((on) => !on))} testId="button-online">
           Online
         </Choice>
       </div>
+      {unlisted && !words && <p className="mt-3 text-[0.9375rem] leading-snug text-muted-foreground" data-testid="finder-online-only"><OnlineOnly place={place} /></p>}
       {locationNote && <p className="mt-2 text-sm text-foreground" role="alert" data-testid="finder-error">{locationNote}</p>}
 
       <div className="relative mt-3">
-        <label htmlFor={fieldId} className="sr-only">Suburb, postcode or meeting name, anywhere in Australia</label>
+        <label htmlFor={fieldId} className="sr-only">{townWord}, postcode or meeting name, anywhere on the list</label>
         <Search className="pointer-events-none absolute left-4 top-1/2 size-[1.125rem] -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <input
           id={fieldId}
@@ -208,7 +232,7 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
           autoComplete="off"
           maxLength={80}
           value={query}
-          placeholder="Suburb, postcode or name"
+          placeholder={`${townWord}, postcode or name`}
           onChange={(event) => change(() => setQuery(event.target.value))}
           className={cn(FIELD, 'pl-11 pr-12 [&::-webkit-search-cancel-button]:hidden')}
           data-testid="input-meeting-search"
@@ -289,13 +313,13 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
       {failed && (
         <div className="mt-3" data-testid="finder-failed">
           <p className="text-[0.9375rem] leading-snug text-muted-foreground" role="alert">
-            {navigator.onLine ? 'NA Australia’s list isn’t answering.' : 'You’re offline.'} Text for meetings below works with no internet.
+            {!navigator.onLine ? 'You’re offline.' : home && !online ? 'NA Australia’s list isn’t answering.' : 'The list isn’t answering.'}{home ? ' Text for meetings below works with no internet.' : ''}
           </p>
-          <RowButton onClick={() => void loadNaList(true)} title="Try again" testId="button-retry-list" />
+          <RowButton onClick={() => { void retryNaList(); if (online) void retryOnlineList() }} title="Try again" testId="button-retry-list" />
         </div>
       )}
 
-      {meetings.length > 0 && (
+      {ready && (
         <div className="mt-3 space-y-4">
           {groups.map((group) => (
             <div key={group.label}>
@@ -319,8 +343,8 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
           {found.length === 0 && (
             <div data-testid="finder-empty">
               <p className="rounded-2xl bg-foreground/[0.04] px-4 py-3 text-[0.9375rem] leading-snug text-foreground">{emptyText}</p>
-              {near && !online && !words && (
-                <RowButton onClick={() => chooseState(stateFromZone(zone))} title={`Look across ${STATES[stateFromZone(zone)].name}`} testId="button-look-further" />
+              {near && !online && !words && wider && (
+                <RowButton onClick={() => choosePlace(wider)} title={`Look across ${placeName(wider)}`} testId="button-look-further" />
               )}
             </div>
           )}
@@ -330,19 +354,29 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
 
       {!guest && (
         <div className="mt-4 border-t border-border/70 pt-2">
-          <RowLink
+          {home && <RowLink
             href="/meetings?tab=text"
             leading={<RowGlyph><MessageCircle className={GLYPH} strokeWidth={1.75} aria-hidden="true" /></RowGlyph>}
             title="Text for meetings"
             detail="No internet? A text with your postcode does it."
             testId="button-finder-text"
-          />
+          />}
+          {'area' in place && place.area === 'GB' && (
+            <RowAnchor
+              href={UKNA_MEETINGS.url}
+              external
+              leading={<RowGlyph><MapIcon className={GLYPH} strokeWidth={1.75} aria-hidden="true" /></RowGlyph>}
+              title={UKNA_MEETINGS.title}
+              detail={UKNA_MEETINGS.detail}
+              testId="link-finder-ukna"
+            />
+          )}
           <RowAnchor
-            href={NA_AUSTRALIA_MEETINGS.url}
+            href={site.url}
             external
-            leading={<RowGlyph><MapIcon className={GLYPH} strokeWidth={1.75} aria-hidden="true" /></RowGlyph>}
-            title={NA_AUSTRALIA_MEETINGS.title}
-            detail={NA_AUSTRALIA_MEETINGS.detail}
+            leading={<RowGlyph>{home ? <MapIcon className={GLYPH} strokeWidth={1.75} aria-hidden="true" /> : <Globe className={GLYPH} strokeWidth={1.75} aria-hidden="true" />}</RowGlyph>}
+            title={site.title}
+            detail={site.detail}
             testId="link-finder-na-map"
           />
           <RowAnchor
@@ -356,8 +390,8 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
           <RowLink
             href="/settings?section=meeting-search"
             leading={<RowGlyph><Settings2 className={GLYPH} strokeWidth={1.75} aria-hidden="true" /></RowGlyph>}
-            title="Not in Australia?"
-            detail="Use your own region’s meeting list"
+            title="Use a different list"
+            detail="If your region gave you a meeting list address"
             testId="button-setup-meeting-search"
           />
         </div>

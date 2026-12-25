@@ -1,14 +1,12 @@
 import { useMemo } from 'react'
 import { Bell, Coffee, MapPin } from 'lucide-react'
-import { formatDistance } from '@/lib/location'
 import { Section, RowGlyph, RowLink } from '@/components/ui/section'
 import { dayLabel, localStart, meetingWarnings } from '@/components/meetings/meeting-utils'
-import { useNaList, usesNaList } from '@/components/meetings/na-list'
-import { meetingPlace, placeName } from '@/components/meetings/places'
+import { useMeetingPlace, useNaList, useOnlineList, usesNaList } from '@/components/meetings/na-list'
+import { formatDistance, listsOf, needsState, placeName } from '@/components/meetings/places'
 import { StartTime } from '@/components/meetings/StartTime'
-import { inPlace, isOn, sittingOf, sittings, startsIn, type Sitting } from '@/components/meetings/tonight'
+import { inPlace, isOn, onlineFrom, sittingOf, sittings, startsIn, type Sitting } from '@/components/meetings/tonight'
 import { useFavoriteMeetings } from '@/components/meetings/use-favorite-meetings'
-import { detectTimezone } from '@/lib/time'
 import { useRecoveryStore } from '@/store'
 import { untilReminder, type MeetingView } from './meetings'
 
@@ -29,22 +27,24 @@ interface MeetingsSectionProps {
 /** The next few someone could walk into, their own saved ones included. Not the ones already half over. */
 function useNext(soon: MeetingView[], now: Date) {
   const naList = useRecoveryStore((state) => usesNaList(state.bmltApiRoot))
-  const savedPlace = useRecoveryStore((state) => state.settings.meetingPlace)
-  const { status, meetings } = useNaList(naList)
+  const place = useMeetingPlace()
+  const unlisted = naList && listsOf(place) === null
+  const rooms = useNaList(naList)
+  const anywhere = useOnlineList(unlisted)
+  const { status, meetings } = unlisted ? anywhere : rooms
   const favorites = useFavoriteMeetings()
-  const place = useMemo(() => meetingPlace(savedPlace, detectTimezone()), [savedPlace])
   const next = useMemo(() => {
     if (!naList) return soon.flatMap((view) => sittingOf(view.record, now) ?? [])
-    const around = inPlace(meetings, place)
+    const around = unlisted ? onlineFrom([], meetings, place) : inPlace(meetings, place)
     const own = favorites.filter((favorite) => !around.some(({ id }) => id === favorite.id))
     return sittings([...own, ...around], now).filter((sitting) => !isOn(sitting, now) || now.getTime() - sitting.start.getTime() < 20 * 60_000)
-  }, [naList, soon, meetings, favorites, place, now])
-  return { next, loading: naList && status === 'loading' && meetings.length === 0, where: naList ? placeName(place) : '' }
+  }, [naList, unlisted, soon, meetings, favorites, place, now])
+  return { next, loading: naList && status === 'loading' && meetings.length === 0, where: unlisted ? 'Online' : naList ? placeName(place) : '', word: naList ? needsState(place) : undefined }
 }
 
 /** What is on next, already looked up. Discreet mode keeps the times and drops what would name the fellowship. */
 export function MeetingsSection({ soon, nextReminder, now, cacheNote, discreet = false }: MeetingsSectionProps) {
-  const { next, loading, where } = useNext(soon, now)
+  const { next, loading, where, word } = useNext(soon, now)
   const inRoom = useRecoveryStore((state) => state.room !== undefined)
   const when = (sitting: Sitting) =>
     sitting.start.getTime() - now.getTime() < SOON ? startsIn(sitting, now) : dayLabel(sitting.start, now)
@@ -53,7 +53,7 @@ export function MeetingsSection({ soon, nextReminder, now, cacheNote, discreet =
     <Section id="meetings-heading" label={discreet ? 'Coming up' : 'Next meetings'} meta={next.length > 0 && where ? where : undefined} testId="home-meetings">
       {next.slice(0, SHOWN).map((sitting) => {
         const { meeting } = sitting
-        const town = typeof meeting.location === 'object' ? meeting.location.city : meeting.location
+        const town = meeting.format === 'online' ? 'Online' : typeof meeting.location === 'object' ? meeting.location.city || meeting.location.state : meeting.location
         const place = meeting.distanceKm ? [town, formatDistance(meeting.distanceKm)].filter(Boolean).join(', ') : town
         return (
           <RowLink
@@ -98,7 +98,7 @@ export function MeetingsSection({ soon, nextReminder, now, cacheNote, discreet =
         href="/meetings?tab=finder"
         leading={<RowGlyph><MapPin className={GLYPH} strokeWidth={1.75} aria-hidden="true" /></RowGlyph>}
         title={discreet ? 'Find a group' : next.length > 0 ? 'All meetings' : 'Find a meeting'}
-        detail="Near you, another day, or online"
+        detail={word ? `Pick your ${word} for the ones near you` : 'Near you, another day, or online'}
         testId="home-find-meeting"
       />
       <RowLink

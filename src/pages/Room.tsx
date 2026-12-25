@@ -4,8 +4,7 @@ import { Check, Shuffle, Timer, X } from 'lucide-react'
 import { Link, useLocation, useSearch } from 'wouter'
 import { appendLoggedMeeting } from '@/components/meetings/meeting-log-store'
 import { createLoggedMeetingId, describeLocation, localStart } from '@/components/meetings/meeting-utils'
-import { useNaList, usesNaList } from '@/components/meetings/na-list'
-import { meetingPlace } from '@/components/meetings/places'
+import { useMeetingPlace, useNaList, useOnlineList, usesNaList } from '@/components/meetings/na-list'
 import { StartTime } from '@/components/meetings/StartTime'
 import { inPlace, sittings, type Sitting } from '@/components/meetings/tonight'
 import { useFavoriteMeetings } from '@/components/meetings/use-favorite-meetings'
@@ -13,7 +12,6 @@ import { SIDE, STARTERS, dealCard, winners } from '@/components/room/room'
 import { useLocalClock } from '@/hooks/use-local-clock'
 import { useWakeLock } from '@/hooks/use-wake-lock'
 import { haptics } from '@/lib/haptics'
-import { detectTimezone } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { useRecoveryStore } from '@/store'
 import type { RoomSession } from '@/store/types'
@@ -81,8 +79,9 @@ function Arrive({ left, onClose, onStart }: ArriveProps) {
   const wanted = new URLSearchParams(useSearch()).get('meeting')
   const usingList = useRecoveryStore((state) => usesNaList(state.bmltApiRoot))
   const { meetings } = useNaList(usingList)
+  const { meetings: anywhere } = useOnlineList(wanted?.startsWith('bmlt_v') ?? false)
   const favorites = useFavoriteMeetings()
-  const savedPlace = useRecoveryStore((state) => state.settings.meetingPlace)
+  const place = useMeetingPlace()
   const started = useRef(false)
 
   const start = (meeting?: { id: string; name: string }) => {
@@ -96,11 +95,11 @@ function Arrive({ left, onClose, onStart }: ArriveProps) {
   const close = useMemo(() => {
     const soon = (sitting: Sitting) => sitting.start.getTime() - now.getTime() < HOUR
     const own = sittings(favorites, now).filter(soon)
-    const around = sittings(inPlace(meetings, meetingPlace(savedPlace, detectTimezone())), now).filter(soon)
+    const around = sittings(inPlace(meetings, place), now).filter(soon)
     return [...own, ...around.filter(({ meeting }) => !own.some((other) => other.meeting.id === meeting.id))].slice(0, 8)
-  }, [favorites, meetings, savedPlace, now])
+  }, [favorites, meetings, place, now])
 
-  const asked = wanted ? [...favorites, ...meetings].find(({ id }) => id === wanted) : undefined
+  const asked = wanted ? [...favorites, ...meetings, ...anywhere].find(({ id }) => id === wanted) : undefined
   useEffect(() => {
     if (asked) start(asked)
     // As soon as the meeting the member tapped is known, and only once.
@@ -284,6 +283,7 @@ function InTheRoom({ room, onChange, onClose, onEnd }: InTheRoomProps) {
 /** Logs the meeting and keeps the lines as one reflection. */
 function Leaving({ room, onBack, onDone }: { room: RoomSession; onBack: () => void; onDone: () => void }) {
   const { meetings } = useNaList(false)
+  const { meetings: anywhere } = useOnlineList(false)
   const favorites = useFavoriteMeetings()
   const setReflectionDraft = useRecoveryStore((state) => state.setReflectionDraft)
   const saveReflection = useRecoveryStore((state) => state.saveReflection)
@@ -294,7 +294,7 @@ function Leaving({ room, onBack, onDone }: { room: RoomSession; onBack: () => vo
 
   const save = () => {
     const began = new Date(room.startedAtISO)
-    const listed = [...favorites, ...meetings].find(({ id }) => id === room.meetingId)
+    const listed = [...favorites, ...meetings, ...anywhere].find(({ id }) => id === room.meetingId)
     const nowISO = new Date().toISOString()
     const date = format(began, 'yyyy-MM-dd')
     const id = createLoggedMeetingId()

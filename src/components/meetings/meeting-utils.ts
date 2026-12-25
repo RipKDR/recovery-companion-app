@@ -178,6 +178,20 @@ export const NA_AUSTRALIA_MEETINGS = {
   url: 'https://www.na.org.au/multi/meeting-search/',
 } as const
 
+/** Checked 2026-12-25: NA World Services' directory of local NA sites and phone lines. */
+export const NA_WORLD_MEETINGS = {
+  title: 'Local NA sites and phone lines',
+  detail: 'Opens na.org. Check there before you travel.',
+  url: 'https://na.org/meetingsearch/',
+} as const
+
+/** The UK's list can only be read on its own site. */
+export const UKNA_MEETINGS = {
+  title: 'Meetings in the UK',
+  detail: 'Opens UKNA’s own finder',
+  url: 'https://meetings.ukna.org/',
+} as const
+
 /** NA Australia's own meeting list, the one behind that map, and the list the app uses unless another is set in Settings. */
 export const NA_AUSTRALIA_LIST = 'https://www.na.org.au/main_server'
 

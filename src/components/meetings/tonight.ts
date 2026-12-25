@@ -32,12 +32,24 @@ export const isOn = ({ start, end }: Sitting, now: Date): boolean => start <= no
 /** The meetings someone could walk into from here, with how far each one is. */
 export function inPlace(meetings: readonly MeetingRecord[], place: MeetingPlace): MeetingRecord[] {
   if ('state' in place) return meetings.filter((meeting) => hasOpenVenue(meeting) && stateOf(meeting) === place.state)
+  if ('area' in place) return meetings.filter((meeting) => hasOpenVenue(meeting) && meeting.area === place.area)
   return meetings.flatMap((meeting) => {
     const at = typeof meeting.location === 'object' ? meeting.location : undefined
     if (!hasOpenVenue(meeting) || !at?.lat || !at.lng) return []
     const distanceKm = calculateDistance(place.near, { lat: at.lat, lng: at.lng })
     return distanceKm <= NEAR_KM ? [{ ...meeting, distanceKm }] : []
   })
+}
+
+/**
+ * Meetings to join from anywhere: the place's own, and Virtual NA's. Many are on both, so one with the same link at the
+ * same time is shown once. A regional list outside Australia only counts the ones from the member's own place.
+ */
+export function onlineFrom(meetings: readonly MeetingRecord[], anywhere: readonly MeetingRecord[], place: MeetingPlace): MeetingRecord[] {
+  const local = meetings.filter((meeting) => meeting.format !== 'in-person' && (!('area' in place) || meeting.area === place.area))
+  const slot = ({ dayOfWeek, time, onlineDetails }: MeetingRecord) => (onlineDetails?.link ? `${dayOfWeek} ${time} ${onlineDetails.link.split('?')[0]}` : '')
+  const listed = new Set(local.map(slot).filter(Boolean))
+  return [...local, ...anywhere.filter((meeting) => !listed.has(slot(meeting)))]
 }
 
 /** Soonest first, and the closer of two that start together. */

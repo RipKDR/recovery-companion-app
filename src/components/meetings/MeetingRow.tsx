@@ -1,15 +1,15 @@
 import { Fragment } from 'react'
 import { Star } from 'lucide-react'
-import { formatDistance } from '@/lib/location'
 import { cn } from '@/lib/utils'
 import { hasOpenVenue, kindsOf, localStart, venueClosedNote, zoneNote } from './meeting-utils'
 import { StartTime } from './StartTime'
 import type { MeetingRecord } from './types'
+import { formatDistance } from './places'
 
 /** Where it is, then what kind: "Brunswick · 1.2 km · Women". The day is already the heading above. */
 function DetailLine({ meeting, now, lead }: { meeting: MeetingRecord; now: Date; lead?: string }) {
   const { format, location, distanceKm } = meeting
-  const town = typeof location === 'string' ? location : location?.city
+  const town = typeof location === 'string' ? location : location?.city || location?.state
   const closed = venueClosedNote(meeting)
   const place = format === 'online' ? 'Online' : [town, format === 'hybrid' && 'or online'].filter(Boolean).join(' ')
   const parts = [
@@ -27,8 +27,12 @@ function DetailLine({ meeting, now, lead }: { meeting: MeetingRecord; now: Date;
         // Each part stays whole, so a line never starts with a dot or splits "Open meeting".
         <Fragment key={part}>
           <span className={cn('inline-block', (part === closed || part === lead) && 'font-medium text-foreground')}>
-            {part}
-            {index < parts.length - 1 && ' ·'}
+            {part.slice(0, part.lastIndexOf(' ') + 1)}
+            {/* The dot keeps to the last word, so a long part that wraps never leaves it alone on a line. */}
+            <span className="whitespace-nowrap">
+              {part.slice(part.lastIndexOf(' ') + 1)}
+              {index < parts.length - 1 && ' ·'}
+            </span>
           </span>{' '}
         </Fragment>
       ))}
