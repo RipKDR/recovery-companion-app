@@ -103,25 +103,26 @@ export function FeaturedContactCard({ contact, onEdit, onText, onVoice }: Omit<C
         type="button"
         onClick={() => onEdit(contact)}
         className="group flex w-full items-center gap-4 rounded-2xl text-left focus-visible:outline-2 focus-visible:outline-offset-4"
-        aria-label={`${contact.name}, ${relationshipLabel(contact.relationshipType)}. Edit details`}
+        aria-label={`${contact.name}, ${detail}. Edit details`}
         data-testid={`button-edit-contact-${contact.id}`}
       >
+        {/* The initials are drawn, not written, so the name above covers every word on the button. */}
         <span
           aria-hidden="true"
-          className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-foreground font-serif text-[1.375rem] font-medium text-background [font-optical-sizing:auto]"
-        >
-          {initials(contact.name) || '?'}
-        </span>
+          data-initials={initials(contact.name) || '?'}
+          className="before:content-[attr(data-initials)] flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-foreground font-serif text-[1.375rem] font-medium text-background [font-optical-sizing:auto]"
+        />
         <span className="min-w-0 flex-1">
           <span className="block truncate font-serif text-[1.625rem] font-medium leading-tight tracking-[-0.015em] text-foreground [font-optical-sizing:auto] group-hover:underline group-hover:underline-offset-4">
             {contact.name}
           </span>
+          {' '}
           <span className="mt-0.5 block truncate text-sm text-muted-foreground">{detail}</span>
         </span>
       </button>
 
       {isDialable(contact.phone) ? (
-        <div className="mt-5 flex gap-2.5">
+        <div className="mt-5 flex flex-wrap gap-2.5">
           <a
             href={`tel:${dial(contact.phone)}`}
             onClick={() => haptics.success()}

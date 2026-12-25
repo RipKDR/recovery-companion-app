@@ -42,10 +42,13 @@ function BigTag({ tag, note, flipped, onPress, voiceLabel }: BigTagProps) {
         haptics.light()
         onPress()
       }}
-      aria-label={voiceLabel ?? (flipped ? `Back of your ${keytagLabel(tag)} keytag. ${note || 'Blank'}. Turn it over` : `Your ${keytagLabel(tag)} keytag. Turn it over`)}
       className="relative -mt-[1.7rem] h-48 w-[8.5rem] rounded-[3.25rem_3.25rem_1.5rem_1.5rem] [perspective:900px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
       data-testid={`big-tag-${tag.id}`}
     >
+      {/* Named from inside, not with a label: both faces are in the page, so no label could match what is printed. */}
+      <span className="sr-only">
+        {voiceLabel ?? (flipped ? `Back of your ${keytagLabel(tag)} keytag. ${note || 'Blank'}. Turn it over` : `Your ${keytagLabel(tag)} keytag. Turn it over`)}
+      </span>
       <span
         aria-hidden="true"
         className={cn(

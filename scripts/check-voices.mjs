@@ -6,6 +6,7 @@ import { mkdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { preview } from 'vite'
+import { serveNaList } from './na-list.mjs'
 
 const require = createRequire(import.meta.url)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core')
@@ -87,6 +88,8 @@ async function context(mail, { width = 390, height = 844, colorScheme = 'dark', 
     const response = await route.fetch()
     return route.fulfill({ response, headers: { ...response.headers(), ...securityHeaders } })
   })
+  // Home loads NA's meeting list by itself; it is answered with invented meetings.
+  await serveNaList(ctx)
   const page = await ctx.newPage()
   page.on('pageerror', (error) => problems.push(error.message))
   page.on('console', (message) => message.type() === 'error' && /Content Security Policy/i.test(message.text()) && problems.push(message.text()))

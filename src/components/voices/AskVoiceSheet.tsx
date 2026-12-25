@@ -208,13 +208,12 @@ function LinkPanel({ who }: { who: Who }) {
 function FilePanel({ label, busy, onKeep }: { label: string; busy: boolean; onKeep: (blob: Blob, seconds: number) => void }) {
   const [checking, setChecking] = useState(false)
   const [prepared, setPrepared] = useState<Prepared | null>(null)
-  const [preview, setPreview] = useState('')
   const id = useId()
-
-  useEffect(() => {
-    if (!prepared?.ok) return
+  // The address lives exactly as long as the player that uses it.
+  const listen = useCallback((player: HTMLAudioElement | null) => {
+    if (!player || !prepared?.ok) return
     const url = URL.createObjectURL(prepared.blob)
-    setPreview(url)
+    player.src = url
     return () => URL.revokeObjectURL(url)
   }, [prepared])
 
@@ -250,7 +249,7 @@ function FilePanel({ label, busy, onKeep }: { label: string; busy: boolean; onKe
         <>
           <p role="status" className="text-center text-sm text-muted-foreground">Ready, {formatDuration(prepared.seconds)} long.</p>
           {/* The phone's own controls: one listen before it is hung. */}
-          <audio src={preview} controls className="w-full" />
+          <audio ref={listen} controls className="w-full" />
           <button type="button" disabled={busy} onClick={() => onKeep(prepared.blob, prepared.seconds)} className={PRIMARY} data-testid="button-keep-file">
             {label}
           </button>
