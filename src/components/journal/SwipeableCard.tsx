@@ -1,10 +1,13 @@
 import { useRef, useState, type ReactNode } from 'react'
-import { motion, useMotionValue, useSpring, useTransform, type PanInfo } from 'framer-motion'
+import { animate, motion, useMotionValue, useTransform, type PanInfo } from 'framer-motion'
 import { Archive, Trash2 } from 'lucide-react'
 import { haptics } from '@/lib/haptics'
+import { isStill } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 
 const DEFAULT_DELETE_THRESHOLD = 150
+/** A flick has to travel this far as well as be fast, so a jitter never removes anything. */
+const FLICK_TRAVEL = 48
 
 interface SwipeableCardProps {
   children: ReactNode
@@ -16,8 +19,10 @@ interface SwipeableCardProps {
 }
 
 /**
- * Swipe left to delete, right to archive (when given). Delete and "a" do the same from the keyboard: the keys bubble up
- * from the focused row inside, so this wrapper is not itself a second, nested button.
+ * Swipe left to delete, right to archive (when given). The card stays under the finger up to the point where letting
+ * go will act, and drags heavily past it; the icon fills out as it gets there. Delete and "a" do the same from the
+ * keyboard, without the slide: the keys bubble up from the focused row inside, so this wrapper is not itself a second,
+ * nested button.
  */
 export function SwipeableCard({
   children,
@@ -31,28 +36,45 @@ export function SwipeableCard({
   const [dragging, setDragging] = useState(false)
   // A drag ends with a pointerup over the row, which the browser also reports as a click: that click must not open it.
   const dragged = useRef(false)
-  const offsetX = useMotionValue(0)
-  const springX = useSpring(offsetX, { stiffness: 500, damping: 40, mass: 0.5 })
-  const deleteOpacity = useTransform(springX, (x) => Math.max(0, Math.min(1, -x / deleteThreshold)))
-  const archiveOpacity = useTransform(springX, (x) => Math.max(0, Math.min(1, x / deleteThreshold)))
+  const armed = useRef(false)
+  const x = useMotionValue(0)
+  const deleteOpacity = useTransform(x, [-deleteThreshold, -16, 0], [1, 0.35, 0])
+  const deleteScale = useTransform(x, [-deleteThreshold - 1, -deleteThreshold + 1, 0], [1.15, 0.95, 0.6])
+  const archiveOpacity = useTransform(x, [0, 16, deleteThreshold], [0, 0.35, 1])
+
+  const past = (offset: number) => (offset < 0 && !!onDelete && offset < -deleteThreshold) || (offset > 0 && !!onArchive && offset > deleteThreshold)
+
+  const rest = () => {
+    if (isStill()) x.set(0)
+    else void animate(x, 0, { type: 'spring', stiffness: 520, damping: 42 })
+  }
+
+  const handleDrag = (_event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
+    if (past(info.offset.x) === armed.current) return
+    armed.current = !armed.current
+    haptics.selectionChanged()
+  }
 
   const handleDragEnd = (_event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
-    if (disabled) {
-      offsetX.set(0)
+    setDragging(false)
+    armed.current = false
+    const offset = info.offset.x
+    const flicked = Math.abs(info.velocity.x) > 500 && Math.sign(info.velocity.x) === Math.sign(offset) && Math.abs(offset) > FLICK_TRAVEL
+    const commit = offset < 0 ? onDelete : onArchive
+    if (disabled || !commit || !(past(offset) || flicked)) {
+      rest()
       return
     }
-    const { x: offset } = info.offset
-    if (Math.abs(offset) > deleteThreshold || Math.abs(info.velocity.x) > 500) {
-      if (offset < 0 && onDelete) {
-        haptics.success()
-        onDelete()
-      } else if (offset > 0 && onArchive) {
-        haptics.medium()
-        onArchive()
-      }
+    if (offset < 0) haptics.success()
+    else haptics.medium()
+    if (isStill()) {
+      x.set(0)
+      commit()
+      return
     }
-    offsetX.set(0)
-    setDragging(false)
+    // It leaves the way it was going, and then the list closes over it.
+    const width = window.innerWidth
+    void animate(x, offset < 0 ? -width : width, { duration: 0.16, ease: 'easeOut' }).then(() => commit())
   }
 
   const handleDragStart = () => {
@@ -66,7 +88,7 @@ export function SwipeableCard({
     <div className={cn('relative overflow-hidden', className)}>
       <div className="absolute inset-y-0 right-0 flex items-center gap-2 pr-4">
         <motion.div
-          style={{ opacity: deleteOpacity }}
+          style={{ opacity: deleteOpacity, scale: deleteScale }}
           className="flex h-12 w-12 items-center justify-center rounded-full bg-destructive text-destructive-foreground"
           aria-hidden="true"
         >
@@ -86,11 +108,14 @@ export function SwipeableCard({
       )}
       <motion.div
         drag={swipeable && !disabled ? 'x' : false}
-        dragConstraints={{ left: onArchive ? -deleteThreshold : 0, right: 0 }}
-        dragElastic={0.2}
+        dragDirectionLock
+        dragMomentum={false}
+        dragConstraints={{ left: onDelete ? -deleteThreshold : 0, right: onArchive ? deleteThreshold : 0 }}
+        dragElastic={0.14}
         onDragStart={handleDragStart}
+        onDrag={handleDrag}
         onDragEnd={handleDragEnd}
-        style={{ x: springX }}
+        style={{ x }}
         className={cn('relative bg-background', dragging && 'cursor-grabbing')}
         onPointerDownCapture={() => {
           dragged.current = false

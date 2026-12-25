@@ -82,10 +82,14 @@ interface GardenSceneProps {
   /** Cut to the tree and its sky, for Home. */
   crop?: boolean
   className?: string
+  /** The spot just planted: what is there comes up out of the ground. */
+  grew?: number
+  /** A visitor just tapped, with a count so a second tap hops again. */
+  hopped?: { id: Visitor['id']; times: number }
 }
 
 /** The garden, at this hour. Drawn from the member's own record; nothing in it ever wilts. */
-export const GardenScene = memo(function GardenScene({ days, clean, hour, marks, plots = {}, visitors = [], standing = [], picked, crop = false, className }: GardenSceneProps) {
+export const GardenScene = memo(function GardenScene({ days, clean, hour, marks, plots = {}, visitors = [], standing = [], picked, crop = false, className, grew, hopped }: GardenSceneProps) {
   const sky = skyAt(hour)
   const tree = useMemo(() => growTree(days), [days])
   const { width, height, ground } = SCENE
@@ -131,9 +135,13 @@ export const GardenScene = memo(function GardenScene({ days, clean, hour, marks,
         if (!seed) return null
         const plant = plantFor(seed)
         const across = Math.max(...plant.rows.map((row) => row.length))
-        return <g key={seed} style={{ filter: seed === '1y' && sky.night ? 'drop-shadow(0 0 1.2px #c9f59a)' : undefined }}><Picture sprite={plant} x={plot.x + Math.floor((6 - across) / 2)} y={plot.y - plant.rows.length} /></g>
+        return <g key={seed} className={grew === index ? 'garden-grow' : undefined} style={{ filter: seed === '1y' && sky.night ? 'drop-shadow(0 0 1.2px #c9f59a)' : undefined }}><Picture sprite={plant} x={plot.x + Math.floor((6 - across) / 2)} y={plot.y - plant.rows.length} /></g>
       })}
-      {visitors.map(({ id, spot }) => <Picture key={id} sprite={VISITOR_SPRITES[id]} x={spot.x} y={spot.y - VISITOR_SPRITES[id].rows.length} />)}
+      {visitors.map(({ id, spot }) => (
+        <g key={hopped?.id === id ? `${id}-${hopped.times}` : id} className={hopped?.id === id ? 'garden-hop' : undefined}>
+          <Picture sprite={VISITOR_SPRITES[id]} x={spot.x} y={spot.y - VISITOR_SPRITES[id].rows.length} />
+        </g>
+      ))}
     </svg>
   )
 })

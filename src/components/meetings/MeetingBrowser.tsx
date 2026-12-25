@@ -6,6 +6,7 @@ import { locateForSearch, type Coordinates } from '@/lib/location'
 import { cn } from '@/lib/utils'
 import { useRecoveryStore } from '@/store'
 import { Choice } from '@/components/home/check-in-kit'
+import { FlipList } from '@/components/ui/flip-list'
 import { FIELD } from '@/components/ui/field-styles'
 import { RowAnchor, RowButton, RowGlyph, RowLink, Section } from '@/components/ui/section'
 import { matchesWords } from './bmlt-client'
@@ -189,6 +190,9 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
   const ready = nearby.length > 0 || rooms.meetings.length > 0
   const loading = !ready && (rooms.status === 'loading' || (online && anywhere.status === 'loading'))
   const failed = !ready && !loading && (from.status === 'failed' || rooms.status === 'failed')
+  // Only a list the member waited for fades in. One already on the phone is simply there.
+  const [waited, setWaited] = useState(false)
+  if (loading && !waited) setWaited(true)
   const checked = from.checkedAt ? new Date(from.checkedAt) : null
   const source = from === anywhere ? 'Virtual NA' : home ? 'na.org.au' : 'the BMLT aggregator’s daily copy of NA’s own lists'
   const checkedNote = checked
@@ -297,7 +301,14 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
       </p>
 
       {loading && (
-        <ul className="mt-4" aria-label="Getting the meeting list">
+        // The shape of what is coming: the row of kinds, a heading, then meetings, so nothing below is pushed about.
+        <ul className="mt-3" aria-label="Getting the meeting list">
+          <li aria-hidden="true" className="flex gap-2 pb-4">
+            {[0, 1, 2].map((key) => <span key={key} className="h-11 w-20 rounded-full bg-foreground/[0.05] motion-safe:animate-pulse" />)}
+          </li>
+          <li aria-hidden="true" className="flex h-8 items-center">
+            <span className="h-3.5 w-24 rounded bg-foreground/[0.06] motion-safe:animate-pulse" />
+          </li>
           {[0, 1, 2, 3].map((key) => (
             <li key={key} className="flex min-h-16 items-center gap-3.5 py-2.5">
               <span className="h-9 w-12 rounded-lg bg-foreground/[0.06] motion-safe:animate-pulse" />
@@ -320,9 +331,13 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
       )}
 
       {ready && (
-        <div className="mt-3 space-y-4">
+        <FlipList
+          className={cn('mt-3 space-y-4', waited && 'motion-fade')}
+          signature={groups.map((group) => `${group.label}:${group.sittings.map((sitting) => sitting.meeting.id).join()}`).join('|')}
+          still={words !== ''}
+        >
           {groups.map((group) => (
-            <div key={group.label}>
+            <div key={group.label} data-flip={group.label}>
               <h3 className="pb-0.5 pt-1 text-[0.9375rem] font-semibold text-foreground">{group.label}</h3>
               <ul>
                 {group.sittings.map((sitting) => (
@@ -349,7 +364,7 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
             </div>
           )}
           {checkedNote && <p className="text-[0.8125rem] leading-snug text-muted-foreground" data-testid="meeting-cache-age">{checkedNote}</p>}
-        </div>
+        </FlipList>
       )}
 
       {!guest && (

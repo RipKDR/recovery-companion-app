@@ -36,7 +36,7 @@ export function MiddayPulseForm({ dailyCard, onComplete, onDraft }: MiddayPulseF
   }
 
   const complete = () => {
-    haptics.success()
+    haptics.light()
     onComplete(mood, craving, context)
   }
 

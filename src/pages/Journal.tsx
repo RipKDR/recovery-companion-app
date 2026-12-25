@@ -6,6 +6,7 @@ import type { JournalEntry } from '@/store/types'
 import { haptics } from '@/lib/haptics'
 import { Lure } from '@/components/garden/Lure'
 import { RowButton, RowGlyph, RowGroup, RowLink } from '@/components/ui/section'
+import { FlipList } from '@/components/ui/flip-list'
 import { UndoBar } from '@/components/ui/undo-bar'
 import { useDeferredRemoval } from '@/hooks/use-deferred-removal'
 import { toast } from '@/hooks/use-toast'
@@ -368,7 +369,15 @@ export default function Journal() {
         />
       )}
 
-      <div className="mt-9 space-y-10" aria-label="Journal entries" role="region">
+      {/* A saved entry lands in its place and a deleted one's gap closes. Typing a search only cuts. */}
+      <FlipList
+        className="mt-9 space-y-10"
+        aria-label="Journal entries"
+        role="region"
+        signature={groups.map((group) => `${group.key}:${group.entries.map((entry) => entry.id).join()}`).join('|')}
+        still={search !== ''}
+        delay={200}
+      >
         {visibleEntries.length === 0 && filtering ? (
           (!showReflections || covered) && <JournalEmptyState variant="no-match" onClear={clearAll} />
         ) : entries.length === 0 ? (
@@ -378,7 +387,7 @@ export default function Journal() {
             const headingId = `journal-${group.key}`
             const byMood = sortOrder === 'mood-high' || sortOrder === 'mood-low'
             return (
-              <section key={group.key} aria-labelledby={headingId}>
+              <section key={group.key} aria-labelledby={headingId} data-flip={group.key}>
                 <div className="flex flex-wrap items-baseline justify-between gap-x-4 border-b border-border/80 pb-2">
                   <h2
                     id={headingId}
@@ -403,9 +412,9 @@ export default function Journal() {
                     const sameDay =
                       !byMood && previous !== undefined && dayKey(new Date(previous.date)) === dayKey(new Date(entry.date))
                     return (
-                      <li key={entry.id}>
+                      <li key={entry.id} data-flip={entry.id}>
                         {editingId === entry.id ? (
-                          <div className="py-2">
+                          <div className="motion-rise py-2">
                             <JournalEntryEditor
                               entry={entry}
                               onSave={(changes) => saveEdit(entry.id, changes)}
@@ -429,7 +438,7 @@ export default function Journal() {
             )
           })
         )}
-      </div>
+      </FlipList>
 
       <UndoBar
         removal={{ ...removal, undo: undoRemoval }}

@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { Eye, SquarePen, Trash2 } from 'lucide-react'
 import type { Reflection } from '@/store/types'
 import { RowButton, RowGlyph } from '@/components/ui/section'
+import { FlipList } from '@/components/ui/flip-list'
 import { formatEntryDate } from './mood'
 
 /** Shown before "Show earlier ones", so the entries below are never far away. */
@@ -26,7 +27,7 @@ export function ReflectionList({ reflections, searching, covered, onShow, onEdit
   const [showAll, setShowAll] = useState(false)
   // The row that shows more goes away as it does, so focus moves on to what it showed.
   const heading = useRef<HTMLHeadingElement>(null)
-  const list = useRef<HTMLUListElement>(null)
+  const list = useRef<HTMLDivElement>(null)
   const shown = searching || showAll ? reflections : reflections.slice(0, SHOWN)
   return (
     <section aria-labelledby="reflections-heading" className="mt-9" data-testid="reflections">
@@ -57,11 +58,12 @@ export function ReflectionList({ reflections, searching, covered, onShow, onEdit
         </div>
       ) : (
         <>
-          <ul ref={list} className="divide-y divide-border/50">
+          <div ref={list}>
+          <FlipList as="ul" className="divide-y divide-border/50" signature={shown.map((item) => item.id).join()} still={searching} delay={200}>
             {shown.map((reflection) => {
               const day = formatEntryDate(`${reflection.date}T12:00`)
               return (
-                <li key={reflection.id} tabIndex={-1} data-entry-id={reflection.id} className="pb-1 pt-4 focus:outline-none" data-testid="reflection">
+                <li key={reflection.id} tabIndex={-1} data-entry-id={reflection.id} data-flip={reflection.id} className="pb-1 pt-4 focus:outline-none" data-testid="reflection">
                   <p className="text-[0.8125rem] text-muted-foreground [overflow-wrap:anywhere]">
                     <time dateTime={reflection.date}>{day}</time>
                     {reflection.meetingName && ` · ${reflection.meetingName}`}
@@ -107,7 +109,8 @@ export function ReflectionList({ reflections, searching, covered, onShow, onEdit
                 </li>
               )
             })}
-          </ul>
+          </FlipList>
+          </div>
           {shown.length < reflections.length && (
             <RowButton
               onClick={() => {

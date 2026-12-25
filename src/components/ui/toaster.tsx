@@ -1,10 +1,12 @@
 import { useToast } from '@/hooks/use-toast'
-import { useReduceMotion } from '@/lib/motion'
+import { useReduceMotion, useStillAttribute } from '@/lib/motion'
 import { Toast, ToastClose, ToastDescription, ToastProvider, ToastTitle, ToastViewport } from '@/components/ui/toast'
 
 export function Toaster() {
   const { toasts } = useToast()
   const reduceMotion = useReduceMotion()
+  // Here because the toasts are mounted on every screen, before setup too.
+  useStillAttribute()
 
   return (
     <ToastProvider>

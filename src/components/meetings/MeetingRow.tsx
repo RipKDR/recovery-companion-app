@@ -1,4 +1,4 @@
-import { Fragment } from 'react'
+import { Fragment, useState } from 'react'
 import { Star } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { hasOpenVenue, kindsOf, localStart, venueClosedNote, zoneNote } from './meeting-utils'
@@ -53,8 +53,10 @@ interface MeetingRowProps {
 
 /** One meeting in a list: its time, its name, where it is, and a star to keep it. */
 export function MeetingRow({ meeting, now, starred, onOpen, onStar, lead }: MeetingRowProps) {
+  // The star answers the tap that filled it. One that was already filled stays put.
+  const [popped, setPopped] = useState(false)
   return (
-    <li className="-mx-[min(0.75rem,3.75vw)] flex items-center gap-2 rounded-2xl px-[min(0.75rem,3.75vw)]">
+    <li data-flip={meeting.id} className="-mx-[min(0.75rem,3.75vw)] flex items-center gap-2 rounded-2xl px-[min(0.75rem,3.75vw)]">
       <button
         type="button"
         onClick={() => onOpen(meeting)}
@@ -72,7 +74,10 @@ export function MeetingRow({ meeting, now, starred, onOpen, onStar, lead }: Meet
       {onStar && (
         <button
           type="button"
-          onClick={() => onStar(meeting)}
+          onClick={() => {
+            setPopped(!starred)
+            onStar(meeting)
+          }}
           aria-pressed={starred}
           aria-label={`Save ${meeting.name || 'this meeting'} to your meetings`}
           className={cn(
@@ -81,7 +86,7 @@ export function MeetingRow({ meeting, now, starred, onOpen, onStar, lead }: Meet
           )}
           data-testid={`button-star-${meeting.id}`}
         >
-          <Star className={cn('h-[1.125rem] w-[1.125rem]', starred && 'fill-current')} aria-hidden="true" />
+          <Star className={cn('h-[1.125rem] w-[1.125rem]', starred && 'fill-current', starred && popped && 'motion-pop')} aria-hidden="true" />
         </button>
       )}
     </li>

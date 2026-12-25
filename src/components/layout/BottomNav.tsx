@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import { HumanSupport } from '@/components/emergency/HumanSupport'
+import { arrivingByTab } from './arrival'
 import { Link, useLocation } from 'wouter'
 import { Ellipsis, House, MapPin, Sprout } from 'lucide-react'
 import { haptics } from '@/lib/haptics'
@@ -20,7 +22,13 @@ export function BottomNav() {
   const [location] = useLocation()
   const discreet = useRecoveryStore((state) => state.settings.discreetMode)
 
-  const handleNavigate = () => haptics.light()
+  // The mark glides from one tab to the next. From a page that has no tab there is nowhere to glide from, so it
+  // only fades in.
+  const at = NAV_ITEMS.findIndex((item) => item.path === location)
+  const [mark, setMark] = useState({ at: Math.max(at, 0), shown: at >= 0, glide: false })
+  if (mark.shown !== at >= 0 || (at >= 0 && mark.at !== at)) {
+    setMark({ at: at >= 0 ? at : mark.at, shown: at >= 0, glide: mark.shown && at >= 0 })
+  }
 
   return (
     <>
@@ -34,7 +42,15 @@ export function BottomNav() {
       >
         <div className="flex items-center gap-2.5 max-w-2xl mx-auto">
           <div className="min-w-0 flex-1 rounded-2xl border border-card-border bg-card shadow-sm">
-            <div className="flex items-center justify-around gap-0.5 p-[min(0.375rem,1.6vw)] sm:p-2">
+            <div className="p-[min(0.375rem,1.6vw)] sm:p-2">
+            <div className="relative flex items-center justify-around gap-0.5">
+              {/* Five equal places, four gaps of 0.125rem between them. */}
+              <span
+                aria-hidden="true"
+                className={`absolute inset-y-0 left-0 w-[calc((100%-0.5rem)/5)] rounded-xl bg-primary glow-primary ${mark.glide ? 'nav-mark-glide' : 'nav-mark'}`}
+                style={{ transform: `translateX(calc(${mark.at * 100}% + ${mark.at * 0.125}rem))`, opacity: mark.shown ? 1 : 0 }}
+                data-testid="nav-mark"
+              />
               {NAV_ITEMS.map(({ path, icon: Icon, label: name, testId }) => {
                 const label = discreet && path === '/meetings' ? 'Groups' : name
                 const isActive = location === path
@@ -42,26 +58,28 @@ export function BottomNav() {
                   <Link
                     key={path}
                     href={path}
-                    className={`relative flex flex-col items-center justify-center gap-1 px-0.5 py-2.5 flex-1 rounded-xl transition-all duration-200 min-h-[44px] min-w-[44px] ${isActive ? 'bg-primary text-primary-foreground glow-primary' : 'text-muted-foreground hover:text-foreground active-elevate-2'}`}
+                    className={`relative flex flex-col items-center justify-center gap-1 px-0.5 py-2.5 flex-1 rounded-xl nav-tab transition-colors duration-150 min-h-[44px] min-w-[44px] ${isActive ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground active-elevate-2'}`}
                     data-testid={testId}
                     aria-label={label}
                     aria-current={isActive ? 'page' : undefined}
                     role="link"
-                    onClick={handleNavigate}
+                    onClick={() => {
+                      haptics.light()
+                      arrivingByTab(path)
+                    }}
                     tabIndex={0}
                   >
-                    <Icon
-                      className={`h-5 w-5 transition-colors ${isActive ? 'text-primary-foreground' : ''}`}
-                      strokeWidth={isActive ? 2.5 : 2}
-                      aria-hidden="true"
-                    />
-                    <span className={`text-[clamp(12px,min(0.75rem,3.7vw),16px)] whitespace-nowrap text-center transition-all duration-200 ${isActive ? 'font-semibold' : 'font-medium'}`}>
+                    <span className="nav-icon">
+                      <Icon className="h-5 w-5" strokeWidth={isActive ? 2.5 : 2} aria-hidden="true" />
+                    </span>
+                    <span className={`text-[clamp(12px,min(0.75rem,3.7vw),16px)] whitespace-nowrap text-center ${isActive ? 'font-semibold' : 'font-medium'}`}>
                       {label}
                     </span>
                   </Link>
                 )
               })}
               <HumanSupport look="tab" />
+            </div>
             </div>
           </div>
         </div>
