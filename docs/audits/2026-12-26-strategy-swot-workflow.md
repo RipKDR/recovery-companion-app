@@ -498,7 +498,7 @@ Rehearsal re-run (scratch combined tree with the three fixed files, rebuilt):
 - `pnpm check:full`, 3 workers: **22/22 suites PASS**, browser wall 421,731 ms, full gate wall 430,517 ms (7 m 11 s), exit 0. `voices` passed in this run (150,268 ms). Evidence: `rc-upkeep-30XErI/trial-fixed-full.log`. `[L49]`
 - `voices` failed once in the earlier 3-worker run and passed in both later recorded runs (alone 118.7 s; final full 150.3 s); treat it as intermittent and run a release gate with `RC_WORKERS=2` (as CI does) until a cause is found. `[L50]`
 
-Still open: nothing committed or pushed; hosted CI has not run; `CLAUDE.md` remains blocked; owner support inbox still open. The design spec (`design.md`) and the `.github/dependabot.yml` + `.github/workflows/upkeep.yml` files live uncommitted in the main working tree.
+Later the same day the main checkout was committed on `chore/upkeep-gate-and-design` (5c38600) and the five feature branches were committed and pushed (`feat/voices-books-colour` 4070c2b, `feat/books` 428d9e9, `feat/voices` c2591bd, `feat/colours` 0962bb2, `feat/motion` d90a093). Hosted CI has still not run because no PR was opened; `CLAUDE.md` remains blocked and the owner support inbox is still open.
 
 ### 9.7 Follow-up claim ledger (L31–L50)
 
