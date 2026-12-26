@@ -60,8 +60,9 @@ export function HumanSupportProvider({ children }: { children: ReactNode }) {
     } }}>
       {children}
       <Dialog open={open} onOpenChange={setOpen}>
-        {/* A sheet that rises a little from the bottom edge. The shared dialog drops in from above, so its motion is overridden here. */}
+        {/* At the bottom edge and there at once: no entrance, so a number is never moving under a thumb. It still leaves gently. */}
         <DialogContent
+          overlayClassName="data-[state=open]:!animate-none"
           id="support-dialog"
           aria-describedby={undefined}
           onCloseAutoFocus={(event) => {
@@ -72,7 +73,7 @@ export function HumanSupportProvider({ children }: { children: ReactNode }) {
             event.preventDefault()
             target.focus({ preventScroll: true })
           }}
-          className="bottom-0 top-auto flex max-h-[94dvh] translate-y-0 flex-col gap-0 overflow-hidden rounded-t-[1.75rem] border-border/80 p-0 pb-[env(safe-area-inset-bottom)] text-foreground data-[state=closed]:![--tw-exit-scale:1] data-[state=closed]:![--tw-exit-translate-y:2rem] data-[state=open]:![--tw-enter-scale:1] data-[state=open]:![--tw-enter-translate-y:2rem] sm:bottom-4 sm:rounded-[1.75rem] [&>button]:right-2 [&>button]:top-2 [&>button]:grid [&>button]:size-12 [&>button]:place-items-center"
+          className="bottom-0 top-auto flex max-h-[94dvh] translate-y-0 flex-col gap-0 overflow-hidden rounded-t-[1.75rem] border-border/80 p-0 pb-[env(safe-area-inset-bottom)] text-foreground data-[state=closed]:![--tw-exit-scale:1] data-[state=closed]:![--tw-exit-translate-y:2rem] data-[state=open]:!animate-none !transition-none sm:bottom-4 sm:rounded-[1.75rem] [&>button]:right-2 [&>button]:top-2 [&>button]:grid [&>button]:size-12 [&>button]:place-items-center"
           onOpenAutoFocus={(event) => {
             event.preventDefault()
             document.querySelector<HTMLElement>('[data-talk-heading]')?.focus()
@@ -88,7 +89,7 @@ export function HumanSupportProvider({ children }: { children: ReactNode }) {
 
 const TRIGGER = {
   /** The same as the other tabs beside it. */
-  tab: 'min-h-[44px] min-w-[44px] flex-1 flex-col gap-1 rounded-xl px-0.5 py-2.5 text-[clamp(12px,min(0.75rem,3.7vw),16px)] font-medium text-muted-foreground transition-all duration-200 hover:text-foreground active-elevate-2',
+  tab: 'min-h-[44px] min-w-[44px] flex-1 flex-col gap-1 rounded-xl px-0.5 py-2.5 [@media(max-height:500px)]:flex-row [@media(max-height:500px)]:gap-2 [@media(max-height:500px)]:py-1 text-[clamp(12px,min(0.75rem,3.7vw),16px)] font-medium text-muted-foreground transition-all duration-200 hover:text-foreground active-elevate-2',
   strong: 'min-h-[52px] w-full gap-2 rounded-full bg-foreground px-5 font-semibold text-background focus-visible:outline-offset-2',
   plain: 'min-h-11 shrink-0 gap-2 whitespace-nowrap rounded-full px-3 text-[0.9375rem] font-semibold text-foreground',
 }

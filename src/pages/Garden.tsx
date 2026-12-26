@@ -3,13 +3,15 @@ import { format } from 'date-fns'
 import { ChevronLeft, ChevronRight, Play, Square } from 'lucide-react'
 import { Link } from 'wouter'
 import { PLOTS, VISITORS, dayMarks, seedFrom, seedLabel, visitorsNow, type Visitor } from '@/components/garden/garden'
-import { GardenScene, SpriteIcon } from '@/components/garden/GardenScene'
+import { GardenScene, SkyStrip, SpriteIcon } from '@/components/garden/GardenScene'
+import { Motes, NewLeaf, type Touch } from '@/components/garden/touches'
 import { SEED, VISITOR_SPRITES, plantFor } from '@/components/garden/sprites'
 import { SCENE, dateOfDay, dayKey } from '@/components/garden/tree'
 import { nextKeytag } from '@/components/home/keytags'
 import { Section } from '@/components/ui/section'
 import { useLocalClock } from '@/hooks/use-local-clock'
 import { haptics } from '@/lib/haptics'
+import { isStill } from '@/lib/motion'
 import { detectTimezone, getCleanDays, getHourIn, parseCleanDate } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { useRecoveryStore } from '@/store'
@@ -46,6 +48,10 @@ export default function Garden() {
   const [holding, setHolding] = useState<string | null>(null)
   const [message, setMessage] = useState('')
   const frame = useRef(0)
+  const scene = useRef<HTMLDivElement>(null)
+  const [touch, setTouch] = useState<Touch>()
+  const [grew, setGrew] = useState<number>()
+  const [hopped, setHopped] = useState<{ id: Visitor['id']; times: number }>()
   const shown = Math.min(looking ?? today, today)
 
   const marks = useMemo(() => dayMarks({ meetings, journalEntries, reflections, stepAnswers, stepBooks }), [meetings, journalEntries, reflections, stepAnswers, stepBooks])
@@ -55,6 +61,25 @@ export default function Garden() {
   const next = clean ? nextKeytag(clean, now) : null
 
   useEffect(() => () => cancelAnimationFrame(frame.current), [])
+
+  // Playing redraws the tree every frame, so it stops when nobody can see it.
+  useEffect(() => {
+    const node = scene.current
+    if (!playing || !node) return
+    const halt = () => {
+      cancelAnimationFrame(frame.current)
+      setPlaying(false)
+      setLooking(null)
+    }
+    const hidden = () => { if (document.hidden) halt() }
+    const watcher = new IntersectionObserver(([entry]) => { if (entry && !entry.isIntersecting) halt() })
+    watcher.observe(node)
+    document.addEventListener('visibilitychange', hidden)
+    return () => {
+      watcher.disconnect()
+      document.removeEventListener('visibilitychange', hidden)
+    }
+  }, [playing])
 
   const stop = () => {
     cancelAnimationFrame(frame.current)
@@ -98,6 +123,7 @@ export default function Garden() {
     if (holding) {
       // Whatever was there goes back in the packet.
       plant(plot, holding)
+      setGrew(plot)
       setMessage(
         here && here !== holding
           ? `${plantFor(holding).name} is in. The ${plantFor(here).name.toLowerCase()} is back in the packet.`
@@ -126,6 +152,7 @@ export default function Garden() {
 
   const meet = (visitor: Visitor) => {
     haptics.light()
+    setHopped((last) => ({ id: visitor.id, times: (last?.times ?? 0) + 1 }))
     setMessage(`${visitor.name}. ${visitor.says}`)
   }
 
@@ -146,7 +173,20 @@ export default function Garden() {
 
   return (
     <div className="mx-auto max-w-2xl [overflow-wrap:anywhere] pb-[calc(7rem+env(safe-area-inset-bottom))]">
-      <div className="relative" data-testid="garden-scene">
+      {/* Touching the picture away from anything in it only stirs it, so there is nothing here for a keyboard to do. */}
+      <SkyStrip hour={hour} />
+      <div
+        ref={scene}
+        // On a phone lying down the whole scene fits above the bar, not just its sky.
+        className="relative overflow-hidden [@media(max-height:500px)]:mx-auto [@media(max-height:500px)]:w-[calc((100dvh-6rem-env(safe-area-inset-bottom))*48/52)]"
+        onClick={(event) => {
+          if (event.target instanceof Element && event.target.closest('button')) return
+          haptics.light()
+          const box = event.currentTarget.getBoundingClientRect()
+          setTouch((last) => ({ id: (last?.id ?? 0) + 1, x: event.clientX - box.left, y: event.clientY - box.top }))
+        }}
+        data-testid="garden-scene"
+      >
         <GardenScene
           days={shown}
           clean={clean}
@@ -157,10 +197,14 @@ export default function Garden() {
           standing={garden.standing}
           picked={looking === null || playing ? undefined : shown}
           className="block aspect-[48/52] w-full"
+          grew={grew}
+          hopped={hopped}
         />
+        {looking === null && !playing && <NewLeaf days={today} />}
+        {touch && !isStill() && <Motes key={touch.id} touch={touch} night={hour < 5 || hour >= 20} onDone={() => setTouch(undefined)} />}
         <h1
           className={cn(
-            'absolute left-6 top-[calc(1.25rem+env(safe-area-inset-top))] font-serif text-[2.25rem] font-medium leading-none tracking-[-0.025em]',
+            'absolute left-6 top-5 font-serif text-[2.25rem] font-medium leading-none tracking-[-0.025em]',
             hour >= 8 && hour < 17 ? 'text-[#10212b]' : 'text-white',
           )}
         >
@@ -188,7 +232,7 @@ export default function Garden() {
               type="button"
               onClick={() => tapPlot(index)}
               aria-label={holding ? `Plant in spot ${index + 1}${here ? `, in place of the ${name}` : ''}` : `Move the ${name}`}
-              className={cn('absolute rounded-lg focus-visible:outline-2 focus-visible:outline-white', holding && 'border-2 border-dashed border-white bg-white/20')}
+              className={cn('absolute rounded-lg focus-visible:outline-2 focus-visible:outline-white', holding && 'motion-fade border-2 border-dashed border-white bg-white/20')}
               style={{ left: across(plot.x), top: down(plot.y - 6), width: across(7), height: down(6.6) }}
               data-testid={`plot-${index}`}
             />

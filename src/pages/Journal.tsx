@@ -6,6 +6,7 @@ import type { JournalEntry } from '@/store/types'
 import { haptics } from '@/lib/haptics'
 import { Lure } from '@/components/garden/Lure'
 import { RowButton, RowGlyph, RowGroup, RowLink } from '@/components/ui/section'
+import { FlipList } from '@/components/ui/flip-list'
 import { UndoBar } from '@/components/ui/undo-bar'
 import { useDeferredRemoval } from '@/hooks/use-deferred-removal'
 import { toast } from '@/hooks/use-toast'
@@ -282,7 +283,7 @@ export default function Journal() {
               placeholder="Search words and tags"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="h-12 w-full rounded-full bg-foreground/[0.05] pl-11 pr-4 text-[0.9375rem] text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-search-cancel-button]:hidden"
+              className="h-12 w-full rounded-full bg-foreground/[0.05] pl-11 pr-4 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-search-cancel-button]:hidden"
               aria-label="Search entries"
               data-testid="input-search"
             />
@@ -306,7 +307,7 @@ export default function Journal() {
             >
               <Select value={sortOrder} onValueChange={(value) => isSortOrder(value) && setSortOrder(value)}>
                 <SelectTrigger
-                  className="h-10 w-auto shrink-0 gap-1.5 rounded-full border-0 bg-foreground/[0.06] px-3.5 text-[0.8125rem] font-medium"
+                  className="h-11 w-auto shrink-0 gap-1.5 rounded-full border-0 bg-foreground/[0.06] px-3.5 text-[0.8125rem] font-medium"
                   data-testid="select-sort"
                   aria-label="Sort entries"
                 >
@@ -345,7 +346,7 @@ export default function Journal() {
                 <button
                   type="button"
                   onClick={clearFilters}
-                  className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-full px-3 text-[0.8125rem] font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full px-3 text-[0.8125rem] font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   data-testid="button-clear-filters"
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -368,7 +369,15 @@ export default function Journal() {
         />
       )}
 
-      <div className="mt-9 space-y-10" aria-label="Journal entries" role="region">
+      {/* A saved entry lands in its place and a deleted one's gap closes. Typing a search only cuts. */}
+      <FlipList
+        className="mt-9 space-y-10"
+        aria-label="Journal entries"
+        role="region"
+        signature={groups.map((group) => `${group.key}:${group.entries.map((entry) => entry.id).join()}`).join('|')}
+        still={search !== ''}
+        delay={200}
+      >
         {visibleEntries.length === 0 && filtering ? (
           (!showReflections || covered) && <JournalEmptyState variant="no-match" onClear={clearAll} />
         ) : entries.length === 0 ? (
@@ -378,7 +387,7 @@ export default function Journal() {
             const headingId = `journal-${group.key}`
             const byMood = sortOrder === 'mood-high' || sortOrder === 'mood-low'
             return (
-              <section key={group.key} aria-labelledby={headingId}>
+              <section key={group.key} aria-labelledby={headingId} data-flip={group.key}>
                 <div className="flex flex-wrap items-baseline justify-between gap-x-4 border-b border-border/80 pb-2">
                   <h2
                     id={headingId}
@@ -403,9 +412,9 @@ export default function Journal() {
                     const sameDay =
                       !byMood && previous !== undefined && dayKey(new Date(previous.date)) === dayKey(new Date(entry.date))
                     return (
-                      <li key={entry.id}>
+                      <li key={entry.id} data-flip={entry.id}>
                         {editingId === entry.id ? (
-                          <div className="py-2">
+                          <div className="motion-rise py-2">
                             <JournalEntryEditor
                               entry={entry}
                               onSave={(changes) => saveEdit(entry.id, changes)}
@@ -429,7 +438,7 @@ export default function Journal() {
             )
           })
         )}
-      </div>
+      </FlipList>
 
       <UndoBar
         removal={{ ...removal, undo: undoRemoval }}

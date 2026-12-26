@@ -25,7 +25,7 @@ export function MorningIntentionForm({ dailyCard, onComplete, onDraft }: Morning
 
   const complete = () => {
     if (!intention || !canComplete) return
-    haptics.success()
+    haptics.light()
     onComplete(intention, intention === 'custom' ? custom.trim() : undefined, isReminderOpen && reminder.trim() ? reminder.trim() : undefined)
   }
 
@@ -50,7 +50,7 @@ export function MorningIntentionForm({ dailyCard, onComplete, onDraft }: Morning
         </div>
       </div>
       {intention === 'custom' && (
-        <div className="space-y-2">
+        <div className="motion-rise space-y-2">
           <Question htmlFor="custom-intention">My intention</Question>
           <Field
             id="custom-intention"
@@ -62,7 +62,7 @@ export function MorningIntentionForm({ dailyCard, onComplete, onDraft }: Morning
         </div>
       )}
       {isReminderOpen ? (
-        <div className="space-y-2">
+        <div className="motion-rise space-y-2">
           <Question htmlFor="reminder">If today gets hard, remember</Question>
           <Field
             id="reminder"

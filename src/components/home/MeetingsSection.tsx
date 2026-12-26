@@ -70,9 +70,13 @@ export function MeetingsSection({ soon, nextReminder, now, cacheNote, discreet =
       {loading && (
         <div aria-hidden="true">
           {[0, 1, 2].map((key) => (
-            <div key={key} className="flex min-h-14 items-center gap-3.5 py-2.5">
+            // As tall as the two lines that replace it, so the rows below stay where they are.
+            <div key={key} className="flex min-h-[3.8rem] items-center gap-3.5 py-2.5">
               <span className="h-9 w-12 rounded-lg bg-foreground/[0.06] motion-safe:animate-pulse" />
-              <span className="h-3.5 w-1/2 rounded bg-foreground/[0.06] motion-safe:animate-pulse" />
+              <span className="flex-1 space-y-2">
+                <span className="block h-3.5 w-1/2 rounded bg-foreground/[0.06] motion-safe:animate-pulse" />
+                <span className="block h-3 w-1/3 rounded bg-foreground/[0.05] motion-safe:animate-pulse" />
+              </span>
             </div>
           ))}
         </div>

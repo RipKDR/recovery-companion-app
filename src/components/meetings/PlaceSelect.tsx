@@ -49,7 +49,7 @@ export function PlaceSelect({ id, place, chosen, zone, onChoose }: PlaceSelectPr
           onChoose(next.startsWith(ABROAD) ? { area: next.slice(ABROAD.length) } : { state: next as StateCode })
         }}
         className={cn(
-          'min-h-11 max-w-full [field-sizing:content] rounded-full border-0 px-4 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+          'min-h-11 max-w-full [field-sizing:content] rounded-full border-0 px-4 text-base font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
           chosen ? 'bg-foreground text-background' : 'bg-foreground/[0.06] text-foreground hover:bg-foreground/[0.1]',
         )}
         data-testid="select-state"

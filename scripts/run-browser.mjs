@@ -11,7 +11,7 @@ export const defaults = [
   'sponsor-revocation', 'finder', 'reflections', 'resilience', 'avatar', 'personal',
   'pocket', 'sponsor-privacy', 'walk', 'first-contact', 'together', 'talk-load',
   'meetings', 'drafts', 'support', 'world', 'sponsor-separation', 'guide-privacy',
-  'books', 'colours', 'voices',
+  'books', 'colours', 'voices', 'motion',
 ]
 
 export function newRun() {

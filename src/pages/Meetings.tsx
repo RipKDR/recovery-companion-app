@@ -5,6 +5,7 @@ import { Link, useLocation, useSearch } from 'wouter'
 import { useRecoveryStore } from '@/store'
 import { haptics } from '@/lib/haptics'
 import { RowAnchor, RowButton, RowGlyph, RowLink, Section } from '@/components/ui/section'
+import { FlipList } from '@/components/ui/flip-list'
 import { UndoBar } from '@/components/ui/undo-bar'
 import { useDeferredRemoval } from '@/hooks/use-deferred-removal'
 import { LogMeetingDialog } from '@/components/meetings/LogMeetingDialog'
@@ -221,7 +222,14 @@ export default function Meetings() {
       </p>
 
       <div className="space-y-7">
-        {favorites.length > 0 && <SavedMeetings meetings={favorites} onOpen={openMeeting} />}
+        {/* The first meeting a member keeps brings its section with it. */}
+        <FlipList hidden={favorites.length === 0} signature={favorites.length > 0 ? 'saved' : ''}>
+          {favorites.length > 0 && (
+            <div data-flip="saved">
+              <SavedMeetings meetings={favorites} onOpen={openMeeting} />
+            </div>
+          )}
+        </FlipList>
 
         {ownList ? (
           <Suspense fallback={null}><MeetingFinder onOpen={openMeeting} savedCount={favorites.length} /></Suspense>
@@ -274,6 +282,8 @@ export default function Meetings() {
           testId="meetings-log"
         >
           <Lure by="meetings" className="my-3" />
+          {/* A logged meeting lands in its month, and a removed one's gap closes. */}
+          <FlipList signature={months.map((month) => `${month.label}:${month.meetings.map((meeting) => meeting.id).join()}`).join('|')} delay={200}>
           {logged.length === 0 ? (
             <RowButton
               onClick={() => openLog()}
@@ -289,14 +299,14 @@ export default function Meetings() {
           ) : (
             <div className="space-y-3">
               {months.map((month) => (
-                <div key={month.label}>
+                <div key={month.label} data-flip={month.label}>
                   <h3 className="pb-0.5 pt-2 text-[0.8125rem] font-semibold text-muted-foreground">{month.label}</h3>
                   <ul>
                     {month.meetings.map((meeting) => {
                       const date = attendedDate(meeting)
                       const detail = [fellowshipOf(meeting), describeLocation(meeting.location)].filter(Boolean).join(' · ')
                       return (
-                        <li key={meeting.id} className="flex items-start gap-3.5 py-2.5" data-testid={`meeting-${meeting.id}`}>
+                        <li key={meeting.id} data-flip={meeting.id} className="flex items-start gap-3.5 py-2.5" data-testid={`meeting-${meeting.id}`}>
                           <span className="flex w-12 shrink-0 flex-col items-start pt-0.5 leading-none" aria-hidden="true">
                             <span className="font-serif text-[1.5rem] font-medium leading-none tracking-[-0.02em] text-foreground [font-optical-sizing:auto]">
                               {date ? format(date, 'd') : '–'}
@@ -338,6 +348,7 @@ export default function Meetings() {
               )}
             </div>
           )}
+          </FlipList>
         </Section>
       </div>
 
