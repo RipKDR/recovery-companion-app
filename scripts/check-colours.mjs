@@ -202,7 +202,41 @@ const CASES = {
       probe.remove()
       return found
     }, triple)
-    assert.equal(await id('nav-home').evaluate((el) => getComputedStyle(el).backgroundColor), await paint(vars['--primary']), 'the tab is filled yellow')
+    const expectedYellow = await paint(vars['--primary'])
+    // With a sliding mark behind the active tab, it may still be on its way there.
+    let fill
+    for (let tries = 0; tries < 50 && !fill?.filled; tries++) {
+      fill = await id('nav-home').evaluate((el, expected) => {
+        const own = getComputedStyle(el).backgroundColor
+        const tab = el.getBoundingClientRect()
+        const x = tab.left + tab.width / 2
+        const y = tab.top + tab.height / 2
+        const mark = document.querySelector('[data-testid="nav-mark"]')
+        const style = mark && getComputedStyle(mark)
+        const rect = mark?.getBoundingClientRect()
+        const markFills = Boolean(style)
+          && style.backgroundColor === expected
+          && Number(style.opacity) > 0.9
+          && style.display !== 'none'
+          && style.visibility === 'visible'
+          && rect.width > 0 && rect.height > 0
+          && x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom
+        return {
+          filled: own === expected || markFills,
+          own,
+          mark: style && {
+            background: style.backgroundColor,
+            opacity: style.opacity,
+            display: style.display,
+            visibility: style.visibility,
+            rect: [rect.left, rect.top, rect.right, rect.bottom].map(Math.round),
+            centre: [x, y].map(Math.round),
+          },
+        }
+      }, expectedYellow)
+      if (!fill.filled) await new Promise((done) => setTimeout(done, 100))
+    }
+    assert.ok(fill.filled, `the tab is filled yellow: ${JSON.stringify(fill)}`)
     assert.equal(await id('clean-days').evaluate((el) => getComputedStyle(el).color), await paint(vars['--primary-text']), 'the number is ochre')
     assert.notEqual(vars['--primary'], vars['--primary-text'])
     await ctx.close()
