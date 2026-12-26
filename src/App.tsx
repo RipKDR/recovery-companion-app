@@ -17,7 +17,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { registerServiceWorker } from '@/lib/service-worker'
 import { startSponsorLinkPublisher } from '@/lib/sponsor-link/publisher'
 import { startVoiceCollector } from '@/lib/voice-link/collect'
-import { useRecoveryStore, useStorageStatus } from '@/store'
+import { startMemberStore, useRecoveryStore, useStorageStatus } from '@/store'
 import { useNotificationSync } from '@/components/settings/use-notification-sync'
 
 const CommandPalette = lazy(() => import('@/components/layout/CommandPalette'))
@@ -145,6 +145,9 @@ function MemberShell() {
   const [isUpdateAvailable, setIsUpdateAvailable] = useState(false)
   const [isPaletteOpen, setPaletteOpen] = useState(false)
   const onboarded = useRecoveryStore((s) => s.onboardingComplete)
+
+  // The member app opens the saved record; a sponsor or voice-link visitor does not.
+  useEffect(() => { startMemberStore() }, [])
 
   useEffect(() => {
     if (!onboarded) return

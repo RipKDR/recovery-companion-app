@@ -9,9 +9,9 @@ function clockParts(time: string): { clock: string; half: string } {
 export function StartTime({ time }: { time: string }) {
   const { clock, half } = clockParts(time)
   return (
-    <span className="flex w-12 flex-col items-start leading-none">
-      <span className="font-mono text-[0.9375rem] font-semibold tabular-nums tracking-[-0.02em] text-foreground">{clock}</span>
-      <span className="mt-1 font-mono text-[0.625rem] font-semibold tracking-[0.12em] text-muted-foreground">{half}</span>
+    <span className="flex w-[min(3rem,15vw)] shrink-0 flex-col items-start leading-none">
+      <span className="font-mono text-[min(0.9375rem,4.2vw)] font-semibold tabular-nums tracking-[-0.02em] text-foreground">{clock}</span>
+      <span className="mt-1 font-mono text-[min(0.625rem,3vw)] font-semibold tracking-[0.12em] text-muted-foreground">{half}</span>
     </span>
   )
 }

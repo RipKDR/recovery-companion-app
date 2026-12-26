@@ -1,4 +1,5 @@
 import { Mail, MessageCircle, Mic, Phone } from 'lucide-react'
+import { RowGlyph } from '@/components/ui/section'
 import { haptics } from '@/lib/haptics'
 import { relationshipLabel } from '@/lib/people'
 import { dial, isDialable } from '@/lib/phone'
@@ -14,7 +15,7 @@ const initials = (name: string) =>
     .join('')
 
 const ACTION =
-  'flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-[background-color,transform] duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+  'flex h-[max(44px,min(2.75rem,12vw))] w-[max(44px,min(2.75rem,12vw))] shrink-0 items-center justify-center rounded-full transition-[background-color,transform] duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
 interface ContactCardProps {
   contact: FellowshipContact
@@ -39,11 +40,11 @@ export function ContactCard({ contact, className, onEdit, onText }: ContactCardP
         aria-label={`${contact.name}, ${relationshipLabel(contact.relationshipType)}. Edit details`}
         data-testid={`button-edit-contact-${contact.id}`}
       >
-        <span className="flex w-12 shrink-0 items-center" aria-hidden="true">
-          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-foreground/[0.07] font-serif text-[1rem] font-medium text-foreground [font-optical-sizing:auto]">
+        <RowGlyph>
+          <span aria-hidden="true" className="font-serif text-[min(1rem,5vw)] font-medium [font-optical-sizing:auto]">
             {initials(contact.name) || '?'}
           </span>
-        </span>
+        </RowGlyph>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[0.9375rem] font-semibold leading-snug text-foreground group-hover:underline group-hover:underline-offset-4">
             {contact.name}

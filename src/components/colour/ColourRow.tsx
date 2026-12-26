@@ -19,8 +19,8 @@ export function ColourRow() {
       <RowButton
         onClick={() => setOpen(true)}
         leading={
-          <span className="flex w-12 items-center" aria-hidden="true">
-            <span className="mx-1.5 h-7 w-7 rounded-full bg-primary ring-4 ring-primary/25" />
+          <span className="flex w-[min(3rem,15vw)] items-center" aria-hidden="true">
+            <span className="mx-1.5 size-[min(1.75rem,8vw)] rounded-full bg-primary ring-4 ring-primary/25" />
           </span>
         }
         title="Colour"

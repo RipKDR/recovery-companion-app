@@ -121,7 +121,7 @@ export default function Worksheets() {
       <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8">
         <header className="mb-6">
           <h1
-            className="font-serif text-[2.5rem] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]"
+            className="font-serif text-[min(2.5rem,12vw)] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]"
             data-testid="text-worksheets-title"
           >
             Worksheets

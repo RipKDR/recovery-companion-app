@@ -43,8 +43,13 @@ export function CommandInput({ className, ...props }: ComponentProps<typeof Comm
   )
 }
 
-export function CommandList({ className, ...props }: ComponentProps<typeof CommandPrimitive.List>) {
-  return <CommandPrimitive.List className={cn('max-h-[300px] overflow-y-auto overflow-x-hidden', className)} {...props} />
+export function CommandList({ className, children, ...props }: ComponentProps<typeof CommandPrimitive.List>) {
+  return (
+    <CommandPrimitive.List className={cn('max-h-[300px] overflow-y-auto overflow-x-hidden', className)} {...props}>
+      {/* cmdk's own group wrapper is presentation; the listbox needs real groups as its children. */}
+      <div role="group">{children}</div>
+    </CommandPrimitive.List>
+  )
 }
 
 export function CommandEmpty(props: ComponentProps<typeof CommandPrimitive.Empty>) {
@@ -52,14 +57,17 @@ export function CommandEmpty(props: ComponentProps<typeof CommandPrimitive.Empty
 }
 
 export function CommandGroup({ className, ...props }: ComponentProps<typeof CommandPrimitive.Group>) {
+  const { 'aria-label': label, ...groupProps } = props
   return (
-    <CommandPrimitive.Group
-      className={cn(
-        'overflow-hidden p-1 text-foreground [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground',
-        className,
-      )}
-      {...props}
-    />
+    <div role="group" aria-label={label}>
+      <CommandPrimitive.Group
+        className={cn(
+          'overflow-hidden p-1 text-foreground [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground',
+          className,
+        )}
+        {...groupProps}
+      />
+    </div>
   )
 }
 

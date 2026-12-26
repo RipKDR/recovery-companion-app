@@ -217,7 +217,7 @@ export default function Journal() {
   return (
     <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8">
       <header className="mb-6 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-        <h1 className="font-serif text-[2.5rem] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]">
+        <h1 className="font-serif text-[min(2.5rem,12vw)] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]">
           Journal
         </h1>
         {entries.length > 0 && (

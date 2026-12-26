@@ -52,7 +52,7 @@ function unlockedTime(unlocked: UnlockedAchievement | undefined): number {
   return Number.isNaN(time) ? 0 : time
 }
 
-const HEADING = 'font-serif text-[2.5rem] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]'
+const HEADING = 'font-serif text-[min(2.5rem,12vw)] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]'
 
 /** Milestones are a record, not a score. */
 export default function Achievements() {

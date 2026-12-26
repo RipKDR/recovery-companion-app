@@ -41,7 +41,7 @@ export function JftCard({ today }: { today: string }) {
         <div className="flex items-start gap-4">
           <p className="font-serif text-[min(5.25rem,23vw)] font-medium leading-[0.8] tracking-[-0.05em] [font-optical-sizing:auto]" aria-hidden="true">{day}</p>
           <div className="min-w-0 flex-1 pt-0.5">
-            <h2 id="jft-heading" className="font-serif text-[1.375rem] font-medium leading-tight tracking-[-0.015em]">Just for Today</h2>
+            <h2 id="jft-heading" className="font-serif text-[min(1.375rem,6vw)] font-medium leading-tight tracking-[-0.015em]">Just for Today</h2>
             <p className="mt-1.5 text-[1rem] leading-snug text-[#45423c]" data-testid="home-line">{lineFor(today)}</p>
           </div>
         </div>

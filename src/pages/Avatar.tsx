@@ -150,7 +150,7 @@ export default function Avatar() {
   return (
     <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8">
       <header>
-        <h1 className="font-serif text-[2.5rem] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]">Avatar</h1>
+        <h1 className="font-serif text-[min(2.5rem,12vw)] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]">Avatar</h1>
         <p className="mt-3 text-base text-muted-foreground">A small paper you. It stays on this phone.</p>
       </header>
 

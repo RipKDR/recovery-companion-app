@@ -21,7 +21,6 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-  CommandSeparator,
 } from '@/components/ui/command'
 import { useRecoveryStore } from '@/store'
 
@@ -81,7 +80,7 @@ export default function CommandPalette({ open, onOpenChange }: CommandPalettePro
         </CommandGroup>
         {profile && (
           <>
-            <CommandSeparator role="separator" />
+            <div aria-hidden="true" className="-mx-1 h-px bg-border" />
             <CommandGroup heading="Quick Actions" role="group" aria-label="Quick action commands">
               <CommandItem value="new journal entry write" onSelect={() => goTo('/journal?write=new')}>
                 <BookMarked className="mr-2 h-4 w-4" aria-hidden="true" />

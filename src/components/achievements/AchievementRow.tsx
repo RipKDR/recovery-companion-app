@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react'
-import { RowButton } from '@/components/ui/section'
+import { RowButton, RowGlyph } from '@/components/ui/section'
 import { achievementText, type Achievement } from '@/lib/achievements'
 
 /** Criteria that are simply met or not; a "0 of 1" or "3 of 4" count would mean nothing. */
@@ -21,11 +21,9 @@ export function DoneAchievementRow({ achievement, icon: Icon, doneLabel, onOpen 
       testId={`achievement-${achievement.id}`}
       data-state="done"
       leading={
-        <span className="flex w-12 items-center">
-          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-foreground text-background">
-            <Icon className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" />
-          </span>
-        </span>
+        <RowGlyph strong>
+          <Icon className="h-[min(1.125rem,5vw)] w-[min(1.125rem,5vw)]" aria-hidden="true" />
+        </RowGlyph>
       }
       title={achievementText(achievement, 'title')}
       detail={doneLabel}
@@ -52,12 +50,12 @@ export function AheadAchievementRow({ achievement, icon: Icon, progress }: Ahead
 
   return (
     <div className="flex min-h-14 items-center gap-3.5 py-2.5" data-testid={`achievement-${achievement.id}`} data-state="ahead">
-      <span className="flex w-12 shrink-0 items-center">
-        <span className="flex h-10 w-10 items-center justify-center rounded-full border border-dashed border-foreground/30 text-muted-foreground">
-          <Icon className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" />
+      <span className="flex w-[min(3rem,15vw)] shrink-0 items-center">
+        <span className="flex size-[min(2.5rem,12.5vw)] items-center justify-center rounded-full border border-dashed border-foreground/30 text-muted-foreground">
+          <Icon className="h-[min(1.125rem,5vw)] w-[min(1.125rem,5vw)]" aria-hidden="true" />
         </span>
       </span>
-      <span className="min-w-0 flex-1">
+      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
         <span className="block text-[0.9375rem] font-semibold leading-snug text-foreground/80">
           {achievementText(achievement, 'title')}
           <span className="sr-only">, not yet</span>
@@ -69,7 +67,7 @@ export function AheadAchievementRow({ achievement, icon: Icon, progress }: Ahead
               <span className="block h-full rounded-full bg-foreground/70" style={{ width: `${(shown / target) * 100}%` }} />
             </span>
             <span
-              className="shrink-0 text-xs font-medium tabular-nums text-muted-foreground"
+              className="min-w-0 text-xs font-medium tabular-nums text-muted-foreground"
               data-testid={`progress-${achievement.id}`}
             >
               {shown} of {target}

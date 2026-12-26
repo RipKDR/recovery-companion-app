@@ -120,6 +120,7 @@ try {
  await shot('sponsor-choose-390'); await p.setViewportSize({ width: 360, height: 740 })
  await p.goto(base + 'settings'); await p.getByRole('switch', { name: /discreet/i }).click(); await p.waitForTimeout(350); await p.goto(base); await id('nav-home').waitFor(); await shot('discreet')
  await id('nav-emergency').click(); await dialog.waitFor(); await shot('discreet-talk'); await p.keyboard.press('Escape')
+ await p.goto(base); await id('nav-home').waitFor(); await p.keyboard.press('Control+k'); await dialog.waitFor(); await shot('command-palette'); await p.keyboard.press('Escape'); await dialog.waitFor({ state: 'hidden' })
  assert.equal(seen.size, snapshots.length)
  assert.deepEqual(errors, []); assert.equal(blocked, 0)
  console.log('PASS', snapshots.length, 'states; axe WCAG A/AA; synthetic onboarding guest route; no blocked requests or page errors')

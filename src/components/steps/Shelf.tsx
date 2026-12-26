@@ -73,7 +73,7 @@ export const Shelf = memo(
           <h1
             id="shelf-heading"
             tabIndex={-1}
-            className="font-serif text-[2.5rem] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto] focus:outline-none"
+            className="font-serif text-[min(2.5rem,12vw)] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto] focus:outline-none"
           >
             Step work
           </h1>

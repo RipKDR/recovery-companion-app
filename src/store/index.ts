@@ -117,11 +117,22 @@ export const useRecoveryStore = create<RecoveryStore>()(
       name: STORE_NAME,
       version: STORE_VERSION,
       storage: recoveryStorage,
+      // A sponsor or voice-link visitor shares the device but not the member's record. MemberShell starts it.
+      skipHydration: true,
       onRehydrateStorage: () => (state) => useStorageStatus.setState(state ? 'saved' : 'unreadable'),
       migrate: (persistedState) => migrateState(isPersistedState(persistedState) ? persistedState : {}),
     },
   ),
 )
+
+let memberStoreStarted = false
+
+/** Opens the saved member record once the member's own shell is on screen, never for a visitor link. */
+export function startMemberStore() {
+  if (memberStoreStarted) return
+  memberStoreStarted = true
+  Promise.resolve(useRecoveryStore.persist.rehydrate()).catch(() => useStorageStatus.setState('unreadable'))
+}
 
 export type { RecoveryStore, RecoveryData, RecoveryActions } from './state'
 export * from './types'

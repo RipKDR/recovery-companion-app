@@ -16,12 +16,12 @@ interface SwitchRowProps {
 /** A setting that is on or off: the words on the left are its label, so the whole row reads and the words toggle it. */
 export function SwitchRow({ id, label, description, checked, onCheckedChange, disabled, testId }: SwitchRowProps) {
   return (
-    <div className={cn('flex min-h-14 items-center justify-between gap-4 py-2.5', disabled && 'opacity-60')}>
-      <label htmlFor={id} className={cn('min-w-0 flex-1', disabled ? 'cursor-default' : 'cursor-pointer')}>
+    <div className={cn('flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2.5', disabled && 'opacity-60')}>
+      <label htmlFor={id} className={cn('min-w-0 flex-1 basis-[min(8rem,100%)]', disabled ? 'cursor-default' : 'cursor-pointer')}>
         <span className="block text-[0.9375rem] font-semibold leading-snug text-foreground">{label}</span>
         {description !== undefined && <span className="mt-0.5 block text-sm leading-snug text-muted-foreground">{description}</span>}
       </label>
-      <Switch id={id} checked={checked} onCheckedChange={onCheckedChange} disabled={disabled} data-testid={testId} />
+      <Switch id={id} checked={checked} onCheckedChange={onCheckedChange} disabled={disabled} className="ml-auto" data-testid={testId} />
     </div>
   )
 }
@@ -59,7 +59,7 @@ export function ChoiceRow<T extends string>({ id, label, description, value, opt
           if (option) onValueChange(option.value)
         }}
         className="grid rounded-full bg-foreground/[0.06] p-1"
-        style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
+        style={{ gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, 4.5rem), 1fr))` }}
         data-testid={testId}
       >
         {options.map((option) => (

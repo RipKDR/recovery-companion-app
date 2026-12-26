@@ -3,7 +3,7 @@ import { ColourRow } from '@/components/colour/ColourRow'
 import { previewKeyringFeedback } from '@/components/home/keyring-sound'
 import { useRecoveryStore, type KeyringFeedback } from '@/store'
 import { formatDateTime } from '@/lib/time'
-import { RowButton, Section } from '@/components/ui/section'
+import { RowButton, RowGlyph, Section } from '@/components/ui/section'
 import { EditProfileDialog } from './EditProfileDialog'
 import { ChoiceRow, SwitchRow } from './SettingRow'
 import { ThemeChoice } from './ThemeChoice'
@@ -32,11 +32,11 @@ export function ProfileSection() {
           setIsEditOpen(true)
         }}
         leading={
-          <span className="flex w-12 items-center" aria-hidden="true">
-            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-foreground font-serif text-[1.25rem] font-medium text-background [font-optical-sizing:auto]">
+          <RowGlyph strong>
+            <span aria-hidden="true" className="font-serif text-[min(1.25rem,6vw)] font-medium leading-none [font-optical-sizing:auto]">
               {name.charAt(0).toUpperCase() || '?'}
             </span>
-          </span>
+          </RowGlyph>
         }
         title={name || 'Add your name'}
         detail={cleanDate ? `Clean date ${cleanDate}` : 'Add your clean date'}

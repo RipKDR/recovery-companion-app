@@ -22,14 +22,14 @@ function DetailLine({ meeting, now, lead }: { meeting: MeetingRecord; now: Date;
     ...kindsOf(meeting).slice(0, 2),
   ].filter((part): part is string => Boolean(part))
   return (
-    <span className="mt-0.5 block text-sm leading-snug text-muted-foreground">
+    <span className="mt-0.5 block text-sm leading-snug text-muted-foreground [overflow-wrap:anywhere]">
       {parts.map((part, index) => (
         // Each part stays whole, so a line never starts with a dot or splits "Open meeting".
         <Fragment key={part}>
-          <span className={cn('inline-block', (part === closed || part === lead) && 'font-medium text-foreground')}>
+          <span className={cn('inline', (part === closed || part === lead) && 'font-medium text-foreground')}>
             {part.slice(0, part.lastIndexOf(' ') + 1)}
             {/* The dot keeps to the last word, so a long part that wraps never leaves it alone on a line. */}
-            <span className="whitespace-nowrap">
+            <span>
               {part.slice(part.lastIndexOf(' ') + 1)}
               {index < parts.length - 1 && ' ·'}
             </span>
@@ -60,11 +60,11 @@ export function MeetingRow({ meeting, now, starred, onOpen, onStar, lead }: Meet
       <button
         type="button"
         onClick={() => onOpen(meeting)}
-        className="group flex min-h-16 min-w-0 flex-1 items-center gap-3.5 rounded-2xl py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2"
+        className="group flex min-h-16 min-w-0 flex-1 items-center gap-[min(0.875rem,4vw)] rounded-2xl py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2"
         data-testid={`meeting-result-${meeting.id}`}
       >
         <StartTime time={localStart(meeting, now).time} />
-        <span className="min-w-0 flex-1">
+        <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
           <span className="line-clamp-2 text-[0.9375rem] font-semibold leading-snug text-foreground group-hover:underline group-hover:underline-offset-4">
             {meeting.name || 'Meeting'}
           </span>
@@ -81,7 +81,7 @@ export function MeetingRow({ meeting, now, starred, onOpen, onStar, lead }: Meet
           aria-pressed={starred}
           aria-label={`Save ${meeting.name || 'this meeting'} to your meetings`}
           className={cn(
-            'flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-[background-color,color,transform] duration-150 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            'flex h-[max(44px,min(2.75rem,12vw))] w-[max(44px,min(2.75rem,12vw))] shrink-0 items-center justify-center rounded-full transition-[background-color,color,transform] duration-150 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
             starred ? 'text-foreground' : 'text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground',
           )}
           data-testid={`button-star-${meeting.id}`}
