@@ -16,6 +16,7 @@ import {
 const LINK_KEY = 'sponsor-view:link'
 const snapshotKey = (id: string) => `sponsor-view:snapshot:${id}`
 const notesKey = (id: string) => `sponsor-view:notes:${id}`
+const pendingNotesKey = (id: string) => `sponsor-view:pending-notes:${id}`
 const backupKey = (id: string) => `sponsor-view:last-backup:${id}`
 /** Written before storage was per link. Whose they are is unknown, so they are never read into a link. */
 const LEGACY_SNAPSHOT_KEY = 'sponsor-view:snapshot'
@@ -60,12 +61,41 @@ export async function saveSnapshot(id: string, snapshot: SnapshotV1): Promise<vo
 }
 
 export async function loadNotes(id: string): Promise<SponsorNotes> {
+  // A synchronous hand-off survives a reload or close before IndexedDB finishes committing.
+  const pending = pendingNotesKey(id)
+  let held: unknown
+  try {
+    const text = localStorage.getItem(pending)
+    if (text) held = JSON.parse(text)
+  } catch {
+    // Storage may be unavailable; IndexedDB below is still tried.
+  }
+  if (isSponsorNotes(held)) {
+    void set(notesKey(id), held)
+      .then(() => { try { if (localStorage.getItem(pending) === JSON.stringify(held)) localStorage.removeItem(pending) } catch { /* stay in the pending copy */ } })
+      .catch(() => {})
+    return held
+  }
   const value: unknown = await get(notesKey(id))
   return isSponsorNotes(value) ? value : {}
 }
 
 export function saveNotes(id: string, notes: SponsorNotes): Promise<void> {
-  return set(notesKey(id), notes)
+  const pending = pendingNotesKey(id)
+  let text: string | undefined
+  try {
+    text = JSON.stringify(notes)
+    localStorage.setItem(pending, text)
+  } catch {
+    // Quota or a blocked local store: the IndexedDB write is still the primary copy.
+  }
+  return set(notesKey(id), notes).then(() => {
+    try {
+      if (text !== undefined && localStorage.getItem(pending) === text) localStorage.removeItem(pending)
+    } catch {
+      // A new edit or blocked storage can leave the hand-off for the next open.
+    }
+  })
 }
 
 /** Only for saving to a file. Never shown, never merged by itself, never deleted. */

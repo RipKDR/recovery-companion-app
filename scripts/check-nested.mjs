@@ -469,6 +469,16 @@ const CASES = {
       assert.equal(await waiting(v.page), true, 'the new version waits')
       assert.equal(await v.id('update-prompt').count(), 0)
 
+      // Another window still using the old build holds the update back.
+      const other = await v.ctx.newPage()
+      other.on('pageerror', (error) => problems.push(error.message))
+      await other.goto(base)
+      await other.getByTestId('nav-home').waitFor()
+      await other.waitForTimeout(500)
+      assert.equal(await waiting(v.page), true, 'another open window keeps the update waiting')
+      assert.equal(await v.page.evaluate(() => window.__same), true, 'the open page is still untouched')
+      await other.close()
+
       // As it says: closed everywhere, then opened again.
       await v.page.close()
       const next = await v.ctx.newPage()
