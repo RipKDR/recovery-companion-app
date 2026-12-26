@@ -57,7 +57,6 @@ type SponsorViewState =
   | { kind: 'ready'; snapshot: SnapshotV1; stale: StaleReason | null; olderThanISO?: string }
 
 const REFETCH_GAP_MS = 60_000
-const NOTE_SAVE_DELAY_MS = 400
 const NO_ANSWERS: ReadonlyMap<string, SnapshotAnswer> = new Map()
 
 const TAB_TRIGGER =
@@ -144,8 +143,6 @@ export default function SponsorView() {
   /** The link the notes in memory belong to. Unset until they have loaded, so nothing is saved under the wrong one. */
   const notesIdRef = useRef<string | undefined>(undefined)
   const notesRef = useRef<SponsorNotes>({})
-  const notesDirtyRef = useRef(false)
-  const noteTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const askedPersistRef = useRef(false)
 
   const fetchUpdate = useCallback(async (link: ParsedLink) => {
@@ -255,55 +252,42 @@ export default function SponsorView() {
     [fetchUpdate, openNotes],
   )
 
-  const flushNotes = useCallback(() => {
-    clearTimeout(noteTimerRef.current)
-    const id = notesIdRef.current
-    if (!notesDirtyRef.current || !id) return
-    notesDirtyRef.current = false
-    saveNotes(id, notesRef.current).then(
-      () => setNoteSaveFailed(false),
-      () => setNoteSaveFailed(true),
-    )
-  }, [])
-
-  /** Saves what was typed under the old link, then takes everything of its off the screen. */
+  /** Takes everything of the old link's off the screen. Its notes were saved as they were typed. */
   const reset = useCallback(() => {
-    flushNotes()
     linkRef.current = undefined
     notesIdRef.current = undefined
     notesRef.current = {}
-    notesDirtyRef.current = false
     setNotes({})
     setLastBackupISO(undefined)
     setNoteSaveFailed(false)
     setRefreshing(false)
     setTab('work')
     setView({ kind: 'loading' })
-  }, [flushNotes])
+  }, [])
 
-  const replaceNotes = useCallback(
-    (next: SponsorNotes, saveNow: boolean) => {
-      notesRef.current = next
-      notesDirtyRef.current = true
-      setNotes(next)
-      if (!askedPersistRef.current) {
-        askedPersistRef.current = true
-        // Lowers the chance the browser evicts the notes. The answer does not matter.
-        void navigator.storage?.persist?.().catch(() => {})
-      }
-      clearTimeout(noteTimerRef.current)
-      if (saveNow) flushNotes()
-      else noteTimerRef.current = setTimeout(flushNotes, NOTE_SAVE_DELAY_MS)
-    },
-    [flushNotes],
-  )
+  /** Saved on every change: a browser drops a save that only starts as the page is reloaded or left. */
+  const replaceNotes = useCallback((next: SponsorNotes) => {
+    notesRef.current = next
+    setNotes(next)
+    if (!askedPersistRef.current) {
+      askedPersistRef.current = true
+      // Lowers the chance the browser evicts the notes. The answer does not matter.
+      void navigator.storage?.persist?.().catch(() => {})
+    }
+    const id = notesIdRef.current
+    if (!id) return
+    saveNotes(id, next).then(
+      () => setNoteSaveFailed(false),
+      () => setNoteSaveFailed(true),
+    )
+  }, [])
 
   const setNote = useCallback(
     (key: string, text: string) => {
       const next = { ...notesRef.current }
       if (text.trim()) next[key] = { text, updatedAtISO: new Date().toISOString() }
       else delete next[key]
-      replaceNotes(next, false)
+      replaceNotes(next)
     },
     [replaceNotes],
   )
@@ -332,20 +316,17 @@ export default function SponsorView() {
       void start(false)
     }
     const onVisibility = () => {
-      if (document.visibilityState === 'hidden') return flushNotes()
+      if (document.visibilityState === 'hidden') return
       const link = linkRef.current
       if (link && Date.now() - lastFetchRef.current >= REFETCH_GAP_MS) void fetchUpdate(link)
     }
     window.addEventListener('hashchange', onHashChange)
-    window.addEventListener('pagehide', flushNotes)
     document.addEventListener('visibilitychange', onVisibility)
     return () => {
-      flushNotes()
       window.removeEventListener('hashchange', onHashChange)
-      window.removeEventListener('pagehide', flushNotes)
       document.removeEventListener('visibilitychange', onVisibility)
     }
-  }, [start, reset, fetchUpdate, flushNotes])
+  }, [start, reset, fetchUpdate])
 
   const snapshot = view.kind === 'ready' ? view.snapshot : undefined
   const answers = useMemo(
@@ -402,7 +383,7 @@ export default function SponsorView() {
       }
       // Never merge a file into a link that was opened after it was chosen.
       if (session !== sessionRef.current) return 'invalid'
-      replaceNotes(mergeNotes(notesRef.current, parsed.notes), true)
+      replaceNotes(mergeNotes(notesRef.current, parsed.notes))
       return 'restored'
     } catch {
       return 'invalid'

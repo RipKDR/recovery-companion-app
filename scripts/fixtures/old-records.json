@@ -1,0 +1,4225 @@
+[
+ {
+  "id": "unversioned",
+  "commit": "4c0f408",
+  "version": 0,
+  "record": {
+   "state": {
+    "profile": {
+     "id": "user_1",
+     "name": "Robin Sample",
+     "cleanDate": "2026-06-01T00:00:00.000Z",
+     "timezone": "Australia/Melbourne",
+     "hasPasscode": false,
+     "sponsorName": "Sam Sample",
+     "sponsorPhone": "0400 000 001"
+    },
+    "stepAnswers": {
+     "q1": {
+      "stepNumber": 2,
+      "questionId": "q1",
+      "answer": "Step two, sample",
+      "updatedAtISO": "2026-12-03T00:00:19.000Z"
+     },
+     "q2": {
+      "stepNumber": 1,
+      "questionId": "q2",
+      "answer": "Step one again, sample",
+      "updatedAtISO": "2026-12-03T00:00:15.000Z"
+     }
+    },
+    "dailyCards": {
+     "2026-11-30": {
+      "id": "2026-11-30",
+      "date": "2026-11-30",
+      "morningCompleted": false,
+      "eveningCompleted": false,
+      "gratitudeItems": [
+       "Sample gratitude"
+      ],
+      "updatedAtISO": "2026-12-02T00:00:01.000Z"
+     },
+     "2026-12-01": {
+      "id": "2026-12-01",
+      "date": "2026-12-01",
+      "morningCompleted": true,
+      "eveningCompleted": true,
+      "morningIntention": "custom",
+      "morningIntentionCustom": "Sample intention",
+      "morningReminder": "Sample reminder",
+      "updatedAtISO": "2026-12-03T00:00:28.000Z",
+      "eveningStayedClean": "yes",
+      "eveningStayedConnected": {
+       "meetings": true,
+       "sponsor": false,
+       "recoveryFriends": true
+      },
+      "eveningGratitude": "Sample evening",
+      "eveningImprovement": "Sample change"
+     }
+    },
+    "journalEntries": {
+     "journal_1796169603000_0011r5knz": {
+      "date": "2026-12-02T00:00:02.000Z",
+      "content": "Sample earlier entry",
+      "tags": [],
+      "id": "journal_1796169603000_0011r5knz",
+      "updatedAtISO": "2026-12-02T00:00:04.000Z"
+     },
+     "journal_1796256032000_3279v1a5x": {
+      "date": "2026-12-03T00:00:31.000Z",
+      "content": "Sample journal entry",
+      "mood": 7,
+      "tags": [
+       "sample"
+      ],
+      "isTrigger": true,
+      "triggerType": "Stress",
+      "triggerIntensity": 4,
+      "copingActions": [
+       "Sample walk"
+      ],
+      "id": "journal_1796256032000_3279v1a5x",
+      "updatedAtISO": "2026-12-03T00:00:33.000Z"
+     }
+    },
+    "worksheetResponses": {
+     "worksheet_1796256041000_w3j0keikm": {
+      "templateId": "demo-halt",
+      "responses": {
+       "hungry": "Sample answer"
+      },
+      "id": "worksheet_1796256041000_w3j0keikm",
+      "createdAtISO": "2026-12-03T00:00:42.000Z",
+      "updatedAtISO": "2026-12-03T00:00:42.000Z"
+     }
+    },
+    "meetings": [
+     {
+      "id": "log-1",
+      "name": "Sample Home Group",
+      "dayOfWeek": 3,
+      "time": "19:30",
+      "format": "in-person",
+      "program": "NA",
+      "source": "bmlt",
+      "isFavorite": false,
+      "reminderEnabled": false,
+      "reminderMinutesBefore": 30,
+      "location": {
+       "name": "Sample Hall",
+       "address": "1 Sample Street",
+       "city": "Brunswick",
+       "state": "VIC",
+       "country": "Australia",
+       "lat": -37.767,
+       "lng": 144.96
+      },
+      "date": "2026-12-01",
+      "notes": "Sample meeting note"
+     }
+    ],
+    "emergencyActions": [
+     {
+      "id": "call-sponsor",
+      "label": "Call My Sponsor",
+      "type": "call",
+      "data": "tel:+61400000000",
+      "icon": "phone"
+     },
+     {
+      "id": "breathing",
+      "label": "Breathing Exercise",
+      "type": "exercise",
+      "data": "breathing",
+      "icon": "heart"
+     },
+     {
+      "id": "timer",
+      "label": "5 Minute Timer",
+      "type": "timer",
+      "data": "300",
+      "icon": "clock"
+     },
+     {
+      "id": "coping-notes",
+      "label": "Coping Notes",
+      "type": "notes",
+      "data": "Remember: This feeling is temporary. You are strong. Call someone if needed.",
+      "icon": "file-text"
+     }
+    ],
+    "fellowshipContacts": {
+     "contact_1796256039000_lncpggyng": {
+      "name": "Sam Sample",
+      "phone": "0400 000 001",
+      "relationshipType": "sponsor",
+      "isEmergencyContact": true,
+      "notes": "Sample contact note",
+      "id": "contact_1796256039000_lncpggyng",
+      "createdAtISO": "2026-12-03T00:00:40.000Z",
+      "updatedAtISO": "2026-12-03T00:00:40.000Z"
+     }
+    },
+    "favoriteQuotes": [
+     "quote-1"
+    ],
+    "settings": {
+     "theme": "dark",
+     "highContrast": false,
+     "reducedMotion": false,
+     "cloudSync": false,
+     "notifications": {
+      "enabled": false,
+      "permission": "default",
+      "morningCheckIn": {
+       "enabled": true,
+       "time": "09:15"
+      },
+      "eveningReflection": {
+       "enabled": true,
+       "time": "20:00"
+      },
+      "milestoneAlerts": true,
+      "streakReminders": true,
+      "challengeReminders": true,
+      "quietHours": {
+       "enabled": true,
+       "start": "22:00",
+       "end": "07:00"
+      }
+     }
+    },
+    "onboardingComplete": true,
+    "streaks": {
+     "journaling": {
+      "type": "journaling",
+      "current": 2,
+      "longest": 2,
+      "lastActivityDate": "2026-12-03T00:00:33.000Z",
+      "startDate": "2026-12-02T00:00:04.000Z",
+      "history": [
+       {
+        "date": "2026-12-02",
+        "completed": true
+       },
+       {
+        "date": "2026-12-03",
+        "completed": true
+       }
+      ]
+     },
+     "dailyCards": {
+      "type": "dailyCards",
+      "current": 0,
+      "longest": 0,
+      "lastActivityDate": "",
+      "startDate": "",
+      "history": []
+     },
+     "meetings": {
+      "type": "meetings",
+      "current": 1,
+      "longest": 0,
+      "lastActivityDate": "2026-12-03T00:00:43.000Z",
+      "startDate": "2026-12-03T00:00:43.000Z",
+      "history": [
+       {
+        "date": "2026-12-03",
+        "completed": true
+       }
+      ]
+     },
+     "stepWork": {
+      "type": "stepWork",
+      "current": 1,
+      "longest": 0,
+      "lastActivityDate": "2026-12-03T00:00:12.000Z",
+      "startDate": "2026-12-03T00:00:12.000Z",
+      "history": [
+       {
+        "date": "2026-12-03",
+        "completed": true
+       }
+      ]
+     }
+    },
+    "aiSponsorChat": {
+     "messages": {
+      "msg_1796256056000_9gq5egz": {
+       "id": "msg_1796256056000_9gq5egz",
+       "timestamp": "2026-12-03T00:00:57.000Z",
+       "role": "user",
+       "content": "Sample question"
+      },
+      "msg_1796256060000_381xv79": {
+       "id": "msg_1796256060000_381xv79",
+       "timestamp": "2026-12-03T00:01:01.000Z",
+       "role": "assistant",
+       "content": "Sample reply"
+      }
+     },
+     "isTyping": false,
+     "settings": {
+      "includeStepWork": true,
+      "includeJournals": true,
+      "includeScenes": true,
+      "includeDailyCards": true,
+      "autoGenerateDigest": false
+     },
+     "lastMessageTimestamp": "2026-12-03T00:01:01.000Z"
+    },
+    "recoveryScenes": {
+     "scene_1796256066000_kykib5q": {
+      "label": "Sample scene",
+      "triggers": [
+       "Sample trigger"
+      ],
+      "earlyWarningSigns": [],
+      "actions": [],
+      "messageFromSoberMe": "Sample",
+      "active": true,
+      "id": "scene_1796256066000_kykib5q",
+      "createdAtISO": "2026-12-03T00:01:07.000Z",
+      "updatedAtISO": "2026-12-03T00:01:09.000Z",
+      "usageCount": 1,
+      "lastUsedISO": "2026-12-03T00:01:09.000Z"
+     }
+    },
+    "sceneUsages": {
+     "usage_1796256068000_t5753ql": {
+      "id": "usage_1796256068000_t5753ql",
+      "sceneId": "scene_1796256066000_kykib5q",
+      "activatedAtISO": "2026-12-03T00:01:09.000Z",
+      "activationType": "manual",
+      "actionsCompleted": [],
+      "outcome": "helped"
+     }
+    },
+    "sponsorRelationships": {
+     "relationship_1796256078000_q564uiq": {
+      "id": "relationship_1796256078000_q564uiq",
+      "sponsorId": "user_1",
+      "sponsorCode": "995576",
+      "role": "sponsor",
+      "status": "pending",
+      "createdAtISO": "2026-12-03T00:01:19.000Z",
+      "sponsorName": "Robin Sample",
+      "sponsorPhone": "0400 000 001"
+     }
+    },
+    "sharedItems": {},
+    "sponsorMessages": {},
+    "sponsorSummaries": {},
+    "riskSignals": {},
+    "jitaiRules": {},
+    "interventionFeedback": {},
+    "copingToolUsage": {
+     "tool_usage_1796256070000_lb4k9hf4s": {
+      "id": "tool_usage_1796256070000_lb4k9hf4s",
+      "toolName": "Box breathing",
+      "usedAtISO": "2026-12-03T00:01:11.000Z",
+      "context": {
+       "mood": 3
+      },
+      "outcome": {
+       "checkedAtISO": "2026-12-03T00:01:14.000Z",
+       "result": "better"
+      }
+     }
+    },
+    "copingToolEffectiveness": {
+     "Box breathing": {
+      "toolName": "Box breathing",
+      "totalUses": 1,
+      "betterCount": 1,
+      "sameCount": 0,
+      "worseCount": 0,
+      "effectivenessScore": 2,
+      "bestContext": {
+       "mood": [
+        3,
+        3
+       ]
+      },
+      "confidenceScore": 0.1,
+      "lastUpdatedISO": "2026-12-03T00:01:15.000Z"
+     }
+    },
+    "safetyPlanUsages": {},
+    "meetingSearchFilters": {},
+    "meetingCache": {
+     "meetings": [
+      {
+       "id": "na-1",
+       "name": "Sample Hall Group",
+       "dayOfWeek": 3,
+       "time": "19:30",
+       "format": "in-person",
+       "program": "NA",
+       "source": "bmlt",
+       "isFavorite": true,
+       "reminderEnabled": true,
+       "reminderMinutesBefore": 30,
+       "location": {
+        "name": "Sample Hall",
+        "address": "1 Sample Street",
+        "city": "Brunswick",
+        "state": "VIC",
+        "country": "Australia",
+        "lat": -37.767,
+        "lng": 144.96
+       },
+       "distanceKm": 1.3
+      }
+     ],
+     "cachedAtISO": "2026-12-03T00:00:46.000Z",
+     "expiresAtISO": "2026-12-04T00:00:46.000Z",
+     "radiusKm": 25
+    },
+    "safetyPlan": {
+     "contacts": [
+      {
+       "name": "Sam Sample",
+       "phone": "0400 000 001"
+      }
+     ],
+     "reasonsNotToUse": [
+      "Sample reason"
+     ],
+     "actionsBeforeUsing": [
+      {
+       "id": "a1",
+       "label": "Sample action"
+      }
+     ],
+     "messageFromSoberMe": "Sample message to myself",
+     "crisisResources": [],
+     "active": true,
+     "id": "safety-plan-1796256065000",
+     "version": 1,
+     "createdAtISO": "2026-12-03T00:01:04.000Z",
+     "updatedAtISO": "2026-12-03T00:01:04.000Z",
+     "usageCount": 0
+    }
+   },
+   "version": 0
+  },
+  "note": "Inferred, not run: version 10 with everything its migrations 1 to 10 add taken away again."
+ },
+ {
+  "id": "v10",
+  "commit": "4c0f408",
+  "version": 10,
+  "note": "First release. Step answers keyed by question alone; the old in-app sponsor connection.",
+  "record": {
+   "state": {
+    "version": 10,
+    "profile": {
+     "id": "user_1",
+     "name": "Robin Sample",
+     "cleanDate": "2026-06-01T00:00:00.000Z",
+     "timezone": "Australia/Melbourne",
+     "hasPasscode": false,
+     "sponsorName": "Sam Sample",
+     "sponsorPhone": "0400 000 001"
+    },
+    "stepAnswers": {
+     "q1": {
+      "stepNumber": 2,
+      "questionId": "q1",
+      "answer": "Step two, sample",
+      "updatedAtISO": "2026-12-03T00:00:19.000Z"
+     },
+     "q2": {
+      "stepNumber": 1,
+      "questionId": "q2",
+      "answer": "Step one again, sample",
+      "updatedAtISO": "2026-12-03T00:00:15.000Z"
+     }
+    },
+    "dailyCards": {
+     "2026-11-30": {
+      "id": "2026-11-30",
+      "date": "2026-11-30",
+      "morningCompleted": false,
+      "eveningCompleted": false,
+      "middayCompleted": false,
+      "gratitudeItems": [
+       "Sample gratitude"
+      ],
+      "updatedAtISO": "2026-12-02T00:00:01.000Z"
+     },
+     "2026-12-01": {
+      "id": "2026-12-01",
+      "date": "2026-12-01",
+      "morningCompleted": true,
+      "eveningCompleted": true,
+      "middayCompleted": true,
+      "morningIntention": "custom",
+      "morningIntentionCustom": "Sample intention",
+      "morningReminder": "Sample reminder",
+      "updatedAtISO": "2026-12-03T00:00:28.000Z",
+      "middayPulseCheck": {
+       "mood": 4,
+       "craving": 2,
+       "context": [
+        "work"
+       ],
+       "timestampISO": "2026-12-03T00:00:27.000Z"
+      },
+      "eveningStayedClean": "yes",
+      "eveningStayedConnected": {
+       "meetings": true,
+       "sponsor": false,
+       "recoveryFriends": true
+      },
+      "eveningGratitude": "Sample evening",
+      "eveningImprovement": "Sample change"
+     }
+    },
+    "journalEntries": {
+     "journal_1796169603000_0011r5knz": {
+      "date": "2026-12-02T00:00:02.000Z",
+      "content": "Sample earlier entry",
+      "tags": [],
+      "id": "journal_1796169603000_0011r5knz",
+      "updatedAtISO": "2026-12-02T00:00:04.000Z"
+     },
+     "journal_1796256032000_3279v1a5x": {
+      "date": "2026-12-03T00:00:31.000Z",
+      "content": "Sample journal entry",
+      "mood": 7,
+      "tags": [
+       "sample"
+      ],
+      "isTrigger": true,
+      "triggerType": "Stress",
+      "triggerIntensity": 4,
+      "copingActions": [
+       "Sample walk"
+      ],
+      "id": "journal_1796256032000_3279v1a5x",
+      "updatedAtISO": "2026-12-03T00:00:33.000Z"
+     }
+    },
+    "worksheetResponses": {
+     "worksheet_1796256041000_w3j0keikm": {
+      "templateId": "demo-halt",
+      "responses": {
+       "hungry": "Sample answer"
+      },
+      "id": "worksheet_1796256041000_w3j0keikm",
+      "createdAtISO": "2026-12-03T00:00:42.000Z",
+      "updatedAtISO": "2026-12-03T00:00:42.000Z"
+     }
+    },
+    "meetings": [
+     {
+      "id": "log-1",
+      "name": "Sample Home Group",
+      "dayOfWeek": 3,
+      "time": "19:30",
+      "format": "in-person",
+      "program": "NA",
+      "source": "bmlt",
+      "isFavorite": false,
+      "reminderEnabled": false,
+      "reminderMinutesBefore": 30,
+      "location": {
+       "name": "Sample Hall",
+       "address": "1 Sample Street",
+       "city": "Brunswick",
+       "state": "VIC",
+       "country": "Australia",
+       "lat": -37.767,
+       "lng": 144.96
+      },
+      "date": "2026-12-01",
+      "notes": "Sample meeting note"
+     }
+    ],
+    "emergencyActions": [
+     {
+      "id": "call-sponsor",
+      "label": "Call My Sponsor",
+      "type": "call",
+      "data": "tel:+61400000000",
+      "icon": "phone"
+     },
+     {
+      "id": "breathing",
+      "label": "Breathing Exercise",
+      "type": "exercise",
+      "data": "breathing",
+      "icon": "heart"
+     },
+     {
+      "id": "timer",
+      "label": "5 Minute Timer",
+      "type": "timer",
+      "data": "300",
+      "icon": "clock"
+     },
+     {
+      "id": "coping-notes",
+      "label": "Coping Notes",
+      "type": "notes",
+      "data": "Remember: This feeling is temporary. You are strong. Call someone if needed.",
+      "icon": "file-text"
+     }
+    ],
+    "fellowshipContacts": {
+     "contact_1796256039000_lncpggyng": {
+      "name": "Sam Sample",
+      "phone": "0400 000 001",
+      "relationshipType": "sponsor",
+      "isEmergencyContact": true,
+      "notes": "Sample contact note",
+      "id": "contact_1796256039000_lncpggyng",
+      "createdAtISO": "2026-12-03T00:00:40.000Z",
+      "updatedAtISO": "2026-12-03T00:00:40.000Z"
+     }
+    },
+    "favoriteQuotes": [
+     "quote-1"
+    ],
+    "settings": {
+     "theme": "dark",
+     "highContrast": false,
+     "reducedMotion": false,
+     "cloudSync": false,
+     "notifications": {
+      "enabled": false,
+      "permission": "default",
+      "morningCheckIn": {
+       "enabled": true,
+       "time": "09:15"
+      },
+      "eveningReflection": {
+       "enabled": true,
+       "time": "20:00"
+      },
+      "middayPulseCheck": {
+       "enabled": false,
+       "time": "14:00"
+      },
+      "milestoneAlerts": true,
+      "streakReminders": true,
+      "challengeReminders": true,
+      "quietHours": {
+       "enabled": true,
+       "start": "22:00",
+       "end": "07:00"
+      },
+      "jitaiNotifications": {
+       "enabled": true,
+       "respectQuietHours": true,
+       "maxPerDay": 3
+      },
+      "meetingReminders": {
+       "enabled": false,
+       "minutesBefore": [
+        15,
+        30,
+        60
+       ],
+       "respectQuietHours": true
+      }
+     },
+     "enableVoiceRecording": true,
+     "analytics": {
+      "enabled": true,
+      "collectUsageData": true,
+      "collectPerformanceData": false,
+      "retentionDays": 90
+     }
+    },
+    "onboardingComplete": true,
+    "streaks": {
+     "journaling": {
+      "type": "journaling",
+      "current": 2,
+      "longest": 2,
+      "lastActivityDate": "2026-12-03T00:00:33.000Z",
+      "startDate": "2026-12-02T00:00:04.000Z",
+      "history": [
+       {
+        "date": "2026-12-02",
+        "completed": true
+       },
+       {
+        "date": "2026-12-03",
+        "completed": true
+       }
+      ]
+     },
+     "dailyCards": {
+      "type": "dailyCards",
+      "current": 0,
+      "longest": 0,
+      "lastActivityDate": "",
+      "startDate": "",
+      "history": []
+     },
+     "meetings": {
+      "type": "meetings",
+      "current": 1,
+      "longest": 0,
+      "lastActivityDate": "2026-12-03T00:00:43.000Z",
+      "startDate": "2026-12-03T00:00:43.000Z",
+      "history": [
+       {
+        "date": "2026-12-03",
+        "completed": true
+       }
+      ]
+     },
+     "stepWork": {
+      "type": "stepWork",
+      "current": 1,
+      "longest": 0,
+      "lastActivityDate": "2026-12-03T00:00:12.000Z",
+      "startDate": "2026-12-03T00:00:12.000Z",
+      "history": [
+       {
+        "date": "2026-12-03",
+        "completed": true
+       }
+      ]
+     },
+     "recoveryRhythm": {
+      "type": "recoveryRhythm",
+      "current": 1,
+      "longest": 0,
+      "lastActivityDate": "2026-12-03T00:00:28.000Z",
+      "startDate": "2026-12-03T00:00:28.000Z",
+      "history": [
+       {
+        "date": "2026-12-03",
+        "completed": true
+       }
+      ]
+     }
+    },
+    "celebratedMilestones": {
+     "streak-journaling-7": {
+      "id": "streak-journaling-7",
+      "type": "streak",
+      "milestone": "7",
+      "celebratedAtISO": "2026-12-03T00:00:47.000Z"
+     }
+    },
+    "unlockedAchievements": {
+     "journal-starter": {
+      "id": "unlock_1",
+      "achievementId": "journal-starter",
+      "unlockedAtISO": "2026-12-02T00:00:10.000Z"
+     }
+    },
+    "completedChallenges": {
+     "challenge_1796256048000_yugxvu2st": {
+      "id": "challenge_1796256048000_yugxvu2st",
+      "challengeId": "challenge-1",
+      "completedAtISO": "2026-12-03T00:00:49.000Z",
+      "notes": "Sample challenge note"
+     }
+    },
+    "analyticsEvents": {
+     "analytics_1796256052000_ijepmtij6": {
+      "id": "analytics_1796256052000_ijepmtij6",
+      "type": "recovery_points_awarded",
+      "timestamp": "2026-12-03T00:00:53.000Z",
+      "metadata": {
+       "amount": 10,
+       "source": "achievement",
+       "reason": "Sample reason",
+       "relatedId": "journal-starter"
+      }
+     },
+     "analytics_1796256054000_ebth98zge": {
+      "id": "analytics_1796256054000_ebth98zge",
+      "type": "journal_entry_created",
+      "timestamp": "2026-12-03T00:00:55.000Z",
+      "metadata": {
+       "hasSponsor": true
+      }
+     },
+     "analytics_1796256058000_qrlber325": {
+      "id": "analytics_1796256058000_qrlber325",
+      "type": "ai_sponsor_message_sent",
+      "timestamp": "2026-12-03T00:00:59.000Z",
+      "metadata": {
+       "messageLength": 15
+      }
+     },
+     "analytics_1796256062000_k69jw1881": {
+      "id": "analytics_1796256062000_k69jw1881",
+      "type": "ai_sponsor_message_received",
+      "timestamp": "2026-12-03T00:01:03.000Z",
+      "metadata": {
+       "messageLength": 12
+      }
+     },
+     "analytics_1796256072000_if6gl9xuv": {
+      "id": "analytics_1796256072000_if6gl9xuv",
+      "type": "tool_used",
+      "timestamp": "2026-12-03T00:01:13.000Z",
+      "metadata": {
+       "toolName": "Box breathing",
+       "hasContext": true
+      }
+     },
+     "analytics_1796256076000_vk48bt28n": {
+      "id": "analytics_1796256076000_vk48bt28n",
+      "type": "tool_outcome_recorded",
+      "timestamp": "2026-12-03T00:01:17.000Z",
+      "metadata": {
+       "toolName": "Box breathing",
+       "outcome": "better"
+      }
+     }
+    },
+    "recoveryPoints": {
+     "balance": {
+      "current": 10,
+      "lifetimeEarned": 10,
+      "lifetimeRedeemed": 0
+     },
+     "transactions": {
+      "points_1796256050000_6tu5z4mq2": {
+       "id": "points_1796256050000_6tu5z4mq2",
+       "type": "award",
+       "amount": 10,
+       "reason": "Sample reason",
+       "source": "achievement",
+       "relatedId": "journal-starter",
+       "timestamp": "2026-12-03T00:00:51.000Z"
+      }
+     },
+     "rewards": {
+      "premium-meditations": {
+       "id": "premium-meditations",
+       "name": "Premium Meditation Pack",
+       "description": "Unlock guided meditations curated by peers in long-term recovery.",
+       "cost": 150,
+       "category": "content",
+       "available": true,
+       "tags": [
+        "mindfulness",
+        "audio"
+       ]
+      },
+      "sober-companion-checkin": {
+       "id": "sober-companion-checkin",
+       "name": "Companion Check-In Template",
+       "description": "Download a structured check-in guide to use with your sponsor or support network.",
+       "cost": 120,
+       "category": "support",
+       "available": true,
+       "tags": [
+        "accountability"
+       ]
+      },
+      "breathwork-session": {
+       "id": "breathwork-session",
+       "name": "Guided Breathwork Audio",
+       "description": "Access a premium breathwork session for grounding during cravings.",
+       "cost": 90,
+       "category": "content",
+       "available": true,
+       "tags": [
+        "regulation"
+       ]
+      },
+      "gratitude-coaching": {
+       "id": "gratitude-coaching",
+       "name": "Gratitude Micro-Coaching",
+       "description": "Receive a sequence of micro-prompts to deepen your gratitude practice.",
+       "cost": 110,
+       "category": "coaching",
+       "available": true,
+       "tags": [
+        "journaling"
+       ]
+      }
+     },
+     "redemptions": {}
+    },
+    "aiSponsorChat": {
+     "messages": {
+      "msg_1796256056000_9gq5egz": {
+       "id": "msg_1796256056000_9gq5egz",
+       "timestamp": "2026-12-03T00:00:57.000Z",
+       "role": "user",
+       "content": "Sample question"
+      },
+      "msg_1796256060000_381xv79": {
+       "id": "msg_1796256060000_381xv79",
+       "timestamp": "2026-12-03T00:01:01.000Z",
+       "role": "assistant",
+       "content": "Sample reply"
+      }
+     },
+     "isTyping": false,
+     "settings": {
+      "includeStepWork": true,
+      "includeJournals": true,
+      "includeScenes": true,
+      "includeDailyCards": true,
+      "autoGenerateDigest": false
+     },
+     "lastMessageTimestamp": "2026-12-03T00:01:01.000Z"
+    },
+    "recoveryScenes": {
+     "scene_1796256066000_kykib5q": {
+      "label": "Sample scene",
+      "triggers": [
+       "Sample trigger"
+      ],
+      "earlyWarningSigns": [],
+      "actions": [],
+      "messageFromSoberMe": "Sample",
+      "active": true,
+      "id": "scene_1796256066000_kykib5q",
+      "createdAtISO": "2026-12-03T00:01:07.000Z",
+      "updatedAtISO": "2026-12-03T00:01:09.000Z",
+      "usageCount": 1,
+      "lastUsedISO": "2026-12-03T00:01:09.000Z"
+     }
+    },
+    "sceneUsages": {
+     "usage_1796256068000_t5753ql": {
+      "id": "usage_1796256068000_t5753ql",
+      "sceneId": "scene_1796256066000_kykib5q",
+      "activatedAtISO": "2026-12-03T00:01:09.000Z",
+      "activationType": "manual",
+      "actionsCompleted": [],
+      "outcome": "helped"
+     }
+    },
+    "sponsorRelationships": {
+     "relationship_1796256078000_q564uiq": {
+      "id": "relationship_1796256078000_q564uiq",
+      "sponsorId": "user_1",
+      "sponsorCode": "995576",
+      "role": "sponsor",
+      "status": "pending",
+      "createdAtISO": "2026-12-03T00:01:19.000Z",
+      "sponsorName": "Robin Sample",
+      "sponsorPhone": "0400 000 001"
+     }
+    },
+    "sharedItems": {},
+    "sponsorMessages": {},
+    "sponsorSummaries": {},
+    "riskSignals": {},
+    "jitaiRules": {},
+    "interventionFeedback": {},
+    "copingToolUsage": {
+     "tool_usage_1796256070000_lb4k9hf4s": {
+      "id": "tool_usage_1796256070000_lb4k9hf4s",
+      "toolName": "Box breathing",
+      "usedAtISO": "2026-12-03T00:01:11.000Z",
+      "context": {
+       "mood": 3
+      },
+      "outcome": {
+       "checkedAtISO": "2026-12-03T00:01:14.000Z",
+       "result": "better"
+      }
+     }
+    },
+    "copingToolEffectiveness": {
+     "Box breathing": {
+      "toolName": "Box breathing",
+      "totalUses": 1,
+      "betterCount": 1,
+      "sameCount": 0,
+      "worseCount": 0,
+      "effectivenessScore": 2,
+      "bestContext": {
+       "mood": [
+        3,
+        3
+       ]
+      },
+      "confidenceScore": 0.1,
+      "lastUpdatedISO": "2026-12-03T00:01:15.000Z"
+     }
+    },
+    "safetyPlanUsages": {},
+    "meetingSearchFilters": {},
+    "meetingCache": {
+     "meetings": [
+      {
+       "id": "na-1",
+       "name": "Sample Hall Group",
+       "dayOfWeek": 3,
+       "time": "19:30",
+       "format": "in-person",
+       "program": "NA",
+       "source": "bmlt",
+       "isFavorite": true,
+       "reminderEnabled": true,
+       "reminderMinutesBefore": 30,
+       "location": {
+        "name": "Sample Hall",
+        "address": "1 Sample Street",
+        "city": "Brunswick",
+        "state": "VIC",
+        "country": "Australia",
+        "lat": -37.767,
+        "lng": 144.96
+       },
+       "distanceKm": 1.3
+      }
+     ],
+     "cachedAtISO": "2026-12-03T00:00:46.000Z",
+     "expiresAtISO": "2026-12-04T00:00:46.000Z",
+     "radiusKm": 25
+    },
+    "safetyPlan": {
+     "contacts": [
+      {
+       "name": "Sam Sample",
+       "phone": "0400 000 001"
+      }
+     ],
+     "reasonsNotToUse": [
+      "Sample reason"
+     ],
+     "actionsBeforeUsing": [
+      {
+       "id": "a1",
+       "label": "Sample action"
+      }
+     ],
+     "messageFromSoberMe": "Sample message to myself",
+     "crisisResources": [],
+     "active": true,
+     "id": "safety-plan-1796256065000",
+     "version": 1,
+     "createdAtISO": "2026-12-03T00:01:04.000Z",
+     "updatedAtISO": "2026-12-03T00:01:04.000Z",
+     "usageCount": 0
+    }
+   },
+   "version": 10
+  }
+ },
+ {
+  "id": "v11",
+  "commit": "e029248",
+  "version": 11,
+  "note": "Sponsor link. Onboarding still took a clean date in the future.",
+  "record": {
+   "state": {
+    "version": 11,
+    "profile": {
+     "id": "user_1",
+     "name": "Robin Sample",
+     "cleanDate": "2099-03-01T00:00:00.000Z",
+     "timezone": "Australia/Melbourne",
+     "hasPasscode": false,
+     "sponsorName": "Sam Sample",
+     "sponsorPhone": "0400 000 001"
+    },
+    "stepAnswers": {
+     "1:q1": {
+      "stepNumber": 1,
+      "questionId": "q1",
+      "answer": "Step one, sample",
+      "updatedAtISO": "2026-12-03T00:00:11.000Z"
+     },
+     "1:q2": {
+      "stepNumber": 1,
+      "questionId": "q2",
+      "answer": "Step one again, sample",
+      "updatedAtISO": "2026-12-03T00:00:15.000Z"
+     },
+     "2:q1": {
+      "stepNumber": 2,
+      "questionId": "q1",
+      "answer": "Step two, sample",
+      "updatedAtISO": "2026-12-03T00:00:19.000Z"
+     }
+    },
+    "dailyCards": {
+     "2026-11-30": {
+      "id": "2026-11-30",
+      "date": "2026-11-30",
+      "morningCompleted": false,
+      "eveningCompleted": false,
+      "middayCompleted": false,
+      "gratitudeItems": [
+       "Sample gratitude"
+      ],
+      "updatedAtISO": "2026-12-02T00:00:01.000Z"
+     },
+     "2026-12-01": {
+      "id": "2026-12-01",
+      "date": "2026-12-01",
+      "morningCompleted": true,
+      "eveningCompleted": true,
+      "middayCompleted": true,
+      "morningIntention": "custom",
+      "morningIntentionCustom": "Sample intention",
+      "morningReminder": "Sample reminder",
+      "updatedAtISO": "2026-12-03T00:00:28.000Z",
+      "middayPulseCheck": {
+       "mood": 4,
+       "craving": 2,
+       "context": [
+        "work"
+       ],
+       "timestampISO": "2026-12-03T00:00:27.000Z"
+      },
+      "eveningStayedClean": "yes",
+      "eveningStayedConnected": {
+       "meetings": true,
+       "sponsor": false,
+       "recoveryFriends": true
+      },
+      "eveningGratitude": "Sample evening",
+      "eveningImprovement": "Sample change"
+     }
+    },
+    "journalEntries": {
+     "journal_1796169603000_0011r5knz": {
+      "date": "2026-12-02T00:00:02.000Z",
+      "content": "Sample earlier entry",
+      "tags": [],
+      "id": "journal_1796169603000_0011r5knz",
+      "updatedAtISO": "2026-12-02T00:00:04.000Z"
+     },
+     "journal_1796256032000_3279v1a5x": {
+      "date": "2026-12-03T00:00:31.000Z",
+      "content": "Sample journal entry",
+      "mood": 7,
+      "tags": [
+       "sample"
+      ],
+      "isTrigger": true,
+      "triggerType": "Stress",
+      "triggerIntensity": 4,
+      "copingActions": [
+       "Sample walk"
+      ],
+      "id": "journal_1796256032000_3279v1a5x",
+      "updatedAtISO": "2026-12-03T00:00:33.000Z"
+     }
+    },
+    "worksheetResponses": {
+     "worksheet_1796256041000_w3j0keikm": {
+      "templateId": "demo-halt",
+      "responses": {
+       "hungry": "Sample answer"
+      },
+      "id": "worksheet_1796256041000_w3j0keikm",
+      "createdAtISO": "2026-12-03T00:00:42.000Z",
+      "updatedAtISO": "2026-12-03T00:00:42.000Z"
+     }
+    },
+    "meetings": [
+     {
+      "id": "log-1",
+      "name": "Sample Home Group",
+      "dayOfWeek": 3,
+      "time": "19:30",
+      "format": "in-person",
+      "program": "NA",
+      "source": "bmlt",
+      "isFavorite": false,
+      "reminderEnabled": false,
+      "reminderMinutesBefore": 30,
+      "location": {
+       "name": "Sample Hall",
+       "address": "1 Sample Street",
+       "city": "Brunswick",
+       "state": "VIC",
+       "country": "Australia",
+       "lat": -37.767,
+       "lng": 144.96
+      },
+      "date": "2026-12-01",
+      "notes": "Sample meeting note"
+     }
+    ],
+    "emergencyActions": [
+     {
+      "id": "call-sponsor",
+      "label": "Call My Sponsor",
+      "type": "call",
+      "data": "tel:+61400000000",
+      "icon": "phone"
+     },
+     {
+      "id": "breathing",
+      "label": "Breathing Exercise",
+      "type": "exercise",
+      "data": "breathing",
+      "icon": "heart"
+     },
+     {
+      "id": "timer",
+      "label": "5 Minute Timer",
+      "type": "timer",
+      "data": "300",
+      "icon": "clock"
+     },
+     {
+      "id": "coping-notes",
+      "label": "Coping Notes",
+      "type": "notes",
+      "data": "Remember: This feeling is temporary. You are strong. Call someone if needed.",
+      "icon": "file-text"
+     }
+    ],
+    "fellowshipContacts": {
+     "contact_1796256039000_lncpggyng": {
+      "name": "Sam Sample",
+      "phone": "0400 000 001",
+      "relationshipType": "sponsor",
+      "isEmergencyContact": true,
+      "notes": "Sample contact note",
+      "id": "contact_1796256039000_lncpggyng",
+      "createdAtISO": "2026-12-03T00:00:40.000Z",
+      "updatedAtISO": "2026-12-03T00:00:40.000Z"
+     }
+    },
+    "favoriteQuotes": [
+     "quote-1"
+    ],
+    "settings": {
+     "theme": "dark",
+     "highContrast": false,
+     "reducedMotion": false,
+     "cloudSync": false,
+     "notifications": {
+      "enabled": false,
+      "permission": "default",
+      "morningCheckIn": {
+       "enabled": true,
+       "time": "09:15"
+      },
+      "eveningReflection": {
+       "enabled": true,
+       "time": "20:00"
+      },
+      "middayPulseCheck": {
+       "enabled": false,
+       "time": "14:00"
+      },
+      "milestoneAlerts": true,
+      "streakReminders": true,
+      "challengeReminders": true,
+      "quietHours": {
+       "enabled": true,
+       "start": "22:00",
+       "end": "07:00"
+      },
+      "jitaiNotifications": {
+       "enabled": true,
+       "respectQuietHours": true,
+       "maxPerDay": 3
+      },
+      "meetingReminders": {
+       "enabled": false,
+       "minutesBefore": [
+        15,
+        30,
+        60
+       ],
+       "respectQuietHours": true
+      }
+     },
+     "enableVoiceRecording": true,
+     "analytics": {
+      "enabled": true,
+      "collectUsageData": true,
+      "collectPerformanceData": false,
+      "retentionDays": 90
+     }
+    },
+    "onboardingComplete": true,
+    "streaks": {
+     "journaling": {
+      "type": "journaling",
+      "current": 2,
+      "longest": 2,
+      "lastActivityDate": "2026-12-03T00:00:33.000Z",
+      "startDate": "2026-12-02T00:00:04.000Z",
+      "history": [
+       {
+        "date": "2026-12-02",
+        "completed": true
+       },
+       {
+        "date": "2026-12-03",
+        "completed": true
+       }
+      ]
+     },
+     "dailyCards": {
+      "type": "dailyCards",
+      "current": 0,
+      "longest": 0,
+      "lastActivityDate": "",
+      "startDate": "",
+      "history": []
+     },
+     "meetings": {
+      "type": "meetings",
+      "current": 1,
+      "longest": 0,
+      "lastActivityDate": "2026-12-03T00:00:43.000Z",
+      "startDate": "2026-12-03T00:00:43.000Z",
+      "history": [
+       {
+        "date": "2026-12-03",
+        "completed": true
+       }
+      ]
+     },
+     "stepWork": {
+      "type": "stepWork",
+      "current": 1,
+      "longest": 0,
+      "lastActivityDate": "2026-12-03T00:00:12.000Z",
+      "startDate": "2026-12-03T00:00:12.000Z",
+      "history": [
+       {
+        "date": "2026-12-03",
+        "completed": true
+       }
+      ]
+     },
+     "recoveryRhythm": {
+      "type": "recoveryRhythm",
+      "current": 1,
+      "longest": 0,
+      "lastActivityDate": "2026-12-03T00:00:28.000Z",
+      "startDate": "2026-12-03T00:00:28.000Z",
+      "history": [
+       {
+        "date": "2026-12-03",
+        "completed": true
+       }
+      ]
+     }
+    },
+    "celebratedMilestones": {
+     "streak-journaling-7": {
+      "id": "streak-journaling-7",
+      "type": "streak",
+      "milestone": "7",
+      "celebratedAtISO": "2026-12-03T00:00:47.000Z"
+     }
+    },
+    "unlockedAchievements": {
+     "journal-starter": {
+      "id": "unlock_1",
+      "achievementId": "journal-starter",
+      "unlockedAtISO": "2026-12-02T00:00:10.000Z"
+     }
+    },
+    "completedChallenges": {
+     "challenge_1796256048000_yugxvu2st": {
+      "id": "challenge_1796256048000_yugxvu2st",
+      "challengeId": "challenge-1",
+      "completedAtISO": "2026-12-03T00:00:49.000Z",
+      "notes": "Sample challenge note"
+     }
+    },
+    "analyticsEvents": {
+     "analytics_1796256052000_ijepmtij6": {
+      "id": "analytics_1796256052000_ijepmtij6",
+      "type": "recovery_points_awarded",
+      "timestamp": "2026-12-03T00:00:53.000Z",
+      "metadata": {
+       "amount": 10,
+       "source": "achievement",
+       "reason": "Sample reason",
+       "relatedId": "journal-starter"
+      }
+     },
+     "analytics_1796256054000_ebth98zge": {
+      "id": "analytics_1796256054000_ebth98zge",
+      "type": "journal_entry_created",
+      "timestamp": "2026-12-03T00:00:55.000Z",
+      "metadata": {
+       "hasSponsor": true
+      }
+     },
+     "analytics_1796256058000_qrlber325": {
+      "id": "analytics_1796256058000_qrlber325",
+      "type": "ai_sponsor_message_sent",
+      "timestamp": "2026-12-03T00:00:59.000Z",
+      "metadata": {
+       "messageLength": 15
+      }
+     },
+     "analytics_1796256062000_k69jw1881": {
+      "id": "analytics_1796256062000_k69jw1881",
+      "type": "ai_sponsor_message_received",
+      "timestamp": "2026-12-03T00:01:03.000Z",
+      "metadata": {
+       "messageLength": 12
+      }
+     },
+     "analytics_1796256072000_if6gl9xuv": {
+      "id": "analytics_1796256072000_if6gl9xuv",
+      "type": "tool_used",
+      "timestamp": "2026-12-03T00:01:13.000Z",
+      "metadata": {
+       "toolName": "Box breathing",
+       "hasContext": true
+      }
+     },
+     "analytics_1796256076000_vk48bt28n": {
+      "id": "analytics_1796256076000_vk48bt28n",
+      "type": "tool_outcome_recorded",
+      "timestamp": "2026-12-03T00:01:17.000Z",
+      "metadata": {
+       "toolName": "Box breathing",
+       "outcome": "better"
+      }
+     }
+    },
+    "recoveryPoints": {
+     "balance": {
+      "current": 10,
+      "lifetimeEarned": 10,
+      "lifetimeRedeemed": 0
+     },
+     "transactions": {
+      "points_1796256050000_6tu5z4mq2": {
+       "id": "points_1796256050000_6tu5z4mq2",
+       "type": "award",
+       "amount": 10,
+       "reason": "Sample reason",
+       "source": "achievement",
+       "relatedId": "journal-starter",
+       "timestamp": "2026-12-03T00:00:51.000Z"
+      }
+     },
+     "rewards": {
+      "premium-meditations": {
+       "id": "premium-meditations",
+       "name": "Premium Meditation Pack",
+       "description": "Unlock guided meditations curated by peers in long-term recovery.",
+       "cost": 150,
+       "category": "content",
+       "available": true,
+       "tags": [
+        "mindfulness",
+        "audio"
+       ]
+      },
+      "sober-companion-checkin": {
+       "id": "sober-companion-checkin",
+       "name": "Companion Check-In Template",
+       "description": "Download a structured check-in guide to use with your sponsor or support network.",
+       "cost": 120,
+       "category": "support",
+       "available": true,
+       "tags": [
+        "accountability"
+       ]
+      },
+      "breathwork-session": {
+       "id": "breathwork-session",
+       "name": "Guided Breathwork Audio",
+       "description": "Access a premium breathwork session for grounding during cravings.",
+       "cost": 90,
+       "category": "content",
+       "available": true,
+       "tags": [
+        "regulation"
+       ]
+      },
+      "gratitude-coaching": {
+       "id": "gratitude-coaching",
+       "name": "Gratitude Micro-Coaching",
+       "description": "Receive a sequence of micro-prompts to deepen your gratitude practice.",
+       "cost": 110,
+       "category": "coaching",
+       "available": true,
+       "tags": [
+        "journaling"
+       ]
+      }
+     },
+     "redemptions": {}
+    },
+    "aiSponsorChat": {
+     "messages": {
+      "msg_1796256056000_9gq5egz": {
+       "id": "msg_1796256056000_9gq5egz",
+       "timestamp": "2026-12-03T00:00:57.000Z",
+       "role": "user",
+       "content": "Sample question"
+      },
+      "msg_1796256060000_381xv79": {
+       "id": "msg_1796256060000_381xv79",
+       "timestamp": "2026-12-03T00:01:01.000Z",
+       "role": "assistant",
+       "content": "Sample reply"
+      }
+     },
+     "isTyping": false,
+     "settings": {
+      "includeStepWork": true,
+      "includeJournals": true,
+      "includeScenes": true,
+      "includeDailyCards": true,
+      "autoGenerateDigest": false
+     },
+     "lastMessageTimestamp": "2026-12-03T00:01:01.000Z"
+    },
+    "recoveryScenes": {
+     "scene_1796256066000_kykib5q": {
+      "label": "Sample scene",
+      "triggers": [
+       "Sample trigger"
+      ],
+      "earlyWarningSigns": [],
+      "actions": [],
+      "messageFromSoberMe": "Sample",
+      "active": true,
+      "id": "scene_1796256066000_kykib5q",
+      "createdAtISO": "2026-12-03T00:01:07.000Z",
+      "updatedAtISO": "2026-12-03T00:01:09.000Z",
+      "usageCount": 1,
+      "lastUsedISO": "2026-12-03T00:01:09.000Z"
+     }
+    },
+    "sceneUsages": {
+     "usage_1796256068000_t5753ql": {
+      "id": "usage_1796256068000_t5753ql",
+      "sceneId": "scene_1796256066000_kykib5q",
+      "activatedAtISO": "2026-12-03T00:01:09.000Z",
+      "activationType": "manual",
+      "actionsCompleted": [],
+      "outcome": "helped"
+     }
+    },
+    "sponsorLink": {
+     "id": "AAAAAAAAAAAAAAAAAAAAAA",
+     "key": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+     "writeToken": "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+     "createdAtISO": "2026-12-03T00:01:18.000Z",
+     "publishedAtISO": "2026-12-03T00:01:19.000Z"
+    },
+    "riskSignals": {},
+    "jitaiRules": {},
+    "interventionFeedback": {},
+    "copingToolUsage": {
+     "tool_usage_1796256070000_lb4k9hf4s": {
+      "id": "tool_usage_1796256070000_lb4k9hf4s",
+      "toolName": "Box breathing",
+      "usedAtISO": "2026-12-03T00:01:11.000Z",
+      "context": {
+       "mood": 3
+      },
+      "outcome": {
+       "checkedAtISO": "2026-12-03T00:01:14.000Z",
+       "result": "better"
+      }
+     }
+    },
+    "copingToolEffectiveness": {
+     "Box breathing": {
+      "toolName": "Box breathing",
+      "totalUses": 1,
+      "betterCount": 1,
+      "sameCount": 0,
+      "worseCount": 0,
+      "effectivenessScore": 2,
+      "bestContext": {
+       "mood": [
+        3,
+        3
+       ]
+      },
+      "confidenceScore": 0.1,
+      "lastUpdatedISO": "2026-12-03T00:01:15.000Z"
+     }
+    },
+    "safetyPlanUsages": {},
+    "meetingSearchFilters": {},
+    "meetingCache": {
+     "meetings": [
+      {
+       "id": "na-1",
+       "name": "Sample Hall Group",
+       "dayOfWeek": 3,
+       "time": "19:30",
+       "format": "in-person",
+       "program": "NA",
+       "source": "bmlt",
+       "isFavorite": true,
+       "reminderEnabled": true,
+       "reminderMinutesBefore": 30,
+       "location": {
+        "name": "Sample Hall",
+        "address": "1 Sample Street",
+        "city": "Brunswick",
+        "state": "VIC",
+        "country": "Australia",
+        "lat": -37.767,
+        "lng": 144.96
+       },
+       "distanceKm": 1.3
+      }
+     ],
+     "cachedAtISO": "2026-12-03T00:00:46.000Z",
+     "expiresAtISO": "2026-12-04T00:00:46.000Z",
+     "radiusKm": 25
+    },
+    "safetyPlan": {
+     "contacts": [
+      {
+       "name": "Sam Sample",
+       "phone": "0400 000 001"
+      }
+     ],
+     "reasonsNotToUse": [
+      "Sample reason"
+     ],
+     "actionsBeforeUsing": [
+      {
+       "id": "a1",
+       "label": "Sample action"
+      }
+     ],
+     "messageFromSoberMe": "Sample message to myself",
+     "crisisResources": [],
+     "active": true,
+     "id": "safety-plan-1796256065000",
+     "version": 1,
+     "createdAtISO": "2026-12-03T00:01:04.000Z",
+     "updatedAtISO": "2026-12-03T00:01:04.000Z",
+     "usageCount": 0
+    }
+   },
+   "version": 11
+  }
+ },
+ {
+  "id": "v12",
+  "commit": "6af4bfd",
+  "version": 12,
+  "note": "Clean dates checked. Ran for most of December, up to release 1.0.",
+  "record": {
+   "state": {
+    "version": 12,
+    "profile": {
+     "id": "user_1",
+     "name": "Robin Sample",
+     "cleanDate": "2026-06-01T00:00:00.000Z",
+     "timezone": "Australia/Melbourne",
+     "hasPasscode": false,
+     "sponsorName": "Sam Sample",
+     "sponsorPhone": "0400 000 001"
+    },
+    "stepAnswers": {
+     "1:q1": {
+      "stepNumber": 1,
+      "questionId": "q1",
+      "answer": "Step one, sample",
+      "updatedAtISO": "2026-12-03T00:00:12.000Z"
+     },
+     "1:q2": {
+      "stepNumber": 1,
+      "questionId": "q2",
+      "answer": "Step one again, sample",
+      "updatedAtISO": "2026-12-03T00:00:16.000Z"
+     },
+     "2:q1": {
+      "stepNumber": 2,
+      "questionId": "q1",
+      "answer": "Step two, sample",
+      "updatedAtISO": "2026-12-03T00:00:20.000Z"
+     }
+    },
+    "dailyCards": {
+     "2026-11-30": {
+      "id": "2026-11-30",
+      "date": "2026-11-30",
+      "morningCompleted": false,
+      "eveningCompleted": false,
+      "middayCompleted": false,
+      "gratitudeItems": [
+       "Sample gratitude"
+      ],
+      "updatedAtISO": "2026-12-02T00:00:02.000Z"
+     },
+     "2026-12-01": {
+      "id": "2026-12-01",
+      "date": "2026-12-01",
+      "morningCompleted": true,
+      "eveningCompleted": true,
+      "middayCompleted": true,
+      "morningIntention": "custom",
+      "morningIntentionCustom": "Sample intention",
+      "morningReminder": "Sample reminder",
+      "updatedAtISO": "2026-12-03T00:00:29.000Z",
+      "middayPulseCheck": {
+       "mood": 4,
+       "craving": 2,
+       "context": [
+        "work"
+       ],
+       "timestampISO": "2026-12-03T00:00:28.000Z"
+      },
+      "eveningStayedClean": "yes",
+      "eveningStayedConnected": {
+       "meetings": true,
+       "sponsor": false,
+       "recoveryFriends": true
+      },
+      "eveningGratitude": "Sample evening",
+      "eveningImprovement": "Sample change"
+     }
+    },
+    "journalEntries": {
+     "journal_1796169604000_0011r5knz": {
+      "date": "2026-12-02T00:00:03.000Z",
+      "content": "Sample earlier entry",
+      "tags": [],
+      "id": "journal_1796169604000_0011r5knz",
+      "updatedAtISO": "2026-12-02T00:00:05.000Z"
+     },
+     "journal_1796256033000_3279v1a5x": {
+      "date": "2026-12-03T00:00:32.000Z",
+      "content": "Sample journal entry",
+      "mood": 7,
+      "tags": [
+       "sample"
+      ],
+      "isTrigger": true,
+      "triggerType": "Stress",
+      "triggerIntensity": 4,
+      "copingActions": [
+       "Sample walk"
+      ],
+      "id": "journal_1796256033000_3279v1a5x",
+      "updatedAtISO": "2026-12-03T00:00:34.000Z"
+     }
+    },
+    "worksheetResponses": {
+     "worksheet_1796256042000_w3j0keikm": {
+      "templateId": "demo-halt",
+      "responses": {
+       "hungry": "Sample answer"
+      },
+      "id": "worksheet_1796256042000_w3j0keikm",
+      "createdAtISO": "2026-12-03T00:00:43.000Z",
+      "updatedAtISO": "2026-12-03T00:00:43.000Z"
+     }
+    },
+    "meetings": [
+     {
+      "id": "log-1",
+      "name": "Sample Home Group",
+      "dayOfWeek": 3,
+      "time": "19:30",
+      "format": "in-person",
+      "program": "NA",
+      "source": "bmlt",
+      "isFavorite": false,
+      "reminderEnabled": false,
+      "reminderMinutesBefore": 30,
+      "location": {
+       "name": "Sample Hall",
+       "address": "1 Sample Street",
+       "city": "Brunswick",
+       "state": "VIC",
+       "country": "Australia",
+       "lat": -37.767,
+       "lng": 144.96
+      },
+      "date": "2026-12-01",
+      "notes": "Sample meeting note"
+     }
+    ],
+    "emergencyActions": [
+     {
+      "id": "call-sponsor",
+      "label": "Call My Sponsor",
+      "type": "call",
+      "data": "tel:+61400000000",
+      "icon": "phone"
+     },
+     {
+      "id": "breathing",
+      "label": "Breathing Exercise",
+      "type": "exercise",
+      "data": "breathing",
+      "icon": "heart"
+     },
+     {
+      "id": "timer",
+      "label": "5 Minute Timer",
+      "type": "timer",
+      "data": "300",
+      "icon": "clock"
+     },
+     {
+      "id": "coping-notes",
+      "label": "Coping Notes",
+      "type": "notes",
+      "data": "Remember: This feeling is temporary. You are strong. Call someone if needed.",
+      "icon": "file-text"
+     }
+    ],
+    "fellowshipContacts": {
+     "contact_1796256040000_lncpggyng": {
+      "name": "Sam Sample",
+      "phone": "0400 000 001",
+      "relationshipType": "sponsor",
+      "isEmergencyContact": true,
+      "notes": "Sample contact note",
+      "id": "contact_1796256040000_lncpggyng",
+      "createdAtISO": "2026-12-03T00:00:41.000Z",
+      "updatedAtISO": "2026-12-03T00:00:41.000Z"
+     }
+    },
+    "favoriteQuotes": [
+     "quote-1"
+    ],
+    "settings": {
+     "theme": "dark",
+     "highContrast": false,
+     "reducedMotion": false,
+     "cloudSync": false,
+     "notifications": {
+      "enabled": false,
+      "permission": "default",
+      "morningCheckIn": {
+       "enabled": true,
+       "time": "09:15"
+      },
+      "eveningReflection": {
+       "enabled": true,
+       "time": "20:00"
+      },
+      "middayPulseCheck": {
+       "enabled": false,
+       "time": "14:00"
+      },
+      "milestoneAlerts": true,
+      "streakReminders": true,
+      "challengeReminders": true,
+      "quietHours": {
+       "enabled": true,
+       "start": "22:00",
+       "end": "07:00"
+      },
+      "jitaiNotifications": {
+       "enabled": true,
+       "respectQuietHours": true,
+       "maxPerDay": 3
+      },
+      "meetingReminders": {
+       "enabled": false,
+       "minutesBefore": [
+        15,
+        30,
+        60
+       ],
+       "respectQuietHours": true
+      }
+     },
+     "enableVoiceRecording": true,
+     "analytics": {
+      "enabled": true,
+      "collectUsageData": true,
+      "collectPerformanceData": false,
+      "retentionDays": 90
+     }
+    },
+    "onboardingComplete": true,
+    "streaks": {
+     "journaling": {
+      "type": "journaling",
+      "current": 2,
+      "longest": 2,
+      "lastActivityDate": "2026-12-03T00:00:34.000Z",
+      "startDate": "2026-12-02T00:00:05.000Z",
+      "history": [
+       {
+        "date": "2026-12-02",
+        "completed": true
+       },
+       {
+        "date": "2026-12-03",
+        "completed": true
+       }
+      ]
+     },
+     "dailyCards": {
+      "type": "dailyCards",
+      "current": 0,
+      "longest": 0,
+      "lastActivityDate": "",
+      "startDate": "",
+      "history": []
+     },
+     "meetings": {
+      "type": "meetings",
+      "current": 1,
+      "longest": 0,
+      "lastActivityDate": "2026-12-03T00:00:44.000Z",
+      "startDate": "2026-12-03T00:00:44.000Z",
+      "history": [
+       {
+        "date": "2026-12-03",
+        "completed": true
+       }
+      ]
+     },
+     "stepWork": {
+      "type": "stepWork",
+      "current": 1,
+      "longest": 0,
+      "lastActivityDate": "2026-12-03T00:00:13.000Z",
+      "startDate": "2026-12-03T00:00:13.000Z",
+      "history": [
+       {
+        "date": "2026-12-03",
+        "completed": true
+       }
+      ]
+     },
+     "recoveryRhythm": {
+      "type": "recoveryRhythm",
+      "current": 1,
+      "longest": 0,
+      "lastActivityDate": "2026-12-03T00:00:29.000Z",
+      "startDate": "2026-12-03T00:00:29.000Z",
+      "history": [
+       {
+        "date": "2026-12-03",
+        "completed": true
+       }
+      ]
+     }
+    },
+    "celebratedMilestones": {
+     "streak-journaling-7": {
+      "id": "streak-journaling-7",
+      "type": "streak",
+      "milestone": "7",
+      "celebratedAtISO": "2026-12-03T00:00:48.000Z"
+     }
+    },
+    "unlockedAchievements": {
+     "journal-starter": {
+      "id": "unlock_1",
+      "achievementId": "journal-starter",
+      "unlockedAtISO": "2026-12-02T00:00:11.000Z"
+     }
+    },
+    "completedChallenges": {
+     "challenge_1796256049000_yugxvu2st": {
+      "id": "challenge_1796256049000_yugxvu2st",
+      "challengeId": "challenge-1",
+      "completedAtISO": "2026-12-03T00:00:50.000Z",
+      "notes": "Sample challenge note"
+     }
+    },
+    "analyticsEvents": {
+     "analytics_1796256053000_ijepmtij6": {
+      "id": "analytics_1796256053000_ijepmtij6",
+      "type": "recovery_points_awarded",
+      "timestamp": "2026-12-03T00:00:54.000Z",
+      "metadata": {
+       "amount": 10,
+       "source": "achievement",
+       "reason": "Sample reason",
+       "relatedId": "journal-starter"
+      }
+     },
+     "analytics_1796256055000_ebth98zge": {
+      "id": "analytics_1796256055000_ebth98zge",
+      "type": "journal_entry_created",
+      "timestamp": "2026-12-03T00:00:56.000Z",
+      "metadata": {
+       "hasSponsor": true
+      }
+     },
+     "analytics_1796256059000_qrlber325": {
+      "id": "analytics_1796256059000_qrlber325",
+      "type": "ai_sponsor_message_sent",
+      "timestamp": "2026-12-03T00:01:00.000Z",
+      "metadata": {
+       "messageLength": 15
+      }
+     },
+     "analytics_1796256063000_k69jw1881": {
+      "id": "analytics_1796256063000_k69jw1881",
+      "type": "ai_sponsor_message_received",
+      "timestamp": "2026-12-03T00:01:04.000Z",
+      "metadata": {
+       "messageLength": 12
+      }
+     },
+     "analytics_1796256073000_if6gl9xuv": {
+      "id": "analytics_1796256073000_if6gl9xuv",
+      "type": "tool_used",
+      "timestamp": "2026-12-03T00:01:14.000Z",
+      "metadata": {
+       "toolName": "Box breathing",
+       "hasContext": true
+      }
+     },
+     "analytics_1796256077000_vk48bt28n": {
+      "id": "analytics_1796256077000_vk48bt28n",
+      "type": "tool_outcome_recorded",
+      "timestamp": "2026-12-03T00:01:18.000Z",
+      "metadata": {
+       "toolName": "Box breathing",
+       "outcome": "better"
+      }
+     }
+    },
+    "recoveryPoints": {
+     "balance": {
+      "current": 10,
+      "lifetimeEarned": 10,
+      "lifetimeRedeemed": 0
+     },
+     "transactions": {
+      "points_1796256051000_6tu5z4mq2": {
+       "id": "points_1796256051000_6tu5z4mq2",
+       "type": "award",
+       "amount": 10,
+       "reason": "Sample reason",
+       "source": "achievement",
+       "relatedId": "journal-starter",
+       "timestamp": "2026-12-03T00:00:52.000Z"
+      }
+     },
+     "rewards": {
+      "premium-meditations": {
+       "id": "premium-meditations",
+       "name": "Premium Meditation Pack",
+       "description": "Unlock guided meditations curated by peers in long-term recovery.",
+       "cost": 150,
+       "category": "content",
+       "available": true,
+       "tags": [
+        "mindfulness",
+        "audio"
+       ]
+      },
+      "sober-companion-checkin": {
+       "id": "sober-companion-checkin",
+       "name": "Companion Check-In Template",
+       "description": "Download a structured check-in guide to use with your sponsor or support network.",
+       "cost": 120,
+       "category": "support",
+       "available": true,
+       "tags": [
+        "accountability"
+       ]
+      },
+      "breathwork-session": {
+       "id": "breathwork-session",
+       "name": "Guided Breathwork Audio",
+       "description": "Access a premium breathwork session for grounding during cravings.",
+       "cost": 90,
+       "category": "content",
+       "available": true,
+       "tags": [
+        "regulation"
+       ]
+      },
+      "gratitude-coaching": {
+       "id": "gratitude-coaching",
+       "name": "Gratitude Micro-Coaching",
+       "description": "Receive a sequence of micro-prompts to deepen your gratitude practice.",
+       "cost": 110,
+       "category": "coaching",
+       "available": true,
+       "tags": [
+        "journaling"
+       ]
+      }
+     },
+     "redemptions": {}
+    },
+    "aiSponsorChat": {
+     "messages": {
+      "msg_1796256057000_9gq5egz": {
+       "id": "msg_1796256057000_9gq5egz",
+       "timestamp": "2026-12-03T00:00:58.000Z",
+       "role": "user",
+       "content": "Sample question"
+      },
+      "msg_1796256061000_381xv79": {
+       "id": "msg_1796256061000_381xv79",
+       "timestamp": "2026-12-03T00:01:02.000Z",
+       "role": "assistant",
+       "content": "Sample reply"
+      }
+     },
+     "isTyping": false,
+     "settings": {
+      "includeStepWork": true,
+      "includeJournals": true,
+      "includeScenes": true,
+      "includeDailyCards": true,
+      "autoGenerateDigest": false
+     },
+     "lastMessageTimestamp": "2026-12-03T00:01:02.000Z"
+    },
+    "recoveryScenes": {
+     "scene_1796256067000_kykib5q": {
+      "label": "Sample scene",
+      "triggers": [
+       "Sample trigger"
+      ],
+      "earlyWarningSigns": [],
+      "actions": [],
+      "messageFromSoberMe": "Sample",
+      "active": true,
+      "id": "scene_1796256067000_kykib5q",
+      "createdAtISO": "2026-12-03T00:01:08.000Z",
+      "updatedAtISO": "2026-12-03T00:01:10.000Z",
+      "usageCount": 1,
+      "lastUsedISO": "2026-12-03T00:01:10.000Z"
+     }
+    },
+    "sceneUsages": {
+     "usage_1796256069000_t5753ql": {
+      "id": "usage_1796256069000_t5753ql",
+      "sceneId": "scene_1796256067000_kykib5q",
+      "activatedAtISO": "2026-12-03T00:01:10.000Z",
+      "activationType": "manual",
+      "actionsCompleted": [],
+      "outcome": "helped"
+     }
+    },
+    "sponsorLink": {
+     "id": "AAAAAAAAAAAAAAAAAAAAAA",
+     "key": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+     "writeToken": "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+     "createdAtISO": "2026-12-03T00:01:19.000Z",
+     "publishedAtISO": "2026-12-03T00:01:20.000Z"
+    },
+    "riskSignals": {},
+    "jitaiRules": {},
+    "interventionFeedback": {},
+    "copingToolUsage": {
+     "tool_usage_1796256071000_lb4k9hf4s": {
+      "id": "tool_usage_1796256071000_lb4k9hf4s",
+      "toolName": "Box breathing",
+      "usedAtISO": "2026-12-03T00:01:12.000Z",
+      "context": {
+       "mood": 3
+      },
+      "outcome": {
+       "checkedAtISO": "2026-12-03T00:01:15.000Z",
+       "result": "better"
+      }
+     }
+    },
+    "copingToolEffectiveness": {
+     "Box breathing": {
+      "toolName": "Box breathing",
+      "totalUses": 1,
+      "betterCount": 1,
+      "sameCount": 0,
+      "worseCount": 0,
+      "effectivenessScore": 2,
+      "bestContext": {
+       "mood": [
+        3,
+        3
+       ]
+      },
+      "confidenceScore": 0.1,
+      "lastUpdatedISO": "2026-12-03T00:01:16.000Z"
+     }
+    },
+    "safetyPlanUsages": {},
+    "meetingSearchFilters": {},
+    "meetingCache": {
+     "meetings": [
+      {
+       "id": "na-1",
+       "name": "Sample Hall Group",
+       "dayOfWeek": 3,
+       "time": "19:30",
+       "format": "in-person",
+       "program": "NA",
+       "source": "bmlt",
+       "isFavorite": true,
+       "reminderEnabled": true,
+       "reminderMinutesBefore": 30,
+       "location": {
+        "name": "Sample Hall",
+        "address": "1 Sample Street",
+        "city": "Brunswick",
+        "state": "VIC",
+        "country": "Australia",
+        "lat": -37.767,
+        "lng": 144.96
+       },
+       "distanceKm": 1.3
+      }
+     ],
+     "cachedAtISO": "2026-12-03T00:00:47.000Z",
+     "expiresAtISO": "2026-12-04T00:00:47.000Z",
+     "radiusKm": 25
+    },
+    "safetyPlan": {
+     "contacts": [
+      {
+       "name": "Sam Sample",
+       "phone": "0400 000 001"
+      }
+     ],
+     "reasonsNotToUse": [
+      "Sample reason"
+     ],
+     "actionsBeforeUsing": [
+      {
+       "id": "a1",
+       "label": "Sample action"
+      }
+     ],
+     "messageFromSoberMe": "Sample message to myself",
+     "crisisResources": [],
+     "active": true,
+     "id": "safety-plan-1796256066000",
+     "version": 1,
+     "createdAtISO": "2026-12-03T00:01:05.000Z",
+     "updatedAtISO": "2026-12-03T00:01:05.000Z",
+     "usageCount": 0
+    }
+   },
+   "version": 12
+  }
+ },
+ {
+  "id": "v13",
+  "commit": "378ec7d",
+  "version": 13,
+  "note": "Release 1.0. Discreet mode, drafts, keytag notes, home words and a share card.",
+  "record": {
+   "state": {
+    "version": 13,
+    "profile": {
+     "id": "user_1",
+     "name": "Robin Sample",
+     "cleanDate": "2026-06-01T00:00:00.000Z",
+     "timezone": "Australia/Melbourne",
+     "hasPasscode": false,
+     "sponsorName": "Sam Sample",
+     "sponsorPhone": "0400 000 001"
+    },
+    "stepAnswers": {
+     "1:q1": {
+      "stepNumber": 1,
+      "questionId": "q1",
+      "answer": "Step one, sample",
+      "updatedAtISO": "2026-12-03T00:00:12.000Z"
+     },
+     "1:q2": {
+      "stepNumber": 1,
+      "questionId": "q2",
+      "answer": "Step one again, sample",
+      "updatedAtISO": "2026-12-03T00:00:16.000Z"
+     },
+     "2:q1": {
+      "stepNumber": 2,
+      "questionId": "q1",
+      "answer": "Step two, sample",
+      "updatedAtISO": "2026-12-03T00:00:20.000Z"
+     }
+    },
+    "dailyCards": {
+     "2026-11-30": {
+      "id": "2026-11-30",
+      "date": "2026-11-30",
+      "morningCompleted": false,
+      "eveningCompleted": false,
+      "middayCompleted": false,
+      "gratitudeItems": [
+       "Sample gratitude"
+      ],
+      "updatedAtISO": "2026-12-02T00:00:02.000Z"
+     },
+     "2026-12-01": {
+      "id": "2026-12-01",
+      "date": "2026-12-01",
+      "morningCompleted": true,
+      "eveningCompleted": true,
+      "middayCompleted": true,
+      "morningIntention": "custom",
+      "morningIntentionCustom": "Sample intention",
+      "morningReminder": "Sample reminder",
+      "updatedAtISO": "2026-12-03T00:00:29.000Z",
+      "middayPulseCheck": {
+       "mood": 4,
+       "craving": 2,
+       "context": [
+        "work"
+       ],
+       "timestampISO": "2026-12-03T00:00:28.000Z"
+      },
+      "eveningStayedClean": "yes",
+      "eveningStayedConnected": {
+       "meetings": true,
+       "sponsor": false,
+       "recoveryFriends": true
+      },
+      "eveningGratitude": "Sample evening",
+      "eveningImprovement": "Sample change"
+     },
+     "2026-12-02": {
+      "id": "2026-12-02",
+      "date": "2026-12-02",
+      "morningCompleted": false,
+      "eveningCompleted": false,
+      "middayCompleted": false,
+      "updatedAtISO": "2026-12-03T00:01:21.000Z",
+      "checkInDrafts": {
+       "evening": {
+        "eveningGratitude": "Sample unfinished check-in"
+       }
+      }
+     }
+    },
+    "journalEntries": {
+     "journal_1796169604000_0011r5knz": {
+      "date": "2026-12-02T00:00:03.000Z",
+      "content": "Sample earlier entry",
+      "tags": [],
+      "id": "journal_1796169604000_0011r5knz",
+      "updatedAtISO": "2026-12-02T00:00:05.000Z"
+     },
+     "journal_1796256033000_3279v1a5x": {
+      "date": "2026-12-03T00:00:32.000Z",
+      "content": "Sample journal entry",
+      "mood": 7,
+      "tags": [
+       "sample"
+      ],
+      "isTrigger": true,
+      "triggerType": "Stress",
+      "triggerIntensity": 4,
+      "copingActions": [
+       "Sample walk"
+      ],
+      "id": "journal_1796256033000_3279v1a5x",
+      "updatedAtISO": "2026-12-03T00:00:34.000Z"
+     }
+    },
+    "journalDrafts": {
+     "new": {
+      "content": "Sample unfinished entry",
+      "tagsText": "draft"
+     }
+    },
+    "lastStepQuestion": {
+     "1": "q2",
+     "2": "q1"
+    },
+    "worksheetResponses": {
+     "worksheet_1796256042000_w3j0keikm": {
+      "templateId": "demo-halt",
+      "responses": {
+       "hungry": "Sample answer"
+      },
+      "id": "worksheet_1796256042000_w3j0keikm",
+      "createdAtISO": "2026-12-03T00:00:43.000Z",
+      "updatedAtISO": "2026-12-03T00:00:43.000Z"
+     }
+    },
+    "meetings": [
+     {
+      "id": "log-1",
+      "name": "Sample Home Group",
+      "dayOfWeek": 3,
+      "time": "19:30",
+      "format": "in-person",
+      "program": "NA",
+      "source": "bmlt",
+      "isFavorite": false,
+      "reminderEnabled": false,
+      "reminderMinutesBefore": 30,
+      "location": {
+       "name": "Sample Hall",
+       "address": "1 Sample Street",
+       "city": "Brunswick",
+       "state": "VIC",
+       "country": "Australia",
+       "lat": -37.767,
+       "lng": 144.96
+      },
+      "date": "2026-12-01",
+      "notes": "Sample meeting note"
+     }
+    ],
+    "emergencyActions": [
+     {
+      "id": "call-sponsor",
+      "label": "Call My Sponsor",
+      "type": "call",
+      "data": "tel:+614****0000",
+      "icon": "phone"
+     },
+     {
+      "id": "breathing",
+      "label": "Breathing Exercise",
+      "type": "exercise",
+      "data": "breathing",
+      "icon": "heart"
+     },
+     {
+      "id": "timer",
+      "label": "5 Minute Timer",
+      "type": "timer",
+      "data": "300",
+      "icon": "clock"
+     },
+     {
+      "id": "coping-notes",
+      "label": "Coping Notes",
+      "type": "notes",
+      "data": "Remember: This feeling is temporary. You are strong. Call someone if needed.",
+      "icon": "file-text"
+     }
+    ],
+    "fellowshipContacts": {
+     "contact_1796256040000_lncpggyng": {
+      "name": "Sam Sample",
+      "phone": "0400 000 001",
+      "relationshipType": "sponsor",
+      "isEmergencyContact": true,
+      "notes": "Sample contact note",
+      "id": "contact_1796256040000_lncpggyng",
+      "createdAtISO": "2026-12-03T00:00:41.000Z",
+      "updatedAtISO": "2026-12-03T00:00:41.000Z"
+     }
+    },
+    "favoriteQuotes": [
+     "quote-1"
+    ],
+    "settings": {
+     "theme": "dark",
+     "highContrast": false,
+     "reducedMotion": false,
+     "cloudSync": false,
+     "notifications": {
+      "enabled": false,
+      "permission": "default",
+      "morningCheckIn": {
+       "enabled": true,
+       "time": "09:15"
+      },
+      "eveningReflection": {
+       "enabled": true,
+       "time": "20:00"
+      },
+      "middayPulseCheck": {
+       "enabled": false,
+       "time": "14:00"
+      },
+      "milestoneAlerts": true,
+      "streakReminders": true,
+      "challengeReminders": true,
+      "quietHours": {
+       "enabled": true,
+       "start": "22:00",
+       "end": "07:00"
+      },
+      "jitaiNotifications": {
+       "enabled": true,
+       "respectQuietHours": true,
+       "maxPerDay": 3
+      },
+      "meetingReminders": {
+       "enabled": false,
+       "minutesBefore": [
+        15,
+        30,
+        60
+       ],
+       "respectQuietHours": true
+      }
+     },
+     "enableVoiceRecording": true,
+     "analytics": {
+      "enabled": true,
+      "collectUsageData": true,
+      "collectPerformanceData": false,
+      "retentionDays": 90
+     },
+     "discreetMode": false,
+     "keyringFeedback": "jingle"
+    },
+    "onboardingComplete": true,
+    "keytagNotes": {
+     "90d": {
+      "text": "Sample keytag note",
+      "updatedAtISO": "2026-12-03T00:01:22.000Z"
+     }
+    },
+    "homeWords": "Sample words for Home",
+    "shareCard": {
+     "name": "Robin",
+     "phone": "0400 000 002"
+    },
+    "streaks": {
+     "journaling": {
+      "type": "journaling",
+      "current": 2,
+      "longest": 2,
+      "lastActivityDate": "2026-12-03T00:00:34.000Z",
+      "startDate": "2026-12-02T00:00:05.000Z",
+      "history": [
+       {
+        "date": "2026-12-02",
+        "completed": true
+       },
+       {
+        "date": "2026-12-03",
+        "completed": true
+       }
+      ]
+     },
+     "dailyCards": {
+      "type": "dailyCards",
+      "current": 0,
+      "longest": 0,
+      "lastActivityDate": "",
+      "startDate": "",
+      "history": []
+     },
+     "meetings": {
+      "type": "meetings",
+      "current": 1,
+      "longest": 0,
+      "lastActivityDate": "2026-12-03T00:00:44.000Z",
+      "startDate": "2026-12-03T00:00:44.000Z",
+      "history": [
+       {
+        "date": "2026-12-03",
+        "completed": true
+       }
+      ]
+     },
+     "stepWork": {
+      "type": "stepWork",
+      "current": 1,
+      "longest": 0,
+      "lastActivityDate": "2026-12-03T00:00:13.000Z",
+      "startDate": "2026-12-03T00:00:13.000Z",
+      "history": [
+       {
+        "date": "2026-12-03",
+        "completed": true
+       }
+      ]
+     },
+     "recoveryRhythm": {
+      "type": "recoveryRhythm",
+      "current": 1,
+      "longest": 0,
+      "lastActivityDate": "2026-12-03T00:00:29.000Z",
+      "startDate": "2026-12-03T00:00:29.000Z",
+      "history": [
+       {
+        "date": "2026-12-03",
+        "completed": true
+       }
+      ]
+     }
+    },
+    "celebratedMilestones": {
+     "streak-journaling-7": {
+      "id": "streak-journaling-7",
+      "type": "streak",
+      "milestone": "7",
+      "celebratedAtISO": "2026-12-03T00:00:48.000Z"
+     }
+    },
+    "unlockedAchievements": {
+     "journal-starter": {
+      "id": "unlock_1",
+      "achievementId": "journal-starter",
+      "unlockedAtISO": "2026-12-02T00:00:11.000Z"
+     }
+    },
+    "completedChallenges": {
+     "challenge_1796256049000_yugxvu2st": {
+      "id": "challenge_1796256049000_yugxvu2st",
+      "challengeId": "challenge-1",
+      "completedAtISO": "2026-12-03T00:00:50.000Z",
+      "notes": "Sample challenge note"
+     }
+    },
+    "analyticsEvents": {
+     "analytics_1796256053000_ijepmtij6": {
+      "id": "analytics_1796256053000_ijepmtij6",
+      "type": "recovery_points_awarded",
+      "timestamp": "2026-12-03T00:00:54.000Z",
+      "metadata": {
+       "amount": 10,
+       "source": "achievement",
+       "reason": "Sample reason",
+       "relatedId": "journal-starter"
+      }
+     },
+     "analytics_1796256055000_ebth98zge": {
+      "id": "analytics_1796256055000_ebth98zge",
+      "type": "journal_entry_created",
+      "timestamp": "2026-12-03T00:00:56.000Z",
+      "metadata": {
+       "hasSponsor": true
+      }
+     },
+     "analytics_1796256059000_qrlber325": {
+      "id": "analytics_1796256059000_qrlber325",
+      "type": "ai_sponsor_message_sent",
+      "timestamp": "2026-12-03T00:01:00.000Z",
+      "metadata": {
+       "messageLength": 15
+      }
+     },
+     "analytics_1796256063000_k69jw1881": {
+      "id": "analytics_1796256063000_k69jw1881",
+      "type": "ai_sponsor_message_received",
+      "timestamp": "2026-12-03T00:01:04.000Z",
+      "metadata": {
+       "messageLength": 12
+      }
+     },
+     "analytics_1796256073000_if6gl9xuv": {
+      "id": "analytics_1796256073000_if6gl9xuv",
+      "type": "tool_used",
+      "timestamp": "2026-12-03T00:01:14.000Z",
+      "metadata": {
+       "toolName": "Box breathing",
+       "hasContext": true
+      }
+     },
+     "analytics_1796256077000_vk48bt28n": {
+      "id": "analytics_1796256077000_vk48bt28n",
+      "type": "tool_outcome_recorded",
+      "timestamp": "2026-12-03T00:01:18.000Z",
+      "metadata": {
+       "toolName": "Box breathing",
+       "outcome": "better"
+      }
+     }
+    },
+    "recoveryPoints": {
+     "balance": {
+      "current": 10,
+      "lifetimeEarned": 10,
+      "lifetimeRedeemed": 0
+     },
+     "transactions": {
+      "points_1796256051000_6tu5z4mq2": {
+       "id": "points_1796256051000_6tu5z4mq2",
+       "type": "award",
+       "amount": 10,
+       "reason": "Sample reason",
+       "source": "achievement",
+       "relatedId": "journal-starter",
+       "timestamp": "2026-12-03T00:00:52.000Z"
+      }
+     },
+     "rewards": {
+      "premium-meditations": {
+       "id": "premium-meditations",
+       "name": "Premium Meditation Pack",
+       "description": "Unlock guided meditations curated by peers in long-term recovery.",
+       "cost": 150,
+       "category": "content",
+       "available": true,
+       "tags": [
+        "mindfulness",
+        "audio"
+       ]
+      },
+      "sober-companion-checkin": {
+       "id": "sober-companion-checkin",
+       "name": "Companion Check-In Template",
+       "description": "Download a structured check-in guide to use with your sponsor or support network.",
+       "cost": 120,
+       "category": "support",
+       "available": true,
+       "tags": [
+        "accountability"
+       ]
+      },
+      "breathwork-session": {
+       "id": "breathwork-session",
+       "name": "Guided Breathwork Audio",
+       "description": "Access a premium breathwork session for grounding during cravings.",
+       "cost": 90,
+       "category": "content",
+       "available": true,
+       "tags": [
+        "regulation"
+       ]
+      },
+      "gratitude-coaching": {
+       "id": "gratitude-coaching",
+       "name": "Gratitude Micro-Coaching",
+       "description": "Receive a sequence of micro-prompts to deepen your gratitude practice.",
+       "cost": 110,
+       "category": "coaching",
+       "available": true,
+       "tags": [
+        "journaling"
+       ]
+      }
+     },
+     "redemptions": {}
+    },
+    "aiSponsorChat": {
+     "messages": {
+      "msg_1796256057000_9gq5egz": {
+       "id": "msg_1796256057000_9gq5egz",
+       "timestamp": "2026-12-03T00:00:58.000Z",
+       "role": "user",
+       "content": "Sample question"
+      },
+      "msg_1796256061000_381xv79": {
+       "id": "msg_1796256061000_381xv79",
+       "timestamp": "2026-12-03T00:01:02.000Z",
+       "role": "assistant",
+       "content": "Sample reply"
+      }
+     },
+     "isTyping": false,
+     "settings": {
+      "includeStepWork": true,
+      "includeJournals": true,
+      "includeScenes": true,
+      "includeDailyCards": true,
+      "autoGenerateDigest": false
+     },
+     "lastMessageTimestamp": "2026-12-03T00:01:02.000Z"
+    },
+    "recoveryScenes": {
+     "scene_1796256067000_kykib5q": {
+      "label": "Sample scene",
+      "triggers": [
+       "Sample trigger"
+      ],
+      "earlyWarningSigns": [],
+      "actions": [],
+      "messageFromSoberMe": "Sample",
+      "active": true,
+      "id": "scene_1796256067000_kykib5q",
+      "createdAtISO": "2026-12-03T00:01:08.000Z",
+      "updatedAtISO": "2026-12-03T00:01:10.000Z",
+      "usageCount": 1,
+      "lastUsedISO": "2026-12-03T00:01:10.000Z"
+     }
+    },
+    "sceneUsages": {
+     "usage_1796256069000_t5753ql": {
+      "id": "usage_1796256069000_t5753ql",
+      "sceneId": "scene_1796256067000_kykib5q",
+      "activatedAtISO": "2026-12-03T00:01:10.000Z",
+      "activationType": "manual",
+      "actionsCompleted": [],
+      "outcome": "helped"
+     }
+    },
+    "sponsorLink": {
+     "id": "AAAAAAAAAAAAAAAAAAAAAA",
+     "key": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+     "writeToken": "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+     "createdAtISO": "2026-12-03T00:01:19.000Z",
+     "publishedAtISO": "2026-12-03T00:01:20.000Z"
+    },
+    "riskSignals": {},
+    "jitaiRules": {},
+    "interventionFeedback": {},
+    "copingToolUsage": {
+     "tool_usage_1796256071000_lb4k9hf4s": {
+      "id": "tool_usage_1796256071000_lb4k9hf4s",
+      "toolName": "Box breathing",
+      "usedAtISO": "2026-12-03T00:01:12.000Z",
+      "context": {
+       "mood": 3
+      },
+      "outcome": {
+       "checkedAtISO": "2026-12-03T00:01:15.000Z",
+       "result": "better"
+      }
+     }
+    },
+    "copingToolEffectiveness": {
+     "Box breathing": {
+      "toolName": "Box breathing",
+      "totalUses": 1,
+      "betterCount": 1,
+      "sameCount": 0,
+      "worseCount": 0,
+      "effectivenessScore": 2,
+      "bestContext": {
+       "mood": [
+        3,
+        3
+       ]
+      },
+      "confidenceScore": 0.1,
+      "lastUpdatedISO": "2026-12-03T00:01:16.000Z"
+     }
+    },
+    "safetyPlanUsages": {},
+    "meetingSearchFilters": {},
+    "meetingCache": {
+     "meetings": [
+      {
+       "id": "na-1",
+       "name": "Sample Hall Group",
+       "dayOfWeek": 3,
+       "time": "19:30",
+       "format": "in-person",
+       "program": "NA",
+       "source": "bmlt",
+       "isFavorite": true,
+       "reminderEnabled": true,
+       "reminderMinutesBefore": 30,
+       "location": {
+        "name": "Sample Hall",
+        "address": "1 Sample Street",
+        "city": "Brunswick",
+        "state": "VIC",
+        "country": "Australia",
+        "lat": -37.767,
+        "lng": 144.96
+       },
+       "distanceKm": 1.3
+      }
+     ],
+     "cachedAtISO": "2026-12-03T00:00:47.000Z",
+     "expiresAtISO": "2026-12-04T00:00:47.000Z",
+     "radiusKm": 25
+    },
+    "safetyPlan": {
+     "contacts": [
+      {
+       "name": "Sam Sample",
+       "phone": "0400 000 001"
+      }
+     ],
+     "reasonsNotToUse": [
+      "Sample reason"
+     ],
+     "actionsBeforeUsing": [
+      {
+       "id": "a1",
+       "label": "Sample action"
+      }
+     ],
+     "messageFromSoberMe": "Sample message to myself",
+     "crisisResources": [],
+     "active": true,
+     "id": "safety-plan-1796256066000",
+     "version": 1,
+     "createdAtISO": "2026-12-03T00:01:05.000Z",
+     "updatedAtISO": "2026-12-03T00:01:05.000Z",
+     "usageCount": 0
+    }
+   },
+   "version": 13
+  }
+ },
+ {
+  "id": "v14",
+  "commit": "5cc5bc6",
+  "version": 14,
+  "note": "Reflections, daily notes, the figure and keepsakes.",
+  "record": {
+   "state": {
+    "version": 14,
+    "profile": {
+     "id": "user_1",
+     "name": "Robin Sample",
+     "cleanDate": "2026-06-01T00:00:00.000Z",
+     "timezone": "Australia/Melbourne",
+     "hasPasscode": false,
+     "sponsorName": "Sam Sample",
+     "sponsorPhone": "0400 000 001"
+    },
+    "stepAnswers": {
+     "1:q1": {
+      "stepNumber": 1,
+      "questionId": "q1",
+      "answer": "Step one, sample",
+      "updatedAtISO": "2026-12-03T00:00:12.000Z"
+     },
+     "1:q2": {
+      "stepNumber": 1,
+      "questionId": "q2",
+      "answer": "Step one again, sample",
+      "updatedAtISO": "2026-12-03T00:00:16.000Z"
+     },
+     "2:q1": {
+      "stepNumber": 2,
+      "questionId": "q1",
+      "answer": "Step two, sample",
+      "updatedAtISO": "2026-12-03T00:00:20.000Z"
+     }
+    },
+    "dailyCards": {
+     "2026-11-30": {
+      "id": "2026-11-30",
+      "date": "2026-11-30",
+      "morningCompleted": false,
+      "eveningCompleted": false,
+      "middayCompleted": false,
+      "gratitudeItems": [
+       "Sample gratitude"
+      ],
+      "updatedAtISO": "2026-12-02T00:00:02.000Z"
+     },
+     "2026-12-01": {
+      "id": "2026-12-01",
+      "date": "2026-12-01",
+      "morningCompleted": true,
+      "eveningCompleted": true,
+      "middayCompleted": true,
+      "morningIntention": "custom",
+      "morningIntentionCustom": "Sample intention",
+      "morningReminder": "Sample reminder",
+      "updatedAtISO": "2026-12-03T00:00:29.000Z",
+      "middayPulseCheck": {
+       "mood": 4,
+       "craving": 2,
+       "context": [
+        "work"
+       ],
+       "timestampISO": "2026-12-03T00:00:28.000Z"
+      },
+      "eveningStayedClean": "yes",
+      "eveningStayedConnected": {
+       "meetings": true,
+       "sponsor": false,
+       "recoveryFriends": true
+      },
+      "eveningGratitude": "Sample evening",
+      "eveningImprovement": "Sample change"
+     },
+     "2026-12-02": {
+      "id": "2026-12-02",
+      "date": "2026-12-02",
+      "morningCompleted": false,
+      "eveningCompleted": false,
+      "middayCompleted": false,
+      "updatedAtISO": "2026-12-03T00:01:21.000Z",
+      "checkInDrafts": {
+       "evening": {
+        "eveningGratitude": "Sample unfinished check-in"
+       }
+      }
+     }
+    },
+    "journalEntries": {
+     "journal_1796169604000_0011r5knz": {
+      "date": "2026-12-02T00:00:03.000Z",
+      "content": "Sample earlier entry",
+      "tags": [],
+      "id": "journal_1796169604000_0011r5knz",
+      "updatedAtISO": "2026-12-02T00:00:05.000Z"
+     },
+     "journal_1796256033000_3279v1a5x": {
+      "date": "2026-12-03T00:00:32.000Z",
+      "content": "Sample journal entry",
+      "mood": 7,
+      "tags": [
+       "sample"
+      ],
+      "isTrigger": true,
+      "triggerType": "Stress",
+      "triggerIntensity": 4,
+      "copingActions": [
+       "Sample walk"
+      ],
+      "id": "journal_1796256033000_3279v1a5x",
+      "updatedAtISO": "2026-12-03T00:00:34.000Z"
+     }
+    },
+    "journalDrafts": {
+     "new": {
+      "content": "Sample unfinished entry",
+      "tagsText": "draft"
+     }
+    },
+    "reflections": {
+     "reflection_1796256084000_ztmnxep46": {
+      "id": "reflection_1796256084000_ztmnxep46",
+      "date": "2026-12-01",
+      "spoke": "Sample line that spoke",
+      "share": "Sample share",
+      "createdAtISO": "2026-12-03T00:01:23.000Z",
+      "updatedAtISO": "2026-12-03T00:01:23.000Z"
+     }
+    },
+    "reflectionDrafts": {
+     "new": {
+      "date": "2026-12-01",
+      "spoke": "Sample unfinished reflection"
+     }
+    },
+    "dailyNotes": {
+     "2026-12-01": {
+      "readingTitle": "Sample title",
+      "reflection": "Sample daily note",
+      "date": "2026-12-01",
+      "updatedAtISO": "2026-12-03T00:01:25.000Z"
+     }
+    },
+    "avatar": {
+     "skin": "a",
+     "hair": "a",
+     "hairColour": "a",
+     "face": "a",
+     "glasses": "a",
+     "clothing": "a",
+     "clothingColour": "a",
+     "wearing": [
+      "scarf"
+     ]
+    },
+    "keepsakes": {
+     "scarf": {
+      "id": "scarf",
+      "foundAtISO": "2026-12-03T00:01:26.000Z"
+     }
+    },
+    "lastStepQuestion": {
+     "1": "q2",
+     "2": "q1"
+    },
+    "worksheetResponses": {
+     "worksheet_1796256042000_w3j0keikm": {
+      "templateId": "demo-halt",
+      "responses": {
+       "hungry": "Sample answer"
+      },
+      "id": "worksheet_1796256042000_w3j0keikm",
+      "createdAtISO": "2026-12-03T00:00:43.000Z",
+      "updatedAtISO": "2026-12-03T00:00:43.000Z"
+     }
+    },
+    "meetings": [
+     {
+      "id": "log-1",
+      "name": "Sample Home Group",
+      "dayOfWeek": 3,
+      "time": "19:30",
+      "format": "in-person",
+      "program": "NA",
+      "source": "bmlt",
+      "isFavorite": false,
+      "reminderEnabled": false,
+      "reminderMinutesBefore": 30,
+      "location": {
+       "name": "Sample Hall",
+       "address": "1 Sample Street",
+       "city": "Brunswick",
+       "state": "VIC",
+       "country": "Australia",
+       "lat": -37.767,
+       "lng": 144.96
+      },
+      "date": "2026-12-01",
+      "notes": "Sample meeting note"
+     }
+    ],
+    "emergencyActions": [
+     {
+      "id": "call-sponsor",
+      "label": "Call My Sponsor",
+      "type": "call",
+      "data": "tel:+614****0000",
+      "icon": "phone"
+     },
+     {
+      "id": "breathing",
+      "label": "Breathing Exercise",
+      "type": "exercise",
+      "data": "breathing",
+      "icon": "heart"
+     },
+     {
+      "id": "timer",
+      "label": "5 Minute Timer",
+      "type": "timer",
+      "data": "300",
+      "icon": "clock"
+     },
+     {
+      "id": "coping-notes",
+      "label": "Coping Notes",
+      "type": "notes",
+      "data": "Remember: This feeling is temporary. You are strong. Call someone if needed.",
+      "icon": "file-text"
+     }
+    ],
+    "fellowshipContacts": {
+     "contact_1796256040000_lncpggyng": {
+      "name": "Sam Sample",
+      "phone": "0400 000 001",
+      "relationshipType": "sponsor",
+      "isEmergencyContact": true,
+      "notes": "Sample contact note",
+      "id": "contact_1796256040000_lncpggyng",
+      "createdAtISO": "2026-12-03T00:00:41.000Z",
+      "updatedAtISO": "2026-12-03T00:00:41.000Z"
+     }
+    },
+    "favoriteQuotes": [
+     "quote-1"
+    ],
+    "settings": {
+     "theme": "dark",
+     "highContrast": false,
+     "reducedMotion": false,
+     "cloudSync": false,
+     "notifications": {
+      "enabled": false,
+      "permission": "default",
+      "morningCheckIn": {
+       "enabled": true,
+       "time": "09:15"
+      },
+      "eveningReflection": {
+       "enabled": true,
+       "time": "20:00"
+      },
+      "middayPulseCheck": {
+       "enabled": false,
+       "time": "14:00"
+      },
+      "milestoneAlerts": true,
+      "streakReminders": true,
+      "challengeReminders": true,
+      "quietHours": {
+       "enabled": true,
+       "start": "22:00",
+       "end": "07:00"
+      },
+      "jitaiNotifications": {
+       "enabled": true,
+       "respectQuietHours": true,
+       "maxPerDay": 3
+      },
+      "meetingReminders": {
+       "enabled": false,
+       "minutesBefore": [
+        15,
+        30,
+        60
+       ],
+       "respectQuietHours": true
+      }
+     },
+     "enableVoiceRecording": true,
+     "analytics": {
+      "enabled": true,
+      "collectUsageData": true,
+      "collectPerformanceData": false,
+      "retentionDays": 90
+     },
+     "discreetMode": false,
+     "keyringFeedback": "jingle"
+    },
+    "onboardingComplete": true,
+    "keytagNotes": {
+     "90d": {
+      "text": "Sample keytag note",
+      "updatedAtISO": "2026-12-03T00:01:22.000Z"
+     }
+    },
+    "homeWords": "Sample words for Home",
+    "shareCard": {
+     "name": "Robin",
+     "phone": "0400 000 002"
+    },
+    "streaks": {
+     "journaling": {
+      "type": "journaling",
+      "current": 2,
+      "longest": 2,
+      "lastActivityDate": "2026-12-03T00:00:34.000Z",
+      "startDate": "2026-12-02T00:00:05.000Z",
+      "history": [
+       {
+        "date": "2026-12-02",
+        "completed": true
+       },
+       {
+        "date": "2026-12-03",
+        "completed": true
+       }
+      ]
+     },
+     "dailyCards": {
+      "type": "dailyCards",
+      "current": 0,
+      "longest": 0,
+      "lastActivityDate": "",
+      "startDate": "",
+      "history": []
+     },
+     "meetings": {
+      "type": "meetings",
+      "current": 1,
+      "longest": 0,
+      "lastActivityDate": "2026-12-03T00:00:44.000Z",
+      "startDate": "2026-12-03T00:00:44.000Z",
+      "history": [
+       {
+        "date": "2026-12-03",
+        "completed": true
+       }
+      ]
+     },
+     "stepWork": {
+      "type": "stepWork",
+      "current": 1,
+      "longest": 0,
+      "lastActivityDate": "2026-12-03T00:00:13.000Z",
+      "startDate": "2026-12-03T00:00:13.000Z",
+      "history": [
+       {
+        "date": "2026-12-03",
+        "completed": true
+       }
+      ]
+     },
+     "recoveryRhythm": {
+      "type": "recoveryRhythm",
+      "current": 1,
+      "longest": 0,
+      "lastActivityDate": "2026-12-03T00:00:29.000Z",
+      "startDate": "2026-12-03T00:00:29.000Z",
+      "history": [
+       {
+        "date": "2026-12-03",
+        "completed": true
+       }
+      ]
+     }
+    },
+    "celebratedMilestones": {
+     "streak-journaling-7": {
+      "id": "streak-journaling-7",
+      "type": "streak",
+      "milestone": "7",
+      "celebratedAtISO": "2026-12-03T00:00:48.000Z"
+     }
+    },
+    "unlockedAchievements": {
+     "journal-starter": {
+      "id": "unlock_1",
+      "achievementId": "journal-starter",
+      "unlockedAtISO": "2026-12-02T00:00:11.000Z"
+     }
+    },
+    "completedChallenges": {
+     "challenge_1796256049000_yugxvu2st": {
+      "id": "challenge_1796256049000_yugxvu2st",
+      "challengeId": "challenge-1",
+      "completedAtISO": "2026-12-03T00:00:50.000Z",
+      "notes": "Sample challenge note"
+     }
+    },
+    "analyticsEvents": {
+     "analytics_1796256053000_ijepmtij6": {
+      "id": "analytics_1796256053000_ijepmtij6",
+      "type": "recovery_points_awarded",
+      "timestamp": "2026-12-03T00:00:54.000Z",
+      "metadata": {
+       "amount": 10,
+       "source": "achievement",
+       "reason": "Sample reason",
+       "relatedId": "journal-starter"
+      }
+     },
+     "analytics_1796256055000_ebth98zge": {
+      "id": "analytics_1796256055000_ebth98zge",
+      "type": "journal_entry_created",
+      "timestamp": "2026-12-03T00:00:56.000Z",
+      "metadata": {
+       "hasSponsor": true
+      }
+     },
+     "analytics_1796256059000_qrlber325": {
+      "id": "analytics_1796256059000_qrlber325",
+      "type": "ai_sponsor_message_sent",
+      "timestamp": "2026-12-03T00:01:00.000Z",
+      "metadata": {
+       "messageLength": 15
+      }
+     },
+     "analytics_1796256063000_k69jw1881": {
+      "id": "analytics_1796256063000_k69jw1881",
+      "type": "ai_sponsor_message_received",
+      "timestamp": "2026-12-03T00:01:04.000Z",
+      "metadata": {
+       "messageLength": 12
+      }
+     },
+     "analytics_1796256073000_if6gl9xuv": {
+      "id": "analytics_1796256073000_if6gl9xuv",
+      "type": "tool_used",
+      "timestamp": "2026-12-03T00:01:14.000Z",
+      "metadata": {
+       "toolName": "Box breathing",
+       "hasContext": true
+      }
+     },
+     "analytics_1796256077000_vk48bt28n": {
+      "id": "analytics_1796256077000_vk48bt28n",
+      "type": "tool_outcome_recorded",
+      "timestamp": "2026-12-03T00:01:18.000Z",
+      "metadata": {
+       "toolName": "Box breathing",
+       "outcome": "better"
+      }
+     }
+    },
+    "recoveryPoints": {
+     "balance": {
+      "current": 10,
+      "lifetimeEarned": 10,
+      "lifetimeRedeemed": 0
+     },
+     "transactions": {
+      "points_1796256051000_6tu5z4mq2": {
+       "id": "points_1796256051000_6tu5z4mq2",
+       "type": "award",
+       "amount": 10,
+       "reason": "Sample reason",
+       "source": "achievement",
+       "relatedId": "journal-starter",
+       "timestamp": "2026-12-03T00:00:52.000Z"
+      }
+     },
+     "rewards": {
+      "premium-meditations": {
+       "id": "premium-meditations",
+       "name": "Premium Meditation Pack",
+       "description": "Unlock guided meditations curated by peers in long-term recovery.",
+       "cost": 150,
+       "category": "content",
+       "available": true,
+       "tags": [
+        "mindfulness",
+        "audio"
+       ]
+      },
+      "sober-companion-checkin": {
+       "id": "sober-companion-checkin",
+       "name": "Companion Check-In Template",
+       "description": "Download a structured check-in guide to use with your sponsor or support network.",
+       "cost": 120,
+       "category": "support",
+       "available": true,
+       "tags": [
+        "accountability"
+       ]
+      },
+      "breathwork-session": {
+       "id": "breathwork-session",
+       "name": "Guided Breathwork Audio",
+       "description": "Access a premium breathwork session for grounding during cravings.",
+       "cost": 90,
+       "category": "content",
+       "available": true,
+       "tags": [
+        "regulation"
+       ]
+      },
+      "gratitude-coaching": {
+       "id": "gratitude-coaching",
+       "name": "Gratitude Micro-Coaching",
+       "description": "Receive a sequence of micro-prompts to deepen your gratitude practice.",
+       "cost": 110,
+       "category": "coaching",
+       "available": true,
+       "tags": [
+        "journaling"
+       ]
+      }
+     },
+     "redemptions": {}
+    },
+    "aiSponsorChat": {
+     "messages": {
+      "msg_1796256057000_9gq5egz": {
+       "id": "msg_1796256057000_9gq5egz",
+       "timestamp": "2026-12-03T00:00:58.000Z",
+       "role": "user",
+       "content": "Sample question"
+      },
+      "msg_1796256061000_381xv79": {
+       "id": "msg_1796256061000_381xv79",
+       "timestamp": "2026-12-03T00:01:02.000Z",
+       "role": "assistant",
+       "content": "Sample reply"
+      }
+     },
+     "isTyping": false,
+     "settings": {
+      "includeStepWork": true,
+      "includeJournals": true,
+      "includeScenes": true,
+      "includeDailyCards": true,
+      "autoGenerateDigest": false
+     },
+     "lastMessageTimestamp": "2026-12-03T00:01:02.000Z"
+    },
+    "recoveryScenes": {
+     "scene_1796256067000_kykib5q": {
+      "label": "Sample scene",
+      "triggers": [
+       "Sample trigger"
+      ],
+      "earlyWarningSigns": [],
+      "actions": [],
+      "messageFromSoberMe": "Sample",
+      "active": true,
+      "id": "scene_1796256067000_kykib5q",
+      "createdAtISO": "2026-12-03T00:01:08.000Z",
+      "updatedAtISO": "2026-12-03T00:01:10.000Z",
+      "usageCount": 1,
+      "lastUsedISO": "2026-12-03T00:01:10.000Z"
+     }
+    },
+    "sceneUsages": {
+     "usage_1796256069000_t5753ql": {
+      "id": "usage_1796256069000_t5753ql",
+      "sceneId": "scene_1796256067000_kykib5q",
+      "activatedAtISO": "2026-12-03T00:01:10.000Z",
+      "activationType": "manual",
+      "actionsCompleted": [],
+      "outcome": "helped"
+     }
+    },
+    "sponsorLink": {
+     "id": "AAAAAAAAAAAAAAAAAAAAAA",
+     "key": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+     "writeToken": "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+     "createdAtISO": "2026-12-03T00:01:19.000Z",
+     "publishedAtISO": "2026-12-03T00:01:20.000Z"
+    },
+    "riskSignals": {},
+    "jitaiRules": {},
+    "interventionFeedback": {},
+    "copingToolUsage": {
+     "tool_usage_1796256071000_lb4k9hf4s": {
+      "id": "tool_usage_1796256071000_lb4k9hf4s",
+      "toolName": "Box breathing",
+      "usedAtISO": "2026-12-03T00:01:12.000Z",
+      "context": {
+       "mood": 3
+      },
+      "outcome": {
+       "checkedAtISO": "2026-12-03T00:01:15.000Z",
+       "result": "better"
+      }
+     }
+    },
+    "copingToolEffectiveness": {
+     "Box breathing": {
+      "toolName": "Box breathing",
+      "totalUses": 1,
+      "betterCount": 1,
+      "sameCount": 0,
+      "worseCount": 0,
+      "effectivenessScore": 2,
+      "bestContext": {
+       "mood": [
+        3,
+        3
+       ]
+      },
+      "confidenceScore": 0.1,
+      "lastUpdatedISO": "2026-12-03T00:01:16.000Z"
+     }
+    },
+    "safetyPlanUsages": {},
+    "meetingSearchFilters": {},
+    "meetingCache": {
+     "meetings": [
+      {
+       "id": "na-1",
+       "name": "Sample Hall Group",
+       "dayOfWeek": 3,
+       "time": "19:30",
+       "format": "in-person",
+       "program": "NA",
+       "source": "bmlt",
+       "isFavorite": true,
+       "reminderEnabled": true,
+       "reminderMinutesBefore": 30,
+       "location": {
+        "name": "Sample Hall",
+        "address": "1 Sample Street",
+        "city": "Brunswick",
+        "state": "VIC",
+        "country": "Australia",
+        "lat": -37.767,
+        "lng": 144.96
+       },
+       "distanceKm": 1.3
+      }
+     ],
+     "cachedAtISO": "2026-12-03T00:00:47.000Z",
+     "expiresAtISO": "2026-12-04T00:00:47.000Z",
+     "radiusKm": 25
+    },
+    "safetyPlan": {
+     "contacts": [
+      {
+       "name": "Sam Sample",
+       "phone": "0400 000 001"
+      }
+     ],
+     "reasonsNotToUse": [
+      "Sample reason"
+     ],
+     "actionsBeforeUsing": [
+      {
+       "id": "a1",
+       "label": "Sample action"
+      }
+     ],
+     "messageFromSoberMe": "Sample message to myself",
+     "crisisResources": [],
+     "active": true,
+     "id": "safety-plan-1796256066000",
+     "version": 1,
+     "createdAtISO": "2026-12-03T00:01:05.000Z",
+     "updatedAtISO": "2026-12-03T00:01:05.000Z",
+     "usageCount": 0
+    }
+   },
+   "version": 14
+  }
+ },
+ {
+  "id": "v15-before-books",
+  "commit": "a16d399",
+  "version": 15,
+  "note": "Garden, reading days and the room. No step books or voices, though the version number is today’s.",
+  "record": {
+   "state": {
+    "version": 15,
+    "profile": {
+     "id": "user_1",
+     "name": "Robin Sample",
+     "cleanDate": "2026-06-01T00:00:00.000Z",
+     "timezone": "Australia/Melbourne",
+     "hasPasscode": false,
+     "sponsorName": "Sam Sample",
+     "sponsorPhone": "0400 000 001"
+    },
+    "stepAnswers": {
+     "1:q1": {
+      "stepNumber": 1,
+      "questionId": "q1",
+      "answer": "Step one, sample",
+      "updatedAtISO": "2026-12-03T00:00:12.000Z"
+     },
+     "1:q2": {
+      "stepNumber": 1,
+      "questionId": "q2",
+      "answer": "Step one again, sample",
+      "updatedAtISO": "2026-12-03T00:00:16.000Z"
+     },
+     "2:q1": {
+      "stepNumber": 2,
+      "questionId": "q1",
+      "answer": "Step two, sample",
+      "updatedAtISO": "2026-12-03T00:00:20.000Z"
+     }
+    },
+    "dailyCards": {
+     "2026-11-30": {
+      "id": "2026-11-30",
+      "date": "2026-11-30",
+      "morningCompleted": false,
+      "eveningCompleted": false,
+      "middayCompleted": false,
+      "gratitudeItems": [
+       "Sample gratitude"
+      ],
+      "updatedAtISO": "2026-12-02T00:00:02.000Z"
+     },
+     "2026-12-01": {
+      "id": "2026-12-01",
+      "date": "2026-12-01",
+      "morningCompleted": true,
+      "eveningCompleted": true,
+      "middayCompleted": true,
+      "morningIntention": "custom",
+      "morningIntentionCustom": "Sample intention",
+      "morningReminder": "Sample reminder",
+      "updatedAtISO": "2026-12-03T00:00:29.000Z",
+      "middayPulseCheck": {
+       "mood": 4,
+       "craving": 2,
+       "context": [
+        "work"
+       ],
+       "timestampISO": "2026-12-03T00:00:28.000Z"
+      },
+      "eveningStayedClean": "yes",
+      "eveningStayedConnected": {
+       "meetings": true,
+       "sponsor": false,
+       "recoveryFriends": true
+      },
+      "eveningGratitude": "Sample evening",
+      "eveningImprovement": "Sample change"
+     },
+     "2026-12-02": {
+      "id": "2026-12-02",
+      "date": "2026-12-02",
+      "morningCompleted": false,
+      "eveningCompleted": false,
+      "middayCompleted": false,
+      "updatedAtISO": "2026-12-03T00:01:21.000Z",
+      "checkInDrafts": {
+       "evening": {
+        "eveningGratitude": "Sample unfinished check-in"
+       }
+      }
+     }
+    },
+    "journalEntries": {
+     "journal_1796169604000_0011r5knz": {
+      "date": "2026-12-02T00:00:03.000Z",
+      "content": "Sample earlier entry",
+      "tags": [],
+      "id": "journal_1796169604000_0011r5knz",
+      "updatedAtISO": "2026-12-02T00:00:05.000Z"
+     },
+     "journal_1796256033000_3279v1a5x": {
+      "date": "2026-12-03T00:00:32.000Z",
+      "content": "Sample journal entry",
+      "mood": 7,
+      "tags": [
+       "sample"
+      ],
+      "isTrigger": true,
+      "triggerType": "Stress",
+      "triggerIntensity": 4,
+      "copingActions": [
+       "Sample walk"
+      ],
+      "id": "journal_1796256033000_3279v1a5x",
+      "updatedAtISO": "2026-12-03T00:00:34.000Z"
+     }
+    },
+    "journalDrafts": {
+     "new": {
+      "content": "Sample unfinished entry",
+      "tagsText": "draft"
+     }
+    },
+    "reflections": {
+     "reflection_1796256084000_ztmnxep46": {
+      "id": "reflection_1796256084000_ztmnxep46",
+      "date": "2026-12-01",
+      "spoke": "Sample line that spoke",
+      "share": "Sample share",
+      "createdAtISO": "2026-12-03T00:01:23.000Z",
+      "updatedAtISO": "2026-12-03T00:01:23.000Z"
+     }
+    },
+    "reflectionDrafts": {
+     "new": {
+      "date": "2026-12-01",
+      "spoke": "Sample unfinished reflection"
+     }
+    },
+    "dailyNotes": {
+     "2026-12-01": {
+      "readingTitle": "Sample title",
+      "reflection": "Sample daily note",
+      "date": "2026-12-01",
+      "updatedAtISO": "2026-12-03T00:01:25.000Z"
+     }
+    },
+    "avatar": {
+     "skin": "a",
+     "hair": "a",
+     "hairColour": "a",
+     "face": "a",
+     "glasses": "a",
+     "clothing": "a",
+     "clothingColour": "a",
+     "wearing": [
+      "scarf"
+     ]
+    },
+    "keepsakes": {
+     "scarf": {
+      "id": "scarf",
+      "foundAtISO": "2026-12-03T00:01:26.000Z"
+     }
+    },
+    "garden": {
+     "seeds": {
+      "30d": "2026-12-03T00:01:27.000Z"
+     },
+     "plots": {
+      "0": "30d"
+     },
+     "visitors": {
+      "wren": "2026-12-03T00:01:27.000Z"
+     },
+     "standing": []
+    },
+    "readingDays": [
+     "2026-12-01"
+    ],
+    "room": {
+     "startedAtISO": "2026-12-03T00:01:28.000Z",
+     "meetingName": "Sample Home Group",
+     "lines": [
+      "Sample line"
+     ],
+     "draft": "Sample half line",
+     "share": "Sample share",
+     "marked": [
+      3
+     ]
+    },
+    "lastStepQuestion": {
+     "1": "q2",
+     "2": "q1"
+    },
+    "worksheetResponses": {
+     "worksheet_1796256042000_w3j0keikm": {
+      "templateId": "demo-halt",
+      "responses": {
+       "hungry": "Sample answer"
+      },
+      "id": "worksheet_1796256042000_w3j0keikm",
+      "createdAtISO": "2026-12-03T00:00:43.000Z",
+      "updatedAtISO": "2026-12-03T00:00:43.000Z"
+     }
+    },
+    "meetings": [
+     {
+      "id": "log-1",
+      "name": "Sample Home Group",
+      "dayOfWeek": 3,
+      "time": "19:30",
+      "format": "in-person",
+      "program": "NA",
+      "source": "bmlt",
+      "isFavorite": false,
+      "reminderEnabled": false,
+      "reminderMinutesBefore": 30,
+      "location": {
+       "name": "Sample Hall",
+       "address": "1 Sample Street",
+       "city": "Brunswick",
+       "state": "VIC",
+       "country": "Australia",
+       "lat": -37.767,
+       "lng": 144.96
+      },
+      "date": "2026-12-01",
+      "notes": "Sample meeting note"
+     }
+    ],
+    "emergencyActions": [
+     {
+      "id": "call-sponsor",
+      "label": "Call My Sponsor",
+      "type": "call",
+      "data": "tel:+614****0000",
+      "icon": "phone"
+     },
+     {
+      "id": "breathing",
+      "label": "Breathing Exercise",
+      "type": "exercise",
+      "data": "breathing",
+      "icon": "heart"
+     },
+     {
+      "id": "timer",
+      "label": "5 Minute Timer",
+      "type": "timer",
+      "data": "300",
+      "icon": "clock"
+     },
+     {
+      "id": "coping-notes",
+      "label": "Coping Notes",
+      "type": "notes",
+      "data": "Remember: This feeling is temporary. You are strong. Call someone if needed.",
+      "icon": "file-text"
+     }
+    ],
+    "fellowshipContacts": {
+     "contact_1796256040000_lncpggyng": {
+      "name": "Sam Sample",
+      "phone": "0400 000 001",
+      "relationshipType": "sponsor",
+      "isEmergencyContact": true,
+      "notes": "Sample contact note",
+      "id": "contact_1796256040000_lncpggyng",
+      "createdAtISO": "2026-12-03T00:00:41.000Z",
+      "updatedAtISO": "2026-12-03T00:00:41.000Z"
+     }
+    },
+    "favoriteQuotes": [
+     "quote-1"
+    ],
+    "settings": {
+     "theme": "dark",
+     "highContrast": false,
+     "reducedMotion": false,
+     "cloudSync": false,
+     "notifications": {
+      "enabled": false,
+      "permission": "default",
+      "morningCheckIn": {
+       "enabled": true,
+       "time": "09:15"
+      },
+      "eveningReflection": {
+       "enabled": true,
+       "time": "20:00"
+      },
+      "middayPulseCheck": {
+       "enabled": false,
+       "time": "14:00"
+      },
+      "milestoneAlerts": true,
+      "streakReminders": true,
+      "challengeReminders": true,
+      "quietHours": {
+       "enabled": true,
+       "start": "22:00",
+       "end": "07:00"
+      },
+      "jitaiNotifications": {
+       "enabled": true,
+       "respectQuietHours": true,
+       "maxPerDay": 3
+      },
+      "meetingReminders": {
+       "enabled": false,
+       "minutesBefore": [
+        15,
+        30,
+        60
+       ],
+       "respectQuietHours": true
+      }
+     },
+     "enableVoiceRecording": true,
+     "analytics": {
+      "enabled": true,
+      "collectUsageData": true,
+      "collectPerformanceData": false,
+      "retentionDays": 90
+     },
+     "discreetMode": false,
+     "keyringFeedback": "jingle"
+    },
+    "onboardingComplete": true,
+    "keytagNotes": {
+     "90d": {
+      "text": "Sample keytag note",
+      "updatedAtISO": "2026-12-03T00:01:22.000Z"
+     }
+    },
+    "homeWords": "Sample words for Home",
+    "shareCard": {
+     "name": "Robin",
+     "phone": "0400 000 002"
+    },
+    "streaks": {
+     "journaling": {
+      "type": "journaling",
+      "current": 2,
+      "longest": 2,
+      "lastActivityDate": "2026-12-03T00:00:34.000Z",
+      "startDate": "2026-12-02T00:00:05.000Z",
+      "history": [
+       {
+        "date": "2026-12-02",
+        "completed": true
+       },
+       {
+        "date": "2026-12-03",
+        "completed": true
+       }
+      ]
+     },
+     "dailyCards": {
+      "type": "dailyCards",
+      "current": 0,
+      "longest": 0,
+      "lastActivityDate": "",
+      "startDate": "",
+      "history": []
+     },
+     "meetings": {
+      "type": "meetings",
+      "current": 1,
+      "longest": 0,
+      "lastActivityDate": "2026-12-03T00:00:44.000Z",
+      "startDate": "2026-12-03T00:00:44.000Z",
+      "history": [
+       {
+        "date": "2026-12-03",
+        "completed": true
+       }
+      ]
+     },
+     "stepWork": {
+      "type": "stepWork",
+      "current": 1,
+      "longest": 0,
+      "lastActivityDate": "2026-12-03T00:00:13.000Z",
+      "startDate": "2026-12-03T00:00:13.000Z",
+      "history": [
+       {
+        "date": "2026-12-03",
+        "completed": true
+       }
+      ]
+     },
+     "recoveryRhythm": {
+      "type": "recoveryRhythm",
+      "current": 1,
+      "longest": 0,
+      "lastActivityDate": "2026-12-03T00:00:29.000Z",
+      "startDate": "2026-12-03T00:00:29.000Z",
+      "history": [
+       {
+        "date": "2026-12-03",
+        "completed": true
+       }
+      ]
+     }
+    },
+    "celebratedMilestones": {
+     "streak-journaling-7": {
+      "id": "streak-journaling-7",
+      "type": "streak",
+      "milestone": "7",
+      "celebratedAtISO": "2026-12-03T00:00:48.000Z"
+     }
+    },
+    "unlockedAchievements": {
+     "journal-starter": {
+      "id": "unlock_1",
+      "achievementId": "journal-starter",
+      "unlockedAtISO": "2026-12-02T00:00:11.000Z"
+     }
+    },
+    "completedChallenges": {
+     "challenge_1796256049000_yugxvu2st": {
+      "id": "challenge_1796256049000_yugxvu2st",
+      "challengeId": "challenge-1",
+      "completedAtISO": "2026-12-03T00:00:50.000Z",
+      "notes": "Sample challenge note"
+     }
+    },
+    "analyticsEvents": {
+     "analytics_1796256053000_ijepmtij6": {
+      "id": "analytics_1796256053000_ijepmtij6",
+      "type": "recovery_points_awarded",
+      "timestamp": "2026-12-03T00:00:54.000Z",
+      "metadata": {
+       "amount": 10,
+       "source": "achievement",
+       "reason": "Sample reason",
+       "relatedId": "journal-starter"
+      }
+     },
+     "analytics_1796256055000_ebth98zge": {
+      "id": "analytics_1796256055000_ebth98zge",
+      "type": "journal_entry_created",
+      "timestamp": "2026-12-03T00:00:56.000Z",
+      "metadata": {
+       "hasSponsor": true
+      }
+     },
+     "analytics_1796256059000_qrlber325": {
+      "id": "analytics_1796256059000_qrlber325",
+      "type": "ai_sponsor_message_sent",
+      "timestamp": "2026-12-03T00:01:00.000Z",
+      "metadata": {
+       "messageLength": 15
+      }
+     },
+     "analytics_1796256063000_k69jw1881": {
+      "id": "analytics_1796256063000_k69jw1881",
+      "type": "ai_sponsor_message_received",
+      "timestamp": "2026-12-03T00:01:04.000Z",
+      "metadata": {
+       "messageLength": 12
+      }
+     },
+     "analytics_1796256073000_if6gl9xuv": {
+      "id": "analytics_1796256073000_if6gl9xuv",
+      "type": "tool_used",
+      "timestamp": "2026-12-03T00:01:14.000Z",
+      "metadata": {
+       "toolName": "Box breathing",
+       "hasContext": true
+      }
+     },
+     "analytics_1796256077000_vk48bt28n": {
+      "id": "analytics_1796256077000_vk48bt28n",
+      "type": "tool_outcome_recorded",
+      "timestamp": "2026-12-03T00:01:18.000Z",
+      "metadata": {
+       "toolName": "Box breathing",
+       "outcome": "better"
+      }
+     }
+    },
+    "recoveryPoints": {
+     "balance": {
+      "current": 10,
+      "lifetimeEarned": 10,
+      "lifetimeRedeemed": 0
+     },
+     "transactions": {
+      "points_1796256051000_6tu5z4mq2": {
+       "id": "points_1796256051000_6tu5z4mq2",
+       "type": "award",
+       "amount": 10,
+       "reason": "Sample reason",
+       "source": "achievement",
+       "relatedId": "journal-starter",
+       "timestamp": "2026-12-03T00:00:52.000Z"
+      }
+     },
+     "rewards": {
+      "premium-meditations": {
+       "id": "premium-meditations",
+       "name": "Premium Meditation Pack",
+       "description": "Unlock guided meditations curated by peers in long-term recovery.",
+       "cost": 150,
+       "category": "content",
+       "available": true,
+       "tags": [
+        "mindfulness",
+        "audio"
+       ]
+      },
+      "sober-companion-checkin": {
+       "id": "sober-companion-checkin",
+       "name": "Companion Check-In Template",
+       "description": "Download a structured check-in guide to use with your sponsor or support network.",
+       "cost": 120,
+       "category": "support",
+       "available": true,
+       "tags": [
+        "accountability"
+       ]
+      },
+      "breathwork-session": {
+       "id": "breathwork-session",
+       "name": "Guided Breathwork Audio",
+       "description": "Access a premium breathwork session for grounding during cravings.",
+       "cost": 90,
+       "category": "content",
+       "available": true,
+       "tags": [
+        "regulation"
+       ]
+      },
+      "gratitude-coaching": {
+       "id": "gratitude-coaching",
+       "name": "Gratitude Micro-Coaching",
+       "description": "Receive a sequence of micro-prompts to deepen your gratitude practice.",
+       "cost": 110,
+       "category": "coaching",
+       "available": true,
+       "tags": [
+        "journaling"
+       ]
+      }
+     },
+     "redemptions": {}
+    },
+    "aiSponsorChat": {
+     "messages": {
+      "msg_1796256057000_9gq5egz": {
+       "id": "msg_1796256057000_9gq5egz",
+       "timestamp": "2026-12-03T00:00:58.000Z",
+       "role": "user",
+       "content": "Sample question"
+      },
+      "msg_1796256061000_381xv79": {
+       "id": "msg_1796256061000_381xv79",
+       "timestamp": "2026-12-03T00:01:02.000Z",
+       "role": "assistant",
+       "content": "Sample reply"
+      }
+     },
+     "isTyping": false,
+     "settings": {
+      "includeStepWork": true,
+      "includeJournals": true,
+      "includeScenes": true,
+      "includeDailyCards": true,
+      "autoGenerateDigest": false
+     },
+     "lastMessageTimestamp": "2026-12-03T00:01:02.000Z"
+    },
+    "recoveryScenes": {
+     "scene_1796256067000_kykib5q": {
+      "label": "Sample scene",
+      "triggers": [
+       "Sample trigger"
+      ],
+      "earlyWarningSigns": [],
+      "actions": [],
+      "messageFromSoberMe": "Sample",
+      "active": true,
+      "id": "scene_1796256067000_kykib5q",
+      "createdAtISO": "2026-12-03T00:01:08.000Z",
+      "updatedAtISO": "2026-12-03T00:01:10.000Z",
+      "usageCount": 1,
+      "lastUsedISO": "2026-12-03T00:01:10.000Z"
+     }
+    },
+    "sceneUsages": {
+     "usage_1796256069000_t5753ql": {
+      "id": "usage_1796256069000_t5753ql",
+      "sceneId": "scene_1796256067000_kykib5q",
+      "activatedAtISO": "2026-12-03T00:01:10.000Z",
+      "activationType": "manual",
+      "actionsCompleted": [],
+      "outcome": "helped"
+     }
+    },
+    "sponsorLink": {
+     "id": "AAAAAAAAAAAAAAAAAAAAAA",
+     "key": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+     "writeToken": "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+     "createdAtISO": "2026-12-03T00:01:19.000Z",
+     "publishedAtISO": "2026-12-03T00:01:20.000Z"
+    },
+    "riskSignals": {},
+    "jitaiRules": {},
+    "interventionFeedback": {},
+    "copingToolUsage": {
+     "tool_usage_1796256071000_lb4k9hf4s": {
+      "id": "tool_usage_1796256071000_lb4k9hf4s",
+      "toolName": "Box breathing",
+      "usedAtISO": "2026-12-03T00:01:12.000Z",
+      "context": {
+       "mood": 3
+      },
+      "outcome": {
+       "checkedAtISO": "2026-12-03T00:01:15.000Z",
+       "result": "better"
+      }
+     }
+    },
+    "copingToolEffectiveness": {
+     "Box breathing": {
+      "toolName": "Box breathing",
+      "totalUses": 1,
+      "betterCount": 1,
+      "sameCount": 0,
+      "worseCount": 0,
+      "effectivenessScore": 2,
+      "bestContext": {
+       "mood": [
+        3,
+        3
+       ]
+      },
+      "confidenceScore": 0.1,
+      "lastUpdatedISO": "2026-12-03T00:01:16.000Z"
+     }
+    },
+    "safetyPlanUsages": {},
+    "meetingSearchFilters": {},
+    "meetingCache": {
+     "meetings": [
+      {
+       "id": "na-1",
+       "name": "Sample Hall Group",
+       "dayOfWeek": 3,
+       "time": "19:30",
+       "format": "in-person",
+       "program": "NA",
+       "source": "bmlt",
+       "isFavorite": true,
+       "reminderEnabled": true,
+       "reminderMinutesBefore": 30,
+       "location": {
+        "name": "Sample Hall",
+        "address": "1 Sample Street",
+        "city": "Brunswick",
+        "state": "VIC",
+        "country": "Australia",
+        "lat": -37.767,
+        "lng": 144.96
+       },
+       "distanceKm": 1.3
+      }
+     ],
+     "cachedAtISO": "2026-12-03T00:00:47.000Z",
+     "expiresAtISO": "2026-12-04T00:00:47.000Z",
+     "radiusKm": 25
+    },
+    "safetyPlan": {
+     "contacts": [
+      {
+       "name": "Sam Sample",
+       "phone": "0400 000 001"
+      }
+     ],
+     "reasonsNotToUse": [
+      "Sample reason"
+     ],
+     "actionsBeforeUsing": [
+      {
+       "id": "a1",
+       "label": "Sample action"
+      }
+     ],
+     "messageFromSoberMe": "Sample message to myself",
+     "crisisResources": [],
+     "active": true,
+     "id": "safety-plan-1796256066000",
+     "version": 1,
+     "createdAtISO": "2026-12-03T00:01:05.000Z",
+     "updatedAtISO": "2026-12-03T00:01:05.000Z",
+     "usageCount": 0
+    }
+   },
+   "version": 15
+  }
+ }
+]

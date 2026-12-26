@@ -424,7 +424,7 @@ try {
     Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => stream } })
     window.MediaRecorder = class extends EventTarget {
       state = 'inactive'; mimeType = 'audio/webm'
-      start() { this.state = 'recording' }
+      start() { this.state = 'recording'; setTimeout(() => this.onstart?.()) }
       stop() {
         this.state = 'inactive'; this.dispatchEvent(new Event('dataavailable'))
         this.ondataavailable?.({ data: new Blob(['fake audio']) })
