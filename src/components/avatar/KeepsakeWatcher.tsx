@@ -9,12 +9,13 @@ export function KeepsakeWatcher() {
   const meetings = useRecoveryStore((state) => state.meetings)
   const fellowshipContacts = useRecoveryStore((state) => state.fellowshipContacts)
   const stepAnswers = useRecoveryStore((state) => state.stepAnswers)
+  const stepBooks = useRecoveryStore((state) => state.stepBooks)
   const findKeepsakes = useRecoveryStore((state) => state.findKeepsakes)
   const now = useLocalClock()
 
   useEffect(() => {
-    findKeepsakes(keepsakesReached({ profile, meetings, fellowshipContacts, stepAnswers }, now))
-  }, [profile, meetings, fellowshipContacts, stepAnswers, now, findKeepsakes])
+    findKeepsakes(keepsakesReached({ profile, meetings, fellowshipContacts, stepAnswers, stepBooks }, now))
+  }, [profile, meetings, fellowshipContacts, stepAnswers, stepBooks, now, findKeepsakes])
 
   return null
 }

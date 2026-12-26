@@ -1,0 +1,500 @@
+/*
+ * Step books. A book is real boxes in 3D, sized from one number, --w. Gradients here are light and texture on an
+ * object (cloth weave, a rounded spine, the fall of a shadow), never ornament. Only transform and opacity move.
+ */
+
+/* The reader supplies its own navigation and human support, so nothing sits over the paper. */
+.rc-reading nav[aria-label='Main navigation'] { display: none; }
+
+/* ---------- The closed book ---------- */
+
+.rc-book {
+  --h: calc(var(--w) * 1.38);
+  --t: calc(var(--w) * 0.13);
+  display: block;
+  position: relative;
+  flex: none;
+  width: var(--w);
+  height: var(--h);
+  perspective: 1400px;
+  /* Seen from the height of the plank, so the bottom edge stays level and sits on it. */
+  perspective-origin: 50% 100%;
+  text-align: left;
+}
+.rc-body {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform: rotateY(22deg);
+}
+.rc-back,
+.rc-cover,
+.rc-block,
+.rc-spine,
+.rc-top,
+.rc-edge {
+  position: absolute;
+}
+.rc-back {
+  inset: 0;
+  border-radius: 3px 9px 9px 3px;
+  background: var(--cover) linear-gradient(rgba(0, 0, 0, 0.42), rgba(0, 0, 0, 0.42));
+  transform: translateZ(calc(var(--t) / -2));
+}
+.rc-spine {
+  top: 0;
+  left: calc(var(--t) / -2);
+  width: var(--t);
+  height: 100%;
+  border-radius: 2px;
+  background: var(--cover)
+    linear-gradient(to bottom, transparent 9%, rgba(255, 236, 196, 0.34) 9% 9.8%, transparent 9.8% 90.2%, rgba(255, 236, 196, 0.34) 90.2% 91%, transparent 91%);
+  transform: rotateY(-90deg);
+}
+.rc-spine::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.45), rgba(255, 255, 255, 0.1) 48%, rgba(0, 0, 0, 0.3));
+}
+.rc-top {
+  left: 1px;
+  right: 5px;
+  top: calc(3px - (var(--t) - 4px) / 2);
+  height: calc(var(--t) - 4px);
+  background: repeating-linear-gradient(to bottom, #e9e0ca 0 1px, #bfb295 1px 2px);
+  transform: rotateX(90deg);
+}
+.rc-edge {
+  top: 3px;
+  bottom: 3px;
+  right: calc(5px - (var(--t) - 4px) / 2);
+  width: calc(var(--t) - 4px);
+  background: repeating-linear-gradient(to right, #e9e0ca 0 1px, #bfb295 1px 2px);
+  transform: rotateY(90deg);
+}
+.rc-block {
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  right: 5px;
+  border-radius: 1px 4px 4px 1px;
+  background: hsl(44 42% 93%);
+}
+.rc-shade {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: linear-gradient(to right, rgba(40, 28, 14, 0.75), rgba(40, 28, 14, 0.12) 55%, transparent);
+  transform-origin: left center;
+}
+.rc-cover {
+  inset: 0;
+  transform-style: preserve-3d;
+  transform-origin: left center;
+  transform: translateZ(calc(var(--t) / 2));
+}
+.rc-endpaper {
+  position: absolute;
+  inset: 0;
+  border: 5px solid var(--cover);
+  border-radius: 9px 3px 3px 9px;
+  background: hsl(40 30% 82%) repeating-linear-gradient(45deg, rgba(90, 70, 40, 0.07) 0 2px, transparent 2px 9px);
+  backface-visibility: hidden;
+  transform: rotateY(180deg);
+}
+
+/* ---------- The front ---------- */
+
+.rc-face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 3px 9px 9px 3px;
+  backface-visibility: hidden;
+}
+.rc-face::before,
+.rc-face::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.rc-face[data-material='cloth']::before {
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.045) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.07) 0 1px, transparent 1px 3px);
+}
+.rc-face[data-material='leather']::before {
+  inset: 4.5% 5% 4.5% 12%;
+  border: 1px dashed rgba(255, 232, 194, 0.3);
+  border-radius: 6px;
+}
+/* One light, from the top left. */
+.rc-face::after {
+  background: linear-gradient(112deg, rgba(255, 255, 255, 0.13), transparent 38%, transparent 62%, rgba(0, 0, 0, 0.22));
+}
+/* Kept inside the board, so a stamp never runs across the spine fold or the stitching. */
+.rc-pattern {
+  position: absolute;
+  top: 5%;
+  left: 12%;
+  width: 82%;
+  height: 90%;
+  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.12)) drop-shadow(0 -1px 0 rgba(0, 0, 0, 0.28));
+}
+.rc-drawing {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.rc-photo {
+  position: absolute;
+  top: 4.5%;
+  left: 13%;
+  width: 81%;
+  height: 91%;
+  object-fit: cover;
+  border: max(2px, calc(var(--w) * 0.016)) solid #f3ecdd;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+.rc-hinge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 6%;
+  width: 3%;
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.34), rgba(0, 0, 0, 0.08) 60%, rgba(255, 255, 255, 0.14));
+}
+.rc-label {
+  position: absolute;
+  top: 12%;
+  left: 17%;
+  right: 9%;
+  padding: calc(var(--w) * 0.05) calc(var(--w) * 0.045);
+  border-radius: 2px;
+  background: #f4eddd;
+  color: #221f1a;
+  text-align: center;
+  outline: 1px solid rgba(34, 31, 26, 0.35);
+  outline-offset: -4px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+.rc-title,
+.rc-subtitle {
+  display: -webkit-box !important;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.rc-title {
+  -webkit-line-clamp: 4;
+  font-family: var(--font-serif);
+  font-size: max(10px, calc(var(--w) * 0.082));
+  font-weight: 500;
+  line-height: 1.14;
+  letter-spacing: -0.01em;
+}
+.rc-subtitle {
+  -webkit-line-clamp: 2;
+  margin-top: calc(var(--w) * 0.025);
+  color: #4d473c;
+  font-size: max(8px, calc(var(--w) * 0.053));
+  line-height: 1.25;
+}
+
+/* ---------- The shelf ---------- */
+
+.rc-pick {
+  display: flex;
+  width: 100%;
+  justify-content: center;
+  align-items: flex-end;
+  padding: 1rem 0 0;
+  border-radius: 1rem;
+  /* Stands into the plank rather than on its back edge. */
+  position: relative;
+  z-index: 1;
+  margin-bottom: -4px;
+}
+.rc-pick .rc-body { transition: transform 180ms cubic-bezier(0.23, 1, 0.32, 1); }
+.rc-pick:active .rc-body { transform: rotateY(13deg); }
+@media (hover: hover) and (pointer: fine) {
+  .rc-pick:hover .rc-body { transform: rotateY(14deg); }
+}
+/* Short phones give the book less, so the button under it stays clear of the bar. */
+.rc-big { --w: min(58vw, 13.5rem, max(8rem, 22dvh)); }
+.rc-small { --w: min(22vw, 5.25rem); }
+/* The plank they stand on, and the light it loses under each one. */
+.rc-ledge {
+  position: relative;
+  height: 0.625rem;
+  border-radius: 3px;
+  border-top: 1px solid hsl(var(--foreground) / 0.16);
+  background: hsl(var(--foreground) / 0.11);
+  box-shadow: 0 14px 18px -12px rgba(0, 0, 0, 0.55);
+  transform: perspective(14rem) rotateX(38deg);
+  transform-origin: center bottom;
+}
+.rc-ledge::before {
+  content: '';
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  top: 2px;
+  height: 9px;
+  background: radial-gradient(50% 100% at 50% 0, rgba(0, 0, 0, 0.85), transparent);
+}
+.light .rc-ledge::before { background: radial-gradient(50% 100% at 50% 0, rgba(0, 0, 0, 0.36), transparent); }
+.rc-drop { animation: rc-drop 460ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+@keyframes rc-drop {
+  from { opacity: 0; transform: translateY(-38%) rotate(-4deg); }
+  70% { opacity: 1; transform: translateY(1.5%) rotate(0.4deg); }
+  to { opacity: 1; transform: none; }
+}
+.rc-fade { animation: rc-fade 140ms ease-out both; }
+@keyframes rc-fade {
+  from { opacity: 0; }
+}
+
+/* ---------- The opening ---------- */
+
+.rc-opener {
+  position: fixed;
+  inset: 0;
+  z-index: 35; /* Under the bar, so Talk is never covered. */
+  overflow: hidden;
+  touch-action: none;
+}
+.rc-opener-backdrop {
+  position: absolute;
+  inset: 0;
+  background: hsl(var(--background));
+}
+.rc-flyer {
+  position: absolute;
+  transform-origin: 0 0;
+}
+/* Paper colour until the copy of the landing page is in. Cut off at the foot of the book, open at the sides for its
+   leaves and rim. */
+.rc-opener .rc-block { inset: 0; background: hsl(35 20% 16%); clip-path: inset(-16px -16px 0 -16px); }
+.light .rc-opener .rc-block { background: hsl(44 48% 96%); }
+.rc-opener .rc-shade { z-index: 8; }
+/* A longer lens in flight, so the near edge of the swinging cover does not loom up into the status bar. */
+.rc-opener .rc-book { perspective: 3200px; perspective-origin: 50% 50%; }
+.rc-opener .rc-back { inset: -4px -6px -5px 0; box-shadow: 0 22px 40px -8px rgba(0, 0, 0, 0.6); }
+
+/* ---------- Paper ---------- */
+
+.rc-paper {
+  --foreground: 40 24% 92%;
+  --muted-foreground: 38 16% 72%;
+  --border: 36 13% 31%;
+  --page: 35 20% 16%;
+  --cover: #3a4046;
+  --leaf-left: 2px;
+  --leaf-right: 9px;
+  color: hsl(var(--foreground));
+  background-color: hsl(var(--page));
+  border: 1px solid hsl(var(--border) / 0.7);
+  border-radius: 4px 14px 14px 4px;
+  /* A block of leaves to either side, then the back board in the cover's colour showing all round them. */
+  box-shadow:
+    calc(var(--leaf-left) * -0.34) 1px 0 -1px hsl(var(--page)),
+    calc(var(--leaf-left) * -0.34) 1px 0 0 hsl(var(--border)),
+    calc(var(--leaf-left) * -0.67) 1px 0 -1px hsl(var(--page)),
+    calc(var(--leaf-left) * -0.67) 1px 0 0 hsl(var(--border)),
+    calc(var(--leaf-left) * -1) 1px 0 -1px hsl(var(--page)),
+    calc(var(--leaf-left) * -1) 1px 0 0 hsl(var(--border)),
+    calc(var(--leaf-right) * 0.34) 1px 0 -1px hsl(var(--page)),
+    calc(var(--leaf-right) * 0.34) 1px 0 0 hsl(var(--border)),
+    calc(var(--leaf-right) * 0.67) 2px 0 -1px hsl(var(--page)),
+    calc(var(--leaf-right) * 0.67) 2px 0 0 hsl(var(--border)),
+    var(--leaf-right) 2px 0 -1px hsl(var(--page)),
+    var(--leaf-right) 2px 0 0 hsl(var(--border)),
+    calc((var(--leaf-right) - var(--leaf-left)) / 2) 3px 0 calc((var(--leaf-right) + var(--leaf-left)) / 2 + 3px) var(--cover),
+    0 24px 30px -14px rgba(0, 0, 0, 0.65);
+}
+.light .rc-paper {
+  --foreground: 28 18% 12%;
+  --muted-foreground: 32 10% 32%;
+  --border: 38 22% 81%;
+  --page: 44 48% 96%;
+}
+.high-contrast .rc-paper { --muted-foreground: 38 16% 82%; --border: 36 10% 46%; }
+.light.high-contrast .rc-paper { --muted-foreground: 28 14% 22%; --border: 36 12% 50%; }
+/* The fold, where the leaves go into the binding. */
+.rc-gutter {
+  position: relative;
+}
+.rc-gutter::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 1.75rem;
+  border-radius: 4px 0 0 4px;
+  pointer-events: none;
+  /* Deep in the fold, then a low ridge of light where the leaf comes up out of it. */
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0.24) 36%, rgba(0, 0, 0, 0.06) 58%, rgba(255, 236, 200, 0.07) 76%, transparent);
+}
+.light .rc-gutter::before { background: linear-gradient(to right, rgba(80, 60, 30, 0.34), rgba(80, 60, 30, 0.12) 36%, rgba(80, 60, 30, 0.03) 60%, rgba(255, 255, 255, 0.55) 78%, transparent); }
+
+/* ---------- Turning ---------- */
+
+/* Wide enough for the leaves' edges, and clipped at the screen so a turning page never adds a sideways scroll. */
+.rc-stage {
+  position: relative;
+  margin: 0 -1.5rem;
+  padding: 0.5rem 1.5rem 1rem;
+  overflow: hidden;
+  overflow: clip;
+}
+.rc-leaves {
+  position: relative;
+}
+.rc-page {
+  display: flex;
+  flex-direction: column;
+  min-height: clamp(19rem, 52dvh, 34rem);
+  touch-action: pan-y pinch-zoom;
+}
+/* The app's reduced motion rule gives everything a tiny transition, which holds a page hidden for the instant in which
+   the next answer is being given the focus. */
+.rc-page,
+.rc-page > article,
+.rc-page textarea { transition-property: none !important; }
+.rc-page[data-side='current'] { position: relative; z-index: 2; }
+.rc-page[data-side='before'] { position: absolute; inset: 0; z-index: 3; overflow: hidden; visibility: hidden; }
+.rc-page[data-side='after'] { position: absolute; inset: 0; z-index: 1; overflow: hidden; visibility: hidden; }
+/* While it is being turned the sheet is cut at its fold, and leaves its edges to the pages lying under it. */
+.rc-page[data-turning] { overflow: hidden; box-shadow: none; }
+.rc-page-back,
+.rc-cast,
+.rc-turn-light {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  pointer-events: none;
+  opacity: 0;
+}
+/* The back of the sheet, folded over from the right: a shade lighter than the front, its free edge throwing a shadow. */
+.rc-page-back {
+  left: 0;
+  right: 0;
+  z-index: 5;
+  border-radius: 10px 0 0 10px;
+  background:
+    linear-gradient(rgba(255, 244, 216, 0.07), rgba(255, 244, 216, 0.07)),
+    hsl(var(--page));
+  border-left: 1px solid hsl(var(--border));
+  box-shadow: -10px 0 18px -6px rgba(0, 0, 0, 0.45);
+}
+/* The roll at the fold: it sits on the sheet's cut edge, so it travels with it. */
+.rc-turn-light {
+  right: 0;
+  z-index: 6;
+  width: 4.5rem;
+  background: linear-gradient(to left, rgba(0, 0, 0, 0.22), rgba(255, 244, 216, 0.3) 28%, rgba(0, 0, 0, 0.05) 70%, transparent);
+}
+/* What the lifted paper throws on the page beneath, just past the fold. */
+.rc-cast {
+  left: 0;
+  z-index: 5;
+  width: 3.5rem;
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.42), rgba(0, 0, 0, 0.12) 45%, transparent);
+}
+.light .rc-page-back { background: hsl(var(--page)) linear-gradient(to right, rgba(80, 60, 30, 0.1), rgba(255, 255, 255, 0.5)); }
+.light .rc-cast { background: linear-gradient(to right, rgba(80, 60, 30, 0.3), rgba(80, 60, 30, 0.08) 45%, transparent); }
+
+.rc-ruled {
+  --rule: 1.9rem;
+  line-height: var(--rule);
+  background-color: transparent;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(var(--rule) - 1px),
+    hsl(var(--border)) calc(var(--rule) - 1px),
+    hsl(var(--border)) var(--rule)
+  );
+  background-attachment: local;
+}
+
+/* ---------- Reader and editor chrome ---------- */
+
+.rc-reader-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  padding-top: env(safe-area-inset-top);
+  background: hsl(var(--background));
+}
+.rc-reader-header [data-testid='button-reader-talk'] {
+  gap: min(0.5rem, 2vw);
+  padding-inline: min(0.75rem, 3vw);
+}
+.rc-reader-controls {
+  position: fixed;
+  left: 50%;
+  bottom: 0;
+  z-index: 30;
+  width: min(100%, 42rem);
+  margin: 0;
+  padding: 0.625rem 1.5rem calc(0.75rem + env(safe-area-inset-bottom));
+  border-top: 1px solid hsl(var(--border) / 0.7);
+  background: hsl(var(--background));
+  transform: translateX(-50%);
+}
+.rc-reader-controls[data-short] { padding-block: 0.25rem; }
+/* Kept clear of the header above and the page controls below when the phone scrolls to the writing. */
+.rc-page textarea { scroll-margin: 5rem 0 6rem; }
+/* The book on the editor shrinks with what can be seen, so a keyboard never pushes it or the fields away. */
+.rc-cover-preview { --w: clamp(56px, calc(var(--seen, 100dvh) * 0.18), 148px); }
+.rc-cover-tabs [role='tab'] { min-height: 44px; padding-inline: 0; font-size: clamp(12px, 3.4vw, 13px); }
+/* A keyboard over an upright phone leaves room for a small book, the tabs and the field being typed in. */
+@media (max-width: 599px) {
+  div.rc-cover-tabbed[data-short] > .rc-cover-preview { padding-block: 0.25rem; --w: 44px; }
+  div.rc-cover-tabbed[data-short] > [data-vaul-no-drag] { padding-block: 0.5rem; }
+}
+/* A phone on its side has width to spare and no height: the book stands beside the choices instead of above them. */
+@media (min-width: 600px) and (max-height: 500px) {
+  div.rc-cover-tabbed { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  div.rc-cover-tabbed > .rc-cover-preview { grid-row: span 2; align-items: center; padding-left: 1.5rem; --w: clamp(56px, calc(var(--seen, 100dvh) * 0.3), 148px); }
+}
+.rc-reader-header [data-testid='button-reader-talk'] { margin-inline-start: auto; }
+@media (prefers-reduced-motion: reduce) {
+  .rc-drop, .rc-fade { animation: none; }
+}
+
+/* ---------- Drawing on the cover ---------- */
+
+.rc-easel {
+  /* Leaves room under it for the pens, the title and the button. */
+  --w: min(70vw, 16rem, max(8rem, calc((var(--seen, 100dvh) - 21rem) / 1.38)));
+  position: relative;
+  width: var(--w);
+  height: calc(var(--w) * 1.38);
+  margin: 0 auto;
+}
+.rc-easel canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  border-radius: 3px 9px 9px 3px;
+  touch-action: none;
+  cursor: crosshair;
+}
+/* Shows where the label will sit, so nothing is drawn under it by accident. */
+.rc-easel .rc-ghost {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  opacity: 0.82;
+  pointer-events: none;
+}

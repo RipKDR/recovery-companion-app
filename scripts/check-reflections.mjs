@@ -1,6 +1,7 @@
 // What spoke to the member at a meeting, and the daily page: writing, drafts, undo, midnight, discreet mode, privacy.
 // Synthetic data in a throwaway browser profile. Nothing is called, sent or requested outside the local preview.
 import { serveNaList } from './na-list.mjs'
+import { openStep } from './open-step.mjs'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { createServer, preview } from 'vite'
@@ -634,8 +635,8 @@ try {
   {
     const quiet = await open({ height: 900 })
     const { page, id, stored, seed, visit, shot, setDiscreet } = quiet
-    await visit('steps', 'step-card-1')
-    await id('step-card-1').click()
+    await visit('steps', 'book-open')
+    await openStep(page)
     await page.locator('textarea[data-testid^=answer-]').first().fill('Synthetic step answer')
     await savedWords(quiet)
     await seed(`const now = new Date().toISOString(), day = now.slice(0, 10)

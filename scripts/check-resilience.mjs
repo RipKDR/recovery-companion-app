@@ -1,5 +1,6 @@
 // New behaviour, synthetic profiles and mocked transport. pnpm build then PLAYWRIGHT_CORE=... node scripts/check-resilience.mjs
 import { serveNaList } from './na-list.mjs'
+import { openStep } from './open-step.mjs'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { preview } from 'vite'
@@ -445,7 +446,7 @@ try {
   await c.page.getByRole('button', { name: /remove recording|discard recording/i }).count().catch(() => 0)
   await c.id('button-cancel').click()
   await c.page.goto(base + 'steps')
-  await c.id('step-card-1').click()
+  await openStep(c.page)
   await c.page.locator('textarea[data-testid^="answer-"]').first().fill('Synthetic step answer')
   await c.page.getByTestId('button-questions').click()
   await c.id('sheet-export').click()

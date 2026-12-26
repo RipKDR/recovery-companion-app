@@ -1,6 +1,7 @@
 // The avatar and its keepsakes: choosing, saving, what is found and when, and that it stays found and stays private.
 // Synthetic data in a throwaway browser profile. Nothing is requested outside the local preview.
 import { serveNaList } from './na-list.mjs'
+import { openStep } from './open-step.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -16,7 +17,7 @@ try {
   const { keepsakesReached, toggleWearing, KEEPSAKES } = await dev.ssrLoadModule('/src/components/avatar/keepsakes.ts')
   const { pick, HAIRS, DEFAULT_AVATAR } = await dev.ssrLoadModule('/src/components/avatar/catalogue.ts')
   const clean = '2026-01-01T00:00:00.000Z'
-  const none = { profile: { cleanDate: clean }, meetings: [], fellowshipContacts: {}, stepAnswers: {} }
+  const none = { profile: { cleanDate: clean }, meetings: [], fellowshipContacts: {}, stepAnswers: {}, stepBooks: {} }
   const at = (days, extra = {}) => keepsakesReached({ ...none, ...extra }, new Date(Date.parse(clean) + days * 86_400_000))
   assert.deepEqual(at(0), ['pin'])
   assert.deepEqual(at(29.5), ['pin'])
@@ -32,6 +33,7 @@ try {
   assert.deepEqual(at(0, { meetings: [{ id: 'a', date: '2026-01-01' }] }), ['pin', 'tote'])
   assert.deepEqual(at(0, { stepAnswers: { a: { answer: '  ' } } }), ['pin'])
   assert.deepEqual(at(0, { stepAnswers: { a: { answer: 'x' } }, fellowshipContacts: { a: {} } }), ['pin', 'notebook', 'sprig'])
+  assert.deepEqual(at(0, { stepBooks: { old: { answers: { a: { answer: 'x' } } } } }), ['pin', 'notebook'], 'an answer in an earlier book still counts')
   assert.deepEqual(toggleWearing(['tote', 'scarf'], 'notebook'), ['scarf', 'notebook'], 'one thing in the hand')
   assert.deepEqual(toggleWearing(['tote', 'scarf'], 'tote'), ['scarf'])
   assert.deepEqual(toggleWearing(['from-a-later-version'], 'pin'), ['from-a-later-version', 'pin'])
@@ -160,9 +162,13 @@ try {
     await id('button-save-meeting').click()
     await until((s) => s.keepsakes.tote, 'a first logged meeting finds the tote')
     await page.goto(`${url}steps`)
-    await id('step-card-1').click()
+    await openStep(page)
     await page.locator('textarea[data-testid^=answer-]').first().fill('Synthetic answer')
     await until((s) => s.keepsakes.notebook, 'a first step answer finds the notebook')
+    await id('button-back').click()
+    await id('book-contents').waitFor()
+    await id('button-close-book').click()
+    await id('shelf').waitFor()
     await id('nav-more').click()
     await id('more-avatar').filter({ hasText: 'Something new in the drawer' }).click()
     assert.match(await id('keepsake-tote').innerText(), /New here/)

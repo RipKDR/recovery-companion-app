@@ -9,6 +9,7 @@ export function GardenWatcher() {
   const meetings = useRecoveryStore((state) => state.meetings)
   const fellowshipContacts = useRecoveryStore((state) => state.fellowshipContacts)
   const stepAnswers = useRecoveryStore((state) => state.stepAnswers)
+  const stepBooks = useRecoveryStore((state) => state.stepBooks)
   const journalEntries = useRecoveryStore((state) => state.journalEntries)
   const reflections = useRecoveryStore((state) => state.reflections)
   const garden = useRecoveryStore((state) => state.garden)
@@ -18,9 +19,9 @@ export function GardenWatcher() {
   useEffect(() => {
     addToGarden({
       seeds: seedsReached({ profile }, now),
-      visitors: visitorsReached({ profile, meetings, fellowshipContacts, stepAnswers, journalEntries, reflections, garden }),
+      visitors: visitorsReached({ profile, meetings, fellowshipContacts, stepAnswers, stepBooks, journalEntries, reflections, garden }),
     })
-  }, [profile, meetings, fellowshipContacts, stepAnswers, journalEntries, reflections, garden, now, addToGarden])
+  }, [profile, meetings, fellowshipContacts, stepAnswers, stepBooks, journalEntries, reflections, garden, now, addToGarden])
 
   return null
 }
