@@ -2,6 +2,8 @@ import { useId, useState } from 'react'
 import { useRecoveryStore } from '@/store'
 import { useToast } from '@/hooks/use-toast'
 import { exportEncrypted } from '@/lib/export'
+import { exportMedia } from '@/lib/media'
+import { allBooks } from '@/store/step-books'
 import { Question } from '@/components/home/check-in-kit'
 import { FIELD } from '@/components/ui/field-styles'
 import { FieldProblem, FormSheet } from '@/components/ui/form-sheet'
@@ -9,12 +11,14 @@ import { FieldProblem, FormSheet } from '@/components/ui/form-sheet'
 interface EncryptedBackupDialogProps {
   open: boolean
   step?: number
+  /** The book the step is in. Absent means the open one. */
+  bookId?: string
   onOpenChange: (open: boolean) => void
 }
 
 const MIN_LENGTH = 8
 
-export function EncryptedBackupDialog({ open, onOpenChange, step }: EncryptedBackupDialogProps) {
+export function EncryptedBackupDialog({ open, onOpenChange, step, bookId }: EncryptedBackupDialogProps) {
   const [passphrase, setPassphrase] = useState('')
   const [confirmPassphrase, setConfirmPassphrase] = useState('')
   // Mismatch shows once the second field has been left, not on every keystroke while it's typed.
@@ -53,11 +57,19 @@ export function EncryptedBackupDialog({ open, onOpenChange, step }: EncryptedBac
     setFailed(false)
     try {
       if (step !== undefined) {
-        const answers = useRecoveryStore.getState().stepAnswers
+        const state = useRecoveryStore.getState()
+        const openBookId = bookId ?? state.openBookId
+        const answers = allBooks(state).find((book) => book.id === openBookId)?.answers ?? {}
         const stepAnswers = Object.fromEntries(Object.entries(answers).filter(([, answer]) => answer.stepNumber === step))
-        await exportEncrypted({ stepAnswers }, passphrase, `step-${step}`)
+        // Named, so a restore puts it back in the book it came from.
+        await exportEncrypted({ stepAnswers, openBookId }, passphrase, `step-${step}`)
       } else {
-        await exportEncrypted(exportData(), passphrase)
+        const data = exportData()
+        const media = await exportMedia([
+          ...Object.values(data.voiceNotes).map((note) => note.mediaId),
+          ...Object.values(data.stepBooks).flatMap((book) => book.cover.pictureId ?? []),
+        ])
+        await exportEncrypted({ ...data, media }, passphrase)
       }
       setBusy(false)
       toast({ title: 'Encrypted file prepared', description: 'Check where you saved it and keep your passphrase safe.' })

@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import { FileUp } from 'lucide-react'
 import { useRecoveryStore, waitForSave } from '@/store'
 import { useToast } from '@/hooks/use-toast'
+import { importMedia } from '@/lib/media'
 import { Question } from '@/components/home/check-in-kit'
 import { cn } from '@/lib/utils'
 import { isImportableBackup, readEncryptedBackup, readJSONBackup } from './backup-files'
@@ -59,6 +60,14 @@ export function ImportDataDialog({ open, onOpenChange }: ImportDataDialogProps) 
     if ((useRecoveryStore.getState().sponsorLink || isCreatingSponsorLink()) && data.stepAnswers) {
       setBusy(false)
       setProblem('sharing')
+      return
+    }
+    try {
+      // First, so no record is ever saved that names a recording or picture that did not arrive.
+      if (data.media) await importMedia(data.media)
+    } catch {
+      setBusy(false)
+      setProblem('storage')
       return
     }
     importData(data)

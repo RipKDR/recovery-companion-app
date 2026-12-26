@@ -21,6 +21,8 @@ registerHooks({
 const { initialRecoveryData, STORE_VERSION } = await import('../src/store/state.ts')
 const { createDailyPracticeSlice } = await import('../src/store/slices/daily-practice.ts')
 const { createAccountSlice } = await import('../src/store/slices/account.ts')
+const { createBooksAndVoicesSlice } = await import('../src/store/slices/books-and-voices.ts')
+const { allBooks, everyStepAnswer, mergeBooks } = await import('../src/store/step-books.ts')
 const { createKeepingSlice } = await import('../src/store/slices/keeping.ts')
 const { migrateState } = await import('../src/store/migrations.ts')
 const { encryptData } = await import('../src/lib/export.ts')
@@ -37,7 +39,7 @@ function profile() {
   let state = structuredClone(initialRecoveryData)
   const get = () => state
   const set = updater => { state = { ...state, ...(typeof updater === 'function' ? updater(state) : updater) } }
-  state = { ...state, ...createDailyPracticeSlice(set, get), ...createAccountSlice(set, get), ...createKeepingSlice(set, get) }
+  state = { ...state, ...createDailyPracticeSlice(set, get), ...createAccountSlice(set, get), ...createKeepingSlice(set, get), ...createBooksAndVoicesSlice(set, get) }
   return get
 }
 const date = '2026-12-24'
@@ -309,3 +311,68 @@ assert.deepEqual([migrated.garden, migrated.readingDays, migrated.room], [{ seed
 assert.deepEqual([migrated.reflections, migrated.reflectionDrafts, migrated.dailyNotes, migrated.keepsakes], [{}, {}, {}, {}])
 assert.deepEqual(migrated.journalEntries, { a: { id: 'a' } })
 console.log('PASS reflections, daily notes, figure and keepsakes: save, edit, migrate, encrypted restore, merge, reject malformed, clear')
+
+// Step books: a second time through never mixes with the first, on this phone or through a backup.
+{
+  const at = (day) => `2026-12-${day}T00:00:00.000Z`
+  const answer = (text, day) => ({ questionId: 'q1', stepNumber: 1, answer: text, updatedAtISO: at(day) })
+  const answersOf = (get) => allBooks(get()).map((book) => [book.id, book.answers['1:q1']?.answer])
+  const phone = profile()
+  phone().saveStepAnswer(answer('first time', '01'))
+  const oldBackup = JSON.parse(JSON.stringify(phone().exportData()))
+  for (const key of ['stepBooks', 'openBookId', 'voiceNotes', 'voiceLinks']) delete oldBackup[key]
+  const second = phone().startNewBook({ title: 'Again', colour: 'jade' })
+  assert.deepEqual(answersOf(phone), [['book-1', 'first time'], [second, undefined]])
+  phone().saveStepAnswer(answer('second time', '20'))
+  phone().saveBookAnswer('book-1', answer('first time, reworded', '21'))
+  assert.deepEqual(answersOf(phone), [['book-1', 'first time, reworded'], [second, 'second time']])
+  assert.equal(everyStepAnswer(phone()).length, 2)
+  phone().deleteBook(second)
+  assert.equal(phone().openBookId, second, 'the open book cannot be deleted')
+
+  const file = await encryptedRoundTrip(phone().exportData())
+  assert.ok(isImportableBackup(file))
+  const fresh = profile()
+  fresh().importData(file)
+  fresh().importData(file)
+  assert.deepEqual(answersOf(fresh), answersOf(phone), 'a new phone gets the same shelf, once')
+  assert.equal(fresh().openBookId, second)
+
+  assert.ok(isImportableBackup(oldBackup))
+  phone().importData(oldBackup)
+  assert.deepEqual(answersOf(phone), [['book-1', 'first time, reworded'], [second, 'second time']], 'an old backup belongs to the first book')
+
+  const other = profile()
+  other().saveStepAnswer(answer('written on another phone', '25'))
+  other().importData(file)
+  assert.equal(other().openBookId, 'book-1', 'the book being written here stays open')
+  assert.deepEqual(answersOf(other), [['book-1', 'written on another phone'], [second, 'second time']])
+
+  const untouched = profile()
+  untouched().saveStepAnswer(answer('x', '01'))
+  untouched().importData(oldBackup)
+  assert.deepEqual(untouched().stepBooks, {}, 'one plain book stays as it always was')
+
+  const bad = structuredClone(file)
+  bad.stepBooks['book-1'].cover.title = 5
+  assert.equal(isImportableBackup(bad), false)
+  assert.equal(isImportableBackup({ ...file, media: { media_a: { type: 'text/html', data: 'AAAA' } } }), false, 'only sound and pictures')
+
+  phone().setVoiceLink({ id: 'l', contactId: 'c', name: 'n', key: 'k', readToken: 'secret', createdAtISO: at('01') })
+  assert.deepEqual(phone().exportData().voiceLinks, {}, 'link secrets never leave in a backup')
+  console.log('PASS step books stay apart, restore once, and keep link secrets out')
+}
+
+// account.ts spreads mergeBooks(state, data) over the whole store. The helper must hand back only the
+// four books keys, or an early return would bring stale top-level fields back over the merged import.
+{
+  const store = { ...structuredClone(initialRecoveryData), meetings: [{ id: 'keep' }], profile: { name: 'Stay' } }
+  const untouched = mergeBooks(store, {})
+  assert.deepEqual(Object.keys(untouched).sort(), ['lastStepQuestion', 'openBookId', 'stepAnswers', 'stepBooks'])
+  assert.equal('meetings' in untouched, false, 'an import without step data must not get the whole store back')
+  const merged = mergeBooks(store, {
+    stepAnswers: { 'book-1:q1': { stepNumber: 1, questionId: 'q1', answer: 'Synthetic', updatedAtISO: '2026-12-01T00:00:00.000Z' } },
+  })
+  assert.deepEqual(Object.keys(merged).sort(), ['lastStepQuestion', 'openBookId', 'stepAnswers', 'stepBooks'])
+  console.log('PASS mergeBooks returns only the four books fields')
+}
