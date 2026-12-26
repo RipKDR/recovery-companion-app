@@ -14,7 +14,7 @@ import {
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
 import { RULED_PAGE } from '@/components/ui/field-styles'
 import { Slider } from '@/components/ui/slider'
-import { Choice, Question, Submit } from '@/components/home/check-in-kit'
+import { Choice, OptionalRating, Question, Submit } from '@/components/home/check-in-kit'
 import { formatLongDay, moodWord } from './mood'
 
 const PRESET_TAGS = ['gratitude', 'meeting', 'struggle', 'victory', 'reflection', 'prayer']
@@ -59,7 +59,7 @@ export function NewEntryDialog({ open, onOpenChange, today, prompt = 'What actua
   const trackAnalyticsEvent = useRecoveryStore((s) => s.trackAnalyticsEvent)
 
   const {
-    content = '', mood = 5, tagsText = '', isTrigger = false, triggerType = '',
+    content = '', mood, tagsText = '', isTrigger = false, triggerType = '',
     triggerIntensity = 5, copingActions = '', audioData, audioDuration,
   } = draft ?? {}
   const [phase, setPhase] = useState<'idle' | 'waiting' | 'recording' | 'listening' | 'finishing'>('idle')
@@ -313,24 +313,16 @@ export function NewEntryDialog({ open, onOpenChange, today, prompt = 'What actua
               </>
             )}
 
-            <div className="space-y-4">
-              <div className="flex items-baseline justify-between gap-3">
-                <Question>Mood</Question>
-                <span className="text-[0.875rem] font-semibold tabular-nums text-foreground" aria-hidden="true">
-                  {moodWord(mood)}, {mood}/10
-                </span>
-              </div>
-              <Slider
-                value={[mood]}
-                onValueChange={(value) => update({ mood: value[0] })}
-                min={0}
-                max={10}
-                step={1}
-                thumbLabel="Mood"
-                valueText={`${moodWord(mood)}, ${mood} out of 10`}
-                data-testid="slider-mood"
-              />
-            </div>
+            <OptionalRating
+              question="Mood"
+              label="Mood"
+              testId="slider-mood"
+              min={0}
+              max={10}
+              value={mood}
+              describe={(score) => `${moodWord(score)}, ${score} out of 10`}
+              onChange={(score) => update({ mood: score })}
+            />
 
             <div className="space-y-3">
               <Question htmlFor={tagsId}>Tags</Question>

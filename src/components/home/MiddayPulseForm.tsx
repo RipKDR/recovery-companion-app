@@ -1,10 +1,9 @@
 import { useState } from 'react'
-import { Slider } from '@/components/ui/slider'
 import { haptics } from '@/lib/haptics'
 import type { CheckInDraft, DailyCard } from '@/store/types'
 import { MOOD_LABELS } from './check-in-data'
 import { HardMoment } from './HardMoment'
-import { Choice, Question, Submit } from './check-in-kit'
+import { Choice, OptionalRating, Question, Submit } from './check-in-kit'
 
 /** The same line the "high cravings" note uses. */
 const STRONG_CRAVING = 7
@@ -15,24 +14,28 @@ const contextId = (option: string) => `context-${option.toLowerCase().replace(' 
 
 interface MiddayPulseFormProps {
   dailyCard?: DailyCard
-  onComplete: (mood: number, craving: number, context: string[]) => void
+  onComplete: (mood: number | undefined, craving: number | undefined, context: string[]) => void
   onDraft?: (draft: CheckInDraft | undefined) => void
 }
 
 /** Pulse check: mood, cravings and where the member is, in a few seconds. */
 export function MiddayPulseForm({ dailyCard, onComplete, onDraft }: MiddayPulseFormProps) {
-  const draft = dailyCard?.checkInDrafts?.midday
-  const [mood, setMood] = useState(draft?.middayMood ?? dailyCard?.middayPulseCheck?.mood ?? 3)
-  const [craving, setCraving] = useState(draft?.middayCraving ?? dailyCard?.middayPulseCheck?.craving ?? 0)
-  const [context, setContext] = useState<string[]>(draft?.middayContext ?? dailyCard?.middayPulseCheck?.context ?? [])
-  const keep = (next: { mood?: number; craving?: number; context?: string[] }) => onDraft?.({
-    middayMood: next.mood ?? mood, middayCraving: next.craving ?? craving, middayContext: next.context ?? context,
+  // A draft is a snapshot: a cleared rating must not reappear from the saved check-in.
+  const pulse = dailyCard?.middayPulseCheck
+  const [draft, setDraft] = useState<CheckInDraft>({
+    middayContext: pulse?.context,
+    ...(dailyCard?.checkInDrafts?.midday ?? { middayMood: pulse?.mood, middayCraving: pulse?.craving }),
   })
+  const { middayMood: mood, middayCraving: craving, middayContext: context = [] } = draft
+  const keep = (change: CheckInDraft) => {
+    const next = { ...draft, ...change }
+    setDraft(next)
+    onDraft?.(next)
+  }
 
   const toggleContext = (option: string) => {
     const next = context.includes(option) ? context.filter((item) => item !== option) : [...context, option]
-    setContext(next)
-    keep({ context: next })
+    keep({ middayContext: next })
   }
 
   const complete = () => {
@@ -42,57 +45,27 @@ export function MiddayPulseForm({ dailyCard, onComplete, onDraft }: MiddayPulseF
 
   return (
     <div className="space-y-7" data-testid="midday-pulse-check">
-      <div className="space-y-3">
-        <div className="flex items-baseline justify-between gap-4">
-          <Question htmlFor="mood-slider">How's your mood?</Question>
-          <span className="font-mono text-sm text-muted-foreground">{MOOD_LABELS[mood - 1]}</span>
-        </div>
-        <Slider
-          id="mood-slider"
-          min={1}
-          max={5}
-          step={1}
-          value={[mood]}
-          onValueChange={([value]) => {
-            if (value === undefined) return
-            haptics.light()
-            setMood(value)
-            keep({ mood: value })
-          }}
-          aria-label="Mood"
-          data-testid="mood-slider"
-        />
-        <div className="flex justify-between text-xs text-muted-foreground">
-          <span>Low</span>
-          <span>Excellent</span>
-        </div>
-      </div>
-      <div className="space-y-3">
-        <div className="flex items-baseline justify-between gap-4">
-          <Question htmlFor="craving-slider">Any cravings?</Question>
-          <span className="font-mono text-sm text-muted-foreground">{craving === 0 ? 'None' : `${craving} of 10`}</span>
-        </div>
-        <Slider
-          id="craving-slider"
-          min={0}
-          max={10}
-          step={1}
-          value={[craving]}
-          onValueChange={([value]) => {
-            if (value === undefined) return
-            haptics.light()
-            setCraving(value)
-            keep({ craving: value })
-          }}
-          aria-label="Craving"
-          data-testid="craving-slider"
-        />
-        <div className="flex justify-between text-xs text-muted-foreground">
-          <span>None</span>
-          <span>Intense</span>
-        </div>
-      </div>
-      {craving >= STRONG_CRAVING && (
+      <OptionalRating
+        question="How's your mood?"
+        label="Mood"
+        testId="mood-slider"
+        min={1}
+        max={5}
+        value={mood}
+        describe={(score) => MOOD_LABELS[score - 1]}
+        onChange={(score) => { haptics.light(); keep({ middayMood: score }) }}
+      />
+      <OptionalRating
+        question="Any cravings?"
+        label="Craving"
+        testId="craving-slider"
+        min={0}
+        max={10}
+        value={craving}
+        describe={(score) => score === 0 ? 'None' : `${score} of 10`}
+        onChange={(score) => { haptics.light(); keep({ middayCraving: score }) }}
+      />
+      {craving !== undefined && craving >= STRONG_CRAVING && (
         <HardMoment line={dailyCard?.morningReminder}>That's strong. You don't have to sit with it alone.</HardMoment>
       )}
       <div className="space-y-3" role="group" aria-labelledby="context-question">

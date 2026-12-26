@@ -92,7 +92,8 @@ function pulseValuesSince(dailyCards: Record<string, DailyCard>, since: Date, fi
   const values: number[] = []
   Object.values(dailyCards).forEach((card) => {
     const pulse = card.middayPulseCheck
-    if (pulse?.timestampISO && new Date(pulse.timestampISO) >= since) values.push(pulse[field])
+    const value = pulse?.[field]
+    if (value !== undefined && pulse?.timestampISO && new Date(pulse.timestampISO) >= since) values.push(value)
   })
   return values
 }

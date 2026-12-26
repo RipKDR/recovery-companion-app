@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Check } from 'lucide-react'
+import { Slider } from '@/components/ui/slider'
 import { haptics } from '@/lib/haptics'
 import { cn } from '@/lib/utils'
 
@@ -14,6 +15,46 @@ export function Question({ children, htmlFor, id }: { children: ReactNode; htmlF
     <p id={id} className={className}>
       {children}
     </p>
+  )
+}
+
+interface OptionalRatingProps {
+  question: string
+  label: string
+  testId: string
+  min: number
+  max: number
+  value?: number
+  describe: (value: number) => string
+  onChange: (value: number | undefined) => void
+}
+
+/** The first stop clears the answer. Its position is never a saved score. */
+export function OptionalRating({ question, label, testId, min, max, value, describe, onChange }: OptionalRatingProps) {
+  const text = value === undefined ? 'Not set' : describe(value)
+  return (
+    <div>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <Question>{question}</Question>
+        <span className="text-sm font-semibold tabular-nums" aria-hidden="true">{value === undefined ? 'Optional' : text}</span>
+      </div>
+      <Slider
+        id={testId}
+        className="min-h-11"
+        min={min - 1}
+        max={max}
+        step={1}
+        value={[value ?? min - 1]}
+        onValueChange={([score]) => onChange(score < min ? undefined : score)}
+        thumbLabel={label}
+        valueText={text}
+        data-testid={testId}
+      />
+      <div className="flex justify-between text-xs text-muted-foreground" aria-hidden="true">
+        <span>Not set</span>
+        <span>{min}–{max}</span>
+      </div>
+    </div>
   )
 }
 
