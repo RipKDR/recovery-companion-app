@@ -742,6 +742,8 @@ const CASES = {
       await new Promise((done) => setTimeout(done, 900))
       await friend.id('button-stop-recording').tap()
       await friend.look('leave-review')
+      // On a busy runner the review screen after stopping a recording can take over the 10 s default.
+      await friend.id('button-use-recording').waitFor({ timeout: 30_000 })
       await onScreen(friend.page, friend.id('button-use-recording'), `send at ${width}`)
       await friend.ctx.close()
       await home.ctx.close()
