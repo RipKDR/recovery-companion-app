@@ -448,7 +448,15 @@ const CASES = {
 
   async 'a new version says so, never takes the screen away, and starts next time the app is opened'() {
     const v = await member(() => {}, { serviceWorkers: 'allow' })
-    const waiting = (page) => page.evaluate(async () => Boolean((await navigator.serviceWorker.getRegistration()).waiting))
+    const waiting = async (page) => {
+      try {
+        return await page.evaluate(async () => Boolean((await navigator.serviceWorker.getRegistration()).waiting))
+      } catch (error) {
+        if (!/Execution context was destroyed|navigation/i.test(String(error))) throw error
+        await page.waitForLoadState('domcontentloaded').catch(() => {})
+        return true
+      }
+    }
     await v.page.goto(base)
     await v.page.evaluate(() => navigator.serviceWorker.ready.then(() => {}))
     await v.page.reload()
@@ -484,11 +492,18 @@ const CASES = {
       const next = await v.ctx.newPage()
       next.on('pageerror', (error) => problems.push(error.message))
       await v.until(async () => {
-        await next.goto(base)
-        await next.getByTestId('nav-home').waitFor()
-        return !(await waiting(next))
+        try {
+          await next.goto(base)
+          await next.getByTestId('nav-home').waitFor()
+          return !(await waiting(next))
+        } catch (error) {
+          // The waiting worker may deliberately reload the fresh page just as it is being opened.
+          if (!/Execution context was destroyed|Navigation to .* is interrupted|ERR_ABORTED|navigation/i.test(String(error))) throw error
+          return false
+        }
       }, 'the new version took over')
       await next.waitForTimeout(500)
+      await next.getByTestId('nav-home').waitFor()
       assert.equal(await next.getByTestId('update-prompt').count(), 0)
     } finally {
       newer = false

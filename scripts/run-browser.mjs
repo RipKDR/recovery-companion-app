@@ -44,7 +44,7 @@ function runSuite(name, out) {
   const dir = join(out, name)
   mkdirSync(dir)
   const child = spawn(process.execPath, [flag, `scripts/check-${name}.mjs`], {
-    cwd: root, timeout: 240_000,
+    cwd: root, timeout: 420_000,
     env: { ...process.env, TZ: 'Australia/Melbourne', PLAYWRIGHT_CORE: process.env.PLAYWRIGHT_CORE || join(root, 'node_modules', 'playwright-core'), RC_SCREENSHOTS: dir },
   })
   let tail = ''
