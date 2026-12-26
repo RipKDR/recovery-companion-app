@@ -907,13 +907,18 @@ try {
     await sweep('discard-asks', asking('button-confirm-discard'), NARROW)
     await id('button-confirm-discard').click()
     await id('reflection-sheet').waitFor({ state: 'hidden' })
-    // Delete with the keyboard so Undo keeps focus-visible and the countdown waits out the slow layout sweep.
-    await id('button-delete-reflection').first().focus()
-    await page.keyboard.press('Enter')
+    await denyWrites(page)
+    await id('button-delete-reflection').first().click()
     await id('journal-undo').waitFor()
     await page.mouse.move(2, 2)
+    // Hold the countdown from the keyboard while the slow layout sweep runs: focus Undo under keyboard modality
+    // (Shift), so it matches :focus-visible whatever took the focus before.
+    await page.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined))
+    await page.keyboard.press('Shift')
+    await id('button-undo-delete').focus()
+    assert.equal(await focused(page), 'button-undo-delete', 'Undo has the keyboard focus')
     await sweep('journal-undo', '[data-testid=journal-undo]', NARROW)
-    await denyWrites(page)
+    // Let go: a fresh countdown starts, and runs out against the refused save.
     await page.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined))
     await page.waitForTimeout(250)
     await page.clock.fastForward(9000)
