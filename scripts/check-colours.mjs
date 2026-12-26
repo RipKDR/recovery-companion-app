@@ -32,6 +32,8 @@ const MOTION = process.env.RC_MOTION || 'reduce'
 async function open({ width = 390, height = 844, at = EVENING, clean = LONG, theme = 'dark', motion = MOTION, transitions = true, touch = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, colorScheme: theme === 'light' ? 'light' : 'dark', reducedMotion: motion, timezoneId: 'Australia/Melbourne', locale: 'en-AU', serviceWorkers: 'block', hasTouch: touch, isMobile: touch })
   ctx.setDefaultTimeout(8000)
+  // Parallel page loads can outlast the action timeout on CI.
+  ctx.setDefaultNavigationTimeout(15_000)
   await ctx.addInitScript({ path: axePath })
   if (!transitions) await ctx.addInitScript(() => { document.startViewTransition = undefined })
   await ctx.addInitScript((first) => {
@@ -421,7 +423,7 @@ const CASES = {
     await Promise.all([[390, 844, 'light'], [360, 640, 'light'], [320, 640, 'dark'], [360, 640, 'dark', true], [390, 844, 'dark']].map(async ([width, height, theme, touch]) => {
       const { ctx, page, id, wears, look, openColours } = await open({ width, height, theme, touch })
       const picture = (name) => chooser.push({ label: `${name} ${width} ${theme}`, file: join(out ?? '', `${name}-${width}-${theme}.png`) })
-      await page.goto(`${url}settings`, { timeout: 15_000 })
+      await page.goto(`${url}settings`)
       await id('button-colour').scrollIntoViewIfNeeded()
       await look('settings')
       await id('button-colour').click()
