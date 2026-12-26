@@ -160,7 +160,7 @@ export const createDailyPracticeSlice: Slice<
           : state.streaks,
       }
     })
-    get().trackAnalyticsEvent('midday_pulse_check_completed', { mood, craving, contextCount: context.length })
+    get().trackAnalyticsEvent('midday_pulse_check_completed')
   },
 
   setEveningInventory: (date, stayedClean, stayedConnected, gratitude, improvement) => {

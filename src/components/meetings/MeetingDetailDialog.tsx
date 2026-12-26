@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { CalendarPlus, Coffee, ExternalLink, MapPin, Phone, Quote, Star, Video } from 'lucide-react'
+import { CalendarPlus, Coffee, ExternalLink, House, MapPin, Phone, Quote, Star, Video } from 'lucide-react'
 import { useRecoveryStore } from '@/store'
 import { downloadBlob } from '@/lib/export'
 import { haptics } from '@/lib/haptics'
@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils'
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
 import { RowAnchor, RowButton, RowGlyph, RowLink } from '@/components/ui/section'
 import { Choice, Question, Submit } from '@/components/home/check-in-kit'
+import { meetingLine } from '@/components/emergency/support-lines'
 import {
   DAY_NAMES,
   dayLabel,
@@ -22,6 +23,8 @@ import {
   venueClosedNote,
   zoneNote,
   AA_FINDER_URL,
+  NA_AUSTRALIA_LIST,
+  NA_WORLD_MEETINGS,
 } from './meeting-utils'
 import { reflectOn } from './reflect-on'
 import type { MeetingRecord } from './types'
@@ -41,6 +44,8 @@ const GLYPH = 'h-[1.125rem] w-[1.125rem]'
 interface MeetingDetailDialogProps {
   /** The meeting to show. Kept by the page while the sheet closes, so the content does not vanish mid-animation. */
   meeting: MeetingRecord | null
+  /** null when unchosen; omitted in discreet mode and before setup. */
+  homeGroupId?: string | null
   open: boolean
   onOpenChange: (open: boolean) => void
   /** Opens the log, filled in from this meeting. */
@@ -75,14 +80,27 @@ function dialIn(phone: string | undefined): { number: string; href: string; keys
   }
 }
 
+/** Only known publishers. A saved row can belong to a different list from the one in Settings. */
+function correctionSite(meeting: MeetingRecord, currentList?: string) {
+  if (meeting.source !== 'bmlt' || meeting.program !== 'NA') return
+  const [id, savedList] = meeting.id.split('@')
+  const list = savedList ?? currentList
+  if (list && list !== NA_AUSTRALIA_LIST) return
+  if (/^bmlt_\d+$/.test(id)) return { url: meetingLine.source, detail: 'Open NA Australia’s contact page.' }
+  if (/^bmlt_v\d+$/.test(id)) return { url: 'https://virtual-na.org/', detail: 'Open Virtual NA’s site.' }
+  if (/^bmlt_r\d+-/.test(id)) return { url: NA_WORLD_MEETINGS.url, detail: 'Find the local NA site through na.org.' }
+}
+
 /** One meeting: when and where, a star to keep it, a reminder, and the ways to get there or log it. */
-export function MeetingDetailDialog({ meeting: passed, open, onOpenChange, onLog, guest = false }: MeetingDetailDialogProps) {
+export function MeetingDetailDialog({ meeting: passed, homeGroupId, open, onOpenChange, onLog, guest = false }: MeetingDetailDialogProps) {
   const meeting = useLiveMeeting(passed)
   // Which meeting's calendar file was just saved, so the row can say so until another meeting opens.
   const [calendarSavedFor, setCalendarSavedFor] = useState<string | null>(null)
   const addFavoriteMeeting = useRecoveryStore((s) => s.addFavoriteMeeting)
   const keepMeeting = useRecoveryStore((s) => s.keepMeeting)
   const removeFavoriteMeeting = useRecoveryStore((s) => s.removeFavoriteMeeting)
+  const setHomeGroup = useRecoveryStore((s) => s.setHomeGroup)
+  const currentList = useRecoveryStore((s) => s.bmltApiRoot)
   const setMeetingReminder = useRecoveryStore((s) => s.setMeetingReminder)
   const updateNotificationPermission = useRecoveryStore((s) => s.updateNotificationPermission)
   // Whether the phone may notify, learned when a reminder is chosen, for the meeting it was chosen on.
@@ -102,6 +120,8 @@ export function MeetingDetailDialog({ meeting: passed, open, onOpenChange, onLog
   const placeText = meeting.format === 'in-person' || hasOpenVenue(meeting) ? location?.name || place || address : ''
   const online = meeting.format === 'in-person' ? undefined : meeting.onlineDetails
   const phone = dialIn(online?.phone)
+  const correction = correctionSite(meeting, currentList)
+  const homeGroup = meeting.id === homeGroupId
 
   const toggleFavorite = () => {
     if (meeting.isFavorite) {
@@ -275,6 +295,15 @@ export function MeetingDetailDialog({ meeting: passed, open, onOpenChange, onLog
 
           {!guest && (
             <>
+              {meeting.isFavorite && homeGroupId !== undefined && (
+                <RowButton
+                  onClick={() => setHomeGroup(homeGroup ? null : meeting.id)}
+                  leading={<RowGlyph strong={homeGroup}><House className={GLYPH} strokeWidth={1.75} aria-hidden="true" /></RowGlyph>}
+                  title={homeGroup ? 'Clear home group' : 'Make this my home group'}
+                  detail={homeGroup ? 'This meeting will stay saved.' : homeGroupId ? 'Replaces your current home group at the top of Meetings.' : 'Show it first in Meetings, even offline.'}
+                  testId="button-home-group"
+                />
+              )}
               <div className="mt-6 space-y-2.5">
                 <Question id={reminderLabelId}>Reminder</Question>
                 <p className="-mt-1 text-sm text-muted-foreground" role="status" data-testid="text-reminder-note">
@@ -332,6 +361,16 @@ export function MeetingDetailDialog({ meeting: passed, open, onOpenChange, onLog
             <p className="sr-only" role="status" data-testid="text-calendar-status">
               {calendarSavedFor === meeting.id ? 'Calendar file saved. Open it to add the meeting to your calendar.' : ''}
             </p>
+            {correction && (
+              <RowAnchor
+                href={correction.url}
+                external
+                leading={<RowGlyph><ExternalLink className={GLYPH} strokeWidth={1.75} aria-hidden="true" /></RowGlyph>}
+                title="Has this meeting moved?"
+                detail={`${correction.detail} No report is sent.`}
+                testId="meeting-correction"
+              />
+            )}
             {meeting.program === 'AA' && (
               <RowAnchor
                 href={AA_FINDER_URL}

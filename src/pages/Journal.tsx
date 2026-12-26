@@ -150,9 +150,10 @@ export default function Journal() {
         case 'oldest':
           return time(a.date) - time(b.date)
         case 'mood-high':
-          return (b.mood ?? 5) - (a.mood ?? 5)
         case 'mood-low':
-          return (a.mood ?? 5) - (b.mood ?? 5)
+          if (a.mood === undefined) return b.mood === undefined ? 0 : 1
+          if (b.mood === undefined) return -1
+          return sortOrder === 'mood-high' ? b.mood - a.mood : a.mood - b.mood
       }
     })
   }, [entries, search, tagFilter, triggerFilter, sortOrder])

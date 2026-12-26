@@ -180,7 +180,7 @@ export interface RecoveryActions {
   getDailyCard: (date: string) => DailyCard | undefined
   updateDailyCard: (date: string, updates: Partial<DailyCard>) => void
   setMorningIntention: (date: string, intention: string, custom?: string, reminder?: string) => void
-  setMiddayPulseCheck: (date: string, mood: number, craving: number, context: string[]) => void
+  setMiddayPulseCheck: (date: string, mood: number | undefined, craving: number | undefined, context: string[]) => void
   setEveningInventory: (
     date: string,
     stayedClean: StayedCleanAnswer,
@@ -328,6 +328,7 @@ export interface RecoveryActions {
   refreshKeptMeetings: (list: readonly Meeting[]) => void
   addFavoriteMeeting: (meetingId: string) => void
   removeFavoriteMeeting: (meetingId: string) => void
+  setHomeGroup: (meetingId: string | null) => void
   isFavoriteMeeting: (meetingId: string) => boolean
   setMeetingReminder: (meetingId: string, enabled: boolean, minutesBefore?: number) => void
   getFavoriteMeetings: () => Meeting[]

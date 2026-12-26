@@ -22,6 +22,7 @@ const { initialRecoveryData, STORE_VERSION } = await import('../src/store/state.
 const { createDailyPracticeSlice } = await import('../src/store/slices/daily-practice.ts')
 const { createAccountSlice } = await import('../src/store/slices/account.ts')
 const { createBooksAndVoicesSlice } = await import('../src/store/slices/books-and-voices.ts')
+const { createSupportSlice } = await import('../src/store/slices/support.ts')
 const { allBooks, everyStepAnswer, mergeBooks } = await import('../src/store/step-books.ts')
 const { createKeepingSlice } = await import('../src/store/slices/keeping.ts')
 const { migrateState } = await import('../src/store/migrations.ts')
@@ -39,7 +40,7 @@ function profile() {
   let state = structuredClone(initialRecoveryData)
   const get = () => state
   const set = updater => { state = { ...state, ...(typeof updater === 'function' ? updater(state) : updater) } }
-  state = { ...state, ...createDailyPracticeSlice(set, get), ...createAccountSlice(set, get), ...createKeepingSlice(set, get), ...createBooksAndVoicesSlice(set, get) }
+  state = { ...state, ...createDailyPracticeSlice(set, get), ...createAccountSlice(set, get), ...createKeepingSlice(set, get), ...createBooksAndVoicesSlice(set, get), ...createSupportSlice(set, get) }
   return get
 }
 const date = '2026-12-24'
@@ -361,6 +362,30 @@ console.log('PASS reflections, daily notes, figure and keepsakes: save, edit, mi
   phone().setVoiceLink({ id: 'l', contactId: 'c', name: 'n', key: 'k', readToken: 'secret', createdAtISO: at('01') })
   assert.deepEqual(phone().exportData().voiceLinks, {}, 'link secrets never leave in a backup')
   console.log('PASS step books stay apart, restore once, and keep link secrets out')
+
+  // A home group is a live listing choice, not an attendance log. An existing choice wins; a fresh phone recovers one.
+  const listing = (id, updatedAtISO, extra = {}) => ({ id, date: '', name: id, dayOfWeek: 1, time: '18:00', isFavorite: true, updatedAtISO, ...extra })
+  const outgoing = profile()
+  outgoing().importData({ meetings: [listing('home', created, { isHomeGroup: true }), listing('attended', earlier, { date })] })
+  const recovered = await encryptedRoundTrip(outgoing().exportData())
+  assert.ok(isImportableBackup(recovered))
+  const restoredHome = profile()
+  restoredHome().importData(recovered)
+  assert.equal(restoredHome().getFavoriteMeetings().filter((m) => m.isHomeGroup && !m.date).length, 1)
+  assert.equal(restoredHome().getFavoriteMeetings().find((m) => m.isHomeGroup).id, 'home')
+  assert.equal(restoredHome().meetings.find((m) => m.id === 'attended').isHomeGroup, undefined, 'attendance is not a home-group choice')
+  restoredHome().importData(recovered)
+  assert.deepEqual(restoredHome().meetings, recovered.meetings, 'importing twice does not change the home group')
+  const local = profile()
+  local().importData({ meetings: [listing('mine', earlier, { isHomeGroup: true }), listing('home', earlier)] })
+  local().importData(recovered)
+  assert.equal(local().getFavoriteMeetings().find((m) => m.isHomeGroup).id, 'mine', 'local choice stays')
+  assert.equal(local().meetings.find((m) => m.id === 'home').name, 'home', 'newer facts still arrive')
+  const empty = profile()
+  empty().importData({ meetings: [listing('mine', earlier, { isHomeGroup: true })] })
+  empty().importData({ meetings: [listing('mine', later, { isHomeGroup: false })] })
+  assert.equal(empty().getFavoriteMeetings().find((m) => m.isHomeGroup).id, 'mine', 'a newer row without a choice does not remove it')
+  console.log('PASS one home group round-trips, a local choice wins, and checking a box never duplicates it')
 }
 
 // account.ts spreads mergeBooks(state, data) over the whole store. The helper must hand back only the

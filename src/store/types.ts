@@ -108,8 +108,8 @@ export interface SponsorLink {
 }
 
 export interface MiddayPulseCheck {
-  mood: number
-  craving: number
+  mood?: number
+  craving?: number
   context: string[]
   timestampISO: ISODateString
 }
@@ -259,6 +259,7 @@ export interface Meeting {
   date: ISODateString
   name?: string
   isFavorite?: boolean
+  isHomeGroup?: boolean
   reminderEnabled?: boolean
   reminderMinutesBefore?: number
   [key: string]: unknown

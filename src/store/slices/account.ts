@@ -174,7 +174,7 @@ function mergeRecoveryPoints(local: RecoveryPoints, incoming: RecoveryPoints | u
 }
 
 /** Lists of saved meetings use id, not the object key. Keep local data on a tie. A restore never turns a reminder on. */
-function mergeMeetings<T extends Timestamped & { id: string; date?: string; reminderEnabled?: boolean }>(local: T[], incoming: T[]): T[] {
+function mergeMeetings<T extends Timestamped & { id: string; date?: string; reminderEnabled?: boolean; isHomeGroup?: boolean }>(local: T[], incoming: T[]): T[] {
   const result = [...local]
   for (const record of incoming) {
     const index = result.findIndex((entry) => entry.id === record.id)
@@ -183,9 +183,11 @@ function mergeMeetings<T extends Timestamped & { id: string; date?: string; remi
       const value = Date.parse(entry.updatedAtISO ?? entry.date ?? '')
       return Number.isFinite(value) ? value : 0
     }
-    if (stamp(record) > stamp(result[index])) result[index] = { ...record, reminderEnabled: result[index].reminderEnabled ?? false }
+    if (stamp(record) > stamp(result[index])) result[index] = { ...record, isHomeGroup: result[index].isHomeGroup, reminderEnabled: result[index].reminderEnabled ?? false }
   }
-  return result
+  // An explicit local home-group choice stays there (null marks the phone's choice cleared). A fresh phone takes one from the file.
+  const home = result.find((m) => m.isHomeGroup && !m.date)
+  return home ? result.map((m) => m.date || m === home || !m.isHomeGroup ? m : { ...m, isHomeGroup: undefined }) : result
 }
 
 const STREAK_TYPES: StreakType[] = ['journaling', 'dailyCards', 'meetings', 'stepWork', 'recoveryRhythm']

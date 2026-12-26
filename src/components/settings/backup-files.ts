@@ -80,7 +80,8 @@ function validDailyCard(card: unknown): boolean {
   if (card.eveningStayedConnected !== undefined && !validConnected(card.eveningStayedConnected)) return false
   if (card.middayPulseCheck !== undefined) {
     const pulse = card.middayPulseCheck
-    if (!record(pulse) || !numeric(pulse.mood, 1, 5) || !numeric(pulse.craving, 0, 10)
+    if (!record(pulse) || (pulse.mood !== undefined && !numeric(pulse.mood, 1, 5))
+      || (pulse.craving !== undefined && !numeric(pulse.craving, 0, 10))
       || !Array.isArray(pulse.context) || pulse.context.length > 25 || !pulse.context.every((v) => typeof v === 'string')
       || typeof pulse.timestampISO !== 'string') return false
   }

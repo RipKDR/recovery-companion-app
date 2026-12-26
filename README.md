@@ -1,6 +1,6 @@
 # Recovery Companion
 
-A private, offline-first companion for people in twelve-step recovery (NA first). It keeps clean time, step work, a journal, check-ins, meetings, contacts and a safety plan on the member's own phone, and keeps a person to call one tap away. It runs as a web app (PWA) and as iOS and Android apps through Capacitor.
+A private, offline-first companion for people in twelve-step recovery (NA first). It keeps clean time, step work, a journal, check-ins, meetings and contacts on the member's own phone. Talk puts people and regional help lines within reach. It runs as a web app (PWA) and as iOS and Android apps through Capacitor.
 
 It is not medical care, not an emergency service, and not affiliated with or endorsed by any fellowship. It does not replace meetings, a sponsor or emergency help.
 
@@ -24,6 +24,8 @@ Only these features send member data over the network, and each one starts with 
 
 | Feature | What leaves the phone |
 | --- | --- |
+| Home group and meeting corrections | The home group choice stays with saved meetings on the device and in backups. The correction link opens a public website without submitting a report or including the home group choice. |
+| Journal and midday check-in | New entries leave unchosen mood and craving ratings blank. Existing ratings are preserved. The Writing Helper can include recorded ratings only in a preview the member confirms. |
 | Meeting search, with the member's own list address set in Settings | The words typed in search, or, after tapping Near me, coordinates rounded to about a kilometre and a distance, or a request for online meetings. Sent to the meeting directory (BMLT) server the member chose. Filters stay on the phone |
 | Sponsor link | Only the step answers the member picks, previews and confirms, with their question ids and edit and send times. Encrypted on the phone; the key stays in the link and is never sent to our server |
 | Writing Helper (AI) | After consent, the text the member sends or confirms, through `/api/ai-sponsor/chat` to an AI provider |

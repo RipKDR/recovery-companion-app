@@ -49,8 +49,10 @@ export function morningSummary(card: DailyCard | undefined): string | undefined 
 export function middaySummary(card: DailyCard | undefined): string | undefined {
   const pulse = card?.middayPulseCheck
   if (!card?.middayCompleted || !pulse) return undefined
-  const mood = MOOD_LABELS[pulse.mood - 1] ?? 'Okay'
-  return `Mood ${mood.toLowerCase()}, ${pulse.craving === 0 ? 'no cravings' : `cravings ${pulse.craving} of 10`}`
+  const mood = pulse.mood === undefined ? undefined : MOOD_LABELS[pulse.mood - 1]
+  const craving = pulse.craving === undefined ? undefined : pulse.craving === 0 ? 'No cravings' : `Cravings ${pulse.craving} of 10`
+  if (!mood) return craving ?? 'Check-in saved'
+  return `Mood ${mood.toLowerCase()}${craving ? `, ${craving.toLowerCase()}` : ''}`
 }
 
 export function eveningSummary(card: DailyCard | undefined): string | undefined {

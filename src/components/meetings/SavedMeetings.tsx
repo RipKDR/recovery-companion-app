@@ -15,22 +15,24 @@ const DEFAULT_REMINDER = 30
 
 interface SavedMeetingsProps {
   meetings: MeetingRecord[]
+  homeGroupId?: string | null
   onOpen: (meeting: MeetingRecord) => void
 }
 
 /**
- * The meetings a member keeps: their home group, the ones they go to. Soonest first. The bell turns the meeting's
+ * The home group first, then the other saved meetings by next start. The bell turns the meeting's
  * reminder on or off, on the phone and on Home; how long before is set on the meeting itself.
  */
-export function SavedMeetings({ meetings, onOpen }: SavedMeetingsProps) {
+export function SavedMeetings({ meetings, homeGroupId, onOpen }: SavedMeetingsProps) {
   const setMeetingReminder = useRecoveryStore((s) => s.setMeetingReminder)
   const updateNotificationPermission = useRecoveryStore((s) => s.updateNotificationPermission)
   // Read once when the screen opens, so a render never reads the clock.
   const [now] = useState(() => new Date())
 
   const sorted = useMemo(
-    () => [...meetings].sort((a, b) => nextOccurrence(a, now).getTime() - nextOccurrence(b, now).getTime()),
-    [meetings, now],
+    () => [...meetings].sort((a, b) =>
+      Number(b.id === homeGroupId) - Number(a.id === homeGroupId) || nextOccurrence(a, now).getTime() - nextOccurrence(b, now).getTime()),
+    [meetings, homeGroupId, now],
   )
   const next = useMemo(() => getNextReminder(meetings), [meetings])
 
@@ -73,6 +75,7 @@ export function SavedMeetings({ meetings, onOpen }: SavedMeetingsProps) {
               >
                 <StartTime time={local.time} />
                 <span className="min-w-0 flex-1 basis-32">
+                  {meeting.id === homeGroupId && <span className="block text-sm font-medium text-muted-foreground">Home group</span>}
                   <span className="block truncate text-[0.9375rem] font-semibold leading-snug text-foreground group-hover:underline group-hover:underline-offset-4">
                     {meeting.name || 'Meeting'}
                   </span>

@@ -167,6 +167,8 @@ try {
     await id('morning-line').waitFor()
     await id('rhythm-midday').click()
     await id('craving-slider').getByRole('slider').focus()
+    await page.keyboard.press('ArrowRight') // Not set to an explicit zero.
+    assert.equal(await id('craving-slider').getByRole('slider').getAttribute('aria-valuenow'), '0')
     for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowRight')
     assert.equal(await id('hard-moment').count(), 0)
     await page.keyboard.press('ArrowRight')

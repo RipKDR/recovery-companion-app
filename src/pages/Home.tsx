@@ -104,10 +104,6 @@ export default function Home() {
     (date: string, intention: string, custom?: string, reminder?: string) => setMorningIntention(date, intention, custom, reminder),
     [setMorningIntention],
   )
-  const completeMidday = useCallback(
-    (date: string, mood: number, craving: number, context: string[]) => setMiddayPulseCheck(date, mood, craving, context),
-    [setMiddayPulseCheck],
-  )
   const completeEvening = useCallback(
     (date: string, stayedClean: StayedCleanAnswer, connected: StayedConnected, gratitude?: string, improvement?: string) =>
       setEveningInventory(date, stayedClean, connected, gratitude, improvement),
@@ -161,7 +157,7 @@ export default function Home() {
         hour={hour}
         discreet={discreet}
         onMorning={completeMorning}
-        onMidday={completeMidday}
+        onMidday={setMiddayPulseCheck}
         onEvening={completeEvening}
       />
     ),

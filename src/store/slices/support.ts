@@ -94,6 +94,7 @@ export const createSupportSlice: Slice<
   | 'refreshKeptMeetings'
   | 'addFavoriteMeeting'
   | 'removeFavoriteMeeting'
+  | 'setHomeGroup'
   | 'isFavoriteMeeting'
   | 'setMeetingReminder'
   | 'getFavoriteMeetings'
@@ -419,7 +420,22 @@ export const createSupportSlice: Slice<
   },
 
   removeFavoriteMeeting: (meetingId) => {
-    set((state) => updateMeetingEverywhere(state.meetings || [], state.meetingCache, meetingId, { isFavorite: false }))
+    set((state) => updateMeetingEverywhere(state.meetings || [], state.meetingCache, meetingId, { isFavorite: false, isHomeGroup: undefined }))
+  },
+
+  setHomeGroup: (meetingId) => {
+    const { meetings, meetingCache, getFavoriteMeetings } = get()
+    if (meetingId !== null && !getFavoriteMeetings().some(({ id }) => id === meetingId)) return
+    // Change both copies in one write, without touching attendance or reminders.
+    const choose = (meeting: Meeting) => {
+      if (meeting.date) return meeting
+      if (meeting.id === meetingId && meeting.isFavorite) return { ...meeting, isHomeGroup: true }
+      return meeting.isHomeGroup ? { ...meeting, isHomeGroup: undefined } : meeting
+    }
+    set({
+      meetings: (meetings || []).map(choose),
+      meetingCache: meetingCache && { ...meetingCache, meetings: meetingCache.meetings.map(choose) },
+    })
   },
 
   isFavoriteMeeting: (meetingId) => {

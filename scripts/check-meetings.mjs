@@ -49,6 +49,7 @@ async function runContext({geo='grant',onboard=true,path=''}={}){
   const context=await browser.newContext({viewport:{width:360,height:740},timezoneId:'Australia/Melbourne',reducedMotion:'reduce',isMobile:true,hasTouch:true})
   context.setDefaultTimeout(9000)
   await context.addInitScript(({geo})=>{
+    document.addEventListener('click',event=>{if(event.target.closest?.('a[href^="tel:"],a[href^="sms:"]'))event.preventDefault()},true)
     window.__geo={calls:0,geo}
     navigator.geolocation.getCurrentPosition=(ok,fail,_opts)=>{
       window.__geo.calls++
@@ -191,6 +192,24 @@ try {
   await page.waitForTimeout(500)
   await id('meeting-result-bmlt_101').waitFor()
   console.log('PASS empty reply says no meetings, not an error; next good search restores results')
+  await id('button-star-bmlt_102').click()
+  await id('saved-meeting-bmlt_102').waitFor()
+  const saved=page.locator('[data-testid^="saved-meeting-"]')
+  const [first,later]=await saved.evaluateAll(rows=>rows.map(row=>row.dataset.testid.slice('saved-meeting-'.length)))
+  const homeIds=async()=>(await a.state()).meetingCache.meetings.filter(m=>m.isHomeGroup).map(m=>m.id)
+  const changeHome=async(meeting,clear=false)=>{
+    await id(`button-open-saved-${meeting}`).click()
+    await id('meeting-sheet').waitFor()
+    assert.equal(await id('meeting-correction').count(),0,'a custom list is not NA Australia')
+    await page.getByRole('button',{name:clear?/Clear home group/:/Make this my home group/}).click()
+    await a.until(async()=>{
+      const ids=await homeIds()
+      return clear?ids.length===0:ids.length===1&&ids[0]===meeting
+    },'one home group, saved on this phone')
+    await page.keyboard.press('Escape');await id('meeting-sheet').waitFor({state:'hidden'})
+  }
+  await changeHome(first)
+  await changeHome(later)
   await page.evaluate(async()=>{
     const db=await new Promise(resolve=>{const r=indexedDB.open('keyval-store');r.onsuccess=()=>resolve(r.result)})
     try{await new Promise((resolve,reject)=>{const tx=db.transaction('keyval','readwrite');const s=tx.objectStore('keyval');const r=s.get('recovery-companion-storage');r.onsuccess=()=>{const v=JSON.parse(r.result),old=new Date(Date.now()-48*3600e3).toISOString();v.state.meetingCache.cachedAtISO=old;v.state.meetingCache.expiresAtISO=old;s.put(JSON.stringify(v),'recovery-companion-storage')};tx.oncomplete=resolve;tx.onerror=()=>reject(new Error('cache stamp'))})}finally{db.close()}
@@ -214,6 +233,16 @@ try {
   await id('finder-error').filter({hasText:/offline/i}).waitFor()
   assert.equal(await page.evaluate(()=>window.__geo.calls),0)
   console.log('PASS offline relaunch keeps expired starred result, shows its age, and does not request location')
+  assert.equal(await saved.first().getAttribute('data-testid'),`saved-meeting-${later}`)
+  assert.match(await saved.first().innerText(),/Home group/)
+  await changeHome(later,true)
+  assert.equal(await saved.count(),2)
+  assert.equal(await saved.first().getAttribute('data-testid'),`saved-meeting-${first}`)
+  await changeHome(later)
+  await id(`button-star-${later}`).click()
+  await a.until(async()=>!(await homeIds()).length,'removing a star clears the home group')
+  assert.equal(requests.length,calls)
+  console.log('PASS one saved home group leads offline, can change or clear, and goes with its star')
   assert.deepEqual(a.pageErrors,[])
   await context.setOffline(false);await context.close()
 
@@ -293,6 +322,15 @@ try {
   assert.equal(await gid('link-guest-aa-finder').getAttribute('href'),AA_FINDER_URL)
   assert.equal(await gid('link-guest-aa-finder').getAttribute('target'),'_blank')
   assert.equal(await gid('link-guest-setup').getAttribute('href'),'/onboarding?next=meetings')
+  await gid('input-meeting-search').fill('Brunswick') // Search the whole week, even after tonight’s last meeting.
+  await gp.locator('[data-testid^="meeting-result-bmlt_5"]').first().click()
+  const correction=gid('meeting-correction')
+  assert.equal(await correction.getAttribute('href'),'https://www.na.org.au/multi/contact-na/')
+  assert.equal(await correction.getAttribute('target'),'_blank')
+  assert.match(await correction.getAttribute('rel'),/noreferrer/)
+  assert.equal(await gid('button-home-group').count(),0)
+  await gp.keyboard.press('Escape');await gid('meeting-sheet').waitFor({state:'hidden'})
+  console.log('PASS the correction route is a plain link to NA Australia, without a report or referrer')
   await gid('button-sms-lookup-toggle').click()
   await gid('input-postcode').fill('3000')
   await gid('state-VIC').click()

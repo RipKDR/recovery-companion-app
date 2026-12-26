@@ -4,7 +4,7 @@ import { ArrowRight, Check } from 'lucide-react'
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
 import { cn } from '@/lib/utils'
 import type { DailyCard } from '@/store/types'
-import { useRecoveryStore } from '@/store'
+import { useRecoveryStore, type RecoveryActions } from '@/store'
 import { eveningSummary, middaySummary, morningSummary, partOfDay, type StayedCleanAnswer, type StayedConnected } from './check-in-data'
 import { EveningInventoryForm } from './EveningInventoryForm'
 import { Section } from '@/components/ui/section'
@@ -93,7 +93,7 @@ interface TodayRhythmProps {
   hour: number
   discreet: boolean
   onMorning: (date: string, intention: string, custom?: string, reminder?: string) => void
-  onMidday: (date: string, mood: number, craving: number, context: string[]) => void
+  onMidday: RecoveryActions['setMiddayPulseCheck']
   onEvening: (date: string, stayedClean: StayedCleanAnswer, connected: StayedConnected, gratitude?: string, improvement?: string) => void
 }
 
