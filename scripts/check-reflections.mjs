@@ -913,10 +913,11 @@ try {
     await id('journal-undo').waitFor()
     await page.mouse.move(2, 2)
     await sweep('journal-undo', '[data-testid=journal-undo]', NARROW)
-    await page.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined))
     await denyWrites(page)
+    await page.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined))
+    await page.waitForTimeout(250)
     await page.clock.fastForward(9000)
-    await page.getByText('Not deleted', { exact: true }).waitFor()
+    await page.getByText('Not deleted', { exact: true }).waitFor({ timeout: 20_000 })
     for (const [width, height] of NARROW) {
       await page.setViewportSize({ width, height })
       await shot(`journal-not-deleted-${colorScheme}-${width}`)
