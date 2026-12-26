@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { isDialable } from '@/lib/phone'
-import { Trash2 } from 'lucide-react'
+import { Mic, Trash2 } from 'lucide-react'
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
 import { Switch } from '@/components/ui/switch'
 import { Choice, Question, Submit } from '@/components/home/check-in-kit'
@@ -30,6 +30,8 @@ interface ContactFormDialogProps {
   deleteTestId?: string
   /** Where focus goes when the sheet closes; preventDefault keeps it from returning to a row that is gone. */
   onCloseAutoFocus?: (event: Event) => void
+  /** Editing only: ask this person for their voice on a keytag. */
+  onAskVoice?: () => void
 }
 
 /** Add or edit a person, on the same bottom sheet as the check-ins. */
@@ -44,6 +46,7 @@ export function ContactFormDialog({
   onDelete,
   deleteTestId,
   onCloseAutoFocus,
+  onAskVoice,
 }: ContactFormDialogProps) {
   // Asked in place, not in a second dialog on top of this one.
   const [confirmingDelete, setConfirmingDelete] = useState(false)
@@ -100,6 +103,18 @@ export function ContactFormDialog({
           </DrawerDescription>
 
           <div className="mt-6 space-y-6">
+            {isEditing && onAskVoice && (
+              <button
+                type="button"
+                onClick={onAskVoice}
+                disabled={!form.name.trim() || invalidPhone}
+                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground/[0.07] px-5 py-3 text-center text-base font-semibold text-foreground hover:bg-foreground/[0.11] disabled:opacity-50focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                data-testid="button-contact-voice"
+              >
+                <Mic className="h-4 w-4 shrink-0" aria-hidden="true" />
+                Ask for their voice
+              </button>
+            )}
             <div className="space-y-2.5">
               <Question htmlFor={nameId}>Name</Question>
               <input
@@ -209,7 +224,7 @@ export function ContactFormDialog({
                   ref={removeButtonRef}
                   type="button"
                   onClick={() => setConfirmingDelete(true)}
-                  className="flex min-h-11 w-full items-center justify-center gap-2 rounded-full text-[0.9375rem] font-medium text-destructive transition-colors hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex min-h-11 w-full items-center justify-center gap-2 rounded-full text-[0.9375rem] font-medium text-destructive-text transition-colors hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   data-testid={deleteTestId}
                 >
                   <Trash2 className="h-4 w-4" aria-hidden="true" />

@@ -52,7 +52,7 @@ function unlockedTime(unlocked: UnlockedAchievement | undefined): number {
   return Number.isNaN(time) ? 0 : time
 }
 
-const HEADING = 'font-serif text-[2.5rem] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]'
+const HEADING = 'font-serif text-[min(2.5rem,12vw)] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]'
 
 /** Milestones are a record, not a score. */
 export default function Achievements() {
@@ -64,6 +64,7 @@ export default function Achievements() {
 
   const profile = useRecoveryStore((s) => s.profile)
   const stepAnswers = useRecoveryStore((s) => s.stepAnswers)
+  const stepBooks = useRecoveryStore((s) => s.stepBooks)
   const journalEntries = useRecoveryStore((s) => s.journalEntries)
   const streaks = useRecoveryStore((s) => s.streaks)
   const dailyCards = useRecoveryStore((s) => s.dailyCards)
@@ -91,6 +92,7 @@ export default function Achievements() {
     const progressState = {
       profile,
       stepAnswers,
+      stepBooks,
       journalEntries,
       streaks,
       dailyCards,
@@ -117,7 +119,7 @@ export default function Achievements() {
         return { category, done, ahead }
       })
       .filter((section) => section.done.length || section.ahead.length)
-  }, [achievements, profile, stepAnswers, journalEntries, streaks, dailyCards, meetings, fellowshipContacts, unlockedAchievements])
+  }, [achievements, profile, stepAnswers, stepBooks, journalEntries, streaks, dailyCards, meetings, fellowshipContacts, unlockedAchievements])
 
   const open = useCallback((next: Opened) => {
     setOpened(next)

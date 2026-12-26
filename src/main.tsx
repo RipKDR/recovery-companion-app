@@ -6,12 +6,21 @@ import '@fontsource-variable/newsreader/opsz.css'
 import './index.css'
 import App from './App.tsx'
 import { FirstPeople } from '@/components/emergency/HumanSupport'
+import { startMemberStore } from '@/store'
+import { noteProblem } from '@/lib/problem-report'
 import { captureInstallPrompt } from '@/lib/service-worker'
 import { initNative } from '@/lib/native'
 import { initTheme } from '@/lib/theme'
+import { OFF_LIMITS, restorePaint } from '@/components/colour/ink'
 
+// The static help list may stay open while the app is not yet mounted; load the member record there too.
+if (!OFF_LIMITS.test(window.location.pathname)) startMemberStore()
+
+window.addEventListener('error', () => noteProblem('App error'))
+window.addEventListener('unhandledrejection', () => noteProblem('Background task failed'))
 captureInstallPrompt()
 initTheme()
+restorePaint()
 initNative()
 
 // A member may already be reading or about to tap a number. Never replace the page under their finger.
@@ -31,7 +40,7 @@ function ready() {
     initial.dataset.ready = ''
     // Reserve space next to Close. Do not shift a call target as local contacts arrive.
     const slot = document.getElementById('first-people')
-    const people = slot && !/^\/sponsor\/?$/i.test(location.pathname) ? createRoot(slot) : null
+    const people = slot && !/^\/(sponsor|leave)\/?$/i.test(location.pathname) ? createRoot(slot) : null
     people?.render(<FirstPeople />)
     const onToggle = () => {
       if (initial.open) return

@@ -5,7 +5,7 @@
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Your location is used only on your device to find recovery meetings near you.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>The microphone is used to record private voice notes in your journal. Recordings stay on your device.</string>
+	<string>The microphone is used to record private voice notes in your journal and voices for your keytags. Recordings made here stay on your device unless you choose to send them.</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>

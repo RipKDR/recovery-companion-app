@@ -20,16 +20,20 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm exec tsc -b
-      - run: npx tsc -p api/tsconfig.json --noEmit
-      - run: pnpm lint
-      - run: pnpm check:sponsor
-      - run: pnpm check:clean-time
-      - run: pnpm check:ai-budget
-      - run: node scripts/backup-roundtrip-self-check.mjs
-      - run: pnpm build
+      - name: Frozen install, self-checks, lint, typecheck and build
+        env:
+          RC_SCREENSHOTS: ${{ runner.temp }}/evidence
+        run: pnpm check:fast
       - run: pnpm exec playwright-core install --with-deps chromium-headless-shell
-      - env:
+      - name: Browser suites
+        env:
           RC_BROWSER: chromium-headless-shell
+          RC_SCREENSHOTS: ${{ runner.temp }}/evidence
         run: pnpm check:browser
+      - name: Upload gate evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate-evidence
+          path: ${{ runner.temp }}/evidence
+          if-no-files-found: warn

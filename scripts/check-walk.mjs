@@ -103,7 +103,9 @@ try {
  await sponsorPage('link-write-answer', 'sponsor-empty')
  assert.equal(await id('button-choose-answers').count(), 0)
  await id('link-write-answer').click(); await p.waitForURL(url => url.pathname === '/steps')
- await id('step-card-1').click(); await p.locator('textarea[data-testid^=answer-]').first().fill('Synthetic answer'); await id('write-status').filter({ hasText: 'Saved on this phone' }).waitFor()
+ // Steps is a shelf now: open the book, choose the step, turn past its title page.
+ await id('book-open').click(); await id('step-card-1').click(); await id('step-title-page').waitFor(); await id('button-next').click()
+ await p.locator('textarea[data-testid^=answer-]').first().fill('Synthetic answer'); await id('write-status').filter({ hasText: 'Saved on this phone' }).waitFor()
  await sponsorPage('button-choose-answers', 'sponsor-ready')
  assert.equal(await id('link-write-answer').count(), 0)
  for (const [width, height] of sizes) {
@@ -118,6 +120,7 @@ try {
  await shot('sponsor-choose-390'); await p.setViewportSize({ width: 360, height: 740 })
  await p.goto(base + 'settings'); await p.getByRole('switch', { name: /discreet/i }).click(); await p.waitForTimeout(350); await p.goto(base); await id('nav-home').waitFor(); await shot('discreet')
  await id('nav-emergency').click(); await dialog.waitFor(); await shot('discreet-talk'); await p.keyboard.press('Escape')
+ await p.goto(base); await id('nav-home').waitFor(); await p.keyboard.press('Control+k'); await dialog.waitFor(); await shot('command-palette'); await p.keyboard.press('Escape'); await dialog.waitFor({ state: 'hidden' })
  assert.equal(seen.size, snapshots.length)
  assert.deepEqual(errors, []); assert.equal(blocked, 0)
  console.log('PASS', snapshots.length, 'states; axe WCAG A/AA; synthetic onboarding guest route; no blocked requests or page errors')

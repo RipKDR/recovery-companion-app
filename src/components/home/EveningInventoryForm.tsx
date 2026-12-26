@@ -40,7 +40,7 @@ export function EveningInventoryForm({ dailyCard, onComplete, onDraft }: Evening
 
   const complete = () => {
     if (!stayedClean) return
-    haptics.success()
+    haptics.light()
     onComplete(stayedClean, connected, gratitude.trim() || undefined, improvement.trim() || undefined)
   }
 

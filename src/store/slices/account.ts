@@ -1,9 +1,11 @@
 import { deleteSponsorSnapshot } from '@/lib/sponsor-link/client'
+import { closeMailbox } from '@/lib/voice-link/client'
 import { createStreak, isStreakBroken, recordStreakActivity, resetStreak } from '@/lib/streaks'
+import { clearMedia } from '@/lib/media'
 import { NA_LIST_KEY, ONLINE_LIST_KEY, storageManager } from '@/lib/storage'
 import { sanitizeCleanDateISO } from '@/lib/time'
 import { initialRecoveryData, longIdSuffix } from '../state'
-import { rekeyStepAnswers } from '../step-answer-key'
+import { mergeBooks } from '../step-books'
 import type { Slice } from '../slice-types'
 import type { DailyCard, DailyNote, FoundKeepsake, Garden, RecoveryPoints, Reflection, ReflectionDraft, RoomSession, StreakType, Streaks } from '../types'
 
@@ -303,7 +305,7 @@ export const createAccountSlice: Slice<
   setShareCard: (shareCard) => set({ shareCard }),
 
   // Encrypted backup only. Restoring an old file must not restart sharing.
-  exportData: () => ({ ...get(), sponsorLink: undefined, bmltApiKey: undefined }),
+  exportData: () => ({ ...get(), sponsorLink: undefined, voiceLinks: {}, bmltApiKey: undefined }),
 
   importData: (data) =>
     set((state) => ({
@@ -313,9 +315,8 @@ export const createAccountSlice: Slice<
         ? { ...data.profile, ...state.profile, cleanDate: sanitizeCleanDateISO(state.profile.cleanDate) }
         : data.profile ? { ...data.profile, cleanDate: sanitizeCleanDateISO(data.profile.cleanDate) } : undefined,
       meetings: data.meetings ? mergeMeetings(state.meetings, data.meetings) : state.meetings,
-      stepAnswers: data.stepAnswers
-        ? mergeByUpdatedAt(rekeyStepAnswers(state.stepAnswers), rekeyStepAnswers(data.stepAnswers))
-        : state.stepAnswers,
+      ...mergeBooks(state, data),
+      voiceNotes: mergeByUpdatedAt(state.voiceNotes, data.voiceNotes ?? {}),
       journalDrafts: { ...data.journalDrafts, ...state.journalDrafts },
       reflections: mergeReflections(state.reflections, data.reflections ?? {}),
       reflectionDrafts: mergeReflectionDrafts(state.reflectionDrafts, data.reflectionDrafts ?? {}),
@@ -325,7 +326,6 @@ export const createAccountSlice: Slice<
       garden: mergeGardens(state.garden, data.garden),
       room: mergeRooms(state.room, data.room),
       readingDays: [...new Set([...(data.readingDays ?? []), ...state.readingDays])].sort(),
-      lastStepQuestion: { ...data.lastStepQuestion, ...state.lastStepQuestion },
       celebratedMilestones: { ...data.celebratedMilestones, ...state.celebratedMilestones },
       unlockedAchievements: { ...data.unlockedAchievements, ...state.unlockedAchievements },
       dailyCards: data.dailyCards ? mergeDailyCards(state.dailyCards, data.dailyCards) : state.dailyCards,
@@ -361,12 +361,21 @@ export const createAccountSlice: Slice<
 
   clearAllData: () => {
     const link = get().sponsorLink
+    const voiceLinks = Object.values(get().voiceLinks)
     // Zustand merges by default: explicitly clear optional fields that older snapshots may carry.
     set({ ...initialRecoveryData, safetyPlan: undefined, meetingCache: undefined, bmltApiRoot: undefined, bmltApiKey: undefined })
     // NA's public meeting lists are nobody's private data, but "delete everything" leaves nothing behind.
     for (const key of [NA_LIST_KEY, ONLINE_LIST_KEY]) void storageManager.removeItem(key).catch(() => {})
+    void clearMedia().catch(() => {})
     // ponytail: best-effort. Local wipe still happens when the network delete fails.
     if (link) void deleteSponsorSnapshot(link).catch(() => {})
+    for (const voiceLink of voiceLinks) void closeMailbox(voiceLink)
+    try {
+      localStorage.removeItem('rc-voice-kept')
+      localStorage.removeItem('rc-voice-removed')
+    } catch {
+      // Recovery metadata and removal tombstones leave with everything else.
+    }
   },
 
   updateStreakForJournal: () => set(streakUpdater('journaling')),

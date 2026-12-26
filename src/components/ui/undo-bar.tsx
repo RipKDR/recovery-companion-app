@@ -36,7 +36,7 @@ export function UndoBar({ removal, message, testId, undoTestId }: UndoBarProps) 
             initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 16, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
-            transition={{ type: 'spring', stiffness: 520, damping: 38 }}
+            transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 38 }}
             className="pointer-events-auto flex min-h-14 w-full max-w-md items-center justify-between gap-3 rounded-2xl bg-foreground pl-5 pr-2 text-background shadow-xl"
             onPointerEnter={() => hold(true)}
             onPointerLeave={() => hold(false)}

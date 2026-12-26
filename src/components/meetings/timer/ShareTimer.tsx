@@ -213,7 +213,7 @@ export function ShareTimer() {
           </div>
         </div>
 
-        <div className="mt-6 grid w-full grid-cols-5 gap-1.5" role="radiogroup" aria-label="Share length">
+        <div className="mt-6 grid w-full grid-cols-[repeat(auto-fit,minmax(min(100%,2.5rem),1fr))] gap-1.5" role="radiogroup" aria-label="Share length">
           {LENGTHS.map((seconds) => (
             <button
               key={seconds}

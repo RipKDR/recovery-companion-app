@@ -1,4 +1,5 @@
-import { useId } from 'react'
+import { useId, useLayoutEffect, useRef } from 'react'
+import { EASE_OUT, isStill } from '@/lib/motion'
 import type { JournalEntry } from '@/store/types'
 import { cn } from '@/lib/utils'
 import { dayKey, hasMood, moodWord } from './mood'
@@ -49,6 +50,25 @@ export function WeekStrip({ entries, today }: WeekStripProps) {
   const moods = week.flatMap((entry) => (hasMood(entry.mood) ? [entry.mood] : []))
   const average = moods.length > 0 ? moods.reduce((sum, mood) => sum + mood, 0) / moods.length : null
 
+  // A bar that changes while the strip is on screen grows or shrinks to its new height. Arriving on the page, the
+  // strip is just drawn.
+  const strip = useRef<HTMLOListElement>(null)
+  const drawn = useRef<Map<string, number>>(null)
+  const heights = days.map((day) => (day.count === 0 || day.mood === null ? 0 : Math.max(12, (day.mood / 10) * 100)))
+  useLayoutEffect(() => {
+    const before = drawn.current
+    drawn.current = new Map(days.map((day, index) => [day.key, heights[index]]))
+    if (!before || isStill()) return
+    strip.current?.querySelectorAll<HTMLElement>('[data-bar]').forEach((bar) => {
+      const key = bar.dataset.bar ?? ''
+      const was = before.get(key)
+      const is = drawn.current?.get(key) ?? 0
+      if (was === undefined || was === is || is === 0) return
+      // Late enough to be seen: the sheet that saved it is still sliding away.
+      bar.animate([{ transform: `scaleY(${was / is})` }, { transform: 'none' }], { duration: 420, delay: 240, easing: EASE_OUT, fill: 'backwards' })
+    })
+  })
+
   const parts = [plural(week.length, 'entry', 'entries')]
   if (triggers > 0) parts.push(plural(triggers, 'trigger', 'triggers'))
   if (average !== null) parts.push(`mood ${average.toFixed(1)} of 10`)
@@ -64,8 +84,8 @@ export function WeekStrip({ entries, today }: WeekStripProps) {
         </p>
       </div>
 
-      <ol className="mt-3 grid grid-cols-7 gap-1.5" data-testid="journal-week">
-        {days.map((day) => {
+      <ol ref={strip} className="mt-3 grid grid-cols-7 gap-1.5" data-testid="journal-week">
+        {days.map((day, index) => {
           const label =
             day.count === 0
               ? `${day.name}: nothing written`
@@ -85,8 +105,9 @@ export function WeekStrip({ entries, today }: WeekStripProps) {
                 {day.count > 0 &&
                   (day.mood !== null ? (
                     <span
-                      className="block w-full rounded-lg bg-foreground/80"
-                      style={{ height: `${Math.max(12, (day.mood / 10) * 100)}%` }}
+                      className="block w-full origin-bottom rounded-lg bg-foreground/80"
+                      style={{ height: `${heights[index]}%` }}
+                      data-bar={day.key}
                     />
                   ) : (
                     <span className="mb-1 block h-1.5 w-1.5 rounded-full bg-foreground/70" />

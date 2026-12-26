@@ -261,7 +261,7 @@ function ReflectionForm({ draftKey, otherMeeting, covered, onShow, busy, setBusy
               type="button"
               onClick={() => setDiscarding(true)}
               aria-haspopup="dialog"
-              className={`${QUIET} text-destructive delete-contrast`}
+              className={`${QUIET} text-destructive-text delete-contrast`}
               data-testid="button-discard-reflection"
             >
               {discard}

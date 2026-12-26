@@ -125,7 +125,7 @@ export function EntryContextMenu({ children, onEdit, onDelete, onShare, onArchiv
           {onDelete && (
             <DropdownMenuItem
               onClick={() => run(onDelete)}
-              className="gap-0 text-destructive focus:text-destructive"
+              className="gap-0 text-destructive-text focus:text-destructive-text"
               aria-label="Delete item"
             >
               <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" />

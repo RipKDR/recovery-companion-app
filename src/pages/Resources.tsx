@@ -77,12 +77,8 @@ const PROFESSIONALS: ResourceLink[] = [
   },
 ]
 
-/** Leaving the app for a web page, said by the arrow instead of a chevron. */
+/** Leaving the app for a phone call or a web page, said by the arrow instead of a chevron. */
 const LEAVES = <ArrowUpRight aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
-
-function PhoneNumber({ children }: { children: ReactNode }) {
-  return <span className="shrink-0 font-mono text-sm font-semibold tabular-nums tracking-[0.02em] text-foreground">{children}</span>
-}
 
 function LinkList({ links }: { links: ResourceLink[] }) {
   return (
@@ -109,7 +105,7 @@ export default function Resources() {
     <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8">
       <header className="mb-5">
         <h1
-          className="font-serif text-[2.5rem] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]"
+          className="font-serif text-[min(2.5rem,12vw)] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]"
           data-testid="text-resources-title"
         >
           Resources
@@ -131,8 +127,15 @@ export default function Resources() {
                   </RowGlyph>
                 }
                 title="NA Helpline"
-                detail={naAustralia.detail}
-                trailing={<PhoneNumber>{naAustralia.number}</PhoneNumber>}
+                detail={
+                  <>
+                    {naAustralia.detail}
+                    <span className="mt-1 block font-mono text-sm font-semibold tabular-nums tracking-[0.02em] text-foreground">
+                      {naAustralia.number}
+                    </span>
+                  </>
+                }
+                trailing={LEAVES}
               />
             </li>
             <li>
@@ -145,8 +148,15 @@ export default function Resources() {
                   </RowGlyph>
                 }
                 title={meetingLine.name}
-                detail={meetingLine.detail}
-                trailing={<PhoneNumber>{meetingLine.number}</PhoneNumber>}
+                detail={
+                  <>
+                    {meetingLine.detail}
+                    <span className="mt-1 block font-mono text-sm font-semibold tabular-nums tracking-[0.02em] text-foreground">
+                      {meetingLine.number}
+                    </span>
+                  </>
+                }
+                trailing={LEAVES}
               />
             </li>
             <li>

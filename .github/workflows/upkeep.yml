@@ -1,0 +1,56 @@
+name: Upkeep
+
+on:
+  schedule:
+    # Sunday 20:17 UTC = Monday morning in Melbourne (06:17 AEST, 07:17 AEDT). Runs from the default branch only.
+    - cron: "17 20 * * 0"
+  workflow_dispatch:
+    inputs:
+      rehearse_failure:
+        description: Deliberate failure to rehearse the red path
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  upkeep:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Red rehearsal (deliberate failure)
+        if: ${{ inputs.rehearse_failure }}
+        run: |
+          echo "::error::Rehearsal: this run must fail."
+          exit 1
+      - name: Check public pages, feeds and review dates
+        id: upkeep
+        shell: bash
+        run: |
+          set +e
+          node scripts/check-upkeep.mjs
+          code=$?
+          echo "exit=$code" >> "$GITHUB_OUTPUT"
+          echo "upkeep exit code: $code" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$code" -eq 0 ]; then
+            exit 0
+          fi
+          if [ "$code" -eq 2 ]; then
+            echo "::warning::Review needed: at least one public page or date needs a human look (exit 2)."
+            exit 0
+          fi
+          echo "::error::Upkeep check failed (exit $code)."
+          exit 1
+      - name: Say what a review exit means
+        if: ${{ steps.upkeep.outputs.exit == '2' }}
+        run: |
+          echo "Exit 2 is a manual review, not a pass: compare the page against the official source and update the dated entry or report the blocker." >> "$GITHUB_STEP_SUMMARY"

@@ -10,6 +10,7 @@ import { WEB_ORIGIN } from '@/lib/api-base'
 import { cn } from '@/lib/utils'
 import { answersFingerprint, buildLinkUrl, type SnapshotAnswer } from '@/lib/sponsor-link/format'
 import {
+  awaitingFirstWords,
   createSponsorLink,
   isCapReached,
   publishNow,
@@ -68,8 +69,9 @@ function reviewedErrorText(error: SponsorLinkError | 'stale'): string {
   return error === 'stale' ? STALE_TEXT : REVIEWED_ERROR_TEXT[error]
 }
 
-function statusText(link: SponsorLink, upToDate: boolean): string {
+function statusText(link: SponsorLink, upToDate: boolean, waiting: boolean): string {
   if (link.stopRequested) return 'Updates paused. The old link may still work. Try Stop sharing again.'
+  if (waiting) return 'Your new book has nothing in it yet. Your sponsor still sees what was last sent.'
   if (link.reviewedOnly) {
     if (link.lastError) return REVIEWED_ERROR_TEXT[link.lastError]
     if (link.publishedAtISO) {
@@ -270,6 +272,7 @@ export default function SponsorConnection() {
   }
 
   const upToDate = sponsorLink?.publishedFingerprint === answersFingerprint(Object.values(stepAnswers))
+  const waiting = useRecoveryStore(awaitingFirstWords)
   const linkUrl = sponsorLink && !sponsorLink.stopRequested ? buildLinkUrl(WEB_ORIGIN, sponsorLink.id, sponsorLink.key) : undefined
 
   const selector = (
@@ -378,7 +381,7 @@ export default function SponsorConnection() {
       </header>
 
       {notice && (
-        <p role="alert" className="mb-5 text-sm text-destructive">
+        <p role="alert" className="mb-5 text-sm text-destructive-text">
           {notice}
         </p>
       )}
@@ -410,13 +413,13 @@ export default function SponsorConnection() {
               />
               <p
                 role="status"
-                className={cn('text-[0.9375rem] leading-snug', sponsorLink.lastError ? 'text-destructive' : 'text-foreground')}
+                className={cn('text-[0.9375rem] leading-snug', sponsorLink.lastError ? 'text-destructive-text' : 'text-foreground')}
                 data-testid="text-sponsor-status"
               >
-                {statusText(sponsorLink, upToDate)}
+                {statusText(sponsorLink, upToDate, waiting)}
               </p>
             </div>
-            {legacy && !sponsorLink.stopRequested && sponsorLink.lastError !== 'too-large' && !upToDate && (
+            {legacy && !waiting && !sponsorLink.stopRequested && sponsorLink.lastError !== 'too-large' && !upToDate && (
               <div className="pt-2">
                 <Submit onPress={() => void sendNow()} disabled={busy} testId="button-send-now">
                   {busy ? 'Sending…' : 'Send now'}
@@ -476,10 +479,10 @@ export default function SponsorConnection() {
               aria-haspopup="dialog"
               leading={
                 <RowGlyph>
-                  <Unlink className={cn(GLYPH, 'text-destructive')} strokeWidth={1.75} aria-hidden="true" />
+                  <Unlink className={cn(GLYPH, 'text-destructive-text')} strokeWidth={1.75} aria-hidden="true" />
                 </RowGlyph>
               }
-              title={<span className="text-destructive">Stop sharing</span>}
+              title={<span className="text-destructive-text">Stop sharing</span>}
               detail="Remove the online copy. Your answers stay on this phone."
               testId="button-stop-sharing"
             />

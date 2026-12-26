@@ -5,6 +5,7 @@ import Onboarding from '@/pages/Onboarding'
 import { HumanSupport, HumanSupportProvider, SupportPage } from '@/components/emergency/HumanSupport'
 import { GardenWatcher } from '@/components/garden/GardenWatcher'
 import { KeepsakeWatcher } from '@/components/avatar/KeepsakeWatcher'
+import { InkKeeper } from '@/components/colour/InkKeeper'
 import { BottomNav } from '@/components/layout/BottomNav'
 import { ErrorBoundary } from '@/components/layout/ErrorBoundary'
 import { NotFound } from '@/components/layout/NotFound'
@@ -15,7 +16,8 @@ import { Toaster } from '@/components/ui/toaster'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { registerServiceWorker } from '@/lib/service-worker'
 import { startSponsorLinkPublisher } from '@/lib/sponsor-link/publisher'
-import { useRecoveryStore, useStorageStatus } from '@/store'
+import { startVoiceCollector } from '@/lib/voice-link/collect'
+import { startMemberStore, useRecoveryStore, useStorageStatus } from '@/store'
 import { useNotificationSync } from '@/components/settings/use-notification-sync'
 
 const CommandPalette = lazy(() => import('@/components/layout/CommandPalette'))
@@ -47,6 +49,7 @@ const UsageInsights = lazy(() => import('@/pages/UsageInsights'))
 const AISponsor = lazy(() => import('@/pages/AISponsor'))
 const SponsorConnection = lazy(() => import('@/pages/SponsorConnection'))
 const SponsorView = lazy(() => import('@/pages/SponsorView'))
+const Leave = lazy(() => import('@/pages/Leave'))
 
 function AppRouter() {
   const [location] = useLocation()
@@ -128,10 +131,23 @@ function SponsorGate() {
   )
 }
 
+/** Whoever opens a voice link is not the member: none of the app around it. */
+function LeaveGate() {
+  return (
+    // Nothing while it loads: the app's list skeleton is not what this page looks like.
+    <Suspense fallback={null}>
+      <Leave />
+    </Suspense>
+  )
+}
+
 function MemberShell() {
   const [isUpdateAvailable, setIsUpdateAvailable] = useState(false)
   const [isPaletteOpen, setPaletteOpen] = useState(false)
   const onboarded = useRecoveryStore((s) => s.onboardingComplete)
+
+  // The member app opens the saved record; a sponsor or voice-link visitor does not.
+  useEffect(() => { startMemberStore() }, [])
 
   useEffect(() => {
     if (!onboarded) return
@@ -151,18 +167,13 @@ function MemberShell() {
 
   useEffect(() => startSponsorLinkPublisher(), [])
 
+  // Voices left at a private link come onto the phone when the app is looked at.
+  useEffect(() => startVoiceCollector(), [])
+
   // Reminders the phone fires: daily ones from Settings and one per meeting that has a reminder set.
   useNotificationSync()
 
   // High contrast, from Settings: a class on <html> that strengthens the muted text and hairline tokens.
-  const ink = useRecoveryStore((s) => s.settings.discreetMode ? undefined : s.settings.ink)
-  useEffect(() => {
-    const root = document.documentElement
-    if (ink === 'jade' || ink === 'berry' || ink === 'ocean') root.dataset.ink = ink
-    else delete root.dataset.ink
-    return () => { delete root.dataset.ink }
-  }, [ink])
-
   const highContrast = useRecoveryStore((s) => s.settings.highContrast)
   useEffect(() => {
     document.documentElement.classList.toggle('high-contrast', highContrast)
@@ -182,6 +193,8 @@ function MemberShell() {
 
   return (
     <>
+      {/* The app's colour: the member's newest keytag, or whatever they chose instead. */}
+      <InkKeeper />
       <Switch>
         <Route path="/emergency" component={SupportPage} />
         <Route component={AppRouter} />
@@ -202,6 +215,7 @@ export default function App() {
           <Toaster />
           <Switch>
             <Route path="/sponsor" component={SponsorGate} />
+            <Route path="/leave" component={LeaveGate} />
             <Route component={MemberShell} />
           </Switch>
         </HumanSupportProvider>

@@ -7,7 +7,7 @@ Next: **slice 02, Upkeep net.**
 | | Slice | State | Pull request |
 |---|---|---|---|
 | 01 | People first | live | [16](https://github.com/RipKDR/recovery-companion-app/pull/16) |
-| 02 | Upkeep net | next | |
+| 02 | Upkeep net | in progress: local, uncommitted. Runbook, fast/full gate, manual upkeep check, older-record tests and a private problem report are built. Dependency automation, a scheduled check and a real support inbox still open (see the working-tree note). | |
 | 03 | Tonight's meeting | NA's lists load by themselves worldwide; home group and "this one has moved" still to do | |
 | 04 | The look | | |
 | 05 | Five tabs, shorter app | new bar done; the clean-up still to do | |
@@ -63,3 +63,14 @@ Next: **slice 02, Upkeep net.**
 ## What people said
 
 Nothing yet.
+
+## Working tree, 26 December 2026 (uncommitted)
+
+Everything here is local. **Nothing is committed, deployed or live.** A merge to `master` still needs the owner.
+
+- **Verify it:** `pnpm check:fast` builds and runs the non-browser checks. `pnpm check:full` also runs every local browser suite. Named suites are a partial check only. Evidence is written outside Git in a new folder per run; `gate.json` records `steps`, `notRun` and wall time. The runner requires full coverage of its allowlist; a failed or missing suite fails the run.
+- **Older writing:** first open from unversioned and v0–v15 records is exercised in `backup-roundtrip-self-check.mjs` and as real IndexedDB upgrades in `check-resilience`. `src/store/index.ts` and `migrations.ts` validate both versions before hydration, repair when safe, and leave malformed/future data untouched behind the retry screen.
+- **Something's broken:** Settings → Help → Problem report shows only app version and generic error categories from this page load. Copy and Open email draft are separate choices; the recipient is blank. No member text, error message, name or link enters the draft. The privacy policy describes this. An owner support address is still wanted; leaving it blank works today.
+- **Manual upkeep:** `pnpm check:upkeep` HEADs public pages, GETs the official meeting feeds, and checks the 90-day date on every help-line entry against the Melbourne date. Exit codes: 0 clean, 1 definite failure, 2 review needed. The SAMHSA page returned HTTP 403 to the check on 26 Dec; a search result still describes 1-800-662-HELP, and the page needs a human look. Phone numbers are not verified by fetching a page.
+- **Still open from slice 02:** `CLAUDE.md` (protected agent-instruction file; approval timed out), turning on automated security fixes on the GitHub repo (`.github/dependabot.yml` is committed), and an owner email address. The weekly Upkeep workflow (`.github/workflows/upkeep.yml`) is committed. The runbook is `docs/RUNBOOK.md`.
+- **Unmerged work:** `90fb9c6` (groundwork) and `feat/books`, `feat/colours`, `feat/voices`, `feat/motion` were committed and pushed on 26 Dec (each branch carries the `mergeBooks` fix plus its own check fix; `scripts/backup-roundtrip-self-check.mjs` now fails without the fix). With those in the rehearsal tree the combined full gate was **22/22 PASS** (3 workers, 430.5 s) — see `docs/audits/2026-12-26-strategy-swot-workflow.md` §9.6. Still open per the independent review: a `voices` flake root cause, a Call-mid-wave tap test, genuine old-record fixtures, and hosted CI on a PR.

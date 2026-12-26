@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import { ArrowDown, ArrowUp, Check } from 'lucide-react'
+import { ColourRow } from '@/components/colour/ColourRow'
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
 import { Switch } from '@/components/ui/switch'
 import { WritingStatus } from '@/components/WritingStatus'
@@ -13,10 +14,6 @@ const COVERS = [
   { id: 'keyring', label: 'Keyring', detail: 'Your whole ring, clean time and the next tag.' },
   { id: 'pocket', label: 'Pocket', detail: 'Small tags and the day count, with more room below.' },
   { id: 'today', label: 'Today', detail: 'Just the date. Your count and keytags are still saved.' },
-] as const
-
-const INKS = [
-  ['graphite', 'Graphite'], ['jade', 'Jade'], ['berry', 'Berry'], ['ocean', 'Ocean'],
 ] as const
 
 /** A miniature of the space each cover takes. No member details in the preview. */
@@ -50,21 +47,6 @@ function CoverChoice({ settings, update }: { settings: Settings; update: (choice
           ))}
         </div>
         <p id="cover-note" className="mt-2 text-sm text-muted-foreground" role="status">{cover.detail}</p>
-      </fieldset>
-      <fieldset>
-        <legend className="mb-2 font-semibold">Ink</legend>
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,7.5rem),1fr))] gap-2">
-          {INKS.map(([id, label]) => (
-            <button key={id} type="button" data-ink={id} aria-pressed={(settings.ink ?? 'graphite') === id}
-              onClick={() => update({ ink: id })} data-testid={`ink-${id}`}
-              className="flex min-h-11 items-center gap-2 rounded-full border border-border bg-card px-3 text-left text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 aria-pressed:border-primary [overflow-wrap:anywhere]">
-              <span className="grid size-5 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground">
-                {(settings.ink ?? 'graphite') === id ? <Check className="size-3.5" aria-hidden="true" /> : null}
-              </span>
-              {label}
-            </button>
-          ))}
-        </div>
       </fieldset>
     </div>
   )
@@ -199,6 +181,13 @@ export default function ArrangeHomeSheet({ open, onOpenChange }: ArrangeHomeShee
                   className="block w-full resize-none rounded-2xl border-0 bg-foreground/[0.06] px-4 py-3 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring"
                   data-testid="input-home-words"
                 />
+              </div>
+            )}
+
+            {/* Last, so arranging stays at the top of its own sheet. */}
+            {!discreet && (
+              <div className="rounded-3xl border border-border/80 bg-card px-2.5">
+                <ColourRow />
               </div>
             )}
           </div>

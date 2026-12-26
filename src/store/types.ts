@@ -29,6 +29,62 @@ export interface StepAnswer {
   updatedAtISO: ISODateString
 }
 
+/** What the member put on the front of a step book. */
+export interface BookCover {
+  title: string
+  /** A second, smaller line. */
+  line?: string
+  /** A cover id from the book catalogue, or a #rrggbb colour of their own. */
+  colour: string
+  /** A pattern id from the book catalogue. */
+  pattern?: string
+  /** Their own picture or drawing, by lib/media id. */
+  pictureId?: string
+}
+
+/** One time through the steps. Read through allBooks: the open book keeps its answers in `stepAnswers`. */
+export interface StepBook {
+  id: string
+  cover: BookCover
+  /** Empty for the first book when it was begun before books existed. */
+  startedAtISO: ISODateString
+  answers: Record<string, StepAnswer>
+  lastStepQuestion: Record<number, string>
+  updatedAtISO: ISODateString
+}
+
+/** A recording someone left for the member. The sound is in lib/media, under `mediaId`. */
+export interface VoiceNote {
+  id: string
+  /** Copied, so it still reads if the contact is removed. */
+  from: string
+  contactId?: string
+  /** The keytag it hangs on. */
+  tagId: string
+  mediaId: string
+  /** Seconds. */
+  duration: number
+  source: 'link' | 'here' | 'file'
+  /** Its name in the mailbox, so a note collected once is never collected twice. */
+  remoteName?: string
+  receivedAtISO: ISODateString
+  heardAtISO?: ISODateString
+  updatedAtISO: ISODateString
+}
+export type NewVoiceNote = Omit<VoiceNote, 'id' | 'receivedAtISO' | 'heardAtISO' | 'updatedAtISO'>
+
+/** One contact's private link for leaving voice notes. The read token never leaves this phone except to collect them. */
+export interface VoiceLink {
+  id: string
+  contactId: string
+  name: string
+  key: string
+  readToken: string
+  createdAtISO: ISODateString
+  /** Set when Stop did not reach the server, so it is tried again. */
+  stopRequested?: boolean
+}
+
 export type SponsorLinkError = 'offline' | 'server' | 'rejected' | 'too-large'
 
 /** Write token stays on this phone. The link carries id and key only. */
@@ -286,7 +342,16 @@ export interface Settings {
   /** Keep the shared-phone arrangement independent of the member’s personal one. */
   discreetSections?: HomeSectionPref[]
   homeCover?: 'keyring' | 'pocket' | 'today'
-  ink?: 'graphite' | 'jade' | 'berry' | 'ocean'
+  /**
+   * Where the app's colour comes from. Absent or 'keytag' follows the newest keytag on the ring; 'tag' holds on to the
+   * one named in inkTag; 'custom' is the member's own inkColour. The rest are fixed looks.
+   */
+  ink?: 'keytag' | 'tag' | 'custom' | 'graphite' | 'jade' | 'berry' | 'ocean'
+  inkTag?: string
+  /** #rrggbb. */
+  inkColour?: string
+  /** How far the colour reaches into the background. Absent means soft. */
+  inkDepth?: 'none' | 'soft' | 'deep'
   /** References a contact rather than keeping a second copy of their details. */
   talkContactId?: string
   talkWords?: string

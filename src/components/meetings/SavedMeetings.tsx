@@ -4,6 +4,7 @@ import { useRecoveryStore } from '@/store'
 import { haptics } from '@/lib/haptics'
 import { cn } from '@/lib/utils'
 import { Section } from '@/components/ui/section'
+import { FlipList } from '@/components/ui/flip-list'
 import { getNextReminder, untilReminder } from '@/components/home/meetings'
 import { DAY_NAMES, formatLabel, localStart, meetingWarnings, nextOccurrence } from './meeting-utils'
 import { StartTime } from './StartTime'
@@ -33,9 +34,13 @@ export function SavedMeetings({ meetings, onOpen }: SavedMeetingsProps) {
   )
   const next = useMemo(() => getNextReminder(meetings), [meetings])
 
+  // The bell that was just switched on rings once.
+  const [rang, setRang] = useState<string>()
+
   const toggleReminder = (meeting: MeetingRecord) => {
     const on = !meeting.reminderEnabled
     setMeetingReminder(meeting.id, on, on ? meeting.reminderMinutesBefore || DEFAULT_REMINDER : 0)
+    setRang(on ? meeting.id : undefined)
     if (on) {
       haptics.success()
       // The phone asks once; if it says no, the reminder still shows on Home.
@@ -51,7 +56,7 @@ export function SavedMeetings({ meetings, onOpen }: SavedMeetingsProps) {
       className="scroll-mt-6"
       testId="meetings-mine"
     >
-      <ul>
+      <FlipList as="ul" signature={sorted.map((meeting) => meeting.id).join()}>
         {sorted.map((meeting) => {
           const reminder = meeting.reminderEnabled ? `Reminder ${meeting.reminderMinutesBefore} min before` : ''
           const local = localStart(meeting, now)
@@ -59,19 +64,19 @@ export function SavedMeetings({ meetings, onOpen }: SavedMeetingsProps) {
             .filter(Boolean)
             .join(' · ')
           return (
-            <li key={meeting.id} className="-mx-[min(0.75rem,3.75vw)] flex items-center gap-2 rounded-2xl px-[min(0.75rem,3.75vw)]" data-testid={`saved-meeting-${meeting.id}`}>
+            <li key={meeting.id} data-flip={meeting.id} className="-mx-[min(0.75rem,3.75vw)] flex flex-wrap items-center justify-end gap-x-2 rounded-2xl px-[min(0.75rem,3.75vw)]" data-testid={`saved-meeting-${meeting.id}`}>
               <button
                 type="button"
                 onClick={() => onOpen(meeting)}
-                className="group flex min-h-16 min-w-0 flex-1 items-center gap-3.5 rounded-2xl py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2"
+                className="group flex min-h-16 min-w-0 flex-1 basis-40 flex-wrap items-center gap-x-3.5 rounded-2xl py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2"
                 data-testid={`button-open-saved-${meeting.id}`}
               >
                 <StartTime time={local.time} />
-                <span className="min-w-0 flex-1">
+                <span className="min-w-0 flex-1 basis-32">
                   <span className="block truncate text-[0.9375rem] font-semibold leading-snug text-foreground group-hover:underline group-hover:underline-offset-4">
                     {meeting.name || 'Meeting'}
                   </span>
-                  <span className="mt-0.5 block text-sm leading-snug text-muted-foreground">{detail}</span>
+                  <span className="mt-0.5 block text-sm leading-snug text-muted-foreground [overflow-wrap:anywhere]">{detail}</span>
                 </span>
               </button>
               <button
@@ -88,7 +93,7 @@ export function SavedMeetings({ meetings, onOpen }: SavedMeetingsProps) {
                 data-testid={`button-reminder-${meeting.id}`}
               >
                 {meeting.reminderEnabled ? (
-                  <Bell className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" />
+                  <Bell className={cn('h-[1.125rem] w-[1.125rem]', rang === meeting.id && 'motion-ring')} aria-hidden="true" />
                 ) : (
                   <BellOff className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" />
                 )}
@@ -96,7 +101,7 @@ export function SavedMeetings({ meetings, onOpen }: SavedMeetingsProps) {
             </li>
           )
         })}
-      </ul>
+      </FlipList>
     </Section>
   )
 }

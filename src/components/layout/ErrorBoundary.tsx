@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from 'react'
+import { noteProblem } from '@/lib/problem-report'
 
 const LABEL = 'text-[0.8125rem] font-semibold text-muted-foreground'
 const PRIMARY =
@@ -20,6 +21,10 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   static getDerivedStateFromError(): ErrorBoundaryState {
     return { hasError: true }
+  }
+
+  componentDidCatch() {
+    noteProblem('Screen stopped')
   }
 
   handleReset = () => {

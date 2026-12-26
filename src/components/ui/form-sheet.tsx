@@ -65,7 +65,7 @@ export function FormSheet({
 /** A problem with what was entered, read out as soon as it appears. */
 export function FieldProblem({ id, children }: { id: string; children: ReactNode }) {
   return (
-    <p id={id} className="text-sm text-destructive" role="alert">
+    <p id={id} className="text-sm text-destructive-text" role="alert">
       {children}
     </p>
   )

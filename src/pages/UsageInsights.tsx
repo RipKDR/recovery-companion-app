@@ -15,7 +15,7 @@ import { useRecoveryStore } from '@/store'
 import type { AnalyticsEvent } from '@/store/types'
 
 const DAYS_SHOWN = 28
-const HEADING = 'font-serif text-[2.5rem] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]'
+const HEADING = 'font-serif text-[min(2.5rem,12vw)] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]'
 const PAGE = 'mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8'
 
 /** Deletes the counts made up to `cutoffISO`, the moment Delete was pressed; anything counted since stays. */

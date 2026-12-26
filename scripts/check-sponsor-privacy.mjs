@@ -2,6 +2,7 @@
 // PLAYWRIGHT_CORE=/path/to/playwright-core node scripts/check-sponsor-privacy.mjs
 // Uses Vite's dev server so it does not need a checkout build. Older links are seeded with a legacy fixture.
 import { serveNaList } from './na-list.mjs'
+import { openStep } from './open-step.mjs'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { createServer } from 'vite'
@@ -187,8 +188,7 @@ async function onboard(member, m) {
 
 async function editAnswer(member, m, questionId, value, disconnected = false) {
   await member.goto(base + 'steps')
-  await m('step-card-1').click()
-  await member.locator('textarea[data-testid^=answer-]').first().waitFor()
+  await openStep(member)
   const target = member.getByTestId(`answer-${questionId}`)
   while (!(await target.count()) || !(await target.isVisible().catch(() => false))) {
     await member.getByTestId(questionId === 'q1' ? 'button-previous' : 'button-next').click()
@@ -463,9 +463,11 @@ async function runNewSuite() {
   check(!JSON.stringify(await state(member)).includes(privateNote), 'sponsor note in member state')
   console.log('PASS sponsor sees only the confirmed answer and keeps a private local note')
   stage = 'reviewed link does not claim unsent work is shared'
-  await member.goto(base + 'steps'); await m('step-card-1').waitFor()
-  check(await member.getByText(/shared with your sponsor/i).count() === 0, 'step list claims reviewed answers shared')
-  await m('step-card-1').click(); await member.locator('textarea[data-testid^=answer-]').first().waitFor()
+  await member.goto(base + 'steps'); await m('book-open').waitFor()
+  check(await member.getByText(/shared with your sponsor/i).count() === 0, 'shelf claims reviewed answers shared')
+  await m('book-open').click(); await m('step-card-1').waitFor()
+  check(await member.getByText(/shared with your sponsor/i).count() === 0, 'contents claim reviewed answers shared')
+  await openStep(member)
   check(await member.getByText(/shared with your sponsor/i).count() === 0, 'step writer claims reviewed answer shared')
   await goLink()
 

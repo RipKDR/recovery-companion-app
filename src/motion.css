@@ -1,0 +1,61 @@
+/*
+  One-shot motion for things that appear, move or complete. Transform and opacity only, nothing loops.
+  Classes go on only when something really changed, so a re-render or a second visit stays still.
+*/
+
+/* The in-app "less motion" setting does for every CSS animation what the phone's own setting does in index.css. */
+:root[data-still] *,
+:root[data-still] *::before,
+:root[data-still] *::after {
+  animation-duration: .01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: .01ms !important;
+  transition-delay: 0ms !important;
+}
+
+/* The bar's mark, and the icon that answers a press before anything has loaded. */
+.nav-icon { transition: transform 160ms cubic-bezier(.23, 1, .32, 1); }
+.nav-tab:active .nav-icon { transform: scale(.82); transition-duration: 40ms; }
+
+/* A page slid over from deeper or back must never give the screen a sideways scroll on its way. */
+.page-slides { overflow-x: clip; }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-still]) .nav-mark-glide { transition: transform 220ms cubic-bezier(.23, 1, .32, 1), opacity 150ms ease; }
+  :root:not([data-still]) .nav-mark { transition: opacity 150ms ease; }
+
+  /* Content is readable from the first frame: it starts mostly opaque and only travels a little. */
+  /* Not while the page's code is still on its way, or the slide is spent on an empty screen before the page is there. */
+  :root:not([data-still]) .page-deeper:not(:has(> [data-testid="page-loading"])) { animation: page-deeper 240ms cubic-bezier(.23, 1, .32, 1); }
+  :root:not([data-still]) .page-back:not(:has(> [data-testid="page-loading"])) { animation: page-back 240ms cubic-bezier(.23, 1, .32, 1); }
+
+  :root:not([data-still]) .motion-rise { animation: motion-rise 240ms cubic-bezier(.23, 1, .32, 1) var(--motion-delay, 0ms) backwards; }
+  :root:not([data-still]) .motion-fade { animation: motion-fade 200ms ease-out var(--motion-delay, 0ms) backwards; }
+  :root:not([data-still]) .motion-pop { animation: motion-pop 280ms cubic-bezier(.23, 1, .32, 1) var(--motion-delay, 0ms) backwards; }
+  /* For words that fill their own tile: it never grows past the edge. */
+  :root:not([data-still]) .motion-tap { animation: motion-tap 240ms cubic-bezier(.23, 1, .32, 1) var(--motion-delay, 0ms) backwards; }
+  :root:not([data-still]) .motion-stamp { animation: motion-stamp 320ms cubic-bezier(.34, 1.45, .64, 1) var(--motion-delay, 0ms) backwards; }
+  :root:not([data-still]) .motion-fill { transform-origin: left; animation: motion-fill 280ms cubic-bezier(.23, 1, .32, 1) var(--motion-delay, 0ms) backwards; }
+  :root:not([data-still]) .motion-ring { transform-origin: 50% 12%; animation: motion-ring 420ms ease-out; }
+
+  /* The garden. SVG children need their own box as the origin. */
+  :root:not([data-still]) .garden-grow { transform-box: fill-box; transform-origin: 50% 100%; animation: garden-grow 520ms cubic-bezier(.34, 1.4, .64, 1); }
+  :root:not([data-still]) .garden-hop { animation: garden-hop 460ms ease-out; }
+  :root:not([data-still]) .garden-mote { animation: garden-mote 640ms cubic-bezier(.23, 1, .32, 1) forwards; }
+  :root:not([data-still]) .garden-bud { animation: garden-bud 900ms cubic-bezier(.23, 1, .32, 1) 260ms both; }
+}
+
+@keyframes page-deeper { from { opacity: .5; transform: translateX(22px); } }
+@keyframes page-back { from { opacity: .5; transform: translateX(-22px); } }
+/* Nothing starts invisible: what is on its way can already be seen and tapped. */
+@keyframes motion-rise { from { opacity: .35; transform: translateY(8px); } }
+@keyframes motion-fade { from { opacity: .35; } }
+@keyframes motion-pop { 0% { transform: scale(.7); } 55% { transform: scale(1.2); } 100% { transform: scale(1); } }
+@keyframes motion-tap { 0% { transform: scale(.82); } 60% { transform: scale(1.03); } 100% { transform: scale(1); } }
+@keyframes motion-stamp { from { opacity: 0; transform: scale(.35); } }
+@keyframes motion-fill { from { transform: scaleX(0); } }
+@keyframes motion-ring { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(16deg); } 55% { transform: rotate(-11deg); } 80% { transform: rotate(5deg); } }
+@keyframes garden-grow { from { transform: scale(.3, 0); } }
+@keyframes garden-hop { 35% { transform: translateY(-2px); } 60% { transform: translateY(0); } 78% { transform: translateY(-.8px); } }
+@keyframes garden-mote { from { opacity: 1; transform: translate(0, 0); } to { opacity: 0; transform: translate(var(--dx), var(--dy)); } }
+@keyframes garden-bud { 0% { opacity: 0; transform: scale(0); } 25% { opacity: 1; transform: scale(2.6); } 55% { opacity: 1; transform: scale(1.5); } 100% { opacity: 0; transform: scale(1); } }

@@ -9,6 +9,7 @@ import { StartTime } from '@/components/meetings/StartTime'
 import { inPlace, sittings, type Sitting } from '@/components/meetings/tonight'
 import { useFavoriteMeetings } from '@/components/meetings/use-favorite-meetings'
 import { SIDE, STARTERS, dealCard, winners } from '@/components/room/room'
+import { FlipList } from '@/components/ui/flip-list'
 import { useLocalClock } from '@/hooks/use-local-clock'
 import { useWakeLock } from '@/hooks/use-wake-lock'
 import { haptics } from '@/lib/haptics'
@@ -160,6 +161,10 @@ function InTheRoom({ room, onChange, onClose, onEnd }: InTheRoomProps) {
   const now = useLocalClock()
   const minutes = Math.max(0, Math.floor((now.getTime() - Date.parse(room.startedAtISO)) / 60_000))
   const card = useMemo(() => dealCard(room.startedAtISO), [room.startedAtISO])
+  // What was just done here, so only that answers: the square tapped and the starter swapped.
+  const [stamped, setStamped] = useState<number>()
+  const [shuffled, setShuffled] = useState(false)
+  const [cheered, setCheered] = useState(false)
   const won = winners(room.marked)
 
   const withDraft = (): RoomSession => {
@@ -176,7 +181,9 @@ function InTheRoom({ room, onChange, onClose, onEnd }: InTheRoomProps) {
   const mark = (at: number) => {
     const marked = room.marked.includes(at) ? room.marked.filter((other) => other !== at) : [...room.marked, at]
     onChange({ ...room, marked })
+    setStamped(marked.includes(at) ? at : undefined)
     if (winners(marked).size > won.size) {
+      setCheered(true)
       haptics.success()
       addToGarden({ visitors: ['kookaburra'] })
     } else haptics.light()
@@ -215,24 +222,24 @@ function InTheRoom({ room, onChange, onClose, onEnd }: InTheRoomProps) {
               <p className="text-sm text-[#a2968a]">The words, not who said them.</p>
               <button type="button" onClick={keep} className={cn(BUTTON, 'shrink-0', draft.trim() ? LIT : DIM)} data-testid="button-keep-line">Keep it</button>
             </div>
-            <ul className="mt-4" data-testid="room-lines">
+            <FlipList as="ul" className="mt-4" data-testid="room-lines" signature={room.lines.join('\n')}>
               {room.lines.map((line, index) => (
-                <li key={`${index}-${line}`} className="flex items-start gap-2 border-t border-[#efe6d4]/10 py-2">
+                <li key={`${index}-${line}`} data-flip={line} className="flex items-start gap-2 border-t border-[#efe6d4]/10 py-2">
                   <p className="min-w-0 flex-1 whitespace-pre-wrap py-2 font-serif text-[1.125rem] leading-snug [overflow-wrap:anywhere]">{line}</p>
                   <button type="button" onClick={() => onChange({ ...room, lines: room.lines.filter((_, at) => at !== index) })} aria-label={`Take out “${line}”`} className={`grid size-11 shrink-0 place-items-center rounded-full text-[#a2968a] ${FOCUS}`}>
                     <X className="size-4" aria-hidden="true" />
                   </button>
                 </li>
               ))}
-            </ul>
+            </FlipList>
           </>
         )}
 
         {part === 'share' && (
           <>
-            <p className="min-h-[6.5rem] font-serif text-[min(1.75rem,7.4vw)] font-medium leading-[1.2] tracking-[-0.015em]" role="status" data-testid="room-starter">{STARTERS[starter]}</p>
+            <p className="min-h-[6.5rem] font-serif text-[min(1.75rem,7.4vw)] font-medium leading-[1.2] tracking-[-0.015em]" role="status" data-testid="room-starter"><span key={starter} className={cn('block', shuffled && 'motion-rise')}>{STARTERS[starter]}</span></p>
             <div className="mt-2 flex flex-wrap gap-2">
-              <button type="button" onClick={() => { haptics.light(); setStarter((at) => (at + 7) % STARTERS.length) }} className={cn(BUTTON, DIM, 'gap-2')} data-testid="button-shuffle">
+              <button type="button" onClick={() => { haptics.light(); setShuffled(true); setStarter((at) => (at + 7) % STARTERS.length) }} className={cn(BUTTON, DIM, 'gap-2')} data-testid="button-shuffle">
                 <Shuffle className="size-4" aria-hidden="true" />
                 Another one
               </button>
@@ -253,18 +260,20 @@ function InTheRoom({ room, onChange, onClose, onEnd }: InTheRoomProps) {
                   aria-pressed={room.marked.includes(at)}
                   onClick={() => mark(at)}
                   className={cn(
-                    'flex aspect-[4/5] min-w-0 items-center justify-center rounded-xl p-1 text-center text-[clamp(0.75rem,3.2vw,0.9375rem)] font-medium leading-tight [overflow-wrap:anywhere] transition-[background-color,transform] duration-150 active:scale-95',
+                    'flex aspect-[4/5] min-w-0 items-center justify-center rounded-xl p-0.5 text-center text-[clamp(0.75rem,3.2vw,0.9375rem)] max-[359px]:text-[0.6875rem] font-medium leading-tight [overflow-wrap:anywhere] transition-[background-color,transform] duration-150 active:scale-95',
                     FOCUS,
                     won.has(at) ? 'bg-[#f7c93c] text-[#1b1508]' : room.marked.includes(at) ? LIT : 'bg-[#1f1b17] text-[#d9cdbc]',
                   )}
                   data-testid={`square-${at}`}
                 >
-                  {square}
+                  <span className={cn(stamped === at && 'motion-tap')}>{square}</span>
                 </button>
               ))}
             </div>
             <p className="mt-4 text-[1rem] leading-snug text-[#c9bdac]" role="status" data-testid="bingo-note">
-              {won.size > 0 ? 'Bingo. Keep a straight face. Something’s turned up in your garden.' : `${SIDE} in a row. It’s about the room, never the people in it.`}
+              <span key={won.size > 0 ? 'won' : 'rule'} className={cn('block', cheered && won.size > 0 && 'motion-rise')}>
+                {won.size > 0 ? 'Bingo. Keep a straight face. Something’s turned up in your garden.' : `${SIDE} in a row. It’s about the room, never the people in it.`}
+              </span>
             </p>
           </>
         )}

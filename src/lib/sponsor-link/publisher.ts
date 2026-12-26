@@ -1,5 +1,6 @@
 import { useRecoveryStore, useStorageStatus, waitForSave } from '@/store'
 import { stepAnswerKey } from '@/store/step-answer-key'
+import type { RecoveryData } from '@/store/state'
 import type { SponsorLink, SponsorLinkError } from '@/store/types'
 import { buildSnapshot, deleteSponsorSnapshot, uploadSponsorSnapshot } from './client'
 import {
@@ -66,6 +67,20 @@ export function currentFingerprint(): string {
   return answersFingerprint(Object.values(useRecoveryStore.getState().stepAnswers))
 }
 
+/**
+ * A book started since the last upload, with nothing in it yet. An older link sends the open book as it stands, so
+ * sending now would blank what the sponsor can read before the member has written a word. It waits for the first one.
+ * Once anything from the new book has gone, taking words out again is sent like any other edit.
+ */
+export function awaitingFirstWords(
+  state: Pick<RecoveryData, 'stepAnswers' | 'stepBooks' | 'openBookId' | 'sponsorLink'>,
+): boolean {
+  const started = state.stepBooks[state.openBookId]?.startedAtISO
+  if (!started || !state.sponsorLink || state.sponsorLink.reviewedOnly) return false
+  const sent = state.sponsorLink.publishedAtISO
+  return !(sent && sent > started) && !Object.values(state.stepAnswers).some((answer) => answer.answer.trim())
+}
+
 export function isCapReached(link: SponsorLink): boolean {
   return link.publishDay === localDay() && (link.publishCount ?? 0) >= DAILY_CAP
 }
@@ -89,6 +104,8 @@ function upload(
     if (creating ? state.sponsorLink : state.sponsorLink?.id !== link.id || state.sponsorLink.stopRequested) {
       return { link, error: 'rejected' as const }
     }
+    // Checked at send time: a new book may have been started while this waited its turn.
+    if (!link.reviewedOnly && awaitingFirstWords(state)) return { link: state.sponsorLink ?? link, error: null }
     // Any save while an upload runs schedules another. By its turn, these answers may have just been sent.
     if (automatic && state.sponsorLink?.publishedFingerprint === currentFingerprint()) return { link: state.sponsorLink, error: null }
     if (link.reviewedOnly) {
@@ -239,6 +256,7 @@ export function startSponsorLinkPublisher(): () => void {
     const link = useRecoveryStore.getState().sponsorLink
     // New links never upload in the background, retry on their own, or send on reconnect.
     if (!link || link.reviewedOnly || link.stopRequested || link.lastError === 'rejected' || isCapReached(link)) return undefined
+    if (awaitingFirstWords(useRecoveryStore.getState())) return undefined
     const fingerprint = currentFingerprint()
     if (fingerprint === link.publishedFingerprint || fingerprint === link.tooLargeFingerprint) return undefined
     return link

@@ -1,4 +1,5 @@
 import { serveNaList } from './na-list.mjs'
+import { openStep as openStepPage } from './open-step.mjs'
 import { preview } from 'vite'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
@@ -20,8 +21,7 @@ async function openJournal() {
 }
 async function openStep() {
   await p.goto(url+'steps')
-  await id('step-card-1').click()
-  await step().waitFor()
+  await openStepPage(p)
 }
 async function setup() {
   await p.goto(url)
@@ -156,7 +156,7 @@ try {
   await p.keyboard.press('Escape')
   await p.getByRole('dialog').waitFor({ state: 'hidden' })
   await id('retry-read').click()
-  await id('step-card-1').click()
+  await openStepPage(p)
   assert.equal(await step().inputValue(), failed)
   console.log('PASS failed read: setup blocked, support accessible, retry restores existing work')
   await p.goto(url+'settings')

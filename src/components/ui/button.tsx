@@ -19,7 +19,7 @@ export function Button({ className, variant, size, asChild = false, onClick, ...
   }
   return (
     <Component
-      className={cn(buttonVariants({ variant, size, className }), 'transition-all duration-fast button-press')}
+      className={cn(buttonVariants({ variant, size, className }), 'transition-transform duration-150 ease-out button-press')}
       onClick={handleClick}
       {...props}
     />

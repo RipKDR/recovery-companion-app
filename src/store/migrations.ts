@@ -165,15 +165,24 @@ const migrations: Record<number, Migration> = {
   },
 }
 
+/** Only an absent version means an unversioned legacy record. */
+export function savedVersion(record: object): number {
+  if (!('version' in record)) return 0
+  const { version } = record
+  if (typeof version !== 'number' || !Number.isInteger(version) || version < 0 || version > STORE_VERSION) {
+    throw new Error('Unsupported data version')
+  }
+  return version
+}
+
 /** Runs every migration after the state's own `version` field, up to STORE_VERSION. */
 export function migrateState(persisted: PersistedRecoveryState): PersistedRecoveryState {
-  const fromVersion = persisted.version || 0
+  const fromVersion = savedVersion(persisted)
   if (fromVersion === STORE_VERSION) return persisted
   let state = { ...persisted }
   for (let version = fromVersion + 1; version <= STORE_VERSION; version++) {
     const migration = migrations[version]
     if (migration) {
-      console.log(`Migrating state from version ${version - 1} to ${version}`)
       state = migration(state)
       state.version = version
     }

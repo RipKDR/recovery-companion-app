@@ -1,5 +1,6 @@
 // New behaviour, synthetic profiles and mocked transport. pnpm build then PLAYWRIGHT_CORE=... node scripts/check-resilience.mjs
 import { serveNaList } from './na-list.mjs'
+import { openStep } from './open-step.mjs'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { preview } from 'vite'
@@ -11,8 +12,8 @@ assert.equal(new URL(base).hostname, '127.0.0.1')
 const browser = await chromium.launch({ channel: process.env.RC_BROWSER || 'chrome', args: ['--disable-background-networking'] })
 const errors = [], outside = []
 
-async function profile() {
-  const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, reducedMotion: 'reduce', serviceWorkers: 'block', timezoneId: 'Australia/Melbourne', permissions: ['microphone'] })
+async function profile(mobile = false) {
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: mobile, hasTouch: mobile, reducedMotion: 'reduce', serviceWorkers: mobile ? 'allow' : 'block', timezoneId: 'Australia/Melbourne', permissions: ['microphone'] })
   ctx.setDefaultTimeout(12000)
   await ctx.route('**/*', (route) => {
     const req = route.request()
@@ -23,10 +24,12 @@ async function profile() {
   const page = await ctx.newPage()
   page.on('pageerror', () => errors.push('page error'))
   const id = (key) => page.getByTestId(key)
-  const state = () => page.evaluate(() => new Promise((resolve, reject) => {
+  const rawRecord = () => page.evaluate(() => new Promise((resolve, reject) => {
     const r = indexedDB.open('keyval-store'); r.onerror = reject
-    r.onsuccess = () => { const g = r.result.transaction('keyval').objectStore('keyval').get('recovery-companion-storage'); g.onsuccess = () => { r.result.close(); resolve(JSON.parse(g.result).state) }; g.onerror = reject }
+    r.onsuccess = () => { const g = r.result.transaction('keyval').objectStore('keyval').get('recovery-companion-storage'); g.onsuccess = () => { r.result.close(); resolve(g.result) }; g.onerror = reject }
   }))
+  const record = () => rawRecord().then(raw => raw && JSON.parse(raw))
+  const state = async () => (await record())?.state
   const writeState = (mutate) => page.evaluate(async (body) => {
     const db = await new Promise((resolve, reject) => {
       const r = indexedDB.open('keyval-store'); r.onsuccess = () => resolve(r.result); r.onerror = reject
@@ -34,7 +37,11 @@ async function profile() {
     try { await new Promise((resolve, reject) => {
       const tx = db.transaction('keyval', 'readwrite'), store = tx.objectStore('keyval')
       const g = store.get('recovery-companion-storage')
-      g.onsuccess = () => { const saved = JSON.parse(g.result); new Function('s', body)(saved.state); store.put(JSON.stringify(saved), 'recovery-companion-storage') }
+      g.onsuccess = () => {
+        const saved = typeof body === 'string' ? JSON.parse(g.result) : body
+        if (typeof body === 'string') new Function('s', body)(saved.state)
+        store.put(JSON.stringify(saved), 'recovery-companion-storage')
+      }
       tx.oncomplete = resolve; tx.onerror = reject
     }) } finally { db.close() }
   }, mutate)
@@ -42,17 +49,212 @@ async function profile() {
     for (let i = 0; i < 85; i++) { if (await check()) return; await new Promise((r) => setTimeout(r, 100)) }
     assert.fail(what)
   }
+  if (mobile) await page.clock.install({ time: new Date('2026-12-24T12:00:00+11:00') })
   await page.goto(base)
   await until(async () => Boolean(await id('input-name').count() || await id('nav-home').count() || await id('retry-read').count()), 'boot settles')
   if (await id('input-name').count()) {
     await id('input-name').fill('Demo')
-    await id('input-clean-date').fill('2024-01-01')
+    await id('input-clean-date').fill(mobile ? '2026-12-24' : '2024-01-01')
     for (const action of ['button-continue-step-1', 'button-continue-step-2', 'button-finish-onboarding']) await id(action).click()
   }
   await id('nav-home').waitFor()
-  await page.waitForTimeout(350)
+  await until(async () => (await state())?.onboardingComplete, 'onboarding was not saved')
+  if (mobile) await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller), null, { timeout: 20000 })
   await page.goto(base + 'privacy.html')
-  return { ctx, page, id, state, writeState, until }
+  return { ctx, page, id, rawRecord, record, state, writeState, until }
+}
+
+const at = '2026-12-24T00:00:00.000Z'
+const contact = { id: 'test', name: 'Synthetic Sponsor', phone: '0400 000 002', relationshipType: 'sponsor', isEmergencyContact: false, createdAtISO: at, updatedAtISO: at }
+const answer = { stepNumber: 1, questionId: 'q1', answer: 'Synthetic private answer', updatedAtISO: at }
+
+async function checkUpgrades() {
+  const old = await profile()
+  const original = await old.record()
+  assert.equal(original.version, 15, 'add the new format to the upgrade fixtures')
+  // Write while the app is unmounted. Both versions matter: Zustand reads one, the migration runner reads the other.
+  const versions = Array.from({ length: original.version }, (_, version) => [version, version])
+  versions.push([15, 10], [13, 15], [undefined, 14], [15, undefined], [undefined, undefined])
+  for (const [outer, inner] of versions) {
+    const state = structuredClone(original.state)
+    // A current envelope may contain modern data even if its inner version went missing.
+    const version = inner ?? outer ?? 0
+    state.version = inner
+    state.homeWords = 'Synthetic words from before'
+    state.journalDrafts.new = { content: 'Private unfinished line', tagsText: 'draft' }
+    state.fellowshipContacts = { test: contact }
+    const secondStep = { ...answer, stepNumber: 2 }
+    state.stepAnswers = { [version < 11 ? 'q1' : '2:q1']: secondStep }
+    if (version < 14 || outer === 13) for (const key of ['reflections', 'reflectionDrafts', 'dailyNotes', 'keepsakes', 'avatar']) delete state[key]
+    else state.dailyNotes = { '2026-12-24': { date: '2026-12-24', reflection: 'Still here', updatedAtISO: at } }
+    if (version < 15) {
+      delete state.garden
+      delete state.readingDays
+    } else {
+      state.settings.discreetMode = true
+      state.readingDays = ['2026-12-24']
+    }
+    await old.writeState({ state, version: outer })
+    await old.page.goto(base)
+    await old.id('nav-home').waitFor()
+    const updated = await old.record()
+    assert.deepEqual([updated.version, updated.state.version], [15, 15], `upgrade wrapper ${outer}, state ${inner}`)
+    assert.deepEqual([updated.state.reflections, updated.state.homeWords, updated.state.profile.name], [{}, state.homeWords, 'Demo'])
+    assert.deepEqual(updated.state.stepAnswers, { '2:q1': secondStep }, `step rekey wrapper ${outer}, state ${inner}`)
+    for (const key of ['journalDrafts', 'fellowshipContacts']) assert.deepEqual(updated.state[key], state[key])
+    assert.deepEqual(updated.state.dailyNotes, state.dailyNotes ?? {})
+    assert.ok(updated.state.garden && Array.isArray(updated.state.readingDays))
+    if (version === 15) {
+      assert.deepEqual(updated.state.readingDays, state.readingDays)
+      assert.equal(updated.state.settings.discreetMode, true)
+    }
+    await old.page.goto(base + 'privacy.html')
+  }
+
+  for (const [outer, inner] of [[16, 15], [15, 16], [14, '14'], ['15', 13], [null, 15], [15, -1]]) {
+    const unsupported = { version: outer, state: { ...original.state, version: inner, homeWords: 'Do not replace' } }
+    await old.writeState(unsupported)
+    const before = await old.rawRecord()
+    await old.page.goto(base)
+    await old.id('retry-read').waitFor()
+    assert.equal(await old.id('input-name').count(), 0)
+    assert.equal(await old.rawRecord(), before, 'unsupported data was overwritten')
+    await old.page.goto(base + 'privacy.html')
+  }
+
+  // A failed migration write must not appear as a successful open or erase the only good record.
+  const interrupted = { version: 14, state: { ...original.state, version: 14, homeWords: 'Retry me' } }
+  delete interrupted.state.garden
+  await old.writeState(interrupted)
+  const intact = await old.rawRecord()
+  await old.page.addInitScript(() => {
+    if (sessionStorage.getItem('denied')) return
+    const put = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function (value, key) {
+      if (key === 'recovery-companion-storage') {
+        sessionStorage.setItem('denied', '1')
+        throw new DOMException('Synthetic full storage', 'QuotaExceededError')
+      }
+      return put.call(this, value, key)
+    }
+  })
+  await old.page.goto(base)
+  await old.id('retry-read').waitFor()
+  assert.equal(await old.rawRecord(), intact)
+  await old.id('nav-emergency').waitFor()
+  await old.id('retry-read').click()
+  await old.id('nav-home').waitFor()
+  assert.equal((await old.state()).homeWords, 'Retry me')
+  assert.equal((await old.record()).version, 15)
+  await old.ctx.close()
+  console.log(`PASS ${versions.length} IndexedDB upgrades including mismatched and omitted versions, future records untouched, interrupted update and retry`)
+}
+
+async function checkProblemReports() {
+  const { version } = createRequire(import.meta.url)('../package.json')
+  for (const returning of [false, true]) {
+    const { ctx, page, id, record, writeState } = await profile(true)
+    if (returning) {
+      const saved = await record()
+      saved.state.profile.cleanDate = '2026-05-24T00:00:00.000Z'
+      saved.state.fellowshipContacts = { test: contact }
+      saved.state.stepAnswers = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`1:q${i + 1}`, { ...answer, questionId: `q${i + 1}` }]))
+      saved.state.journalDrafts.new = { content: 'Not for the report', tagsText: '' }
+      saved.state.settings.discreetMode = true
+      await writeState(saved)
+    }
+    const before = (await record()).state
+    await page.addInitScript({ path: createRequire(import.meta.url).resolve('axe-core/axe.min.js') })
+    await page.addInitScript(() => {
+      window.copies = []; window.drafts = []
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: async text => {
+        if (window.denyCopy) throw Error('Clipboard unavailable')
+        window.copies.push(text)
+      } } })
+      document.execCommand = () => false
+      document.addEventListener('click', event => {
+        const link = event.target.closest('a[href^="mailto:"]')
+        if (link) { event.preventDefault(); window.drafts.push(link.getAttribute('href')) }
+      }, true)
+    })
+    for (const [width, height, theme, scale] of [[360, 640, 'dark', 100], [360, 640, 'light', 100], [390, 844, 'light', 100], [390, 844, 'dark', 100], [320, 640, 'light', 200]]) {
+      await page.setViewportSize({ width, height })
+      await page.evaluate(value => localStorage.setItem('theme', value), theme)
+      await page.goto(base + 'settings')
+      await id('problem-report').waitFor()
+      await ctx.setOffline(true)
+      try {
+        if (width === 360 && theme === 'dark') {
+          await page.reload()
+          await id('problem-report').waitFor()
+        }
+        await page.evaluate(size => { document.documentElement.style.fontSize = `${size}%` }, scale)
+        const dialog = page.getByRole('dialog', { name: 'Problem report' })
+        await id('problem-report').tap()
+        await dialog.waitFor()
+        const preview = id('report-preview')
+        assert.equal(await preview.textContent(), `App version: ${version}\nThis session: No errors recorded`)
+        await dialog.getByRole('button', { name: 'Cancel' }).tap()
+        await dialog.waitFor({ state: 'hidden' })
+        assert.deepEqual(await page.evaluate(() => [window.copies, window.drafts]), [[], []])
+        await page.evaluate(() => {
+          const error = new Error('Private journal text')
+          error.name = 'Private name'
+          for (let i = 0; i < 2; i++) window.dispatchEvent(new ErrorEvent('error', { error, message: error.message, filename: 'private-link' }))
+        })
+        await id('problem-report').focus()
+        await page.keyboard.press('Enter')
+        await dialog.waitFor()
+        await page.waitForFunction(() => document.activeElement?.textContent === 'Problem report')
+        const expected = `App version: ${version}\nThis session: App error`
+        assert.equal(await preview.textContent(), expected)
+        await page.evaluate(() => window.dispatchEvent(new PromiseRejectionEvent('unhandledrejection', { promise: Promise.resolve(), reason: 'private reason' })))
+        await page.evaluate(() => document.fonts.ready)
+        const audit = await dialog.evaluate(async el => {
+          const { violations } = await window.axe.run(el, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } })
+          return {
+            violations: violations.map(v => v.id), overflow: el.scrollWidth > el.clientWidth || document.documentElement.scrollWidth > innerWidth,
+            targets: [...el.querySelectorAll('button,a')].every(target => Math.min(target.offsetWidth, target.offsetHeight) >= 44),
+          }
+        })
+        assert.deepEqual(audit, { violations: [], overflow: false, targets: true }, `${width}px ${theme} report: ${JSON.stringify(audit)}`)
+        const shot = `report-${returning ? 'returning' : 'new'}-${width}-${theme}-${scale}`
+        if (process.env.RC_SCREENSHOTS) await page.screenshot({ path: `${process.env.RC_SCREENSHOTS}/${shot}.png`, animations: 'disabled' })
+        if (scale === 200) {
+          for (const label of ['Open email draft', 'Copy report', 'Cancel']) {
+            await page.keyboard.press('Tab')
+            await page.waitForFunction(name => {
+              const target = document.activeElement
+              const box = target.getBoundingClientRect()
+              const region = target.closest('.overflow-y-auto')?.getBoundingClientRect()
+              return target.textContent === name && target.matches(':focus-visible') && region &&
+                box.top >= region.top + 4 && box.bottom <= Math.min(region.bottom, innerHeight) - 4 &&
+                target.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))
+            }, label)
+          }
+          if (process.env.RC_SCREENSHOTS) await page.screenshot({ path: `${process.env.RC_SCREENSHOTS}/${shot}-actions.png`, animations: 'disabled' })
+        }
+        await dialog.getByRole('link', { name: 'Open email draft' }).tap()
+        await dialog.getByRole('button', { name: 'Copy report' }).tap()
+        await dialog.getByText('Report copied.').waitFor()
+        assert.deepEqual(await page.evaluate(() => [window.copies, window.drafts]), [[expected], [`mailto:?body=${encodeURIComponent(expected).replace('%0A', '%0D%0A')}`]])
+        await page.keyboard.press('Escape')
+        await dialog.waitFor({ state: 'hidden' })
+        await page.waitForFunction(() => document.activeElement?.dataset.testid === 'problem-report')
+        await page.evaluate(() => { window.denyCopy = true })
+        await id('problem-report').tap()
+        assert.equal(await preview.textContent(), `${expected}, Background task failed`)
+        await dialog.getByRole('button', { name: 'Copy report' }).tap()
+        await dialog.getByText(/copy it manually/).waitFor()
+        await dialog.getByRole('button', { name: 'Cancel' }).tap()
+        await dialog.waitFor({ state: 'hidden' })
+      } finally { await ctx.setOffline(false) }
+    }
+    const after = (await record()).state
+    for (const key of ['profile', 'stepAnswers', 'journalDrafts', 'fellowshipContacts']) assert.deepEqual(after[key], before[key], `report changed ${key}`)
+    await ctx.close()
+  }
+  console.log('PASS private report: two profiles, phone layouts, axe, offline preview, cancel, frozen draft, copy fallback, reload reset')
 }
 
 try {
@@ -244,7 +446,7 @@ try {
   await c.page.getByRole('button', { name: /remove recording|discard recording/i }).count().catch(() => 0)
   await c.id('button-cancel').click()
   await c.page.goto(base + 'steps')
-  await c.id('step-card-1').click()
+  await openStep(c.page)
   await c.page.locator('textarea[data-testid^="answer-"]').first().fill('Synthetic step answer')
   await c.page.getByTestId('button-questions').click()
   await c.id('sheet-export').click()
@@ -266,8 +468,10 @@ try {
   await d.id('input-contact-name').fill('Robin Demo')
   await d.id('input-contact-phone').fill('0400000003')
   await d.id('button-save-contact').click()
+  await d.until(async () => Object.values((await d.state()).fellowshipContacts ?? {}).some((person) => person.name === 'Robin Demo'), 'contact saved before leaving')
   await d.page.goto(base + 'settings')
   await d.id('switch-discreet-mode').click()
+  await d.until(async () => (await d.state()).settings.discreetMode === true, 'discreet mode saved before leaving')
   await d.page.goto(base)
   await d.id('nav-emergency').click()
   await d.page.locator('[data-talk-heading]').waitFor()
@@ -374,29 +578,8 @@ try {
   await undated.ctx.close()
   console.log('PASS same-day restore keeps both drafts and gratitude; undated completed check-ins refused')
 
-  // The first open after an update: a record from the version before is brought up to date and the app opens, with no reload.
-  const older = await profile()
-  await older.page.evaluate(async () => {
-    const db = await new Promise((resolve, reject) => { const r = indexedDB.open('keyval-store'); r.onsuccess = () => resolve(r.result); r.onerror = reject })
-    await new Promise((resolve, reject) => {
-      const tx = db.transaction('keyval', 'readwrite'), store = tx.objectStore('keyval'), g = store.get('recovery-companion-storage')
-      g.onsuccess = () => {
-        const record = JSON.parse(g.result)
-        record.version = 13
-        for (const key of ['reflections', 'reflectionDrafts', 'dailyNotes', 'keepsakes', 'avatar']) delete record.state[key]
-        record.state.homeWords = 'Synthetic words from before'
-        store.put(JSON.stringify(record), 'recovery-companion-storage')
-      }
-      tx.oncomplete = resolve; tx.onerror = reject
-    })
-    db.close()
-  })
-  await older.page.goto(base)
-  await older.id('nav-home').waitFor()
-  const updated = await older.state()
-  assert.deepEqual([updated.reflections, updated.homeWords, updated.profile.name], [{}, 'Synthetic words from before', 'Demo'])
-  await older.ctx.close()
-  console.log('PASS a record from the version before opens on the first try')
+  await checkUpgrades()
+  await checkProblemReports()
 
   // A backup with impossible midday values is refused before replacing anything.
   const bad = await profile()

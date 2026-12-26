@@ -3,9 +3,10 @@ import { recordStreakActivity } from '@/lib/streaks'
 import type { NewJournalEntry } from './types'
 import { persist, type PersistStorage } from 'zustand/middleware'
 import { storageManager } from '@/lib/storage'
-import { migrateState, type PersistedRecoveryState } from './migrations'
+import { migrateState, savedVersion, type PersistedRecoveryState } from './migrations'
 import { STORE_NAME, STORE_VERSION, initialRecoveryData, longIdSuffix, type RecoveryStore } from './state'
 import { createAccountSlice } from './slices/account'
+import { createBooksAndVoicesSlice } from './slices/books-and-voices'
 import { createConnectionSlice } from './slices/connection'
 import { createDailyPracticeSlice } from './slices/daily-practice'
 import { createEngagementSlice } from './slices/engagement'
@@ -71,10 +72,9 @@ const recoveryStorage: PersistStorage<PersistedRecoveryState> = {
     if (!record || typeof record !== 'object' || !('state' in record) || !isPersistedState(record.state)) {
       throw new Error('Unreadable local data')
     }
-    const version = 'version' in record ? record.version : 0
-    if (!Number.isInteger(version) || typeof version !== 'number' || version < 0 || version > STORE_VERSION) {
-      throw new Error('Unsupported data version')
-    }
+    // Zustand only calls migrate when the wrapper looks old. Either version can require
+    // a write-back, but the state's own version decides which migrations to run.
+    const version = Math.min(savedVersion(record), savedVersion(record.state))
     return { state: withoutExactDistances(record.state), version }
   },
   setItem: async (_name, value) => {
@@ -111,16 +111,28 @@ export const useRecoveryStore = create<RecoveryStore>()(
       ...createConnectionSlice(set, get),
       ...createSupportSlice(set, get),
       ...createKeepingSlice(set, get),
+      ...createBooksAndVoicesSlice(set, get),
     }),
     {
       name: STORE_NAME,
       version: STORE_VERSION,
       storage: recoveryStorage,
+      // A sponsor or voice-link visitor shares the device but not the member's record. MemberShell starts it.
+      skipHydration: true,
       onRehydrateStorage: () => (state) => useStorageStatus.setState(state ? 'saved' : 'unreadable'),
       migrate: (persistedState) => migrateState(isPersistedState(persistedState) ? persistedState : {}),
     },
   ),
 )
+
+let memberStoreStarted = false
+
+/** Opens the saved member record once the member's own shell is on screen, never for a visitor link. */
+export function startMemberStore() {
+  if (memberStoreStarted) return
+  memberStoreStarted = true
+  Promise.resolve(useRecoveryStore.persist.rehydrate()).catch(() => useStorageStatus.setState('unreadable'))
+}
 
 export type { RecoveryStore, RecoveryData, RecoveryActions } from './state'
 export * from './types'

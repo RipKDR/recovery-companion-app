@@ -48,12 +48,24 @@ const PARTS: readonly PartSpec[] = [
 type MarkState = 'done' | 'now' | 'later'
 
 /** Done is filled with a check; now is a ring with a dot; later is an empty ring. Shape carries it, not colour. */
-function Mark({ state }: { state: MarkState }) {
+function Mark({ state, settling }: { state: MarkState; settling: boolean }) {
   if (state === 'done') {
-    return (
-      <span className="relative z-10 flex h-7 w-7 items-center justify-center rounded-full bg-foreground text-background">
+    const disc = (
+      <span
+        className={cn('relative z-10 flex h-7 w-7 items-center justify-center rounded-full bg-foreground text-background', settling && 'motion-stamp')}
+        data-testid="rhythm-done-mark"
+      >
         <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden="true" />
       </span>
+    )
+    // The ring it was stays underneath, so the mark is never missing while the new one comes down on it.
+    return settling ? (
+      <span className="relative flex">
+        <span className="absolute inset-0 rounded-full border-2 border-foreground bg-background" />
+        {disc}
+      </span>
+    ) : (
+      disc
     )
   }
   return (
@@ -94,6 +106,8 @@ export function TodayRhythm({ dailyCard, today, requested, onRequestDone, dateLa
   const [open, setOpen] = useState<Part | null>(null)
   const [openedOn, setOpenedOn] = useState(today)
   const [queued, setQueued] = useState<Part>()
+  // The part finished just now, on this visit. Coming back to Home finds it simply done.
+  const [settled, setSettled] = useState<Part>()
   const start = (part: Part) => {
     setOpenedOn(today)
     setOpen(part)
@@ -117,6 +131,10 @@ export function TodayRhythm({ dailyCard, today, requested, onRequestDone, dateLa
   }
   const doneCount = PARTS.filter((part) => summaries[part.key] !== undefined).length
   const active = PARTS.find((part) => part.key === open)
+  const finish = (part: Part) => {
+    if (summaries[part] === undefined) setSettled(part)
+    setOpen(null)
+  }
 
   return (
     <Section
@@ -129,8 +147,12 @@ export function TodayRhythm({ dailyCard, today, requested, onRequestDone, dateLa
             {PARTS.map((part) => (
               <span
                 key={part.key}
-                className={cn('h-1.5 w-3.5 rounded-full', summaries[part.key] !== undefined ? 'bg-foreground' : 'bg-foreground/15')}
-              />
+                className="relative h-1.5 w-3.5 overflow-hidden rounded-full bg-foreground/15"
+              >
+                {summaries[part.key] !== undefined && (
+                  <span className={cn('absolute inset-0 rounded-full bg-foreground', settled === part.key && 'motion-fill [--motion-delay:260ms]')} />
+                )}
+              </span>
             ))}
           </span>
           <span>{doneCount} of 3</span>
@@ -160,7 +182,10 @@ export function TodayRhythm({ dailyCard, today, requested, onRequestDone, dateLa
                 data-testid={`rhythm-${part.key}`}
               >
                 <span className="flex w-[min(3rem,11vw)] shrink-0 items-center">
-                  <Mark state={state} />
+                  {/* Held back until the sheet is mostly out of the way. */}
+                  <span className="flex [--motion-delay:280ms]">
+                    <Mark state={state} settling={settled === part.key} />
+                  </span>
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1 [overflow-wrap:anywhere]">
@@ -178,7 +203,9 @@ export function TodayRhythm({ dailyCard, today, requested, onRequestDone, dateLa
                       {state === 'now' ? `${part.when}, now` : part.when}
                     </span>
                   </span>
-                  <span className="mt-0.5 block text-sm text-muted-foreground [overflow-wrap:anywhere]">
+                  <span
+                    className={cn('mt-0.5 block text-sm text-muted-foreground [overflow-wrap:anywhere]', settled === part.key && 'motion-rise [--motion-delay:220ms]')}
+                  >
                     {discreet ? (summary === undefined ? 'Check in' : 'Done') : summary ?? part.prompt}
                   </span>
                 </span>
@@ -237,7 +264,7 @@ export function TodayRhythm({ dailyCard, today, requested, onRequestDone, dateLa
                     onDraft={(draft) => setCheckInDraft(openedOn, 'morning', draft)}
                     onComplete={(...args) => {
                       onMorning(openedOn, ...args)
-                      setOpen(null)
+                      finish('morning')
                     }}
                   />
                 )}
@@ -247,7 +274,7 @@ export function TodayRhythm({ dailyCard, today, requested, onRequestDone, dateLa
                     onDraft={(draft) => setCheckInDraft(openedOn, 'midday', draft)}
                     onComplete={(...args) => {
                       onMidday(openedOn, ...args)
-                      setOpen(null)
+                      finish('midday')
                     }}
                   />
                 )}
@@ -257,7 +284,7 @@ export function TodayRhythm({ dailyCard, today, requested, onRequestDone, dateLa
                     onDraft={(draft) => setCheckInDraft(openedOn, 'evening', draft)}
                     onComplete={(...args) => {
                       onEvening(openedOn, ...args)
-                      setOpen(null)
+                      finish('evening')
                     }}
                   />
                 )}

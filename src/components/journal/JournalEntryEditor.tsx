@@ -129,7 +129,7 @@ export function JournalEntryEditor({ entry, onSave, onCancel, className }: Journ
         onChange={(event) => setDraft(key, { content, tagsText: event.target.value })}
         placeholder="gratitude, meeting"
         autoCapitalize="off"
-        className="mt-2 h-11 w-full rounded-full bg-foreground/[0.05] px-4 text-[0.9375rem] text-foreground placeholder:text-muted-foreground/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="mt-2 h-11 w-full rounded-full bg-foreground/[0.05] px-4 text-base text-foreground placeholder:text-muted-foreground/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         data-testid="input-entry-tags"
       />
 

@@ -4,6 +4,8 @@ import { useRecoveryStore } from '@/store'
 import { withdrawAIConsent } from '@/components/ai-sponsor/consent'
 import { ConfirmSheet } from '@/components/ui/confirm-sheet'
 import { RowButton, RowGlyph, Section } from '@/components/ui/section'
+import { toast } from '@/hooks/use-toast'
+import { closeMailboxesBeforeWipe } from '@/lib/voice-link/client'
 import { EncryptedBackupDialog } from './EncryptedBackupDialog'
 import { ImportDataDialog } from './ImportDataDialog'
 import { SwitchRow } from './SettingRow'
@@ -33,7 +35,9 @@ export function DiscreetSection() {
 export function DataSection() {
   const cloudSync = useRecoveryStore((s) => s.settings.cloudSync)
   const sharing = useRecoveryStore((s) => Boolean(s.sponsorLink))
+  const voiceSharing = useRecoveryStore((s) => Object.keys(s.voiceLinks).length > 0)
   const clearAllData = useRecoveryStore((s) => s.clearAllData)
+  const [wiping, setWiping] = useState(false)
   const [isBackupOpen, setIsBackupOpen] = useState(false)
   const [isImportOpen, setIsImportOpen] = useState(false)
   const [isResetOpen, setIsResetOpen] = useState(false)
@@ -78,10 +82,10 @@ export function DataSection() {
         aria-haspopup="dialog"
         leading={
           <RowGlyph>
-            <Trash2 className={`${GLYPH} text-destructive`} strokeWidth={1.75} aria-hidden="true" />
+            <Trash2 className={`${GLYPH} text-destructive-text`} strokeWidth={1.75} aria-hidden="true" />
           </RowGlyph>
         }
-        title={<span className="text-destructive delete-contrast">Delete member data</span>}
+        title={<span className="text-destructive-text delete-contrast">Delete member data</span>}
         detail="Your profile, journal, step work, meetings and settings"
         testId="button-reset-data"
       />
@@ -91,19 +95,36 @@ export function DataSection() {
         title="Delete member data on this device?"
         description={sharing
           ? 'Your sharing link may stay accessible if deletion fails. Stop sharing from Sponsor link first to confirm it. Deleting here also removes the key you need to stop sharing.'
-          : 'Your profile, journal, step work, meetings and settings cannot be brought back without a backup. Separate sponsor notes and exported files are not removed.'}
+          : voiceSharing
+            ? 'We’ll try to turn off your voice links first. If that cannot be confirmed, you’ll be told. Your profile, journal, step work, meetings and settings cannot be brought back without a backup.'
+            : 'Your profile, journal, step work, meetings and settings cannot be brought back without a backup. Separate sponsor notes and exported files are not removed.'}
         confirmLabel="Delete member data"
         cancelLabel="Keep my data"
+        busy={wiping}
+        busyLabel="Turning voice links off…"
         onConfirm={() => {
-          // The app starts again at Getting started once the data is gone; that screen is the confirmation.
-          wipedRef.current = true
-          setIsResetOpen(false)
-          withdrawAIConsent()
-          try {
-            sessionStorage.removeItem('copilot_initial_message')
-            sessionStorage.removeItem('ai-share-draft')
-          } catch { /* Session storage may already be unavailable. */ }
-          clearAllData()
+          if (wiping) return
+          setWiping(true)
+          void (async () => {
+            const closed = await closeMailboxesBeforeWipe(Object.values(useRecoveryStore.getState().voiceLinks))
+            // The app starts again at Getting started once the data is gone; that screen is the confirmation.
+            wipedRef.current = true
+            setIsResetOpen(false)
+            withdrawAIConsent()
+            try {
+              sessionStorage.removeItem('copilot_initial_message')
+              sessionStorage.removeItem('ai-share-draft')
+            } catch { /* Session storage may already be unavailable. */ }
+            clearAllData()
+            if (!closed) {
+              toast({
+                title: 'Member data deleted',
+                description: <span data-testid="voice-wipe-warning">A voice link could not be turned off. It may keep accepting recordings that nobody can open. Recordings left there are removed after 30 days when the service next tidies up.</span>,
+                variant: 'destructive',
+                duration: 60_000,
+              })
+            }
+          })()
         }}
         onCloseAutoFocus={(event) => {
           if (wipedRef.current) event.preventDefault()

@@ -61,6 +61,11 @@ import type {
   RoomSession,
   Reflection,
   ReflectionDraft,
+  BookCover,
+  NewVoiceNote,
+  StepBook,
+  VoiceLink,
+  VoiceNote,
 } from './types'
 
 export const STORE_VERSION = 15
@@ -103,6 +108,11 @@ export interface RecoveryData {
   /** Absent unless a meeting is on. */
   room?: RoomSession
   lastStepQuestion: Record<number, string>
+  /** Every book but the one being written, whose entry here holds only its cover. Read through allBooks. */
+  stepBooks: Record<string, StepBook>
+  openBookId: string
+  voiceNotes: Record<string, VoiceNote>
+  voiceLinks: Record<string, VoiceLink>
   worksheetResponses: Record<string, WorksheetResponse>
   meetings: Meeting[]
   emergencyActions: EmergencyAction[]
@@ -151,6 +161,19 @@ export interface RecoveryActions {
   // Step work
   saveStepAnswer: (answer: StepAnswer) => void
   getStepAnswers: (stepNumber: number) => StepAnswer[]
+  setBookCover: (id: string, cover: BookCover) => void
+  /** Puts the open book on the shelf as it is and opens an empty one. Returns the new book's id. */
+  startNewBook: (cover: BookCover) => string
+  saveBookAnswer: (id: string, answer: StepAnswer) => void
+  /** Never the open book. */
+  deleteBook: (id: string) => void
+
+  // Voices on the keytags. Save the recording with putMedia first; remove it with deleteMedia after.
+  addVoiceNote: (note: NewVoiceNote) => string
+  updateVoiceNote: (id: string, updates: Partial<Pick<VoiceNote, 'tagId' | 'heardAtISO' | 'from'>>) => void
+  removeVoiceNote: (id: string) => void
+  setVoiceLink: (link: VoiceLink) => void
+  removeVoiceLink: (id: string) => void
   setSponsorLink: (link: SponsorLink | undefined) => void
   // Daily cards
   setCheckInDraft: (date: string, part: 'morning' | 'midday' | 'evening', draft: CheckInDraft | undefined) => void
@@ -401,6 +424,10 @@ export const initialRecoveryData: RecoveryData = {
   readingDays: [],
   room: undefined,
   lastStepQuestion: {},
+  stepBooks: {},
+  openBookId: 'book-1',
+  voiceNotes: {},
+  voiceLinks: {},
   worksheetResponses: {},
   meetings: [],
   emergencyActions: DEFAULT_EMERGENCY_ACTIONS,

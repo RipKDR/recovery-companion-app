@@ -6,6 +6,7 @@ import { Question } from '@/components/home/check-in-kit'
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
 import { FieldProblem, FormSheet } from '@/components/ui/form-sheet'
 import { RowButton, RowGlyph, Section } from '@/components/ui/section'
+import { FlipList } from '@/components/ui/flip-list'
 import { WorksheetFieldInput } from '@/components/worksheets/WorksheetFieldInput'
 import { isWorksheetTemplate, type WorksheetField, type WorksheetTemplateData } from '@/components/worksheets/types'
 import { getAvailableWorksheets, loadWorksheetTemplate } from '@/lib/content-loader'
@@ -120,7 +121,7 @@ export default function Worksheets() {
       <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8">
         <header className="mb-6">
           <h1
-            className="font-serif text-[2.5rem] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]"
+            className="font-serif text-[min(2.5rem,12vw)] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]"
             data-testid="text-worksheets-title"
           >
             Worksheets
@@ -198,13 +199,16 @@ export default function Worksheets() {
             )}
           </Section>
 
+          {/* The one just saved arrives at the top once the sheet is out of the way. */}
+          <FlipList hidden={saved.length === 0} signature={saved.map((response) => response.id).join()} delay={200}>
           {saved.length > 0 && (
+            <div data-flip="saved">
             <Section id="worksheets-saved" label="Your responses" meta={saved.length} testId="worksheets-saved">
               <ul>
                 {saved.map((response) => {
                   const template = templates.get(response.templateId)
                   return (
-                    <li key={response.id}>
+                    <li key={response.id} data-flip={response.id}>
                       <RowButton
                         onClick={() => openResponse(response)}
                         leading={
@@ -221,7 +225,9 @@ export default function Worksheets() {
                 })}
               </ul>
             </Section>
+            </div>
           )}
+          </FlipList>
         </div>
       </div>
 
