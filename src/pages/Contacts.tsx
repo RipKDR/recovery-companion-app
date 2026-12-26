@@ -1,6 +1,7 @@
 import { lazy, Suspense, useMemo, useRef, useState } from 'react'
 import { Phone, Plus, QrCode } from 'lucide-react'
 import { canReach, inOrder } from '@/lib/people'
+import { stopVoiceLinksFor } from '@/lib/voice-link/collect'
 import { useRecoveryStore } from '@/store'
 import { Lure } from '@/components/garden/Lure'
 import { RowButton, RowGlyph, Section } from '@/components/ui/section'
@@ -12,6 +13,7 @@ import { OpenerSheet } from '@/components/contacts/OpenerSheet'
 import type { FellowshipContact } from '@/store/types'
 
 const SwapNumbersSheet = lazy(() => import('@/components/contacts/SwapNumbersSheet'))
+const AskVoiceSheet = lazy(() => import('@/components/voices/AskVoiceSheet'))
 
 export default function Contacts() {
   const discreet = useRecoveryStore((s) => s.settings.discreetMode)
@@ -30,6 +32,9 @@ export default function Contacts() {
   const [swapping, setSwapping] = useState<boolean | null>(null)
   const addRowRef = useRef<HTMLDivElement>(null)
   const removedRef = useRef(false)
+  const [voice, setVoice] = useState<{ contactId: string; open: boolean; n: number } | null>(null)
+  const voiceFromForm = useRef(false)
+  const askVoice = (contact: FellowshipContact) => setVoice((was) => ({ contactId: contact.id, open: true, n: (was?.n ?? 0) + 1 }))
 
   // The order Talk uses. Whoever it calls first gets the card at the top; everyone else follows in one list.
   const contacts = useMemo(
@@ -87,6 +92,8 @@ export default function Contacts() {
   const confirmDelete = () => {
     if (!editingContact) return
     deleteContact(editingContact.id)
+    // Their link stops working with them. Voices already here stay.
+    stopVoiceLinksFor(editingContact.id)
     setStatus(`Removed ${editingContact.name}.`)
     removedRef.current = true
     closeForm()
@@ -105,7 +112,7 @@ export default function Contacts() {
 
       {first && (
         <section aria-label="First to call" className="mb-4">
-          <FeaturedContactCard contact={first} onEdit={openForm} onText={setTexting} />
+          <FeaturedContactCard contact={first} onEdit={openForm} onText={setTexting} onVoice={discreet ? undefined : askVoice} />
         </section>
       )}
 
@@ -187,8 +194,21 @@ export default function Contacts() {
         onCancel={closeForm}
         onSave={handleSave}
         onDelete={confirmDelete}
+        onAskVoice={() => {
+          if (!editingContact) return
+          const contact = editingContact
+          voiceFromForm.current = true
+          // Anything just changed in the form is kept, not thrown away by moving on.
+          handleSave()
+          askVoice(contact)
+        }}
         deleteTestId={editingContact ? `button-delete-contact-${editingContact.id}` : undefined}
         onCloseAutoFocus={(event) => {
+          // The voice sheet is opening; focus belongs to it.
+          if (voiceFromForm.current) {
+            event.preventDefault()
+            return
+          }
           // The removed person's row is gone, so focus goes to Add someone rather than the top of the page.
           if (!removedRef.current) return
           removedRef.current = false
@@ -196,6 +216,22 @@ export default function Contacts() {
           addRowRef.current?.querySelector('button')?.focus()
         }}
       />
+      {voice && (
+        <Suspense fallback={null}>
+          <AskVoiceSheet
+            key={voice.n}
+            open={voice.open}
+            onOpenChange={(open) => setVoice((was) => was && { ...was, open })}
+            contactId={voice.contactId}
+            onCloseAutoFocus={(event) => {
+              if (!voiceFromForm.current) return
+              voiceFromForm.current = false
+              event.preventDefault()
+              document.querySelector<HTMLElement>(`[data-testid="button-edit-contact-${voice.contactId}"]`)?.focus()
+            }}
+          />
+        </Suspense>
+      )}
     </div>
   )
 }

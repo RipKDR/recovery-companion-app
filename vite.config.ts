@@ -40,6 +40,21 @@ export default defineConfig({
       },
     },
     {
+      // The voice link page: its own neutral HTML (leave.html) with the app's built files. Not a second build input,
+      // which would change how index.html loads them.
+      name: 'leave-page',
+      apply: 'build',
+      writeBundle({ dir }) {
+        if (!dir) throw new Error('Missing output directory')
+        const built = readFileSync(path.join(dir, 'index.html'), 'utf8')
+        const tags = built.match(/<script type="module"[^>]*><\/script>|<link rel="(?:stylesheet|modulepreload)"[^>]*>/g)
+        const source = readFileSync(new URL('./leave.html', import.meta.url), 'utf8')
+        const entry = '<script type="module" src="/src/main.tsx"></script>'
+        if (!tags || !source.includes(entry)) throw new Error('Could not build the voice link page')
+        writeFileSync(path.join(dir, 'leave.html'), source.replace(entry, '').replace('</head>', `${tags.join('')}</head>`))
+      },
+    },
+    {
       name: 'offline-shell',
       apply: 'build',
       writeBundle({ dir }) {

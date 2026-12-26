@@ -36,7 +36,7 @@ function ready() {
     initial.dataset.ready = ''
     // Reserve space next to Close. Do not shift a call target as local contacts arrive.
     const slot = document.getElementById('first-people')
-    const people = slot && !/^\/sponsor\/?$/i.test(location.pathname) ? createRoot(slot) : null
+    const people = slot && !/^\/(sponsor|leave)\/?$/i.test(location.pathname) ? createRoot(slot) : null
     people?.render(<FirstPeople />)
     const onToggle = () => {
       if (initial.open) return

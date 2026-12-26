@@ -1,4 +1,4 @@
-import { Mail, MessageCircle, Phone } from 'lucide-react'
+import { Mail, MessageCircle, Mic, Phone } from 'lucide-react'
 import { haptics } from '@/lib/haptics'
 import { relationshipLabel } from '@/lib/people'
 import { dial, isDialable } from '@/lib/phone'
@@ -94,7 +94,7 @@ const WIDE =
  * The person Talk calls first, lifted out of the list into a card of their own.
  * Call and Text are wide buttons rather than round icons, and the name opens their details as a row does.
  */
-export function FeaturedContactCard({ contact, onEdit, onText }: Omit<ContactCardProps, 'className'>) {
+export function FeaturedContactCard({ contact, onEdit, onText, onVoice }: Omit<ContactCardProps, 'className'> & { onVoice?: (contact: FellowshipContact) => void }) {
   const detail = [relationshipLabel(contact.relationshipType), contact.notes].filter(Boolean).join(', ')
 
   return (
@@ -103,25 +103,26 @@ export function FeaturedContactCard({ contact, onEdit, onText }: Omit<ContactCar
         type="button"
         onClick={() => onEdit(contact)}
         className="group flex w-full items-center gap-4 rounded-2xl text-left focus-visible:outline-2 focus-visible:outline-offset-4"
-        aria-label={`${contact.name}, ${relationshipLabel(contact.relationshipType)}. Edit details`}
+        aria-label={`${contact.name}, ${detail}. Edit details`}
         data-testid={`button-edit-contact-${contact.id}`}
       >
+        {/* The initials are drawn, not written, so the name above covers every word on the button. */}
         <span
           aria-hidden="true"
-          className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-foreground font-serif text-[1.375rem] font-medium text-background [font-optical-sizing:auto]"
-        >
-          {initials(contact.name) || '?'}
-        </span>
+          data-initials={initials(contact.name) || '?'}
+          className="before:content-[attr(data-initials)] flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-foreground font-serif text-[1.375rem] font-medium text-background [font-optical-sizing:auto]"
+        />
         <span className="min-w-0 flex-1">
           <span className="block truncate font-serif text-[1.625rem] font-medium leading-tight tracking-[-0.015em] text-foreground [font-optical-sizing:auto] group-hover:underline group-hover:underline-offset-4">
             {contact.name}
           </span>
+          {' '}
           <span className="mt-0.5 block truncate text-sm text-muted-foreground">{detail}</span>
         </span>
       </button>
 
       {isDialable(contact.phone) ? (
-        <div className="mt-5 flex gap-2.5">
+        <div className="mt-5 flex flex-wrap gap-2.5">
           <a
             href={`tel:${dial(contact.phone)}`}
             onClick={() => haptics.success()}
@@ -156,6 +157,17 @@ export function FeaturedContactCard({ contact, onEdit, onText }: Omit<ContactCar
           </a>
         </div>
       ) : null}
+      {onVoice && (
+        <button
+          type="button"
+          onClick={() => onVoice(contact)}
+          className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          data-testid={`button-voice-${contact.id}`}
+        >
+          <Mic className="h-4 w-4" aria-hidden="true" />
+          Ask for their voice
+        </button>
+      )}
     </div>
   )
 }

@@ -16,6 +16,7 @@ import { Toaster } from '@/components/ui/toaster'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { registerServiceWorker } from '@/lib/service-worker'
 import { startSponsorLinkPublisher } from '@/lib/sponsor-link/publisher'
+import { startVoiceCollector } from '@/lib/voice-link/collect'
 import { useRecoveryStore, useStorageStatus } from '@/store'
 import { useNotificationSync } from '@/components/settings/use-notification-sync'
 
@@ -48,6 +49,7 @@ const UsageInsights = lazy(() => import('@/pages/UsageInsights'))
 const AISponsor = lazy(() => import('@/pages/AISponsor'))
 const SponsorConnection = lazy(() => import('@/pages/SponsorConnection'))
 const SponsorView = lazy(() => import('@/pages/SponsorView'))
+const Leave = lazy(() => import('@/pages/Leave'))
 
 function AppRouter() {
   const [location] = useLocation()
@@ -129,6 +131,16 @@ function SponsorGate() {
   )
 }
 
+/** Whoever opens a voice link is not the member: none of the app around it. */
+function LeaveGate() {
+  return (
+    // Nothing while it loads: the app's list skeleton is not what this page looks like.
+    <Suspense fallback={null}>
+      <Leave />
+    </Suspense>
+  )
+}
+
 function MemberShell() {
   const [isUpdateAvailable, setIsUpdateAvailable] = useState(false)
   const [isPaletteOpen, setPaletteOpen] = useState(false)
@@ -151,6 +163,9 @@ function MemberShell() {
   }, [])
 
   useEffect(() => startSponsorLinkPublisher(), [])
+
+  // Voices left at a private link come onto the phone when the app is looked at.
+  useEffect(() => startVoiceCollector(), [])
 
   // Reminders the phone fires: daily ones from Settings and one per meeting that has a reminder set.
   useNotificationSync()
@@ -197,6 +212,7 @@ export default function App() {
           <Toaster />
           <Switch>
             <Route path="/sponsor" component={SponsorGate} />
+            <Route path="/leave" component={LeaveGate} />
             <Route component={MemberShell} />
           </Switch>
         </HumanSupportProvider>

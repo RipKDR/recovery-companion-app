@@ -27,6 +27,7 @@ Only these features send member data over the network, and each one starts with 
 | Meeting search, with the member's own list address set in Settings | The words typed in search, or, after tapping Near me, coordinates rounded to about a kilometre and a distance, or a request for online meetings. Sent to the meeting directory (BMLT) server the member chose. Filters stay on the phone |
 | Sponsor link | Only the step answers the member picks, previews and confirms, with their question ids and edit and send times. Encrypted on the phone; the key stays in the link and is never sent to our server |
 | Writing Helper (AI) | After consent, the text the member sends or confirms, through `/api/ai-sponsor/chat` to an AI provider |
+| Voice link, one per contact | Nothing the member wrote. The phone opens a mailbox at `/api/voice-link` with a random id and a hash of the write token. Whoever holds the link records at `/leave`; the audio is encrypted in their browser with a key that stays in the link. After collection, a later pass reads the saved note and recording back on the phone before deleting the server copy. A local recovery index protects against stale-tab overwrites |
 
 Meeting reflections and the daily page stay on the phone. The Writing Helper and sponsor link never read them. They are included in backup files. No fellowship reading ships with the app; the daily page links to NA World Services.
 
@@ -59,7 +60,7 @@ pnpm exec cap sync           # copy the build into android/ and ios/
 pnpm exec cap open android   # or: ios
 ```
 
-Server functions read `OPENCODE_API_KEY` and, optionally, `AI_MODELS`, `AI_DAILY_REQUEST_LIMIT` and `SPONSOR_LINK_IDS`. Writing Helper keeps a shared daily request budget in Vercel Blob (default 500 requests, `0` disables Writing Helper) so separate serverless instances cannot each spend unbounded provider requests. Sponsor link storage uses the same Vercel Blob store. Keep secrets out of the repository.
+Server functions read `OPENCODE_API_KEY` and, optionally, `AI_MODELS`, `AI_DAILY_REQUEST_LIMIT`, `SPONSOR_LINK_IDS` and `VOICE_LINK_DAILY_LIMIT` (voice mailboxes opened plus messages left, shared by everyone, default 300 a day, `0` disables). Writing Helper keeps a shared daily request budget in Vercel Blob (default 500 requests, `0` disables Writing Helper) so separate serverless instances cannot each spend unbounded provider requests. Sponsor link storage uses the same Vercel Blob store. Keep secrets out of the repository.
 
 ## Checks
 
@@ -83,6 +84,7 @@ pnpm lint
 pnpm build
 pnpm exec tsc -p api/tsconfig.json --noEmit
 pnpm check:sponsor                              # sponsor link format and encryption
+pnpm check:voice-link                           # voice mailbox crypto, access, limits, stop and sweep
 pnpm check:clean-time                           # clean date and day counting
 pnpm check:ai-budget                            # shared Writing Helper daily budget and CAS retries
 node scripts/backup-roundtrip-self-check.mjs    # backup and restore
