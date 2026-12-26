@@ -936,6 +936,8 @@ try {
     await id('button-keep-daily').click()
     await id('button-confirm-delete-daily').waitFor({ state: 'hidden' })
     for (const field of ['share', 'reflection', 'title']) await id(`input-daily-${field}`).fill('')
+    // Flush the last edit before measuring: its write replaces the previous field’s warning.
+    await id('input-daily-title').blur()
     await id('write-failed').waitFor()
     for (const size of NARROW) {
       await page.setViewportSize({ width: size[0], height: size[1] })
