@@ -674,6 +674,7 @@ const CASES = {
     await id('button-dress-inside').click()
     await id('tab-cover-picture').click()
     await id('input-cover-photo').setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') })
+    await id('cover-preview').locator('img.rc-photo').waitFor()
     await id('button-save-cover').click()
     await id('button-save-cover').waitFor({ state: 'detached' })
     assert.equal((await media()).length, 1)

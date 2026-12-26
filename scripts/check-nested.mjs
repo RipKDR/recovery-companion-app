@@ -448,7 +448,15 @@ const CASES = {
 
   async 'a new version says so, never takes the screen away, and starts next time the app is opened'() {
     const v = await member(() => {}, { serviceWorkers: 'allow' })
-    const waiting = (page) => page.evaluate(async () => Boolean((await navigator.serviceWorker.getRegistration()).waiting))
+    const waiting = async (page) => {
+      try {
+        return await page.evaluate(async () => Boolean((await navigator.serviceWorker.getRegistration()).waiting))
+      } catch (error) {
+        if (!/Execution context was destroyed|navigation/i.test(String(error))) throw error
+        await page.waitForLoadState('domcontentloaded').catch(() => {})
+        return true
+      }
+    }
     await v.page.goto(base)
     await v.page.evaluate(() => navigator.serviceWorker.ready.then(() => {}))
     await v.page.reload()
