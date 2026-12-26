@@ -492,11 +492,18 @@ const CASES = {
       const next = await v.ctx.newPage()
       next.on('pageerror', (error) => problems.push(error.message))
       await v.until(async () => {
-        await next.goto(base)
-        await next.getByTestId('nav-home').waitFor()
-        return !(await waiting(next))
+        try {
+          await next.goto(base)
+          await next.getByTestId('nav-home').waitFor()
+          return !(await waiting(next))
+        } catch (error) {
+          // The waiting worker may deliberately reload the fresh page just as it is being opened.
+          if (!/Execution context was destroyed|Navigation to .* is interrupted|ERR_ABORTED|navigation/i.test(String(error))) throw error
+          return false
+        }
       }, 'the new version took over')
       await next.waitForTimeout(500)
+      await next.getByTestId('nav-home').waitFor()
       assert.equal(await next.getByTestId('update-prompt').count(), 0)
     } finally {
       newer = false
