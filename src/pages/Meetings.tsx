@@ -83,6 +83,8 @@ export default function Meetings() {
   const [status, setStatus] = useState<ReactNode>('')
   const ownList = useRecoveryStore((s) => !usesNaList(s.bmltApiRoot))
   const favorites = useFavoriteMeetings()
+  const discreet = useRecoveryStore((s) => s.settings.discreetMode)
+  const homeGroupId = discreet ? undefined : favorites.find((meeting) => meeting.isHomeGroup === true)?.id ?? null
   const [, navigate] = useLocation()
   const { meetings: listed } = useNaList(!ownList)
   const australian = inAustralia(useMeetingPlace())
@@ -226,7 +228,7 @@ export default function Meetings() {
         <FlipList hidden={favorites.length === 0} signature={favorites.length > 0 ? 'saved' : ''}>
           {favorites.length > 0 && (
             <div data-flip="saved">
-              <SavedMeetings meetings={favorites} onOpen={openMeeting} />
+              <SavedMeetings meetings={favorites} homeGroupId={homeGroupId} onOpen={openMeeting} />
             </div>
           )}
         </FlipList>
@@ -352,7 +354,7 @@ export default function Meetings() {
         </Section>
       </div>
 
-      <MeetingDetailDialog meeting={fromHome ?? sheetMeeting} open={sheetOpen || fromHome !== undefined} onOpenChange={changeSheet} onLog={logFromSheet} />
+      <MeetingDetailDialog meeting={fromHome ?? sheetMeeting} homeGroupId={homeGroupId} open={sheetOpen || fromHome !== undefined} onOpenChange={changeSheet} onLog={logFromSheet} />
       <LogMeetingDialog open={logOpen} onOpenChange={setLogOpen} form={form} onFormChange={setForm} onSave={saveMeeting} />
       <UndoBar removal={removal} message="Removed from your log" testId="meetings-undo" undoTestId="button-undo-remove-meeting" />
     </div>

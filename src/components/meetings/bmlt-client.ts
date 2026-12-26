@@ -340,6 +340,7 @@ export function withSavedChoices(results: MeetingRecord[], previous: readonly Me
     return {
       ...result,
       isFavorite: before.isFavorite ?? false,
+      isHomeGroup: before.isFavorite && before.isHomeGroup === true ? true : undefined,
       reminderEnabled: before.reminderEnabled ?? false,
       reminderMinutesBefore: before.reminderMinutesBefore ?? result.reminderMinutesBefore,
     }
