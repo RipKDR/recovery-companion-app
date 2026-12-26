@@ -8,10 +8,10 @@ import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 const root = resolve(import.meta.dirname, '..')
 // Give immediate consent feedback, then start long suites early so the last worker isn't left running finder alone.
 export const defaults = [
-  'sponsor-revocation', 'finder', 'reflections', 'resilience', 'avatar', 'personal',
+  'sponsor-revocation', 'voices', 'finder', 'reflections', 'resilience', 'avatar', 'personal',
   'pocket', 'sponsor-privacy', 'walk', 'first-contact', 'together', 'talk-load',
   'meetings', 'drafts', 'support', 'world', 'sponsor-separation', 'guide-privacy',
-  'books', 'colours', 'voices', 'motion', 'visitor-isolation',
+  'books', 'colours', 'motion', 'nested', 'old-records', 'visitor-isolation',
 ]
 
 export function newRun() {
@@ -44,7 +44,7 @@ function runSuite(name, out) {
   const dir = join(out, name)
   mkdirSync(dir)
   const child = spawn(process.execPath, [flag, `scripts/check-${name}.mjs`], {
-    cwd: root, timeout: 240_000,
+    cwd: root, timeout: 420_000,
     env: { ...process.env, TZ: 'Australia/Melbourne', PLAYWRIGHT_CORE: process.env.PLAYWRIGHT_CORE || join(root, 'node_modules', 'playwright-core'), RC_SCREENSHOTS: dir },
   })
   let tail = ''

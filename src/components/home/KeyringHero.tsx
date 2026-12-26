@@ -199,6 +199,7 @@ export function KeyringHero({ cleanDate, now, timezone, figure }: KeyringHeroPro
       <Keyring
         tagIds={tagIds}
         arriving={arriving?.id ?? null}
+        covered={!discreet && sheetOpen === true}
         onArrive={onArrive}
         discreet={discreet}
         feedback={discreet ? 'silent' : feedback}

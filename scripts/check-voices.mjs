@@ -741,13 +741,65 @@ const CASES = {
       await onScreen(friend.page, friend.id('button-stop-recording'), `stop at ${width}`)
       await new Promise((done) => setTimeout(done, 900))
       await friend.id('button-stop-recording').tap()
+      await friend.id('button-use-recording').waitFor()
       await friend.look('leave-review')
-      // On a busy runner the review screen after stopping a recording can take over the 10 s default.
-      await friend.id('button-use-recording').waitFor({ timeout: 30_000 })
       await onScreen(friend.page, friend.id('button-use-recording'), `send at ${width}`)
       await friend.ctx.close()
       await home.ctx.close()
     }
+  },
+
+  async 'a slow microphone never says it is recording before it is'() {
+    const mail = mailbox()
+    const home = await member(mail)
+    const link = await makeLink(home)
+    const friend = await context(mail)
+    // A busy phone can take a second to start capturing. Here it always takes 1.5 seconds.
+    await friend.ctx.addInitScript(() => {
+      const start = MediaRecorder.prototype.start
+      window.__early = 0
+      MediaRecorder.prototype.start = function (...args) {
+        this.addEventListener('start', () => { window.__capturing = true })
+        const look = () => {
+          if (window.__capturing) return
+          if (document.querySelector('[data-testid=record-time]')) window.__early++
+          requestAnimationFrame(look)
+        }
+        look()
+        setTimeout(() => start.apply(this, args), 1500)
+      }
+    })
+    await friend.page.goto(link)
+    // The least anyone would wait: sound under half a second is refused.
+    await record(friend.id, 900)
+    assert.equal(await friend.page.evaluate(() => window.__early), 0, 'the clock waits for the microphone')
+    await friend.ctx.close()
+    await home.ctx.close()
+  },
+
+  async 'a stalled microphone releases its tracks and lets the visitor try again'() {
+    const mail = mailbox()
+    const home = await member(mail)
+    const link = await makeLink(home)
+    const friend = await context(mail)
+    await friend.page.clock.install()
+    await friend.ctx.addInitScript(() => {
+      const start = MediaRecorder.prototype.start
+      MediaRecorder.prototype.start = function () {
+        MediaRecorder.prototype.start = start
+        window.stalled = this
+      }
+    })
+    await friend.page.goto(link)
+    await friend.id('button-record').tap()
+    await friend.page.waitForFunction(() => Boolean(window.stalled))
+    assert.equal(await friend.id('record-time').count(), 0)
+    await friend.page.clock.fastForward(10_000)
+    await friend.page.getByText('The microphone didn’t start. Tap to try again.').waitFor()
+    assert.deepEqual(await friend.page.evaluate(() => window.stalled.stream.getTracks().map((track) => track.readyState)), ['ended'])
+    await record(friend.id, 900)
+    await friend.ctx.close()
+    await home.ctx.close()
   },
 
   async 'a tap on a ring tag opens it, swipes scroll without stopping the voice, and a slow phone keeps up'() {
@@ -777,6 +829,14 @@ const CASES = {
     await slow.send('Emulation.setCPUThrottlingRate', { rate: 4 })
     await id('big-tag-90d').tap()
     await page.locator('[data-testid=tag-voice][data-playing=true]').waitFor()
+    // The covered Home canvas must not compete with the voice playing in the sheet.
+    const paints = await page.locator('[data-testid=keyring] canvas').evaluateHandle((canvas) => {
+      const ctx = canvas.getContext('2d')
+      const clear = ctx.clearRect.bind(ctx)
+      const counts = { draws: 0 }
+      ctx.clearRect = (...args) => { counts.draws++; clear(...args) }
+      return counts
+    })
     const frames = await page.evaluate(() => new Promise((done) => {
       const gaps = []
       let last = performance.now()
@@ -790,6 +850,8 @@ const CASES = {
     }))
     console.log(`frames while playing at quarter speed: median ${frames[45].toFixed(1)} ms, 95th ${frames[85].toFixed(1)} ms`)
     assert.ok(frames[45] < 34, 'at least thirty frames a second')
+    const { draws } = await paints.jsonValue()
+    assert.ok(draws <= 1, `only the heard mark may repaint the covered keyring, got ${draws} draws`)
     await home.shot('sheet-playing-slow')
     await slow.send('Emulation.setCPUThrottlingRate', { rate: 1 })
 
@@ -803,6 +865,10 @@ const CASES = {
     await swipe(page, { x: rail.x + rail.width / 2, y: rail.y + rail.height / 2 }, { x: rail.x + rail.width / 2, y: rail.y - 220 })
     await until(async () => (await scrolled()) > before + 60, 'a swipe that starts on the scrubber still scrolls')
     assert.equal(await id('tag-voice').getAttribute('data-playing'), 'true', 'and the voice carries on')
+    const covered = await paints.jsonValue()
+    await id('button-close-keytags').tap()
+    await sheetGone(page, 'keytag-sheet')
+    await until(async () => (await paints.jsonValue()).draws > covered.draws + 1, 'the keyring wakes when the sheet closes')
     await home.ctx.close()
   },
 
