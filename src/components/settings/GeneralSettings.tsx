@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ColourRow } from '@/components/colour/ColourRow'
 import { previewKeyringFeedback } from '@/components/home/keyring-sound'
 import { useRecoveryStore, type KeyringFeedback } from '@/store'
 import { formatDateTime } from '@/lib/time'
@@ -53,6 +54,7 @@ export function AppearanceSection() {
   return (
     <Section card id="settings-look" label="Look and feel" testId="tab-general">
       <ThemeChoice />
+      <ColourRow />
       <SwitchRow
         id="high-contrast"
         label="High contrast"

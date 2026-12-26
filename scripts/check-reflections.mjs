@@ -908,13 +908,22 @@ try {
     await sweep('discard-asks', asking('button-confirm-discard'), NARROW)
     await id('button-confirm-discard').click()
     await id('reflection-sheet').waitFor({ state: 'hidden' })
+    await denyWrites(page)
     await id('button-delete-reflection').first().click()
     await id('journal-undo').waitFor()
     await page.mouse.move(2, 2)
+    // Hold the countdown from the keyboard while the slow layout sweep runs: focus Undo under keyboard modality
+    // (Shift), so it matches :focus-visible whatever took the focus before.
+    await page.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined))
+    await page.keyboard.press('Shift')
+    await id('button-undo-delete').focus()
+    assert.equal(await focused(page), 'button-undo-delete', 'Undo has the keyboard focus')
     await sweep('journal-undo', '[data-testid=journal-undo]', NARROW)
-    await denyWrites(page)
+    // Let go: a fresh countdown starts, and runs out against the refused save.
+    await page.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined))
+    await page.waitForTimeout(250)
     await page.clock.fastForward(9000)
-    await page.getByText('Not deleted', { exact: true }).waitFor()
+    await page.getByText('Not deleted', { exact: true }).waitFor({ timeout: 20_000 })
     for (const [width, height] of NARROW) {
       await page.setViewportSize({ width, height })
       await shot(`journal-not-deleted-${colorScheme}-${width}`)
@@ -928,6 +937,8 @@ try {
     await id('button-keep-daily').click()
     await id('button-confirm-delete-daily').waitFor({ state: 'hidden' })
     for (const field of ['share', 'reflection', 'title']) await id(`input-daily-${field}`).fill('')
+    // Flush the last edit before measuring: its write replaces the previous field’s warning.
+    await id('input-daily-title').blur()
     await id('write-failed').waitFor()
     for (const size of NARROW) {
       await page.setViewportSize({ width: size[0], height: size[1] })

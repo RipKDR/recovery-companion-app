@@ -10,11 +10,13 @@ import { noteProblem } from '@/lib/problem-report'
 import { captureInstallPrompt } from '@/lib/service-worker'
 import { initNative } from '@/lib/native'
 import { initTheme } from '@/lib/theme'
+import { restorePaint } from '@/components/colour/ink'
 
 window.addEventListener('error', () => noteProblem('App error'))
 window.addEventListener('unhandledrejection', () => noteProblem('Background task failed'))
 captureInstallPrompt()
 initTheme()
+restorePaint()
 initNative()
 
 // A member may already be reading or about to tap a number. Never replace the page under their finger.

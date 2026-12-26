@@ -3,11 +3,15 @@ import typography from '@tailwindcss/typography'
 
 /** @type {import('tailwindcss').Config} */
 const c = (v) => `hsl(var(--${v}) / <alpha-value>)`
+// Words and edges in the member's colour. --primary itself is the fill, which may be too bright to read.
+const primaryInk = { DEFAULT: 'hsl(var(--primary-text, var(--primary)) / <alpha-value>)', foreground: c('primary-foreground') }
 export default {
   darkMode: ['class'],
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
     extend: {
+      textColor: { primary: primaryInk },
+      borderColor: { primary: { ...primaryInk, border: 'var(--primary-border)' } },
       borderRadius: { lg: '.5625rem', md: '.375rem', sm: '.1875rem' },
       colors: {
         background: c('background'), foreground: c('foreground'), border: c('border'), input: c('input'), ring: c('ring'),
