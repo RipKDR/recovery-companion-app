@@ -657,7 +657,10 @@ const CASES = {
         if (over.by > 0 || over.off > 2) wide.push(`${name} at 200%: ${JSON.stringify(over)}`)
       }
       await id('rhythm-morning').tap()
+      await id('morning-intention-card').waitFor()
+      await settle()
       await page.locator('[data-testid^=intention-]').first().tap()
+      await page.locator('[data-testid^=intention-][aria-pressed=true]').first().waitFor()
       await id('complete-morning-intention').tap()
       await id('rhythm-done-mark').waitFor()
       await look('home-after')

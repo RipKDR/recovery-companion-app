@@ -567,6 +567,7 @@ const CASES = {
     await id('cover-colour-sea').locator('xpath=..').click()
     await id('tab-cover-picture').click()
     await choose('holiday.jpg', photo)
+    await id('cover-preview').locator('img.rc-photo').waitFor()
     await id('button-save-cover').click()
     await id('button-save-cover').waitFor({ state: 'detached' })
     const [first] = await media()
