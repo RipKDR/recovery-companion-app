@@ -101,7 +101,7 @@ export async function startAudioRecording(signal: AbortSignal, onStart: () => vo
     if (signal.aborted) return null
     const recorder = new MediaRecorder(stream)
     const chunks: Blob[] = []
-    const startedAt = Date.now()
+    let startedAt = Date.now()
     const stop = () => {
       if (recorder.state !== 'inactive') recorder.stop()
       release()
@@ -113,8 +113,12 @@ export async function startAudioRecording(signal: AbortSignal, onStart: () => vo
         recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data) }
         recorder.onerror = () => reject(new Error('Audio recording failed'))
         recorder.onstop = () => resolve()
+        // The microphone can take a second to warm up; anything said before this event is not in the recording.
+        recorder.onstart = () => {
+          startedAt = Date.now()
+          if (!signal.aborted) onStart()
+        }
         recorder.start()
-        onStart()
       })
     } finally {
       clearTimeout(timeout)

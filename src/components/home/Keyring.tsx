@@ -302,6 +302,8 @@ interface KeyringProps {
   feedback?: KeyringFeedback
   /** The app's own Reduced Motion setting; the system setting is honoured either way. */
   reduceMotion?: boolean
+  /** The open keytag sheet covers the ring. Keep its pose without running the physics behind it. */
+  covered?: boolean
   metal?: string
   strap?: string
   className?: string
@@ -331,6 +333,7 @@ export function Keyring({
   discreet = false,
   feedback = 'jingle',
   reduceMotion = false,
+  covered = false,
   metal,
   strap,
   className,
@@ -338,6 +341,8 @@ export function Keyring({
   onPick,
 }: KeyringProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const coveredRef = useRef(covered)
+  const wakeRef = useRef<(() => void) | null>(null)
   const voicesRef = useRef(voiceMarks(voices))
   const onPickRef = useRef(onPick)
   const jingleRef = useRef<() => void>(() => {})
@@ -356,6 +361,11 @@ export function Keyring({
     onArriveRef.current = onArrive
     onPickRef.current = onPick
   })
+
+  useEffect(() => {
+    coveredRef.current = covered
+    if (!covered) wakeRef.current?.()
+  }, [covered])
 
   // A new voice marks its tag where it hangs.
   useEffect(() => {
@@ -612,7 +622,7 @@ export function Keyring({
       draw()
       const airborne = bodies.some((b) => b.state === 'falling')
       still = !grab && !glinting && !airborne && energy() < 0.004 ? still + 1 : 0
-      if (still > 40 || document.hidden) {
+      if (still > 40 || document.hidden || coveredRef.current) {
         running = false
         return
       }
@@ -620,13 +630,15 @@ export function Keyring({
     }
 
     const wake = () => {
-      if (reduce || running) return
+      if (reduce || running || coveredRef.current) return
       running = true
       still = 0
       last = 0
       acc = 0
       frame = requestAnimationFrame(loop)
     }
+
+    wakeRef.current = wake
 
     const drop = () => {
       if (!newcomer || newcomer.state !== 'waiting') return
@@ -822,6 +834,7 @@ export function Keyring({
     else if (arrivingId && bodies.some((b) => b.tag.id === arrivingId)) timers.push(window.setTimeout(() => onArriveRef.current?.(), 0))
 
     return () => {
+      wakeRef.current = null
       cancelAnimationFrame(frame)
       observer.disconnect()
       themeObserver.disconnect()
