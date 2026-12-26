@@ -89,31 +89,49 @@ export function Recorder({ maxSeconds, doneLabel, onDone, onUnavailable, onHoldi
     }
     let frame = 0
     let timer = 0
+    let startup = 0
     const stopTracks = () => {
       stream.getTracks().forEach((track) => track.stop())
       cancelAnimationFrame(frame)
+      window.clearTimeout(startup)
       window.clearInterval(timer)
       if (context && context.state !== 'closed') void context.close()
     }
-    if (!alive.current) return stopTracks()
+    if (!alive.current || document.hidden) {
+      stopTracks()
+      if (alive.current) setPhase('ready')
+      return
+    }
 
+    release.current = stopTracks
     try {
       const mimeType = TYPES.find((type) => MediaRecorder.isTypeSupported(type))
       const recorder = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 48_000 })
       const chunks: Blob[] = []
-      const startedAt = performance.now()
-      const seconds = () => Math.min(maxSeconds, (performance.now() - startedAt) / 1000)
+      let startedAt = 0
+      const seconds = () => startedAt ? Math.min(maxSeconds, (performance.now() - startedAt) / 1000) : 0
       let length = 0
       const stop = () => {
         if (recorder.state === 'inactive') return
         length = seconds()
         recorder.stop()
       }
+      // Permission can succeed without the recorder ever starting. Never leave a live mic with no Stop button.
+      const failedStart = () => {
+        release.current()
+        setNote('The microphone didn’t start. Tap to try again.')
+        setPhase('ready')
+      }
       // Putting the phone away ends the take and keeps it.
-      const away = () => document.hidden && stop()
+      const away = () => {
+        if (!document.hidden) return
+        if (startedAt) stop()
+        else failedStart()
+      }
       document.addEventListener('visibilitychange', away)
       release.current = () => {
         document.removeEventListener('visibilitychange', away)
+        recorder.onstart = null
         recorder.onstop = null
         if (recorder.state !== 'inactive') recorder.stop()
         stopTracks()
@@ -138,15 +156,21 @@ export function Recorder({ maxSeconds, doneLabel, onDone, onUnavailable, onHoldi
         setTake({ blob, seconds: real })
         setPhase('review')
       }
+      // A microphone can take a second to warm up. Saying "recording" before it is would lose the first words.
+      recorder.onstart = () => {
+        if (!alive.current || recorder.state === 'inactive') return
+        window.clearTimeout(startup)
+        startedAt = performance.now()
+        setElapsed(0)
+        setPhase('recording')
+        timer = window.setInterval(() => {
+          const at = seconds()
+          setElapsed(at)
+          if (at >= maxSeconds) stop()
+        }, 200)
+      }
+      startup = window.setTimeout(failedStart, 8_000)
       recorder.start(1000)
-      setElapsed(0)
-      setPhase('recording')
-
-      timer = window.setInterval(() => {
-        const at = seconds()
-        setElapsed(at)
-        if (at >= maxSeconds) stop()
-      }, 200)
 
       try {
         const analyser = context?.createAnalyser()
@@ -175,7 +199,7 @@ export function Recorder({ maxSeconds, doneLabel, onDone, onUnavailable, onHoldi
         // The take and its sound still work when this phone cannot show a live level.
       }
     } catch {
-      stopTracks()
+      release.current()
       setPhase('refused')
     }
   }, [maxSeconds])

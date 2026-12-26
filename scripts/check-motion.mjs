@@ -147,6 +147,12 @@ async function until(check, what) {
   assert.fail(what)
 }
 
+/** A new member's newest keytag lands on the ring and its colour spreads. A tap during that is in check-colours. */
+async function firstTag(page) {
+  await until(async () => Object.values((await state(page))?.celebratedMilestones ?? {}).some((item) => item.type === 'keytag'), 'the first keytag is on the ring')
+  await page.waitForFunction(() => !document.documentElement.hasAttribute('data-wave'))
+}
+
 /** Every control on screen can be seen and would take a tap where it is drawn, right now. */
 const blocked = (page) => page.evaluate(() => [...document.querySelectorAll('main :is(a,button), nav :is(a,button), [data-testid=garden-scene] ~ div button, [data-flip] :is(a,button)')].flatMap((el) => {
   if (el.closest('.sr-only, [inert]') || el.classList.contains('sr-only')) return []
@@ -276,10 +282,11 @@ const CASES = {
 
   async 'a check-in settles into its done state where it was, once'() {
     const { ctx, page, id, shot, settle } = await open()
+    await firstTag(page)
     await id('rhythm-morning').tap()
     await page.locator('[data-testid^=intention-]').first().tap()
-    await id('complete-morning-intention').tap()
-    await moved(page, /^motion-stamp/)
+    // Watched from before the tap: on a busy machine the stamp can be over before a look that starts after it.
+    await Promise.all([moved(page, /^motion-stamp/), id('complete-morning-intention').tap()])
     await page.waitForTimeout(420)
     await shot('checkin-settling')
     await settle()
@@ -455,6 +462,7 @@ const CASES = {
 
   async 'the Talk sheet and its numbers are there at once and stay put'() {
     const { ctx, page, id, shot } = await open()
+    await firstTag(page)
     // With someone saved, their number is the first thing on the sheet.
     await id('nav-emergency').tap()
     await id('talk-add-name').fill('Sam')

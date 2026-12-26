@@ -9,6 +9,14 @@ self.addEventListener('install', (event) => {
   ))
 })
 
+self.addEventListener('message', (event) => {
+  if (event.data?.type !== 'SKIP_WAITING_IF_ALONE') return
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    if (windows.length <= 1) await self.skipWaiting()
+  })())
+})
+
 // Let open tabs finish with their original build before collecting its chunks.
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {

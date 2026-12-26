@@ -71,9 +71,10 @@ For quick feedback after a successful build, use `node scripts/run-browser.mjs` 
 | Change | Suites |
 | --- | --- |
 | Reaching a person | `talk-load first-contact support` |
-| Writing, upgrades or private reports | `drafts resilience reflections` |
+| Writing, upgrades or private reports | `drafts resilience old-records reflections` |
 | Sponsor consent | `sponsor-privacy sponsor-separation sponsor-revocation` |
 | Meeting lists | `meetings world finder` |
+| Analytics, usage counts, swapping numbers, support suggestions, stopping the Writing Helper, reminders, updates | `nested` |
 
 Keep all local `check-*.mjs` browser suites in the allowlist in `scripts/run-browser.mjs`. `node --test scripts/check-runner.test.mjs` checks coverage and failure propagation. Live headers and `pnpm check:upkeep` (manual public-resource checks) stay out of browser runs. See [the release and recovery runbook](docs/RUNBOOK.md).
 
@@ -88,6 +89,7 @@ pnpm check:voice-link                           # voice mailbox crypto, access, 
 pnpm check:clean-time                           # clean date and day counting
 pnpm check:ai-budget                            # shared Writing Helper daily budget and CAS retries
 node scripts/backup-roundtrip-self-check.mjs    # backup and restore
+node scripts/make-old-records.mjs               # rebuild the old releases' records from git; add a release when its saved shape changes
 pnpm check:browser                              # all browser suites; build first, applies vercel.json security headers
 pnpm check:live-headers                         # after deploy: read-only check that production serves those headers
 ```
