@@ -311,6 +311,66 @@ const CASES = {
     // The smallest phone is driven by touch, as a phone is.
     for (const [width, height, theme, touch] of [[390, 844, 'dark'], [390, 844, 'light'], [320, 640, 'dark', true]]) await waves({ width, height, theme, touch })
   },
+  async 'during a colour change, a Talk tap lands once and a cancelled gesture never dials'() {
+    for (const gesture of ['call', 'text', 'right-click', 'cancel', 'drag-back', 'scroll']) {
+      const number = gesture === 'text' ? 'sms:' : 'tel:'
+      const { ctx, page, id, wears, shot } = await open({ at: '2026-12-23T23:58:00+11:00', clean: '2026-11-24', motion: 'no-preference', touch: true })
+      await wears(primary('welcome'), 'white to begin with')
+      // Noted, never dialled.
+      await page.evaluate(() => {
+        window.called = []
+        document.addEventListener('click', (event) => {
+          const href = event.target.closest('a')?.getAttribute('href') ?? ''
+          if (!/^(tel|sms):/.test(href)) return
+          event.preventDefault()
+          window.called.push(href)
+        }, true)
+      })
+      await id('nav-emergency').tap()
+      await id('talk-add-name').fill('Sam')
+      await id('talk-add-phone').fill('0400 000 000')
+      await id('talk-add-save').tap()
+      const link = page.locator(`#support-dialog a[href^="${number}0400"]`).first()
+      await link.waitFor()
+      // Midnight passes with the sheet open: a new keytag lands on the ring behind it, and its colour sets out.
+      await page.clock.fastForward('03:00')
+      await page.waitForFunction(() => document.getAnimations().some((move) => move.effect?.pseudoElement === '::view-transition-new(root)'), null, { polling: 20 })
+      await page.evaluate(() => {
+        const wave = document.getAnimations().find((move) => move.effect?.pseudoElement === '::view-transition-new(root)')
+        wave.pause()
+        wave.currentTime = 300
+      })
+      const box = await link.boundingBox()
+      const at = [box.x + box.width / 2, box.y + box.height / 2]
+      // What a finger meets now is the picture of the page, not the link, so the app has to pass the tap on.
+      assert.equal(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.tagName, at), 'HTML')
+      await shot(`wave-talk-${gesture}`)
+      const tap = gesture === 'call' || gesture === 'text'
+      if (tap) {
+        await page.touchscreen.tap(...at)
+        await page.waitForFunction(() => window.called.length > 0)
+      } else if (gesture === 'right-click') {
+        await page.mouse.click(...at, { button: 'right' })
+      } else {
+        await page.evaluate(([x, clientY, gesture]) => {
+          const fire = (type, pointerId, clientX = x) => document.documentElement.dispatchEvent(new PointerEvent(type, {
+            clientX, clientY, pointerId, pointerType: 'touch', isPrimary: true, bubbles: true, cancelable: true,
+          }))
+          fire('pointerdown', 1)
+          if (gesture === 'cancel') fire('pointercancel', 1)
+          if (gesture === 'drag-back') fire('pointermove', 1, x + 60)
+          fire('pointerup', gesture === 'cancel' ? 2 : 1)
+          // The list moved before the frame that would pass the tap on.
+          if (gesture === 'scroll') document.querySelector('#support-dialog').dispatchEvent(new Event('scroll'))
+        }, [...at, gesture])
+      }
+      await page.waitForFunction(() => !document.documentElement.hasAttribute('data-wave'))
+      await page.waitForTimeout(550)
+      assert.deepEqual(await page.evaluate(() => window.called.map((href) => href.slice(0, 14))), tap ? [`${number}0400000000`] : [], gesture)
+      assert.equal(await page.locator('#support-dialog').count(), 1, 'the sheet stays open')
+      await ctx.close()
+    }
+  },
   async 'a tag earned on another page is not taken off again on coming Home'() {
     const { ctx, page, id, wears } = await open({ at: '2026-12-23T23:58:00+11:00', clean: '2026-11-24' })
     await wears(primary('welcome'), 'white to begin with')

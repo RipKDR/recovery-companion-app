@@ -27,22 +27,60 @@ export const lastFinger = () => finger
 /** While a wave runs, the browser hands every tap to the picture of the page. End the wave and pass the tap on. */
 function passOn(event: PointerEvent) {
   running?.skipTransition()
-  if (event.target !== document.documentElement) return
+  if (event.target !== document.documentElement || event.button !== 0 || !event.isPrimary) return
   // Stopped here, or an open sheet would take it for a tap outside itself and close.
   event.stopPropagation()
   event.preventDefault()
-  const { clientX, clientY } = event
+  // Never replay a cancelled gesture or an old tap on whatever happens to be there now.
+  const { clientX, clientY, pointerId } = event
+  const tap = new AbortController()
+  const cancel = () => tap.abort()
+  const options = { capture: true, signal: tap.signal }
+  const moved = (point: PointerEvent) => Math.hypot(point.clientX - clientX, point.clientY - clientY) > 10
+  const drag = (point: PointerEvent) => {
+    if (point.pointerId === pointerId && moved(point)) cancel()
+  }
+  window.addEventListener('pointermove', drag, options)
+  for (const type of ['pointerdown', 'pointercancel', 'keydown', 'contextmenu', 'pagehide', 'scroll']) {
+    window.addEventListener(type, cancel, options)
+  }
+  document.addEventListener('visibilitychange', cancel, options)
   window.addEventListener(
     'pointerup',
     (up) => {
-      if (Math.hypot(up.clientX - clientX, up.clientY - clientY) > 10) return
-      requestAnimationFrame(() => {
-        const control = document.elementFromPoint(up.clientX, up.clientY)?.closest<HTMLElement>(CONTROLS)
-        control?.focus({ preventScroll: true })
-        control?.click()
-      })
+      window.removeEventListener('pointermove', drag, true)
+      if (up.pointerId !== pointerId || moved(up)) return cancel()
+      // The browser may land its own click once the wave is gone, before or after this one. Whichever is first counts:
+      // two would ring a number twice, or turn a switch on and off again.
+      let landed = false
+      const own = (click: MouseEvent) => {
+        // A key's click has no detail, and one on the page itself reached nothing.
+        if (!click.isTrusted || click.detail === 0 || click.target === document.documentElement) return
+        if (landed) {
+          click.stopImmediatePropagation()
+          click.preventDefault()
+        }
+        landed = true
+      }
+      window.addEventListener('click', own, options)
+      window.setTimeout(cancel, 500)
+      const land = (tries: number) => {
+        if (landed || tap.signal.aborted) return
+        const under = document.elementFromPoint(up.clientX, up.clientY)
+        // A busy phone can take a few frames to let go of the picture.
+        if (under === document.documentElement && tries > 0) {
+          requestAnimationFrame(() => land(tries - 1))
+          return
+        }
+        const control = under?.closest<HTMLElement>(CONTROLS)
+        if (!control) return
+        landed = true
+        control.focus({ preventScroll: true })
+        control.click()
+      }
+      requestAnimationFrame(() => land(20))
     },
-    { once: true, capture: true },
+    { ...options, once: true },
   )
 }
 
