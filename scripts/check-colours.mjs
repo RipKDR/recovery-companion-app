@@ -421,7 +421,7 @@ const CASES = {
     await Promise.all([[390, 844, 'light'], [360, 640, 'light'], [320, 640, 'dark'], [360, 640, 'dark', true], [390, 844, 'dark']].map(async ([width, height, theme, touch]) => {
       const { ctx, page, id, wears, look, openColours } = await open({ width, height, theme, touch })
       const picture = (name) => chooser.push({ label: `${name} ${width} ${theme}`, file: join(out ?? '', `${name}-${width}-${theme}.png`) })
-      await page.goto(`${url}settings`)
+      await page.goto(`${url}settings`, { timeout: 15_000 })
       await id('button-colour').scrollIntoViewIfNeeded()
       await look('settings')
       await id('button-colour').click()
