@@ -535,7 +535,8 @@ const CASES = {
     // A camera note, spliced in where a phone would put where the picture was taken.
     const note = Buffer.from('Exif\0\0RC-GPS-MARKER', 'latin1')
     const photo = Buffer.concat([plain.subarray(0, 2), Buffer.from([0xff, 0xe1, 0, note.length + 2]), note, plain.subarray(2)])
-    const choose = (name, buffer) => id('input-cover-photo').setInputFiles({ name, mimeType: 'image/jpeg', buffer })
+    // A 26 MB fixture can take longer than the 8 s action timeout to cross a busy CI runner.
+    const choose = (name, buffer) => id('input-cover-photo').setInputFiles({ name, mimeType: 'image/jpeg', buffer }, { timeout: 30_000 })
 
     await id('button-dress').click()
     await id('input-cover-title').fill('A title that runs on and on to sixty characters, give or take')
