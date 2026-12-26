@@ -44,7 +44,11 @@ function mergeAnswers(local: Record<string, StepAnswer>, incoming: Record<string
 
 /** Book by book, so an old backup's answers go back to the book they were written in, never into a newer one. */
 export function mergeBooks(local: Books, data: Partial<RecoveryData>): Books {
-  if (!data.stepAnswers && !data.stepBooks) return local
+  if (!data.stepAnswers && !data.stepBooks) {
+    // Callers hand us the whole store; return only the books keys so spreading this never clobbers their other fields.
+    const { stepAnswers, lastStepQuestion, stepBooks, openBookId } = local
+    return { stepAnswers, lastStepQuestion, stepBooks, openBookId }
+  }
   const incomingOpen = data.openBookId ?? FIRST_BOOK
   const incoming: Record<string, StepBook> = { ...data.stepBooks }
   incoming[incomingOpen] = {

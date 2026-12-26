@@ -478,6 +478,7 @@ const CASES = {
     assert.ok(first.numbers.length > 0 && first.numbers.every((number) => number.tappable), JSON.stringify(first))
     assert.equal(first.moving, 0, 'no entrance')
     await page.waitForTimeout(600)
+    await page.waitForFunction(() => !document.documentElement.hasAttribute('data-wave'))
     assert.deepEqual((await read()).numbers, first.numbers, 'no number moves after it appears')
     await ctx.close()
   },

@@ -22,7 +22,7 @@ const { initialRecoveryData } = await import('../src/store/state.ts')
 const { createDailyPracticeSlice } = await import('../src/store/slices/daily-practice.ts')
 const { createAccountSlice } = await import('../src/store/slices/account.ts')
 const { createBooksAndVoicesSlice } = await import('../src/store/slices/books-and-voices.ts')
-const { allBooks, everyStepAnswer } = await import('../src/store/step-books.ts')
+const { allBooks, everyStepAnswer, mergeBooks } = await import('../src/store/step-books.ts')
 const { createKeepingSlice } = await import('../src/store/slices/keeping.ts')
 const { migrateState } = await import('../src/store/migrations.ts')
 const { encryptData } = await import('../src/lib/export.ts')
@@ -269,4 +269,18 @@ console.log('PASS reflections, daily notes, figure and keepsakes: save, edit, mi
   phone().setVoiceLink({ id: 'l', contactId: 'c', name: 'n', key: 'k', readToken: 'secret', createdAtISO: at('01') })
   assert.deepEqual(phone().exportData().voiceLinks, {}, 'link secrets never leave in a backup')
   console.log('PASS step books stay apart, restore once, and keep link secrets out')
+}
+
+// account.ts spreads mergeBooks(state, data) over the whole store. The helper must hand back only the
+// four books keys, or an early return would bring stale top-level fields back over the merged import.
+{
+  const store = { ...structuredClone(initialRecoveryData), meetings: [{ id: 'keep' }], profile: { name: 'Stay' } }
+  const untouched = mergeBooks(store, {})
+  assert.deepEqual(Object.keys(untouched).sort(), ['lastStepQuestion', 'openBookId', 'stepAnswers', 'stepBooks'])
+  assert.equal('meetings' in untouched, false, 'an import without step data must not get the whole store back')
+  const merged = mergeBooks(store, {
+    stepAnswers: { 'book-1:q1': { stepNumber: 1, questionId: 'q1', answer: 'Synthetic', updatedAtISO: '2026-12-01T00:00:00.000Z' } },
+  })
+  assert.deepEqual(Object.keys(merged).sort(), ['lastStepQuestion', 'openBookId', 'stepAnswers', 'stepBooks'])
+  console.log('PASS mergeBooks returns only the four books fields')
 }
