@@ -78,10 +78,10 @@ export function DataSection() {
         aria-haspopup="dialog"
         leading={
           <RowGlyph>
-            <Trash2 className={`${GLYPH} text-destructive`} strokeWidth={1.75} aria-hidden="true" />
+            <Trash2 className={`${GLYPH} text-destructive-text`} strokeWidth={1.75} aria-hidden="true" />
           </RowGlyph>
         }
-        title={<span className="text-destructive delete-contrast">Delete member data</span>}
+        title={<span className="text-destructive-text delete-contrast">Delete member data</span>}
         detail="Your profile, journal, step work, meetings and settings"
         testId="button-reset-data"
       />

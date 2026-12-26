@@ -30,6 +30,8 @@ Only these features send member data over the network, and each one starts with 
 
 Meeting reflections and the daily page stay on the phone. The Writing Helper and sponsor link never read them. They are included in backup files. No fellowship reading ships with the app; the daily page links to NA World Services.
 
+In Settings, open **Help**, then **Something’s broken** to see the app version and general error categories from this page session. No error text, member records or links enter the report. The labels disappear on reload. Copy and Open email draft are separate, explicit choices. The recipient is blank. Nothing is sent by the app; a clipboard or mail app may retain a copy.
+
 Calls, texts, maps, web links and backup files the member shares open other apps, which have their own policies.
 
 Every send on a new sponsor link needs its own confirmation: no background upload, retry or send on reconnect. Older links, labelled in the app, still send new answers automatically until sharing is stopped.
@@ -38,10 +40,10 @@ The full policy is in [`public/privacy.html`](public/privacy.html). Update it wh
 
 ## Local development
 
-Needs Node 24 and pnpm 10.
+Needs Node 24 (24.2 or newer) and pnpm 10.
 
 ```sh
-pnpm install
+pnpm install --frozen-lockfile
 pnpm dev        # Vite dev server
 pnpm build      # type-check, then build to dist/
 pnpm preview    # serve the production build, including the service worker
@@ -60,6 +62,21 @@ pnpm exec cap open android   # or: ios
 Server functions read `OPENCODE_API_KEY` and, optionally, `AI_MODELS`, `AI_DAILY_REQUEST_LIMIT` and `SPONSOR_LINK_IDS`. Writing Helper keeps a shared daily request budget in Vercel Blob (default 500 requests, `0` disables Writing Helper) so separate serverless instances cannot each spend unbounded provider requests. Sponsor link storage uses the same Vercel Blob store. Keep secrets out of the repository.
 
 ## Checks
+
+From the repo root, use **`pnpm check:fast`** during edits and **`pnpm check:full`** on the final tree. Both sync the frozen lockfile, check API types, lint, runner behaviour, offline upkeep fixtures, package self-checks, upgrades and encrypted restore, then build once including app types. Full also runs the entire local browser suite. A failure stops the gate. Never test an old `dist` after a failed build.
+
+For quick feedback after a successful build, use `node scripts/run-browser.mjs` followed by suite names. Named runs are **targeted**, not full. Examples:
+
+| Change | Suites |
+| --- | --- |
+| Reaching a person | `talk-load first-contact support` |
+| Writing, upgrades or private reports | `drafts resilience reflections` |
+| Sponsor consent | `sponsor-privacy sponsor-separation sponsor-revocation` |
+| Meeting lists | `meetings world finder` |
+
+Keep all local `check-*.mjs` browser suites in the allowlist in `scripts/run-browser.mjs`. `node --test scripts/check-runner.test.mjs` checks coverage and failure propagation. Live headers and `pnpm check:upkeep` (manual public-resource checks) stay out of browser runs. See [the release and recovery runbook](docs/RUNBOOK.md).
+
+Individual checks:
 
 ```sh
 pnpm lint
@@ -82,7 +99,11 @@ pnpm exec playwright-core install chromium-headless-shell
 RC_BROWSER=chromium-headless-shell pnpm check:browser
 ```
 
-In PowerShell, set `$env:RC_BROWSER = 'chromium-headless-shell'` first. `RC_SCREENSHOTS` sets the folder for screenshots, which otherwise go to the system temp folder.
+In PowerShell, set `$env:RC_BROWSER = 'chromium-headless-shell'` first. `RC_SCREENSHOTS` sets a parent directory **outside the checkout**, otherwise the system temporary folder is used. Each run prints its unique evidence folder. `gate.json` records the mode, revision, dirty flag, attempted stages, `notRun` and total elapsed time. `browser.json` records browser, shell fingerprint, expected and actual suites, individual exits, first result and wall time. Summed suite durations overlap; they are not CPU or elapsed time. The evidence is private and temporary.
+
+The browser runner uses two workers on CI and smaller machines. Local machines with at least eight available logical processors and 10 GiB free memory can use three. Set `RC_WORKERS` to an integer from 1 to 4 to override. Unset `RC_WIDTH` and `RC_ONLY`: either can silently skip cases. Do not run two builds in one folder at once.
+
+`pnpm check:upkeep` is a separate **manual network check**, not a background task. It checks dates against the Melbourne calendar (90-day review), public page headers and the official meeting feeds. It never reads member records or calls the deployed app API. Exit 0 means checks passed, 1 means a definite failure, 2 means review is needed (e.g. an HTTP 403). A reachable page is not proof a phone number still works. `node scripts/check-upkeep.mjs --self-test` exercises the checks offline.
 
 ### Safe test data
 

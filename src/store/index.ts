@@ -3,7 +3,7 @@ import { recordStreakActivity } from '@/lib/streaks'
 import type { NewJournalEntry } from './types'
 import { persist, type PersistStorage } from 'zustand/middleware'
 import { storageManager } from '@/lib/storage'
-import { migrateState, type PersistedRecoveryState } from './migrations'
+import { migrateState, savedVersion, type PersistedRecoveryState } from './migrations'
 import { STORE_NAME, STORE_VERSION, initialRecoveryData, longIdSuffix, type RecoveryStore } from './state'
 import { createAccountSlice } from './slices/account'
 import { createConnectionSlice } from './slices/connection'
@@ -71,10 +71,9 @@ const recoveryStorage: PersistStorage<PersistedRecoveryState> = {
     if (!record || typeof record !== 'object' || !('state' in record) || !isPersistedState(record.state)) {
       throw new Error('Unreadable local data')
     }
-    const version = 'version' in record ? record.version : 0
-    if (!Number.isInteger(version) || typeof version !== 'number' || version < 0 || version > STORE_VERSION) {
-      throw new Error('Unsupported data version')
-    }
+    // Zustand only calls migrate when the wrapper looks old. Either version can require
+    // a write-back, but the state's own version decides which migrations to run.
+    const version = Math.min(savedVersion(record), savedVersion(record.state))
     return { state: withoutExactDistances(record.state), version }
   },
   setItem: async (_name, value) => {

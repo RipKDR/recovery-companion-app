@@ -378,7 +378,7 @@ export default function SponsorConnection() {
       </header>
 
       {notice && (
-        <p role="alert" className="mb-5 text-sm text-destructive">
+        <p role="alert" className="mb-5 text-sm text-destructive-text">
           {notice}
         </p>
       )}
@@ -410,7 +410,7 @@ export default function SponsorConnection() {
               />
               <p
                 role="status"
-                className={cn('text-[0.9375rem] leading-snug', sponsorLink.lastError ? 'text-destructive' : 'text-foreground')}
+                className={cn('text-[0.9375rem] leading-snug', sponsorLink.lastError ? 'text-destructive-text' : 'text-foreground')}
                 data-testid="text-sponsor-status"
               >
                 {statusText(sponsorLink, upToDate)}
@@ -476,10 +476,10 @@ export default function SponsorConnection() {
               aria-haspopup="dialog"
               leading={
                 <RowGlyph>
-                  <Unlink className={cn(GLYPH, 'text-destructive')} strokeWidth={1.75} aria-hidden="true" />
+                  <Unlink className={cn(GLYPH, 'text-destructive-text')} strokeWidth={1.75} aria-hidden="true" />
                 </RowGlyph>
               }
-              title={<span className="text-destructive">Stop sharing</span>}
+              title={<span className="text-destructive-text">Stop sharing</span>}
               detail="Remove the online copy. Your answers stay on this phone."
               testId="button-stop-sharing"
             />

@@ -304,7 +304,7 @@ export default function Onboarding() {
                 {dateProblem && (
                   <p
                     id={`${baseId}-date-problem`}
-                    className="text-sm font-medium text-destructive"
+                    className="text-sm font-medium text-destructive-text"
                     data-testid="text-clean-date-problem"
                   >
                     {dateProblem}

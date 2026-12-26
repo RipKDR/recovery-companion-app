@@ -4,6 +4,7 @@ import { AppearanceSection, KeyringSection, ProfileSection } from '@/components/
 import { MeetingSearchSection } from '@/components/settings/MeetingSearchSettings'
 import { DataSection, DiscreetSection } from '@/components/settings/PrivacySettings'
 import { OfflineSection } from '@/components/settings/OfflineSection'
+import { ProblemReport } from '@/components/settings/ProblemReport'
 import { RemindersSection } from '@/components/settings/ReminderSettings'
 import { UsageSection } from '@/components/settings/UsageSettings'
 
@@ -24,7 +25,7 @@ export default function Settings() {
   return (
     <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8" data-testid="tabs-settings">
       <header className="mb-8">
-        <h1 className="font-serif text-[2.5rem] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]">Settings</h1>
+        <h1 className="font-serif text-[min(2.5rem,14vw)] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]">Settings</h1>
       </header>
 
       <div className="space-y-8">
@@ -37,11 +38,8 @@ export default function Settings() {
         <DataSection />
         <OfflineSection />
         <UsageSection />
+        <ProblemReport />
       </div>
-
-      <p className="mt-10 text-center text-[0.8125rem] text-muted-foreground">
-        Recovery Companion
-      </p>
     </div>
   )
 }

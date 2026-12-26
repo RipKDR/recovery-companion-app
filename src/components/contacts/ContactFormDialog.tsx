@@ -209,7 +209,7 @@ export function ContactFormDialog({
                   ref={removeButtonRef}
                   type="button"
                   onClick={() => setConfirmingDelete(true)}
-                  className="flex min-h-11 w-full items-center justify-center gap-2 rounded-full text-[0.9375rem] font-medium text-destructive transition-colors hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex min-h-11 w-full items-center justify-center gap-2 rounded-full text-[0.9375rem] font-medium text-destructive-text transition-colors hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   data-testid={deleteTestId}
                 >
                   <Trash2 className="h-4 w-4" aria-hidden="true" />

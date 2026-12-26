@@ -52,7 +52,7 @@ export function NoticedNote({ signal, onDismiss, onAction, discreet = false }: N
       <p
         className={cn(
           'text-[0.8125rem] font-semibold',
-          serious ? 'text-destructive' : 'text-muted-foreground',
+          serious ? 'text-destructive-text' : 'text-muted-foreground',
         )}
       >
         {serious ? 'Noticed, and it matters' : 'Noticed'}

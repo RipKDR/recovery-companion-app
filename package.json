@@ -12,6 +12,9 @@
     "check:ai-budget": "node --experimental-strip-types scripts/ai-budget-self-check.ts",
     "check:live-headers": "node scripts/check-live-headers.mjs",
     "check:browser": "node scripts/run-browser.mjs",
+    "check:fast": "node scripts/gate.mjs fast",
+    "check:full": "node scripts/gate.mjs full",
+    "check:upkeep": "node scripts/check-upkeep.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

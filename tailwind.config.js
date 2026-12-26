@@ -17,7 +17,7 @@ export default {
         secondary: { DEFAULT: c('secondary'), foreground: c('secondary-foreground'), border: 'var(--secondary-border)' },
         muted: { DEFAULT: c('muted'), foreground: c('muted-foreground'), border: 'var(--muted-border)' },
         accent: { DEFAULT: c('accent'), foreground: c('accent-foreground'), border: 'var(--accent-border)' },
-        destructive: { DEFAULT: c('destructive'), foreground: c('destructive-foreground'), border: 'var(--destructive-border)' },
+        destructive: { DEFAULT: c('destructive'), foreground: c('destructive-foreground'), text: c('destructive-text'), border: 'var(--destructive-border)' },
         chart: { 1: c('chart-1'), 2: c('chart-2'), 3: c('chart-3'), 4: c('chart-4'), 5: c('chart-5') },
         sidebar: { DEFAULT: c('sidebar'), foreground: c('sidebar-foreground'), border: c('sidebar-border'), primary: c('sidebar-primary'), 'primary-foreground': c('sidebar-primary-foreground'), accent: c('sidebar-accent'), 'accent-foreground': c('sidebar-accent-foreground'), ring: c('sidebar-ring') },
         status: { completed: c('status-completed'), current: c('status-current'), locked: c('status-locked') },

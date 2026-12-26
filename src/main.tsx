@@ -6,10 +6,13 @@ import '@fontsource-variable/newsreader/opsz.css'
 import './index.css'
 import App from './App.tsx'
 import { FirstPeople } from '@/components/emergency/HumanSupport'
+import { noteProblem } from '@/lib/problem-report'
 import { captureInstallPrompt } from '@/lib/service-worker'
 import { initNative } from '@/lib/native'
 import { initTheme } from '@/lib/theme'
 
+window.addEventListener('error', () => noteProblem('App error'))
+window.addEventListener('unhandledrejection', () => noteProblem('Background task failed'))
 captureInstallPrompt()
 initTheme()
 initNative()

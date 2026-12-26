@@ -18,7 +18,7 @@ registerHooks({
     return nextResolve(specifier, context)
   },
 })
-const { initialRecoveryData } = await import('../src/store/state.ts')
+const { initialRecoveryData, STORE_VERSION } = await import('../src/store/state.ts')
 const { createDailyPracticeSlice } = await import('../src/store/slices/daily-practice.ts')
 const { createAccountSlice } = await import('../src/store/slices/account.ts')
 const { createKeepingSlice } = await import('../src/store/slices/keeping.ts')
@@ -208,10 +208,102 @@ reader().clearAllData()
 for (const key of ['reflectionDrafts', 'dailyNotes', 'keepsakes']) assert.deepEqual(reader()[key], {}, `${key} cleared`)
 assert.equal(reader().avatar, undefined)
 
-const quiet = console.log
-console.log = () => {}
+// Start from independent expected values, not the migration output. Remove fields
+// that didn't exist yet and put back the old shapes before each first open.
+const answer = { stepNumber: 2, questionId: 'q1', answer: 'Synthetic answer', updatedAtISO: earlier }
+const card = { id: date, date, morningCompleted: true, morningIntention: 'custom', morningIntentionCustom: 'Synthetic goal', eveningCompleted: false, updatedAtISO: earlier }
+const entry = { id: 'a', date: earlier, content: 'Synthetic journal', tags: ['kept'], updatedAtISO: earlier }
+const rhythm = { type: 'recoveryRhythm', current: 0, longest: 0, startDate: '', lastActivityDate: '', history: [] }
+const milestone = { id: 'sobriety-30' }
+const achievement = { achievementId: 'writing' }
+const challenge = { id: 'c', challengeId: 'practice', notes: 'Synthetic note', completedAtISO: earlier }
+for (const version of [undefined, ...Array.from({ length: STORE_VERSION + 1 }, (_, i) => i)]) {
+  const from = version ?? 0
+  const expected = {
+    version: 15,
+    profile: { id: 'old', name: 'Synthetic', timezone: 'Australia/Melbourne', hasPasscode: false, cleanDate: earlier },
+    onboardingComplete: true,
+    journalEntries: { a: entry },
+    dailyCards: { [date]: { ...card, middayCompleted: from >= 10 } },
+    stepAnswers: { '2:q1': answer },
+    streaks: { journaling: { ...rhythm, type: 'journaling', longest: 7 }, recoveryRhythm: rhythm },
+    settings: {
+      theme: 'dark', enableVoiceRecording: from >= 7,
+      notifications: {
+        enabled: false, morningCheckIn: { enabled: true, time: '09:15' },
+        middayPulseCheck: { enabled: false, time: '14:00' },
+        jitaiNotifications: { enabled: true, respectQuietHours: true, maxPerDay: 3 },
+        meetingReminders: { enabled: false, minutesBefore: [15, 30, 60], respectQuietHours: true },
+      },
+      analytics: { enabled: false, collectUsageData: true, collectPerformanceData: false, retentionDays: 90 },
+      discreetMode: from >= 13, keyringFeedback: from >= 13 ? 'silent' : 'jingle',
+    },
+    celebratedMilestones: from >= 4 ? { [milestone.id]: milestone } : {},
+    unlockedAchievements: from >= 5 ? { writing: achievement } : {},
+    completedChallenges: from >= 6 ? { c: challenge } : {},
+    analyticsEvents: {},
+    recoveryPoints: {
+      balance: { current: from >= 8 ? 12 : 0, lifetimeEarned: from >= 8 ? 12 : 0, lifetimeRedeemed: 0 },
+      transactions: {}, rewards: initialRecoveryData.recoveryPoints.rewards, redemptions: {},
+    },
+    reflections: from >= 14 ? { r: reflection('Synthetic reflection', 1) } : {},
+    reflectionDrafts: from >= 14 ? { new: { date, spoke: 'Synthetic draft' } } : {},
+    dailyNotes: from >= 14 ? { [date]: later } : {},
+    keepsakes: from >= 14 ? { scarf: { id: 'scarf', foundAtISO: earlier } } : {},
+    garden: { seeds: from >= 15 ? { seed: earlier } : {}, plots: {}, visitors: {}, standing: [] },
+    readingDays: from >= 15 ? [date] : [],
+  }
+  const saved = structuredClone(expected)
+  if (version === undefined) delete saved.version
+  else saved.version = version
+  if (from < 2) delete saved.streaks.recoveryRhythm
+  if (from < 3) for (const key of ['middayPulseCheck', 'jitaiNotifications', 'meetingReminders']) delete saved.settings.notifications[key]
+  if (from < 4) delete saved.celebratedMilestones
+  if (from < 5) delete saved.unlockedAchievements
+  if (from < 6) delete saved.completedChallenges
+  if (from < 7) delete saved.settings.enableVoiceRecording
+  if (from < 8) {
+    delete saved.analyticsEvents
+    delete saved.settings.analytics
+    delete saved.recoveryPoints
+  } else if (from === 8) {
+    saved.recoveryPoints = { balance: { current: 12, lifetimeEarned: 12 } }
+  }
+  if (from < 10) delete saved.dailyCards[date].middayCompleted
+  if (from < 11) {
+    saved.stepAnswers = { q1: saved.stepAnswers['2:q1'] }
+    Object.assign(saved, { sponsorRelationships: {}, sharedItems: {}, sponsorMessages: {}, sponsorSummaries: {} })
+  }
+  if (from < 13) {
+    delete saved.settings.discreetMode
+    delete saved.settings.keyringFeedback
+  }
+  if (from < 14) for (const key of ['reflections', 'reflectionDrafts', 'dailyNotes', 'keepsakes']) delete saved[key]
+  if (from < 15) {
+    delete saved.garden
+    delete saved.readingDays
+  }
+  const upgraded = migrateState(saved)
+  assert.deepEqual(upgraded, expected, `upgrade from ${version ?? 'unversioned'}`)
+  assert.deepEqual(migrateState(structuredClone(upgraded)), expected, `reopen after ${version ?? 'unversioned'}`)
+}
+
+// Version 12 repairs a bad clean date, not the member's unrelated history.
+const beforeRepair = Date.now()
+const repaired = migrateState({
+  version: 11, profile: { cleanDate: 'not a date' }, journalEntries: { a: entry },
+  celebratedMilestones: { [milestone.id]: milestone, writing: { id: 'writing' } },
+})
+const repairedAt = Date.parse(repaired.profile.cleanDate)
+assert.ok(repairedAt >= beforeRepair && repairedAt <= Date.now())
+assert.deepEqual(repaired.celebratedMilestones, { writing: { id: 'writing' } })
+assert.deepEqual(repaired.journalEntries, { a: entry })
+for (const version of [null, false, '10', {}, [], -1, 1.5, STORE_VERSION + 1]) {
+  assert.throws(() => migrateState({ version, journalEntries: { a: entry } }), /Unsupported data version/)
+}
+console.log(`PASS unversioned and v0–${STORE_VERSION} records: field preservation, repairs, repeat open, invalid versions rejected`)
+
 const migrated = migrateState({ version: 13, journalEntries: { a: { id: 'a' } } })
-console.log = quiet
 assert.equal(migrated.version, 15)
 assert.deepEqual([migrated.garden, migrated.readingDays, migrated.room], [{ seeds: {}, plots: {}, visitors: {}, standing: [] }, [], undefined])
 assert.deepEqual([migrated.reflections, migrated.reflectionDrafts, migrated.dailyNotes, migrated.keepsakes], [{}, {}, {}, {}])
