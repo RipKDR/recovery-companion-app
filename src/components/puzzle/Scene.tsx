@@ -3,8 +3,8 @@ import { goal } from './board'
 import { scenes } from './board'
 
 export function Scene({ scene, count }: { scene: number; count: number }) {
-  const sky = .3 + .7 * Math.min(1, count / 12)
-  const middle = .28 + .72 * Math.max(0, Math.min(1, (count - 12) / 12))
+  const sky = .14 + .86 * Math.min(1, count / 12)
+  const middle = .14 + .86 * Math.max(0, Math.min(1, (count - 12) / 12))
   const ink = count === goal ? '' : 'pz-ink'
   return (
     <svg preserveAspectRatio="xMidYMin slice" viewBox="0 0 360 122" role="img" aria-label={`${scenes[scene].name}, ${Math.floor(count / (goal / 3))} of 3 parts coloured`} className="pz-scene">

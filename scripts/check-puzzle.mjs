@@ -54,6 +54,19 @@ try {
   const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x ? [{ x, y }] : [] })
   const from = await corner.boundingBox()
   const to = await cell(9).boundingBox()
+  const carried = page.locator('.pz-lifted .pz-piece')
+  // Between tray and board the shape stays under the thumb's eye line, and letting go there puts it back.
+  await touch('touchStart', from.x + 25, from.y + 25)
+  for (const x of [40, 60, 80]) {
+    await page.waitForTimeout(65)
+    await touch('touchMove', from.x + x, from.y + 20)
+    const box = await carried.boundingBox()
+    assert.ok(Math.abs(box.x + box.width / 2 - from.x - x) < 1.5 && box.y + box.height < from.y + 20)
+  }
+  await touch('touchMove', from.x + 80, from.y + 60)
+  await touch('touchEnd')
+  await carried.waitFor({ state: 'detached' })
+  assert.equal(await grid.locator('button[data-tone="1"]').count(), 0)
   await touch('touchStart', from.x + 25, from.y + 25)
   // A single instantaneous jump is a fling in Chromium and suppresses the following tap.
   for (const fraction of [.3, .7, .95, 1]) {
@@ -62,6 +75,7 @@ try {
   }
   await page.waitForTimeout(65)
   await page.locator('.pz-ghost i').first().waitFor()
+  if (process.env.RC_SCREENSHOTS) await page.screenshot({ path: join(process.env.RC_SCREENSHOTS, 'puzzle-dragging-360-dark.png') })
   await touch('touchEnd')
   await grid.locator('button[data-tone="1"]').first().waitFor()
   assert.equal(await grid.locator('button[data-tone="1"]').count(), 3)

@@ -6,9 +6,12 @@ import { HumanSupport } from '@/components/emergency/HumanSupport'
 import { CloseOnBack } from '@/components/ui/close-on-back'
 import { useBackCloses } from '@/components/voices/useBackCloses'
 import { haptics } from '@/lib/haptics'
+import { isStill } from '@/lib/motion'
 import { empty, fits, goal, place, play, restore, scenes, shapes, start, type Game } from './board'
 import { Scene } from './Scene'
 import './puzzle.css'
+
+const easeOut = 'cubic-bezier(.23, 1, .32, 1)'
 
 export default function Puzzle({ close }: { close: () => void }) {
   const [initial] = useState(() => {
@@ -27,6 +30,8 @@ export default function Puzzle({ close }: { close: () => void }) {
   const [message, announce] = useState('')
   const grid = useRef<HTMLDivElement>(null)
   const ghost = useRef<HTMLDivElement>(null)
+  const picture = useRef<HTMLDivElement>(null)
+  const lifted = useRef<HTMLDivElement>(null)
   const drag = useRef<{ id: number; x: number; y: number; box: DOMRect; at?: number }>(null)
   const { board, tray, count } = game
   const finished = count === goal
@@ -86,21 +91,58 @@ export default function Puzzle({ close }: { close: () => void }) {
     const move = play(game, slot, at)
     if (!move) return announce('Try a different space.')
     setUndo(game)
-    change(move.next, move.full.length ? `${move.full.length} ${move.full.length === 1 ? 'line' : 'lines'} cleared` : 'Shape placed')
-    if (move.full.length) {
-      haptics.success()
-      if (!document.documentElement.hasAttribute('data-still') && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        for (const line of move.full) for (const i of line) {
-          grid.current?.children[i].animate([{ backgroundColor: '#ffcf78', transform: 'scale(.8)' }, {}], 260)
-        }
-      }
+    const part = Math.floor(count / 12)
+    const coloured = Math.floor(move.next.count / 12) > part
+    change(move.next, coloured ? `You coloured the ${scene.parts[part]}.` :
+      move.full.length ? `${move.full.length} ${move.full.length === 1 ? 'line' : 'lines'} cleared` : 'Shape placed')
+    if (move.full.length) haptics.success()
+    else haptics.light()
+    if (isStill()) return
+    const cells = grid.current!.children
+    const cleared = new Set(move.full.flat())
+    for (const offset of shapes[tray[slot]].cells) {
+      if (!cleared.has(at + offset)) cells[at + offset].animate([{ transform: 'scale(.8)' }, {}], { duration: 140, easing: easeOut })
     }
+    // The clear runs outwards from the shape that made it.
+    for (const i of cleared) {
+      const away = Math.abs(i % 8 - at % 8) + Math.abs(Math.floor(i / 8) - Math.floor(at / 8))
+      cells[i].animate([
+        { backgroundColor: `var(--tone-${board[i] || slot + 1})` },
+        { backgroundColor: '#ffe3a3', transform: 'scale(1.06)', offset: .3 },
+        { backgroundColor: '#ffcf78', transform: 'scale(.3)', opacity: 0, offset: .8 },
+        {},
+      ], { duration: 280, delay: Math.min(away, 7) * 17, fill: 'backwards' })
+    }
+    if (coloured) picture.current?.animate([{}, { transform: 'scale(1.025)' }, {}], { duration: 450, easing: 'ease-in-out' })
+  }
+
+  function putDown() {
+    lifted.current?.replaceChildren()
+    document.querySelector('.pz-tray [data-lifted]')?.removeAttribute('data-lifted')
   }
 
   function resetDrag() {
     drag.current = null
+    lifted.current?.getAnimations().forEach(a => a.cancel())
+    putDown()
     ghost.current?.replaceChildren()
     grid.current?.querySelectorAll('[data-snap]').forEach(cell => cell.removeAttribute('data-snap'))
+  }
+
+  /** Let go where it cannot land: the shape glides back to its place in the tray. */
+  function sendHome(button: HTMLElement) {
+    const piece = lifted.current!
+    const shape = piece.firstElementChild?.cloneNode(true)
+    const from = piece.getBoundingClientRect()
+    const to = button.firstElementChild!.getBoundingClientRect()
+    resetDrag()
+    if (!shape || isStill()) return
+    piece.append(shape)
+    button.setAttribute('data-lifted', '')
+    piece.animate([
+      { transform: `translate3d(${from.x}px, ${from.y}px, 0)` },
+      { transform: `translate3d(${to.x}px, ${to.y}px, 0) scale(${to.width / from.width})` },
+    ], { duration: 200, easing: easeOut }).onfinish = putDown
   }
 
   function preview(e: PointerEvent, slot: number) {
@@ -115,23 +157,29 @@ export default function Puzzle({ close }: { close: () => void }) {
     const h = Math.floor(Math.max(...cells) / 8) + 1
     const at = x < -.4 || x > 8.4 || y < -.4 || y > 8.4 ? -1 :
       Math.max(0, Math.min(8 - h, Math.round(y - h / 2))) * 8 + Math.max(0, Math.min(8 - w, Math.round(x - w / 2)))
+    const piece = lifted.current!
+    if (d.at === undefined) {
+      const shape = e.currentTarget.firstElementChild!.cloneNode(true) as HTMLElement
+      piece.style.setProperty('--cell', size + 'px')
+      piece.append(shape)
+      e.currentTarget.setAttribute('data-lifted', '')
+      if (!isStill()) shape.animate([{ transform: 'scale(.75)' }, {}], { duration: 140, easing: easeOut })
+      haptics.light()
+    }
+    piece.style.transform = `translate3d(${e.clientX - w * size / 2}px, ${e.clientY - 60 - h * size / 2}px, 0)`
     if (at === d.at) return
     d.at = at
     const overlay = ghost.current!
     grid.current!.querySelectorAll('[data-snap]').forEach(cell => cell.removeAttribute('data-snap'))
-    if (at < 0) {
-      overlay.hidden = true
-      return
-    }
+    const valid = at >= 0 && fits(board, tray[slot], at)
+    overlay.hidden = !valid
+    if (!valid) return
     if (!overlay.firstChild) overlay.append(e.currentTarget.firstElementChild!.cloneNode(true))
-    overlay.hidden = false
     overlay.style.transform = 'translate3d(' + at % 8 * 12.5 + '%, ' + Math.floor(at / 8) * 12.5 + '%, 0)'
-    const valid = fits(board, tray[slot], at)
     const nodes = grid.current!.children
-    if (valid) for (const line of place(board, tray[slot], at, slot + 1).full) {
+    for (const line of place(board, tray[slot], at, slot + 1).full) {
       for (const i of line) nodes[i].setAttribute('data-snap', 'line')
     }
-    overlay.classList.toggle('pz-invalid', !valid)
   }
 
   const hint = selected < 0 ? 'Drag or tap. Fill a row or column to clear it.' : 'Tap where the marked dot goes.'
@@ -156,7 +204,7 @@ export default function Puzzle({ close }: { close: () => void }) {
                 </figure>
               )) : <p>Your finished scenes will appear here.</p>
             ) : <>
-              <Scene scene={game.scene} count={count} />
+              <div ref={picture}><Scene scene={game.scene} count={count} /></div>
               {finished ? <>
                 <p role="status">Picture complete. Saved in Gallery{unsaved ? ' for this game' : ''}.</p>
                 <button className="pz-next" onClick={() => {
@@ -186,12 +234,13 @@ export default function Puzzle({ close }: { close: () => void }) {
                 {rest ? <div className="pz-bar text-sm">
                   <span>A good time to pause.</span>
                   <button onClick={() => { remaining.current = 20 * 60 * 1000; offerRest(false) }}>Keep going</button>
-                </div> : <p className="text-sm" role="status">{stuck ? 'No space? Make room or undo.' : message === 'Try a different space.' ? message : hint}</p>}
+                </div> : <p className="text-sm" role="status">{stuck ? 'No space? Make room or undo.' : /^(Try|You)/.test(message) ? message : hint}</p>}
                 <div className="pz-tray">
                   {tray.map((s, slot) => (
                     <button key={slot} disabled={s < 0} aria-label={s < 0 ? 'Placed' : shapes[s].name} aria-pressed={selected === slot}
                       onPointerDown={e => {
                         if (!e.isPrimary || e.button !== 0) return
+                        resetDrag()
                         e.currentTarget.setPointerCapture(e.pointerId)
                         drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, box: grid.current!.getBoundingClientRect() }
                       }}
@@ -200,8 +249,10 @@ export default function Puzzle({ close }: { close: () => void }) {
                         if (drag.current?.id !== e.pointerId) return
                         preview(e, slot)
                         const at = drag.current.at
-                        resetDrag()
-                        if (at !== undefined && at >= 0) drop(slot, at)
+                        if (at === undefined) return resetDrag()
+                        if (at < 0 || !fits(board, s, at)) sendHome(e.currentTarget)
+                        else resetDrag()
+                        if (at >= 0) drop(slot, at)
                       }}
                       onClick={e => {
                         if (e.detail && e.clientY < e.currentTarget.getBoundingClientRect().top) return
@@ -224,6 +275,7 @@ export default function Puzzle({ close }: { close: () => void }) {
               <span className="sr-only" role="status">{message}</span>
             </>}
           </div>
+          <div ref={lifted} className="pz-lifted" aria-hidden="true" />
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
