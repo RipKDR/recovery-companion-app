@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
+import { Readable } from 'node:stream'
 import { preview } from 'vite'
 import { palette } from '../src/lib/palette.ts'
 import { NA_MEETINGS, serveNaList } from './na-list.mjs'
@@ -419,7 +420,8 @@ const CASES = {
   async 'Home wears all nine keytag colours, light and dark, and reads at 320 and 390'() {
     const shots = []
     const chooser = []
-    await Promise.all([[390, 844, 'light'], [360, 640, 'light'], [320, 640, 'dark'], [360, 640, 'dark', true], [390, 844, 'dark']].map(async ([width, height, theme, touch]) => {
+    const sizes = [[390, 844, 'light'], [360, 640, 'light'], [320, 640, 'dark'], [360, 640, 'dark', true], [390, 844, 'dark']]
+    await Readable.from(sizes).forEach(async ([width, height, theme, touch]) => {
       const { ctx, page, id, wears, look, openColours } = await open({ width, height, theme, touch })
       const picture = (name) => chooser.push({ label: `${name} ${width} ${theme}`, file: join(out ?? '', `${name}-${width}-${theme}.png`) })
       await page.goto(`${url}settings`)
@@ -479,7 +481,7 @@ const CASES = {
         await look(path)
       }
       await ctx.close()
-    }))
+    }, { concurrency: 3 })
     if (out) {
       const order = (item) => `${item.label.split(' ').slice(1).join(' ')} ${item.label}`
       await contactSheet('contact-sheet', 9, ['dark', 'light'].flatMap((theme) => NINE.map((tag) => shots.find((shot) => shot.tag === tag && shot.theme === theme))).map((shot) => ({ label: `${shot.tag} ${shot.theme}`, file: shot.file })))
@@ -573,8 +575,8 @@ async function contactSheet(name, across, shots) {
 }
 
 let failures = 0
-// Side by side, to stay inside the runner's four minutes.
-await Promise.all(Object.entries(CASES).map(async ([name, run]) => {
+// The runner already runs two suites. Starting every phone at once starves taps on CI.
+await Readable.from(Object.entries(CASES)).forEach(async ([name, run]) => {
   try {
     await run()
     console.log(`PASS ${name}`)
@@ -582,7 +584,7 @@ await Promise.all(Object.entries(CASES).map(async ([name, run]) => {
     failures++
     console.log(`FAIL ${name}: ${String(error.stack).slice(0, 1200)}`)
   }
-}))
+}, { concurrency: 2 })
 assert.deepEqual(problems, [])
 assert.deepEqual(outside, [], 'nothing but the meeting list left the phone')
 assert.equal(failures, 0, `${failures} failed`)
