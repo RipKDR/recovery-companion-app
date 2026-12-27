@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { format, parseISO } from 'date-fns'
 import { ArrowRight, Check } from 'lucide-react'
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
+import { middayReminderOn } from '@/components/settings/notification-manager'
 import { cn } from '@/lib/utils'
 import type { DailyCard } from '@/store/types'
 import { useRecoveryStore, type RecoveryActions } from '@/store'
@@ -129,7 +130,7 @@ export function TodayRhythm({ dailyCard, today, requested, onRequestDone, dateLa
     midday: middaySummary(dailyCard),
     evening: eveningSummary(dailyCard),
   }
-  const middayReminder = useRecoveryStore((s) => s.settings.notifications?.middayPulseCheck?.enabled === true)
+  const middayReminder = useRecoveryStore((s) => middayReminderOn(s.settings.notifications))
   const active = PARTS.find((part) => part.key === open)
   const finish = (part: Part) => {
     if (summaries[part] === undefined) setSettled(part)

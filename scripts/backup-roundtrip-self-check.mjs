@@ -62,6 +62,10 @@ assert.equal(destination().getDailyCard(date).morningCompleted, false)
 assert.ok(Number.isFinite(Date.parse(destination().getDailyCard(date).updatedAtISO)))
 console.log('PASS new-day draft encrypted backup and restore')
 
+// A member who has never starred a meeting still gets an export a phone can import as it stands.
+const noStars = profile()
+assert.equal(isImportableBackup(noStars().exportData()), true, 'an export with no starred meetings is importable as-is')
+
 const legacy = JSON.parse(JSON.stringify(sourceProfile().exportData()))
 delete legacy.dailyCards[date].updatedAtISO
 for (const restored of [

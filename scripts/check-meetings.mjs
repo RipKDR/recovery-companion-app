@@ -206,6 +206,26 @@ async function checkToday(width,height,colorScheme){
   assert.equal(await go.getAttribute('aria-pressed'),'false')
   await id('home-going-1').press('Enter')
   await until(async()=> !(await state()).settings.meetingPlan,'keyboard undo saved')
+  // A plan on a meeting below the top three still offers a way to undo it.
+  await page.evaluate(() => new Promise((resolve, reject) => {
+    const request = indexedDB.open('keyval-store')
+    request.onerror = reject
+    request.onsuccess = () => {
+      const db = request.result, tx = db.transaction('keyval', 'readwrite'), table = tx.objectStore('keyval'),
+        key = 'recovery-companion-storage', read = table.get(key)
+      read.onsuccess = () => {
+        const record = JSON.parse(read.result)
+        record.state.settings.meetingPlan = { id: 'bmlt_5403', start: new Date('2026-12-23T20:30:00+11:00').getTime() }
+        table.put(JSON.stringify(record), key)
+      }
+      tx.oncomplete = () => { db.close(); resolve() }
+      tx.onerror = reject
+    }
+  }))
+  await page.reload(); await row.waitFor()
+  await id('home-going-undo').tap()
+  await until(async()=> !(await state()).settings.meetingPlan,'a plan below the top three can be undone')
+  await page.reload(); await row.waitFor()
   await go.tap()
   await until(async()=> (await state()).settings.meetingPlan?.id==='bmlt_5400','plan saved before changing modes')
   await page.goto(base+'settings');await id('switch-discreet-mode').tap()

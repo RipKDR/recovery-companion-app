@@ -52,9 +52,9 @@ export function MeetingsSection({ soon, nextReminder, now, cacheNote, discreet =
   const updateSettings = useRecoveryStore((state) => state.updateSettings)
   const failed = useStorageStatus((status) => status === 'failed')
   const shown = next.slice(0, SHOWN)
-  const planned = !discreet && plan ? shown.find(({ meeting, start }) =>
-    plan.start === start.getTime() && plan.id === meetingIdOnList(meeting.id, source) && !venueClosedNote(meeting),
-  ) : undefined
+  const planned = !discreet && plan
+    ? next.find(({ meeting, start }) => plan.start === start.getTime() && plan.id === meetingIdOnList(meeting.id, source))
+    : undefined
   const when = (sitting: Sitting) =>
     sitting.start.getTime() - now.getTime() < SOON ? startsIn(sitting, now) : dayLabel(sitting.start, now)
 
@@ -93,8 +93,23 @@ export function MeetingsSection({ soon, nextReminder, now, cacheNote, discreet =
           </div>
         )
       })}
+      {planned && !shown.includes(planned) && (
+        <div className="flex flex-wrap items-center gap-x-3 py-2">
+          <span className="min-w-0 flex-1 text-sm text-foreground">
+            Going to {planned.meeting.name || 'a meeting'} · {when(planned)}
+          </span>
+          <button
+            type="button"
+            onClick={() => updateSettings({ meetingPlan: undefined })}
+            className="min-h-11 rounded-full border border-border px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+            data-testid="home-going-undo"
+          >
+            Not going
+          </button>
+        </div>
+      )}
       {!discreet && (failed || planned) && (
-        <div className="py-2 text-sm text-muted-foreground"><WritingStatus />{!failed && '. Tap Going to undo.'}</div>
+        <div className="py-2 text-sm text-muted-foreground"><WritingStatus />{!failed && planned && shown.includes(planned) && '. Tap Going to undo.'}</div>
       )}
 
       {loading && (

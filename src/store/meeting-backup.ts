@@ -24,7 +24,7 @@ const expired = '1970-01-01T00:00:00.000Z'
 export function backupMeetings(state: RecoveryData) {
   const meetings = savedListings(state)
   return {
-    meetingCache: meetings.length ? { meetings, expiresAtISO: expired } : undefined,
+    ...(meetings.length ? { meetingCache: { meetings, expiresAtISO: expired } } : {}),
     settings: { ...state.settings, meetingPlace: undefined, meetingPlan: undefined },
     meetingSearchFilters: {}, bmltApiRoot: undefined, bmltApiKey: undefined,
   }
