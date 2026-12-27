@@ -60,16 +60,20 @@ try {
   for (const x of [40, 60, 80]) {
     await page.waitForTimeout(65)
     await touch('touchMove', from.x + x, from.y + 20)
-    const box = await carried.boundingBox()
-    assert.ok(Math.abs(box.x + box.width / 2 - from.x - x) < 1.5 && box.y + box.height < from.y + 20)
+    await page.waitForFunction(([x, y]) => {
+      const box = document.querySelector('.pz-lifted .pz-piece')?.getBoundingClientRect()
+      return box && Math.abs(box.x + box.width / 2 - x) < 1.5 && box.bottom < y
+    }, [from.x + x, from.y + 20])
   }
   await touch('touchMove', from.x + 80, from.y + 60)
   await touch('touchEnd')
   await carried.waitFor({ state: 'detached' })
+  // That was a flick. The next tap must still count.
+  await button('Gallery').tap()
+  await button('Back').tap()
   assert.equal(await page.locator('.pz-tray [aria-pressed=true]').count(), 0)
   assert.equal(await grid.locator('button[data-tone="1"]').count(), 0)
   await touch('touchStart', from.x + 25, from.y + 25)
-  // A single instantaneous jump is a fling in Chromium and suppresses the following tap.
   for (const fraction of [.3, .7, .95, 1]) {
     await page.waitForTimeout(65)
     await touch('touchMove', from.x + 25 + (to.x - from.x - 25) * fraction, from.y + 25 + (to.y + 35 - from.y) * fraction)
@@ -107,6 +111,7 @@ try {
   await page.keyboard.press('Escape')
   await page.locator('#support-dialog').waitFor({ state: 'hidden' })
   await button('Gallery').tap()
+  assert.equal(await page.getByText('still to colour').count(), 3)
   await shots('empty')
   await button('Back').tap()
   await button('Done').tap()
@@ -139,6 +144,7 @@ try {
   await shots('rest')
   await button('Keep going').tap()
 
+  const next = scene => button(['Next: Red Centre', 'Next: Ningaloo', 'Play again: Cape Otway'][scene])
   const almost = placed.board.map((_, i) => Number(i > 0 && i < 8))
   for (let scene = 0; scene < 3; scene++) {
     const data = { ...placed, tray: [0, 3, 5], board: almost, scene, completed: scene }
@@ -148,12 +154,12 @@ try {
     }
     await button('Pebble').tap()
     await cell(0).tap()
-    await button(scene < 2 ? 'Next' : 'Play again').waitFor()
+    await next(scene).waitFor()
     await shots('finished-' + scene)
     assert.equal((await read()).completed, scene + 1)
     assert.equal((await read()).scene, scene)
     if (scene < 2) {
-      await button('Next').tap()
+      await next(scene).tap()
       assert.equal((await read()).scene, scene + 1)
       await shots('begin-' + (scene + 1))
     }
@@ -162,10 +168,10 @@ try {
   await page.reload()
   await open()
   await button('Gallery').tap()
-  assert.equal(await page.locator('.pz-shell figure').count(), 3)
+  assert.equal(await page.getByRole('img', { name: '3 of 3 parts coloured' }).count(), 3)
   await shots('gallery')
   await button('Back').tap()
-  await button('Play again').tap()
+  await next(2).tap()
   assert.equal((await read()).completed, 3)
   await page.evaluate(() => {
     const write = Storage.prototype.setItem

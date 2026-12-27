@@ -13,6 +13,10 @@ import './puzzle.css'
 
 const easeOut = 'cubic-bezier(.23, 1, .32, 1)'
 
+// Chrome counts a quick flick as a fling and swallows the next tap anywhere. React's own touch listeners cannot prevent it.
+const noFling = (e: TouchEvent) => e.preventDefault()
+const holdTouches = (tray: HTMLElement | null) => tray?.addEventListener('touchmove', noFling, { passive: false })
+
 export default function Puzzle({ close }: { close: () => void }) {
   const [initial] = useState(() => {
     try { return restore(localStorage.getItem('rc-puzzle')) }
@@ -39,6 +43,7 @@ export default function Puzzle({ close }: { close: () => void }) {
   const stuck = !finished && !tray.some(s => board.some((_, i) => fits(board, s, i)))
 
   const scene = scenes[game.scene]
+  const following = (game.scene + 1) % scenes.length
   const active = !gallery && !finished && !hidden && !talking
   useEffect(() => {
     const visibility = () => setHidden(document.hidden)
@@ -189,7 +194,7 @@ export default function Puzzle({ close }: { close: () => void }) {
       <Dialog.Portal>
         <Dialog.Content className="pz-shell" aria-describedby={undefined}>
           <CloseOnBack />
-          <div className={rest && active ? "pz-body pz-rest" : "pz-body"}>
+          <div className={gallery || finished ? 'pz-body pz-page' : rest ? 'pz-body pz-rest' : 'pz-body'}>
             <div className="pz-bar">
               {gallery ? <button onClick={back}>Back</button> :
                 <button onClick={() => showGallery(true)}><Images size={18} /> Gallery</button>}
@@ -198,21 +203,27 @@ export default function Puzzle({ close }: { close: () => void }) {
             </div>
             {unsaved && <p role="alert">Changes to this puzzle won’t be saved.</p>}
             {gallery ? (
-              game.completed ? scenes.slice(0, game.completed).map((picture, i) => (
-                <figure key={picture.name}>
-                  <Scene scene={i} count={goal} />
-                  <figcaption>{picture.name}</figcaption>
+              scenes.map(({ name }, i) => (
+                <figure key={name}>
+                  <Scene scene={i} count={i < game.completed ? goal : i === game.scene ? count : 0} />
+                  <figcaption>{name}{i >= game.completed && ', still to colour'}</figcaption>
                 </figure>
-              )) : <p>Your finished scenes will appear here.</p>
+              ))
             ) : <>
-              <div ref={picture}><Scene scene={game.scene} count={count} /></div>
               {finished ? <>
-                <p role="status">Picture complete. Saved in Gallery{unsaved ? ' for this game' : ''}.</p>
+                <div className="pz-card">
+                  <Scene scene={game.scene} count={count} />
+                  <p role="status">You coloured {scene.name}. It’s in your Gallery{unsaved ? ' for this game' : ''}.</p>
+                </div>
                 <button className="pz-next" onClick={() => {
                   setUndo(undefined)
-                  change(start((game.scene + 1) % scenes.length, game.completed), 'New picture')
-                }}>{game.scene === scenes.length - 1 ? 'Play again' : 'Next'}</button>
+                  change(start(following, game.completed), 'New picture')
+                }}>
+                  <span aria-hidden="true"><Scene scene={following} count={0} /></span>
+                  {following ? 'Next' : 'Play again'}: {scenes[following].name}
+                </button>
               </> : <>
+                <div ref={picture}><Scene scene={game.scene} count={count} /></div>
                 <div className="pz-caption">
                   <div className="pz-meter" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <i key={i} data-lit={i < count % 12} />)}</div>
                   <span>{12 - count % 12} {count % 12 === 11 ? 'line' : 'lines'} to colour the {scene.parts[Math.floor(count / 12)]}</span>
@@ -235,8 +246,8 @@ export default function Puzzle({ close }: { close: () => void }) {
                 {rest ? <div className="pz-bar text-sm">
                   <span role="status">A good time to pause.</span>
                   <button onClick={() => { remaining.current = 20 * 60 * 1000; offerRest(false) }}>Keep going</button>
-                </div> : <p className="text-sm" role="status">{stuck ? 'No space? Make room or undo.' : /^(Try|You)/.test(message) ? message : hint}</p>}
-                <div className="pz-tray">
+                </div> : <p className="text-sm" role="status">{stuck ? `No space? Make room${undo ? ' or undo' : ''}.` : /^(Try|You)/.test(message) ? message : hint}</p>}
+                <div className="pz-tray" ref={holdTouches}>
                   {tray.map((s, slot) => (
                     <button key={slot} disabled={s < 0} aria-label={s < 0 ? 'Placed' : shapes[s].name} aria-pressed={selected === slot}
                       onPointerDown={e => {
