@@ -32,12 +32,12 @@ const DAY: Light = {
 const DAWN: Light = {
   sky: ['#6a77b8', '#d3a3c2', '#ffd9aa'], disc: { x: 62, y: 262, r: 22, fill: '#fff0cf', glow: '#ffc48a' }, cloud: ['#ffe1d2', '#d8a9c0'],
   ridge: ['#c6a6c2', '#a98cb0'], line: ['#77718f', '#5c5f7c'], lawn: ['#a3ad64', '#607c47'], soil: ['#95644b', '#5f3e33'],
-  leaves: ['#d8d384', '#98af6a', '#63875b', '#44694f'], mass: '#4d6f52', bark: ['#f7dccd', '#a98380'], rim: '#ffd2a6', fore: '#35502f', wash: 'brightness(0.95) sepia(0.12)', night: false,
+  leaves: ['#bfc98e', '#8da86f', '#63875b', '#44694f'], mass: '#4d6f52', bark: ['#f7dccd', '#a98380'], rim: '#ffd2a6', fore: '#35502f', wash: 'brightness(0.95) sepia(0.12)', night: false,
 }
 const DUSK: Light = {
   sky: ['#383a7c', '#b3608f', '#ffb267'], disc: { x: 334, y: 268, r: 24, fill: '#ffe2a8', glow: '#ff9d4d' }, cloud: ['#ffb38a', '#8d5388'],
   ridge: ['#a45f88', '#80507f'], line: ['#5c3f67', '#432f54'], lawn: ['#86803f', '#4a5a35'], soil: ['#7f4b3d', '#4a2b2d'],
-  leaves: ['#e3ad57', '#8b8a45', '#53704a', '#345043'], mass: '#3b5541', bark: ['#f4bd95', '#7d5660'], rim: '#ff9f5a', fore: '#27361f', wash: 'brightness(0.9) sepia(0.2)', night: false,
+  leaves: ['#a89a5c', '#6f7f49', '#4f6b4a', '#325043'], mass: '#415b42', bark: ['#f4bd95', '#7d5660'], rim: '#ff9f5a', fore: '#27361f', wash: 'brightness(0.9) sepia(0.2)', night: false,
 }
 const NIGHT: Light = {
   sky: ['#080d28', '#16224e', '#34477c'], disc: { x: 320, y: 100, r: 19, fill: '#f2f0d8', glow: '#8ea4ea' }, cloud: ['#2b3a6b', '#1c2752'],
