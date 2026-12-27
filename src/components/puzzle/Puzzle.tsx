@@ -119,8 +119,8 @@ export default function Puzzle({ close }: { close: () => void }) {
                 </div>
                 <p className="text-sm" role="status">{stuck ? 'No space? Make room or undo.' : message === 'Try a different space.' ? message : hint}</p>
                 <div className="pz-tray">
-                  {tray.map((s, slot) => s < 0 ? <span key={slot} /> : (
-                    <button key={slot} aria-label={shapes[s].name} aria-pressed={selected === slot}
+                  {tray.map((s, slot) => (
+                    <button key={slot} disabled={s < 0} aria-label={s < 0 ? 'Placed' : shapes[s].name} aria-pressed={selected === slot}
                       onPointerDown={e => {
                         if (!e.isPrimary || e.button !== 0) return
                         e.currentTarget.setPointerCapture(e.pointerId)
@@ -140,7 +140,7 @@ export default function Puzzle({ close }: { close: () => void }) {
                         announce('')
                       }}>
                       <span className="pz-piece">
-                        {shapes[s].cells.map(i => <i key={i} data-tone={slot + 1} style={{ gridArea: `${1 + Math.floor(i / 8)} / ${1 + i % 8}` }} />)}
+                        {s >= 0 && shapes[s].cells.map(i => <i key={i} data-tone={slot + 1} style={{ gridArea: `${1 + Math.floor(i / 8)} / ${1 + i % 8}` }} />)}
                       </span>
                     </button>
                   ))}
