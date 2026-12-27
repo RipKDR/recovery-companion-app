@@ -213,6 +213,14 @@ const CASES = {
     await id('plot-0').click()
     await id('plot-9').click()
     await until(async () => { const { plots } = (await state()).garden; return plots[9] === '30d' && !plots[0] }, 'a plant can move')
+    // A visitor never sits over a planting spot: tapping a flower must always pick up the flower.
+    const overlaps = await page.evaluate(() => {
+      const boxes = (of) => [...document.querySelectorAll(of)].map((el) => ({ at: el.dataset.testid, box: el.getBoundingClientRect() }))
+      const plots = boxes('[data-testid^=plot-]')
+      return boxes('[data-testid=garden-scene] [data-testid^=visitor-]').flatMap(({ at, box }) =>
+        plots.filter((plot) => box.left < plot.box.right - 1 && plot.box.left < box.right - 1 && box.top < plot.box.bottom - 1 && plot.box.top < box.bottom - 1).map((plot) => `${at} over ${plot.at}`))
+    })
+    assert.deepEqual(overlaps, [])
     await look('garden')
     // A later clean date: the days still happened, so that tree stays, and so does all it earned.
     await page.goto(`${url}settings`)

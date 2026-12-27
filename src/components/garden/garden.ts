@@ -1,5 +1,6 @@
 import { earnedKeytags, type KeytagSpec } from '@/components/home/keytags'
 import type { RecoveryData } from '@/store/state'
+import { grown } from './tree'
 import { everyStepAnswer } from '@/store/step-books'
 import { parseCleanDate } from '@/lib/time'
 
@@ -14,21 +15,22 @@ export interface Visitor {
   /** Said when it is tapped. */
   says: string
   when: 'day' | 'night' | 'any'
-  /** Left edge and feet, in scene cells. */
+  /** Middle and feet, in scene units, on a full-grown tree if it perches. */
   spot: { x: number; y: number }
+  perch?: true
 }
 
 export const VISITORS: readonly Visitor[] = [
-  { id: 'magpie', name: 'Magpie', hint: 'Log a meeting', says: 'Turned up after your first meeting. Won’t swoop you. Knows your face now.', when: 'day', spot: { x: 33, y: 41 } },
-  { id: 'lorikeet', name: 'Lorikeet', hint: 'Save someone’s number', says: 'Loud, bright and always with a mate. Came when you saved a number.', when: 'day', spot: { x: 38, y: 29 } },
-  { id: 'bee', name: 'Bee', hint: 'Plant three things', says: 'Three things in the ground and word got around.', when: 'day', spot: { x: 13, y: 33 } },
-  { id: 'bluetongue', name: 'Blue-tongue', hint: 'Answer a step question', says: 'Not in a hurry. One step answer, one warm rock.', when: 'day', spot: { x: 1, y: 46 } },
-  { id: 'frog', name: 'Green tree frog', hint: 'Log 5 meetings', says: 'Five meetings. It only sits where the water’s good.', when: 'any', spot: { x: 14, y: 46 } },
-  { id: 'possum', name: 'Ringtail possum', hint: 'Log 10 meetings, then look after dark', says: 'Up at the same stupid hours you used to be. Just eating leaves, though.', when: 'night', spot: { x: 33, y: 41 } },
-  { id: 'echidna', name: 'Echidna', hint: 'Write 10 things down', says: 'Prickly, keeps digging, finds what it’s after. You’ve written ten things down.', when: 'day', spot: { x: 34, y: 47 } },
-  { id: 'kookaburra', name: 'Kookaburra', hint: 'Get a line in room bingo', says: 'It was at the back of that meeting. It saw your card.', when: 'any', spot: { x: 37, y: 30 } },
-  { id: 'cockatoo', name: 'Cockatoo', hint: 'Log 25 meetings', says: 'Twenty-five meetings. Here for the biscuits.', when: 'day', spot: { x: 3, y: 41 } },
-  { id: 'wombat', name: 'Wombat', hint: 'Log 50 meetings, then look after dark', says: 'Fifty. It has moved in under the tree, and that’s that.', when: 'night', spot: { x: 2, y: 47 } },
+  { id: 'magpie', name: 'Magpie', hint: 'Log a meeting', says: 'Turned up after your first meeting. Won’t swoop you. Knows your face now.', when: 'day', spot: { x: 270, y: 354 } },
+  { id: 'lorikeet', name: 'Lorikeet', hint: 'Save someone’s number', says: 'Loud, bright and always with a mate. Came when you saved a number.', when: 'day', spot: { x: 300, y: 228 }, perch: true },
+  { id: 'bee', name: 'Bee', hint: 'Plant three things', says: 'Three things in the ground and word got around.', when: 'day', spot: { x: 118, y: 350 } },
+  { id: 'bluetongue', name: 'Blue-tongue', hint: 'Answer a step question', says: 'Not in a hurry. One step answer, one warm rock.', when: 'day', spot: { x: 66, y: 354 } },
+  { id: 'frog', name: 'Green tree frog', hint: 'Log 5 meetings', says: 'Five meetings. It only sits where the water’s good.', when: 'any', spot: { x: 138, y: 356 } },
+  { id: 'possum', name: 'Ringtail possum', hint: 'Log 10 meetings, then look after dark', says: 'Up at the same stupid hours you used to be. Just eating leaves, though.', when: 'night', spot: { x: 146, y: 262 }, perch: true },
+  { id: 'echidna', name: 'Echidna', hint: 'Write 10 things down', says: 'Prickly, keeps digging, finds what it’s after. You’ve written ten things down.', when: 'day', spot: { x: 326, y: 354 } },
+  { id: 'kookaburra', name: 'Kookaburra', hint: 'Get a line in room bingo', says: 'It was at the back of that meeting. It saw your card.', when: 'any', spot: { x: 100, y: 246 }, perch: true },
+  { id: 'cockatoo', name: 'Cockatoo', hint: 'Log 25 meetings', says: 'Twenty-five meetings. Here for the biscuits.', when: 'day', spot: { x: 252, y: 188 }, perch: true },
+  { id: 'wombat', name: 'Wombat', hint: 'Log 50 meetings, then look after dark', says: 'Fifty. It has moved in under the tree, and that’s that.', when: 'night', spot: { x: 236, y: 354 } },
 ]
 
 const wrote = (records: Records) =>
@@ -69,7 +71,7 @@ export function visitorsNow(found: Record<string, string>, now: Date, hour: numb
   if (about.length === 0) return []
   const turn = Math.floor(now.getTime() / (3 * 3_600_000))
   const first = about[turn % about.length]
-  const second = about.find((other) => other !== first && Math.abs(other.spot.x - first.spot.x) > 12)
+  const second = about.find((other) => other !== first && Math.abs(other.spot.x - first.spot.x) > 100)
   return second ? [first, second] : [first]
 }
 
@@ -89,10 +91,14 @@ export function dayMarks(records: Pick<Records, 'meetings' | 'journalEntries' | 
   return marks
 }
 
-/** Where things can be planted: the left edge and the ground line, in scene cells. */
-export const PLOTS: readonly { x: number; y: number }[] = [
-  { x: 1, y: 43 }, { x: 10, y: 43 }, { x: 31, y: 43 }, { x: 40, y: 43 },
-  { x: 1, y: 50 }, { x: 9, y: 50 }, { x: 17, y: 50 }, { x: 25, y: 50 }, { x: 33, y: 50 }, { x: 41, y: 50 },
+/** Ground visitors stay above y 356, clear of the planting spots. A perched visitor goes up with the tree, and waits on the lawn while there is nothing to sit on. */
+export const spotOf = ({ spot, perch }: Visitor, scale: number): { x: number; y: number } =>
+  !perch ? spot : scale < 0.75 ? { x: spot.x, y: 354 } : grown(spot.x, spot.y, scale)
+
+/** Where things can be planted: the middle of each mound, and how near it is. Four at the back, six in front. */
+export const PLOTS: readonly { x: number; y: number; scale: number }[] = [
+  ...[68, 131, 258, 321].map((x) => ({ x, y: 404, scale: 0.74 })),
+  ...[37, 100, 163, 226, 289, 352].map((x) => ({ x, y: 453, scale: 0.94 })),
 ]
 
 export const seedLabel = (tag: KeytagSpec) => (tag.id === 'welcome' ? 'your first day' : `${tag.figure} ${tag.unit.toLowerCase()}`)
