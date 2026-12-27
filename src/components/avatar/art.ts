@@ -525,7 +525,7 @@ export function patchSpots(look: Look, wearing: readonly string[]): readonly (re
   const L = resolve(look)
   const { S } = BUILD[L.build] ?? AVERAGE
   if (wearing.includes('jacket') || L.clothing === 'hoodie' || L.clothing === 'knit') return [[CX - S + 20, 374, 27], [CX + S - 19, 374, 27], [CX + S - 12, 434, 27], [CX - S + 13, 434, 27]]
-  return [[CX - S + 12, 362, 24], [CX + S - 12, 362, 24], [CX + 62, 446, 24], [CX - 50, 446, 24]]
+  return [[CX - S + 12, 362, 24], [CX + S - 12, 362, 24], wearing.includes('scarf') ? [CX + 58, 496, 19] : [CX + 62, 446, 24], [CX - 50, 446, 24]]
 }
 
 // ---- the whole person

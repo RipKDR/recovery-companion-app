@@ -47,22 +47,24 @@ export default function Avatar() {
   const cleanDate = useRecoveryStore((state) => state.profile?.cleanDate)
   const seeds = useRecoveryStore((state) => state.garden.seeds)
   const tags = useMemo(() => beltTags(cleanDate, seeds, new Date(openedAt)), [cleanDate, seeds, openedAt])
-  const change = useCallback((part: keyof Look, id: string) => setAvatar({ ...avatar, [part]: id }), [avatar, setAvatar])
+  const change = useCallback((change: Partial<Look>) => setAvatar({ ...avatar, ...change }), [avatar, setAvatar])
   const shownTags = discreet ? [] : tags
   const { friends } = useFriends()
-  const [openKey, setOpenKey] = useState<string | null>(null)
+  // Kept after their last voice is removed, so the sheet can say so and close when the member is ready.
+  const [opened, setOpened] = useState<Friend | null>(null)
+  const openKey = opened?.key
   const [sheetOpen, setSheetOpen] = useState(false)
   const openFriend = friends.findIndex(({ key }) => key === openKey)
-  const friend = friends[openFriend]
+  const friend = friends[openFriend] ?? (opened && { ...opened, notes: [], looks: [] })
   // The next voice from each friend is ready before it is asked for: a phone only plays a sound straight from a tap.
   const recordings = useRecordings([...new Set(friends.flatMap(({ key, notes }) => (key === openKey ? notes : [voiceToPlay(notes, null)])).flatMap((note) => note?.mediaId ?? []))])
   const player = useVoicePlayer(recordings)
   const { stop } = player
-  const hear = ({ key, notes }: Friend) => {
+  const hear = (each: Friend) => {
     haptics.light()
-    setOpenKey(key)
+    setOpened(each)
     setSheetOpen(true)
-    const note = voiceToPlay(notes, null)
+    const note = voiceToPlay(each.notes.filter(({ mediaId }) => recordings.get(mediaId) !== 'missing'), null)
     if (note && !(player.playing && player.activeId === note.id)) player.toggle(note)
   }
   const showSheet = (open: boolean) => {
@@ -105,7 +107,7 @@ export default function Avatar() {
 
       {/* Stays in view while the member tries things on, where there is height for it. */}
       <div data-sticky-figure className="z-10 -mx-6 mb-5 mt-5 [@media(min-height:600px)]:sticky [@media(min-height:600px)]:top-0">
-        <div className="person-wall h-[clamp(176px,39dvh,352px)] overflow-hidden rounded-b-3xl shadow-[0_8px_24px_rgba(0,0,0,.18)]" onClick={tapFigure}>
+        <div className="person-wall h-[clamp(176px,36dvh,340px)] overflow-hidden rounded-b-3xl shadow-[0_8px_24px_rgba(0,0,0,.18)]" onClick={tapFigure}>
           <Person
             look={avatar}
             wearing={avatar.wearing}
@@ -126,7 +128,7 @@ export default function Avatar() {
         <section aria-labelledby="avatar-friends" className="mb-6" data-testid="avatar-friends">
           <h2 id="avatar-friends" className="text-[0.9375rem] font-semibold text-foreground">
             On your {avatar.wearing.includes('jacket') ? 'jacket' : 'top'}
-            <span className="block text-sm font-normal text-muted-foreground">A patch for each friend whose voice you keep. Tap one to hear them.</span>
+            <span className="block text-sm font-normal text-muted-foreground">A patch for each friend whose voice you keep{friends.length > spots.length ? `. ${avatar.wearing.includes('jacket') ? 'The jacket' : 'Your top'} has room for the first four` : ''}. Tap one to hear them.</span>
           </h2>
           <ul className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(4.625rem,1fr))] gap-x-2 gap-y-3">
             {friends.map((each, i) => (
@@ -213,7 +215,7 @@ export default function Avatar() {
         />
       </Section>
 
-      {friend && <FriendSheet key={friend.key} friend={friend} rim={rimFor(openFriend)} open={sheetOpen} onOpenChange={showSheet} player={player} recordings={recordings} tags={tags} moves={!reduce} />}
+      {friend && <FriendSheet key={friend.key} friend={friend} rim={rimFor(Math.max(0, openFriend))} open={sheetOpen} onOpenChange={showSheet} player={player} recordings={recordings} tags={tags} moves={!reduce} />}
     </div>
   )
 }

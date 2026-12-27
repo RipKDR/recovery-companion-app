@@ -135,7 +135,7 @@ export default function Home() {
       className="grid min-h-14 w-16 shrink-0 place-items-center rounded-2xl transition-transform duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       data-testid="home-avatar"
     >
-      <LazyStillPerson look={avatar} wearing={avatar.wearing} view="68 -26 296 340" className="aspect-[296/340] w-full rounded-2xl" instead={<span className="block aspect-[296/340] w-full" />} />
+      <LazyStillPerson look={avatar} wearing={avatar.wearing} view="50 -30 332 332" className="face-disc aspect-square w-full rounded-full" instead={<span className="face-disc block aspect-square w-full rounded-full" />} />
     </Link>
   )
   const layout = homeLayout(homeSections)

@@ -39,7 +39,10 @@
   /* Keep what keyboard focus or scrollIntoView brings up clear of the fixed bottom nav (WCAG 2.4.11). */
   html { -webkit-tap-highlight-color: transparent; scroll-padding-bottom: calc(6.5rem + env(safe-area-inset-bottom)); }
   /* The same at the top, below the figure that stays in view on the avatar page: its height, its padding and a little air. */
-  @media (min-height: 600px) { html:has([data-sticky-figure]) { scroll-padding-top: calc(clamp(176px, 39dvh, 352px) + 1rem); } }
+  /* Behind a small face, light enough that dark hair and skin stand out from it. */
+  .face-disc { background: #5b6675; }
+  .light .face-disc { background: #cdd4db; }
+  @media (min-height: 600px) { html:has([data-sticky-figure]) { scroll-padding-top: calc(clamp(176px, 36dvh, 340px) + 1rem); } }
   body {
     @apply bg-background font-sans text-foreground antialiased;
     overscroll-behavior-y: none;

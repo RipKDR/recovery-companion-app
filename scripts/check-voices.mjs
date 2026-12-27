@@ -273,6 +273,7 @@ async function trip(motion) {
   mail.putDelay = 600
   await friend.id('button-use-recording').filter({ hasText: 'Next' }).tap()
   await friend.id('look-page').waitFor()
+  assert.ok(await friend.page.evaluate(() => document.querySelector('audio').paused), 'their recording stops when the page changes')
   assert.doesNotMatch(await friend.page.locator('body').innerText(), /recovery|Demo|meeting|clean|keytag|patch|sponsor/i, 'their page never says what this is for')
   for (const tab of ['body', 'hair', 'face', 'extras', 'clothes']) {
     await friend.id(`avatar-tab-${tab}`).tap()
@@ -283,6 +284,7 @@ async function trip(motion) {
   // Back is their recording, still there, and what they chose is still there after it.
   await friend.page.goBack()
   await friend.id('look-page').waitFor({ state: 'detached' })
+  await until(() => friend.page.evaluate(() => document.activeElement?.tagName === 'H1' && document.activeElement.checkVisibility()), 'focus comes back to the recording')
   await friend.id('button-use-recording').tap()
   await friend.page.getByRole('img', { name: /^You: locs/ }).waitFor()
   await friend.id('button-look-done').tap()
@@ -640,6 +642,9 @@ const CASES = {
       await until(async () => (await voices(home.page)).length === left, 'removed')
       await sheetGone(home.page, 'voice-remove-sheet')
     }
+    await home.id('friend-sheet').getByRole('status').filter({ hasText: 'Removed.' }).waitFor()
+    assert.equal(await home.id('friend-sheet').getByTestId('person').count(), 0)
+    await home.id('button-close-friend').tap()
     await home.id('patch-0').waitFor({ state: 'detached' })
     const kept = JSON.stringify(await stored(home.page)) + await home.page.evaluate(() => JSON.stringify({ ...localStorage }))
     assert.doesNotMatch(kept, /"lipstick"|"nosering"/, 'the look went with the voice')

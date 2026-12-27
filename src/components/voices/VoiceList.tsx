@@ -9,7 +9,8 @@ import { formatDuration } from '@/lib/voice'
 import { markVoiceRemoved } from '@/lib/voice-link/collect'
 import { saveOrRevert, useRecoveryStore, type VoiceNote } from '@/store'
 import { LazyHead, LazyPerson } from '@/components/avatar/lazy'
-import { useFriends } from '@/components/avatar/useFriends'
+import { initialsOf } from '@/components/avatar/friends'
+import { keepLook, useFriends } from '@/components/avatar/useFriends'
 import { useReduceMotion } from '@/lib/motion'
 import { keytagLabel, type KeytagSpec } from '@/components/home/keytags'
 import { useBackCloses } from './useBackCloses'
@@ -46,7 +47,7 @@ interface VoiceListProps {
 
 /** The voices on one keytag: who, when, how long, and a way to hear any part again. */
 export function VoiceList({ notes, player, recordings, tags, stageId, onGone }: VoiceListProps) {
-  const { lookOf } = useFriends()
+  const { friendOf } = useFriends()
   const reduce = useReduceMotion()
   const [options, setOptions] = useState<string | null>(null)
   // Kept after the sheet closes, so its words don't change while it slides away.
@@ -69,7 +70,11 @@ export function VoiceList({ notes, player, recordings, tags, stageId, onGone }: 
   const remove = async () => {
     if (!removing) return
     if (player.activeId === removing.id) player.stop()
-    const saved = await saveOrRevert(() => useRecoveryStore.getState().removeVoiceNote(removing.id))
+    const saved = await saveOrRevert(() => {
+      const friend = friendOf(removing)
+      if (friend && friend.looks.length > 1) keepLook(friend, friend.look)
+      useRecoveryStore.getState().removeVoiceNote(removing.id)
+    })
     if (!saved) {
       setError('This phone couldn’t save that. Try again.')
       return
@@ -91,7 +96,8 @@ export function VoiceList({ notes, player, recordings, tags, stageId, onGone }: 
           const playing = active && player.playing
           const at = active ? player.time : 0
           const missing = recording === 'missing'
-          const look = lookOf(note)
+          const friend = friendOf(note)
+          const look = friend?.look
           const Icon = playing ? Pause : Play
           const panel = `${baseId}-${note.id}`
           return (
@@ -103,12 +109,12 @@ export function VoiceList({ notes, player, recordings, tags, stageId, onGone }: 
                   onClick={() => player.toggle(note)}
                   disabled={missing}
                   aria-label={`${playing ? 'Pause' : 'Play'} ${note.from}’s voice from ${when(note.receivedAtISO)}`}
-                  className={`relative flex shrink-0 items-center justify-center rounded-full transition-transform duration-150 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${look ? 'size-14 bg-foreground/[0.09] disabled:opacity-50' : 'size-11 bg-foreground text-background disabled:bg-foreground/20'}`}
+                  className={`relative flex shrink-0 items-center justify-center rounded-full transition-transform duration-150 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${friend ? 'face-disc size-14 disabled:opacity-50' : 'size-11 bg-foreground text-background disabled:bg-foreground/20'}`}
                   data-testid={`play-${note.id}`}
                 >
-                  {look ? (
+                  {friend ? (
                     <>
-                      <LazyHead look={look} view="66 -26 300 300" className="size-full rounded-full" />
+                      {look ? <LazyHead look={look} view="66 -26 300 300" className="size-full rounded-full" /> : <span className="font-serif text-xl font-medium text-foreground" aria-hidden="true">{initialsOf(friend.name)}</span>}
                       <span className="absolute -bottom-0.5 -right-1 grid size-6 place-items-center rounded-full bg-foreground text-background ring-2 ring-background">
                         <Icon className="size-3" fill="currentColor" aria-hidden="true" />
                       </span>

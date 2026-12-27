@@ -104,6 +104,7 @@ export default function Leave() {
   const [lookPage, setLookPage] = useState<{ Page: LookPage } | null>(null)
   const [look, setLook] = useState<Look>()
   const [take, setTake] = useState<{ recording: Blob; seconds: number } | null>(null)
+  const [undressed, setUndressed] = useState(0)
   const heading = useRef<HTMLHeadingElement>(null)
   const inApp = isInAppBrowser(navigator.userAgent)
 
@@ -124,11 +125,19 @@ export default function Leave() {
   }, [])
   const dressing = lookPage !== null && take !== null && (state === 'idle' || state === 'sending')
   // One step back is their recording, still in hand. While it is on its way there is nothing to go back to.
-  useBackCloses(dressing, () => {
-    if (state === 'sending') return true
+  const undress = () => {
     setTake(null)
     setProblem('')
+    setUndressed((n) => n + 1)
+  }
+  useBackCloses(dressing, () => {
+    if (state === 'sending') return true
+    undress()
   })
+  // The recording page is in view again by the time this runs, so it can take the focus.
+  useEffect(() => {
+    if (undressed > 0) heading.current?.focus()
+  }, [undressed])
 
   const send = async (recording: Blob, seconds: number, look?: Look) => {
     if (!link) return
@@ -152,8 +161,10 @@ export default function Leave() {
   }, [fetchLookPage])
   const sendLabel = state === 'sending' ? 'Sending…' : problem ? 'Try again' : lookPage ? 'Next' : 'Send it'
   const finish = (recording: Blob, seconds: number) => {
-    if (lookPage) setTake({ recording, seconds })
-    else void send(recording, seconds)
+    // Try again means send, even if the look page has arrived since.
+    if (!lookPage || problem) return void send(recording, seconds)
+    heading.current?.closest('main')?.querySelector('audio')?.pause()
+    setTake({ recording, seconds })
   }
 
   return (
@@ -162,10 +173,7 @@ export default function Leave() {
       <lookPage.Page
         look={look}
         onLook={setLook}
-        onBack={() => {
-          setTake(null)
-          setProblem('')
-        }}
+        onBack={undress}
         onSend={(chosen) => void send(take.recording, take.seconds, chosen)}
         sending={state === 'sending'}
         problem={problem}

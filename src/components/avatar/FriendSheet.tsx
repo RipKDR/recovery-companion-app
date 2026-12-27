@@ -2,16 +2,16 @@ import { useRef, useState } from 'react'
 import * as RadioGroupPrimitive from '@radix-ui/react-radio-group'
 import { Check, Pause, Play } from 'lucide-react'
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
-import { PRIMARY } from '@/components/voices/shared'
+import { PRIMARY, SOFT } from '@/components/voices/shared'
 import { useBackCloses } from '@/components/voices/useBackCloses'
 import { voiceToPlay, type Recording, type VoicePlayer } from '@/components/voices/useVoices'
 import { VoiceList } from '@/components/voices/VoiceList'
 import type { KeytagSpec } from '@/components/home/keytags'
 import { haptics } from '@/lib/haptics'
-import { useRecoveryStore } from '@/store'
 import { describeFigure } from './describe'
 import { initialsOf, sameLook, type Friend } from './friends'
 import { HeadPicture, Patch, Person } from './Person'
+import { keepLook } from './useFriends'
 
 interface FriendSheetProps {
   friend: Friend
@@ -32,7 +32,7 @@ export function FriendSheet({ friend, rim, open, onOpenChange, player, recording
   const { name, look, looks, notes } = friend
   const active = notes.find((note) => note.id === player.activeId)
   const playing = Boolean(active) && player.playing
-  const next = voiceToPlay(notes.filter((note) => recordings.get(note.mediaId) !== 'missing'), active && player.time > 0 ? active.id : null)
+  const next = voiceToPlay(notes.filter((note) => recordings.get(note.mediaId) !== 'missing'), active && (player.playing || player.time > 0) ? active.id : null)
 
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
@@ -42,13 +42,13 @@ export function FriendSheet({ friend, rim, open, onOpenChange, player, recording
             {name}
           </DrawerTitle>
           <DrawerDescription className="sr-only">Their voices, kept on this phone.</DrawerDescription>
-          <div className="person-wall mt-4 h-[clamp(11rem,38dvh,20rem)] overflow-hidden rounded-3xl">
+          {notes.length > 0 && <div className="person-wall mt-4 h-[clamp(10rem,34dvh,19rem)] overflow-hidden rounded-3xl">
             {look ? (
               <Person look={look} view="-6 -26 440 400" moves={moves} playing={playing} loudness={player.loudness} label={`${name}: ${describeFigure(look)}`} className="h-full w-full" />
             ) : (
               <div className="grid h-full place-items-center"><Patch face={{ initials: initialsOf(name) }} rim={rim} className="size-32" /></div>
             )}
-          </div>
+          </div>}
           {next && (
             <button
               type="button"
@@ -72,16 +72,17 @@ export function FriendSheet({ friend, rim, open, onOpenChange, player, recording
               <RadioGroupPrimitive.Root
                 aria-labelledby="friend-looks"
                 value={looks.find((note) => sameLook(note.look, look))?.id}
-                onValueChange={(id) => {
-                  haptics.light()
-                  useRecoveryStore.getState().updateVoiceNote(id, { lookKeptAtISO: new Date().toISOString() })
-                }}
                 className="mt-2.5 flex flex-wrap gap-3"
               >
                 {looks.map((note, i) => note.look && (
                   <RadioGroupPrimitive.Item
                     key={note.id}
                     value={note.id}
+                    // Not the group's change: tapping the one already shown is a choice too.
+                    onClick={() => {
+                      haptics.light()
+                      keepLook(friend, note.look)
+                    }}
                     aria-label={`${i === 0 ? 'The first one' : `Number ${i + 1}`}: ${describeFigure(note.look)}`}
                     className="relative size-20 rounded-2xl bg-foreground/[0.07] p-1.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring data-[state=checked]:shadow-[0_0_0_3px_hsl(var(--foreground))]"
                     data-testid={`look-${note.id}`}
@@ -110,7 +111,7 @@ export function FriendSheet({ friend, rim, open, onOpenChange, player, recording
               }}
             />
           </div>
-          <button type="button" onClick={() => onOpenChange(false)} className={`${PRIMARY} mt-4`} data-testid="button-close-friend">
+          <button type="button" onClick={() => onOpenChange(false)} className={`${SOFT} mt-4`} data-testid="button-close-friend">
             Done
           </button>
         </div>

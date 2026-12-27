@@ -21,7 +21,7 @@ const ACTION =
 
 /** Their own face once they have sent one. Until then, whatever stands in for it. */
 function Face({ look, children }: { look?: Look; children: ReactNode }) {
-  return look ? <LazyHead look={look} view="66 -26 300 300" className="size-full rounded-full" instead={children} /> : children
+  return look ? <LazyHead look={look} view="66 -26 300 300" className="face-disc size-full rounded-full" instead={children} /> : children
 }
 
 interface ContactCardProps {
@@ -119,7 +119,7 @@ export function FeaturedContactCard({ contact, look, onEdit, onText, onVoice }: 
         data-testid={`button-edit-contact-${contact.id}`}
       >
         {/* The initials are drawn, not written, so the name above covers every word on the button. */}
-        <span className={cn('grid size-14 shrink-0 place-items-center overflow-hidden rounded-full', look ? 'bg-foreground/[0.09]' : 'bg-foreground')}>
+        <span className={cn('grid size-14 shrink-0 place-items-center overflow-hidden rounded-full', look ? 'face-disc' : 'bg-foreground')}>
           <Face look={look}>
             <span
               aria-hidden="true"

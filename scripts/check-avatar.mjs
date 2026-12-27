@@ -69,6 +69,9 @@ try {
   assert.deepEqual([sam.look, sam.looks.length, sam.notes.map(({ id }) => id).join(), kim.look, kim.name], [first, 2, 'n,b,a', undefined, 'Kim'], 'one patch each; a later look does not replace the first by itself')
   assert.equal(friendsFrom({ ...both, ...voice('b', 2, { look: second, lookKeptAtISO: '2026-02-01T00:00:00.000Z' }) })[0].look, second, 'the member chose the newer one')
   assert.equal(friendsFrom(voice('b', 2, { look: second }))[0].look, second, 'with the first voice gone, so is its look')
+  const third = { ...both, ...voice('b', 2, { look: second, lookKeptAtISO: '2026-02-01' }), ...voice('a', 1, { look: first, lookKeptAtISO: '2026-02-02' }), ...voice('d', 4, { look: first, lookKeptAtISO: '2026-02-02' }) }
+  delete third.a
+  assert.deepEqual(friendsFrom(third)[0].look, first, 'the chosen look stays while any voice still has it')
   assert.equal(friendsFrom({}).length, 0)
 
   const { beltTags } = await dev.ssrLoadModule('/src/components/avatar/belt.ts')
@@ -226,7 +229,7 @@ try {
     await id('avatar-tab-hair').click()
     await id('avatar-hair-headscarf').click()
     await id('keepsake-beanie').filter({ hasText: 'Waiting while you wear a wrap' }).waitFor()
-    assert.ok(await page.getByRole('img', { name: /^Your avatar: headscarf in copper(?!.*beanie)/ }).isVisible())
+    assert.ok(await page.getByRole('img', { name: /^Your avatar: headscarf in forest(?!.*beanie)/ }).isVisible())
     await id('avatar-hair-round').click()
 
     // Home, only when asked for.

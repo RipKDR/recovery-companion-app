@@ -38,19 +38,24 @@ import {
 import { HeadPicture, StillPerson } from './Person'
 
 type Part = keyof Look
-type Change = (part: Part, id: string) => void
+type Change = (change: Partial<Look>) => void
 
 const HEAD = '74 -22 284 276'
-const JAW = '86 62 256 249'
+const BEARDED = '48 -26 336 326'
+const TOP = '60 236 316 307'
+/** Nothing hanging over the clothes. */
+const BARE: Partial<Look> = { hair: 'none', facialHair: 'none' }
 const EYES_VIEW = '160 108 140 136'
 const MOUTH = '176 172 118 115'
 
 const ITEM =
   'group relative flex flex-col items-center rounded-2xl text-center text-[0.8125rem] font-medium leading-tight text-muted-foreground transition-[background-color,color,transform] duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [overflow-wrap:anywhere]'
 const TILE =
-  'min-h-24 justify-between bg-foreground/[0.07] px-1 pb-2 pt-1 data-[state=checked]:bg-foreground/[0.16] data-[state=checked]:font-semibold data-[state=checked]:text-foreground data-[state=checked]:shadow-[0_0_0_3px_hsl(var(--foreground))] aria-pressed:bg-foreground/[0.16] aria-pressed:font-semibold aria-pressed:text-foreground aria-pressed:shadow-[0_0_0_3px_hsl(var(--foreground))]'
+  'min-h-24 justify-between bg-foreground/[0.07] px-0.5 pb-2 pt-1 data-[state=checked]:bg-foreground/[0.16] data-[state=checked]:font-semibold data-[state=checked]:text-foreground data-[state=checked]:shadow-[0_0_0_3px_hsl(var(--foreground))] aria-pressed:bg-foreground/[0.16] aria-pressed:font-semibold aria-pressed:text-foreground aria-pressed:shadow-[0_0_0_3px_hsl(var(--foreground))]'
 const TICK = 'absolute grid size-[1.375rem] place-items-center rounded-full bg-foreground text-background ring-[2.5px] ring-background'
-const TILES = 'grid grid-cols-[repeat(auto-fill,minmax(4.625rem,1fr))] gap-2.5'
+const TILES = 'grid grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))] gap-2'
+
+const PICTURE = 'block aspect-[1.03] w-full max-w-20 rounded-xl'
 
 const Tick = () => <Check className="size-3.5" strokeWidth={3.5} aria-hidden="true" />
 
@@ -84,7 +89,7 @@ function Choices({ label, note, part, look, onChange, className, children }: Cho
           value={resolve(look)[part]}
           onValueChange={(id) => {
             haptics.light()
-            onChange(part, id)
+            onChange({ [part]: id })
           }}
           className={className}
           data-testid={`avatar-${part}`}
@@ -105,7 +110,7 @@ function Pictures({ options, view, body = false, shown, ...choice }: ChoiceProps
     <Choices {...choice} className={TILES}>
       {options.map(({ id, label }) => (
         <RadioGroupPrimitive.Item key={id} value={id} className={`${ITEM} ${TILE}`} data-testid={`avatar-${choice.part}-${id}`}>
-          <Picture look={{ ...look, ...shown, [choice.part]: id }} view={view} className="block aspect-[1.03] w-full max-w-20" />
+          <Picture look={{ ...look, ...shown, [choice.part]: id }} view={view} className={PICTURE} />
           {label}
           <RadioGroupPrimitive.Indicator className={`${TICK} -right-1.5 -top-1.5`}><Tick /></RadioGroupPrimitive.Indicator>
         </RadioGroupPrimitive.Item>
@@ -157,12 +162,12 @@ function Marks({ look, onChange }: { look: Look; onChange: Change }) {
                 aria-pressed={on}
                 onClick={() => {
                   haptics.light()
-                  onChange(part, on ? 'none' : option.id)
+                  onChange({ [part]: on ? 'none' : option.id })
                 }}
                 className={`${ITEM} ${TILE}`}
                 data-testid={`avatar-${part}`}
               >
-                <HeadPicture look={{ ...look, ...shown, [part]: option.id }} view={view} className="block aspect-[1.03] w-full max-w-20" />
+                <HeadPicture look={{ ...look, ...shown, [part]: option.id }} view={view} className={PICTURE} />
                 {option.label}
                 {on && <span className={`${TICK} -right-1.5 -top-1.5`}><Tick /></span>}
               </button>
@@ -173,6 +178,9 @@ function Marks({ look, onChange }: { look: Look; onChange: Change }) {
     </Group>
   )
 }
+
+/** A wrap is cloth, so it starts in a colour of its own. One saved before there was a choice stays the colour of the hair. */
+const clothFor = (look: Look): Partial<Look> => (isWrapped(look) || resolve(look).wrap !== 'hair' ? {} : { wrap: look.clothingColour === 'forest' ? 'oxblood' : 'forest' })
 
 const TABS = [
   { id: 'body', label: 'Body' },
@@ -190,21 +198,21 @@ function TabChoices({ tab, look, onChange }: { tab: Tab; look: Look; onChange: C
       <>
         <Colours {...both} label="Skin" part="skin" options={SKINS} />
         <Pictures {...both} label="Age" part="age" options={AGES} view={HEAD} />
-        <Pictures {...both} label="Face shape" part="shape" options={SHAPES} view={JAW} shown={isWrapped(look) ? { hair: 'none' } : undefined} />
-        <Pictures {...both} label="Build" part="build" options={BUILDS} view="44 240 348 338" body />
-        <Pictures {...both} label="Chest" part="chest" options={CHESTS} view="98 270 240 233" body />
+        <Pictures {...both} label="Face shape" part="shape" options={SHAPES} view="86 62 256 249" shown={isWrapped(look) ? BARE : { facialHair: 'none' }} />
+        <Pictures {...both} label="Build" part="build" options={BUILDS} view="44 240 348 338" body shown={BARE} />
+        <Pictures {...both} label="Chest" part="chest" options={CHESTS} view="98 270 240 233" body shown={BARE} />
       </>
     )
     case 'hair': return (
       <>
-        <Pictures {...both} label="Hair or wrap" part="hair" options={HAIRS} view={HEAD} />
+        <Pictures look={look} onChange={({ hair }) => onChange({ hair, ...(hair === 'headscarf' || hair === 'turban' ? clothFor(look) : {}) })} label="Hair or wrap" part="hair" options={HAIRS} view={HEAD} shown={clothFor(look)} />
         {isWrapped(look) && <Colours {...both} label="Wrap colour" part="wrap" options={WRAPS.map((wrap) => (wrap.id === 'hair' ? { ...wrap, colour: HAIR_COLOURS.find(({ id }) => id === resolve(look).hairColour)?.colour ?? '' } : wrap))} />}
         <Colours {...both} label={isWrapped(look) ? 'Hair colour' : 'Colour'} part="hairColour" options={HAIR_COLOURS} />
       </>
     )
     case 'face': return (
       <>
-        <Pictures {...both} label="Facial hair" part="facialHair" options={FACIAL_HAIRS} view={JAW} />
+        <Pictures {...both} label="Facial hair" part="facialHair" options={FACIAL_HAIRS} view={BEARDED} />
         <Pictures {...both} label="Expression" part="face" options={FACES} view={HEAD} />
         <Pictures {...both} label="Eyes" part="eyes" options={EYES} view={EYES_VIEW} />
         <Colours {...both} label="Eye colour" part="iris" options={IRISES} />
@@ -226,9 +234,9 @@ function TabChoices({ tab, look, onChange }: { tab: Tab; look: Look; onChange: C
     )
     case 'clothes': return (
       <>
-        <Pictures {...both} label="Top" part="clothing" options={CLOTHES} view="60 236 316 307" body />
+        <Pictures {...both} label="Top" part="clothing" options={CLOTHES} view={TOP} body shown={BARE} />
         <Colours {...both} label="Colour" part="clothingColour" options={CLOTHES_COLOURS} />
-        <Pictures {...both} label="Pattern" part="pattern" options={look.clothing === 'shirt' ? PATTERNS.filter(({ id }) => id !== 'sun') : PATTERNS} view="60 236 316 307" body />
+        <Pictures {...both} label="Pattern" part="pattern" options={look.clothing === 'shirt' ? PATTERNS.filter(({ id }) => id !== 'sun') : PATTERNS} view={TOP} body shown={BARE} />
       </>
     )
   }
@@ -248,12 +256,12 @@ interface LookPickerProps {
 export const LookPicker = memo(function LookPicker({ look, onChange, label, className = '', listClassName = '', panel = (_, choices) => choices }: LookPickerProps) {
   return (
     <TabsPrimitive.Root defaultValue="body" className={className}>
-      <TabsPrimitive.List aria-label={label} className={`grid grid-cols-[repeat(auto-fit,minmax(3.75rem,1fr))] rounded-[1.625rem] bg-foreground/[0.07] p-1 ${listClassName}`}>
+      <TabsPrimitive.List aria-label={label} className={`flex flex-wrap rounded-[1.625rem] bg-foreground/[0.07] p-1 ${listClassName}`}>
         {TABS.map(({ id, label }) => (
           <TabsPrimitive.Trigger
             key={id}
             value={id}
-            className="min-h-11 rounded-full px-1 text-[0.9375rem] font-medium text-muted-foreground transition-[background-color,color] duration-150 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring data-[state=active]:bg-foreground data-[state=active]:font-semibold data-[state=active]:text-background"
+            className="min-h-11 flex-auto rounded-full px-2.5 text-[0.9375rem] font-medium text-muted-foreground transition-[background-color,color] duration-150 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring data-[state=active]:bg-foreground data-[state=active]:font-semibold data-[state=active]:text-background"
             data-testid={`avatar-tab-${id}`}
           >
             {label}
@@ -262,7 +270,7 @@ export const LookPicker = memo(function LookPicker({ look, onChange, label, clas
       </TabsPrimitive.List>
       {TABS.map(({ id }) => (
         <TabsPrimitive.Content key={id} value={id} tabIndex={-1}>
-          {panel(id, <div className="space-y-7 pt-5"><TabChoices tab={id} look={look} onChange={onChange} /></div>)}
+          {panel(id, <div className="space-y-7 pt-4"><TabChoices tab={id} look={look} onChange={onChange} /></div>)}
         </TabsPrimitive.Content>
       ))}
     </TabsPrimitive.Root>

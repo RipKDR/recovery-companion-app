@@ -226,9 +226,9 @@ export default function KeytagSheet({ tagIds, initialTagId, open, onOpenChange }
 
   const inHand = player.playing || player.time > 0 ? player.activeId : null
   const voice = voiceToPlay(here.filter((note) => recordings.get(note.mediaId) !== 'missing'), inHand)
-  const { lookOf } = useFriends()
+  const { friendOf } = useFriends()
   const speaker = here.find((note) => note.id === player.activeId && note.id === fromTag)
-  const beside = !flipped && speaker ? lookOf(speaker) : undefined
+  const beside = !flipped && speaker ? friendOf(speaker)?.look : undefined
   const sounding = player.playing && here.some((note) => note.id === player.activeId)
 
   if (!current) return null
@@ -280,7 +280,7 @@ export default function KeytagSheet({ tagIds, initialTagId, open, onOpenChange }
           </div>
 
           {voice && (
-            <p aria-hidden="true" className="relative z-10 text-center font-serif text-lg leading-snug text-foreground [overflow-wrap:anywhere]" data-testid="voice-caption">
+            <p aria-hidden="true" className={cn('relative z-10 text-center font-serif text-lg leading-snug text-foreground [overflow-wrap:anywhere]', beside && 'pl-[50%]')} data-testid="voice-caption">
               {sounding ? voice.from : `Tap the tag to hear ${voice.from}`}
             </p>
           )}

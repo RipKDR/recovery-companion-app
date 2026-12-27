@@ -34,7 +34,7 @@ html[data-still] .person-lids { animation: none; }
 @media (prefers-reduced-motion: reduce) { .person-lids { animation: none !important; } }
 
 /* What a large person stands in front of: one flat disc, lighter than the wall behind it. */
-.person-stage { --wall: #2b323c; --disc: #414a57; background: radial-gradient(circle at 50% 66%, var(--disc) 0 min(11rem, 43vw), transparent calc(min(11rem, 43vw) + 1px)), linear-gradient(hsl(var(--background)) 0, var(--wall) 45%); }
+.person-stage { --wall: #2b323c; --disc: #414a57; background: linear-gradient(hsl(var(--background)) 0, var(--wall) 45%); }
 .light .person-stage { --wall: #cdd4db; --disc: #dfe4e9; }
 .person-wall { background: radial-gradient(circle at 50% 58%, #414a57 0 46%, transparent calc(46% + 1px)), #2f3640; }
 .light .person-wall { background: radial-gradient(circle at 50% 58%, #dfe4e9 0 46%, transparent calc(46% + 1px)), #cdd4db; }
