@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react'
 import { CREATURES, PlantShape } from './art'
 import { PLOTS, spotOf, type DayMark, type Visitor } from './garden'
-import { BASE, SCENE, dateOfDay, dayKey, grain, grown, growTree, type Leaf, type Tree } from './tree'
+import { BASE, SCENE, dateOfDay, dayKey, grain, grown, growTree, type Tree } from './tree'
 
 /** One light for each time of day, taken from the phone's clock. */
 interface Light {
@@ -165,7 +165,7 @@ const Land = memo(function Land({ view, hour, id }: { view: View; hour: number; 
   const light = lightAt(hour)
   const { disc } = light
   return (
-    <Layer view={view}>
+    <Layer view={view} className="will-change-transform">
       <defs>
         <linearGradient id={`${id}-sky`} x1="0" y1="0" x2="0" y2="320" gradientUnits="userSpaceOnUse">
           <stop offset="0" stopColor={light.sky[0]} /><stop offset="0.62" stopColor={light.sky[1]} /><stop offset="1" stopColor={light.sky[2]} />
@@ -286,13 +286,27 @@ export const GardenScene = memo(function GardenScene({ days, clean, hour, marks,
   // The first few weeks' leaves are drawn big and ringed, so day one has something to see.
   const young = Math.max(0, 1 - tree.leaves.length / 40)
   const size = (0.62 + 0.38 * tree.scale) * (1 + young * 0.9)
-  const markOf = (leaf: Leaf) => (clean && marks?.size ? marks.get(dayKey(dateOfDay(clean, leaf.day))) : undefined)
+  // The canopy is scaled as one piece, so growing redraws no leaf that is already out. Their own size moves in steps
+  // for the same reason.
+  const local = Math.exp(Math.round(Math.log(size / tree.scale) * 8) / 8)
+  const canopy = `translate(${BASE.x * (1 - tree.scale)} ${BASE.y * (1 - tree.scale)}) scale(${tree.scale})`
+  // Worked out once for each day: formatting a year of dates every frame makes the time-lapse stutter.
+  const from = clean?.getTime()
+  const dayMark = useMemo(() => {
+    const found = new Map<number, DayMark | undefined>()
+    return (day: number) => {
+      if (from === undefined || !marks?.size) return undefined
+      if (!found.has(day)) found.set(day, marks.get(dayKey(dateOfDay(new Date(from), day))))
+      return found.get(day)
+    }
+  }, [from, marks])
   const ring = tree.leaves.find((leaf) => leaf.day === picked)
 
   return (
     <div ref={root} className={`garden-scene relative overflow-hidden ${className ?? ''}`} aria-hidden="true" data-days={days}>
       <Land view={view} hour={hour} id={id} />
-      <Layer view={view}>
+      {/* Each layer is kept apart by the phone, so a change to the tree never repaints the land under it. */}
+      <Layer view={view} className="will-change-transform">
         {standing.slice(-3).map((old, index) => <StandingTree key={old.id} days={old.days} x={[46, 346, 104][index]} colour={light.line} />)}
         <ellipse cx={BASE.x + 26 * tree.scale} cy={BASE.y + 2} rx={20 + 76 * tree.scale} ry={4 + 8 * tree.scale} fill="#0b1a12" opacity="0.22" />
         <Wood tree={tree} light={light} />
@@ -309,9 +323,11 @@ export const GardenScene = memo(function GardenScene({ days, clean, hour, marks,
                 <path d={blob(x - r * 0.2, y - r * 0.24, r * 0.56, clump + 80)} fill={light.leaves[1]} opacity="0.75" />
               </g>
             ))}
-            {tree.leaves.filter((leaf) => clumps.includes(leaf.clump)).map((leaf) => (
-              <LeafShape key={leaf.day} x={leaf.x} y={leaf.y} angle={leaf.angle} size={size} fill={light.leaves[leaf.tone]} edge={young > 0 ? light.leaves[3] : undefined} mark={markOf(leaf)} />
-            ))}
+            <g transform={canopy}>
+              {tree.leaves.filter((leaf) => clumps.includes(leaf.clump)).map((leaf) => (
+                <LeafShape key={leaf.day} x={leaf.full.x} y={leaf.full.y} angle={leaf.angle} size={local} fill={light.leaves[leaf.tone]} edge={young > 0 ? light.leaves[3] : undefined} mark={dayMark(leaf.day)} />
+              ))}
+            </g>
             {tree.blossoms.filter((blossom) => clumps.includes(blossom.clump)).map(({ x, y }, index) => (
               <g key={index} transform={`translate(${x.toFixed(1)} ${(y + 8).toFixed(1)})`} data-testid="year-blossom">
                 <path d={Array.from({ length: 16 }, (_, spoke) => `M0 0L${(Math.cos(spoke * 0.3927) * 10).toFixed(1)} ${(Math.sin(spoke * 0.3927) * 10).toFixed(1)}`).join('')} stroke="#fffdf4" strokeWidth="1.5" strokeLinecap="round" />

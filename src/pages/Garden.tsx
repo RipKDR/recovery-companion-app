@@ -38,7 +38,8 @@ export default function Garden() {
   const removeStandingTree = useRecoveryStore((state) => state.removeStandingTree)
   const now = useLocalClock()
   const zone = profile?.timezone || detectTimezone()
-  const hour = getHourIn(zone, now)
+  // Asking the phone for the hour is slow, and the time-lapse renders every frame.
+  const hour = useMemo(() => getHourIn(zone, now), [zone, now])
   const clean = parseCleanDate(profile?.cleanDate, now.getTime())
   // Day 1 is the clean date, so there is a leaf from the start.
   const cleanDays = getCleanDays(profile?.cleanDate, now.getTime()) ?? 0

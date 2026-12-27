@@ -17,8 +17,10 @@ export interface Leaf {
   angle: number
   clump: number
 }
+/** A leaf that is out: where it is now, and where it is on the full-grown tree, which never changes. */
+export type LeafOnTree = Leaf & { full: { x: number; y: number } }
 export interface Tree {
-  leaves: Leaf[]
+  leaves: LeafOnTree[]
   /** How big it has got, 1 at a year. */
   scale: number
   /** Soft masses behind the leaves, one for each clump that has any. */
@@ -82,7 +84,7 @@ export function growTree(days: number): Tree {
   const years = Math.floor(days / LEAVES_IN_A_YEAR)
   const scale = treeScale(days)
   const first = days - count
-  const leaves = YEAR.slice(0, count).map((leaf, index): Leaf => ({ ...leaf, ...grown(leaf.x, leaf.y, scale), day: first + index + 1 }))
+  const leaves = YEAR.slice(0, count).map((leaf, index): LeafOnTree => ({ ...leaf, ...grown(leaf.x, leaf.y, scale), day: first + index + 1, full: leaf }))
   const masses = CLUMPS.flatMap(({ x, y, r }, clump) => {
     const have = YEAR.slice(0, count).filter((leaf) => leaf.clump === clump).length
     if (have < 6) return []
