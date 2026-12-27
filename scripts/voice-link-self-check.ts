@@ -86,6 +86,18 @@ assert.equal(await openNote(key, id, await sealNote(key, id, { ...note, duration
 assert.equal(await openNote(key, id, await sealNote(key, id, { ...note, audio: new Uint8Array(0) })), null)
 assert.ok((await sealNote(key, id, { ...note, audio: new Uint8Array(MAX_AUDIO_BYTES) })).length <= MAX_NOTE_BYTES)
 
+// A look travels inside the seal, and never costs the voice its place.
+const look = Object.fromEntries(Array.from({ length: 32 }, (_, i) => [`part${'abcdefghijklmnopqrstuvwxyzabcdef'[i]}`, 'longestname']))
+const dressed = await sealNote(key, id, { ...note, look })
+assert.ok(!Buffer.from(dressed).includes('longestname'), 'the look is not readable outside')
+assert.equal(dressed.length, sealed.length, 'and does not show in the length')
+assert.deepEqual(await openNote(key, id, dressed), { ...note, look })
+assert.ok((await sealNote(key, id, { ...note, look, audio: new Uint8Array(MAX_AUDIO_BYTES) })).length <= MAX_NOTE_BYTES, 'the longest voice still fits with one')
+for (const junk of [{ hair: '<svg onload=alert(1)>' }, { hair: 5 }, { hair: 'x'.repeat(200) }, 'crop', ['crop'], Object.fromEntries(Array.from({ length: 60 }, (_, i) => [`p${i}`, 'a']))]) {
+  assert.deepEqual(await openNote(key, id, await sealNote(key, id, { ...note, look: junk as Record<string, string> })), note, 'a junk look is dropped and the voice arrives')
+}
+assert.deepEqual(await openNote(key, id, await sealNote(key, id, { ...note, look: { hair: 'x'.repeat(2000) } })), note, 'one too long is left behind')
+
 const keyText = bytesToBase64Url(key)
 assert.deepEqual(parseLeaveFragment(new URL(buildLeaveUrl('https://x.invalid', id, keyText)).hash), { id, key: keyText })
 assert.equal(parseLeaveFragment(`#1.${id}.${keyText}.extra`), null)

@@ -211,6 +211,16 @@ assert.equal(again().keepsakes.pin.seenAtISO, undefined)
 assert.equal(again().keepsakes.tote.foundAtISO, earlier)
 assert.equal(isImportableBackup({ settings: {}, avatar: figure }), true, 'a figure saved before facial hair')
 assert.equal(isImportableBackup({ settings: {}, avatar: { ...figure, facialHair: 5 } }), false)
+{
+  const voiceNote = (extra) => ({ settings: {}, voiceNotes: { v: { id: 'v', from: 'Synthetic', tagId: 'welcome', mediaId: 'media_v', duration: 3, source: 'link', receivedAtISO: created, updatedAtISO: created, ...extra } } })
+  const { wearing: _, ...look } = figure
+  for (const [extra, ok] of [[{}, true], [{ look }, true], [{ look: { ...look, hat: 'x' } }, true], [{ look: 'crop' }, false], [{ look: { ...look, hair: 5 } }, false], [{ look, lookKeptAtISO: 5 }, false]]) {
+    assert.equal(isImportableBackup(voiceNote(extra)), ok, `a voice with ${JSON.stringify(extra)}`)
+  }
+  const friend = profile()
+  friend().importData(voiceNote({ look, lookKeptAtISO: created }))
+  assert.deepEqual(friend().voiceNotes.v.look, look, 'a friend’s look comes back with their voice')
+}
 mine().importData({ settings: {} })
 assert.equal(Object.keys(mine().reflections).length, 1, 'a backup without these fields removes nothing')
 for (const [field, bad] of [['reflections', { x: { id: 'x', date, spoke: 5 } }], ['reflectionDrafts', { other: { date, spoke: '' } }], ['dailyNotes', { [date]: { date, share: 1, updatedAtISO: created } }], ['avatar', { skin: 'a' }], ['keepsakes', { a: { id: 'b', foundAtISO: created } }]]) {

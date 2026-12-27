@@ -1,0 +1,40 @@
+/* The parts of a drawn person. The colours come with each drawing. */
+.person { overflow: hidden; }
+.person .ol { stroke: #1b1512; stroke-width: 3.8; stroke-linejoin: round; stroke-linecap: round; }
+.person .ln, .person .limb { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.person .ln { stroke: #1b1512; }
+.person .fd { fill: #1b1512; opacity: .62; }
+.person .sh { fill: #1a1430; opacity: .26; }
+.person .ssh { fill: var(--sd); opacity: .6; }
+.person .lid { fill: var(--s); stroke: var(--s); stroke-width: 3; }
+.person .wr { fill: none; stroke: var(--sd); stroke-linecap: round; stroke-width: 2.6; opacity: .85; }
+.person .hl { fill: none; stroke: var(--hl); stroke-linecap: round; stroke-width: 3; opacity: .75; }
+.person .hk { fill: none; stroke: var(--hd); stroke-linecap: round; stroke-width: 2.6; opacity: .8; }
+.person .cm { fill: none; stroke: var(--cm); stroke-linecap: round; stroke-width: 3.2; opacity: .75; }
+.person .st { fill: none; stroke: #1b1512; stroke-width: 1.7; stroke-dasharray: 6 4; opacity: .5; }
+.person .rib { fill: none; stroke: #1b1512; stroke-width: 2; stroke-linecap: round; opacity: .38; }
+.person .tat { fill: none; stroke: var(--tat); stroke-linecap: round; stroke-linejoin: round; opacity: .86; }
+.person .sewn { fill: #f3efe4; font-family: 'Geist Variable', sans-serif; font-weight: 700; text-anchor: middle; }
+
+.person-layer { position: absolute; inset: 0; pointer-events: none; }
+.person-layer > svg { display: block; width: 100%; height: 100%; }
+/* Its own layer on the screen, so turning a head or changing a mouth paints nothing. */
+.person-moves > .person-layer { will-change: transform, opacity; }
+/* opacity as well as transform: a layer at zero may be thrown away, and coming back would paint it again. */
+.person-mouth { opacity: .001; }
+.person-mouth[data-shown='true'] { opacity: 1; }
+.person-lids { opacity: 0; }
+.person-moves .person-lids { animation: person-blink 5.2s linear infinite; }
+.person-moves[data-away='true'] .person-lids { animation-play-state: paused; }
+@keyframes person-blink {
+  0%, 57.9%, 60.6%, 96.9%, 99.6%, 100% { opacity: 0; }
+  58%, 60.5%, 97%, 99.5% { opacity: 1; }
+}
+html[data-still] .person-lids { animation: none; }
+@media (prefers-reduced-motion: reduce) { .person-lids { animation: none !important; } }
+
+/* What a large person stands in front of: one flat disc, lighter than the wall behind it. */
+.person-stage { --wall: #2b323c; --disc: #414a57; background: radial-gradient(circle at 50% 66%, var(--disc) 0 min(11rem, 43vw), transparent calc(min(11rem, 43vw) + 1px)), linear-gradient(hsl(var(--background)) 0, var(--wall) 45%); }
+.light .person-stage { --wall: #cdd4db; --disc: #dfe4e9; }
+.person-wall { background: radial-gradient(circle at 50% 58%, #414a57 0 46%, transparent calc(46% + 1px)), #2f3640; }
+.light .person-wall { background: radial-gradient(circle at 50% 58%, #dfe4e9 0 46%, transparent calc(46% + 1px)), #cdd4db; }

@@ -5,7 +5,7 @@ import { BookOpen, MapPin, Phone, SlidersHorizontal } from 'lucide-react'
 import { Link, useLocation, useSearch } from 'wouter'
 import type { StayedCleanAnswer, StayedConnected } from '@/components/home/check-in-data'
 import { DEFAULT_AVATAR } from '@/components/avatar/catalogue'
-import { Figure } from '@/components/avatar/Figure'
+import { LazyStillPerson } from '@/components/avatar/lazy'
 import { GardenCard } from '@/components/home/GardenCard'
 import { JftCard } from '@/components/home/JftCard'
 import { KeyringHero } from '@/components/home/KeyringHero'
@@ -135,7 +135,7 @@ export default function Home() {
       className="grid min-h-14 w-16 shrink-0 place-items-center rounded-2xl transition-transform duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       data-testid="home-avatar"
     >
-      <Figure avatar={avatar} className="w-full" />
+      <LazyStillPerson look={avatar} wearing={avatar.wearing} view="68 -26 296 340" className="aspect-[296/340] w-full rounded-2xl" instead={<span className="block aspect-[296/340] w-full" />} />
     </Link>
   )
   const layout = homeLayout(homeSections)

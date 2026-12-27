@@ -121,7 +121,7 @@ export default function More() {
       items: [
         {
           title: 'Avatar',
-          detail: newKeepsake ? 'A small paper you. Something new in the drawer.' : 'A small paper you, and a drawer of keepsakes',
+          detail: newKeepsake ? 'Looks like you. Something new in the drawer.' : 'Looks like you, and a drawer of keepsakes',
           icon: UserRound,
           path: '/avatar',
           testId: 'more-avatar',

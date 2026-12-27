@@ -170,7 +170,7 @@ export interface RecoveryActions {
 
   // Voices on the keytags. Save the recording with putMedia first; remove it with deleteMedia after.
   addVoiceNote: (note: NewVoiceNote) => string
-  updateVoiceNote: (id: string, updates: Partial<Pick<VoiceNote, 'tagId' | 'heardAtISO' | 'from'>>) => void
+  updateVoiceNote: (id: string, updates: Partial<Pick<VoiceNote, 'tagId' | 'heardAtISO' | 'from' | 'lookKeptAtISO'>>) => void
   removeVoiceNote: (id: string) => void
   setVoiceLink: (link: VoiceLink) => void
   removeVoiceLink: (id: string) => void

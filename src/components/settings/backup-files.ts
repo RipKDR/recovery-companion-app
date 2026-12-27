@@ -1,3 +1,4 @@
+import { PLAIN } from '@/components/avatar/catalogue'
 import { decryptData } from '@/lib/export'
 import { isMediaType, type MediaBackup } from '@/lib/media'
 import { STORE_VERSION, type RecoveryData } from '@/store/state'
@@ -106,6 +107,9 @@ const stamped = (value: unknown) => typeof value === 'string' && Number.isFinite
 const everyEntry = (value: unknown, valid: (item: Record<string, unknown>, key: string) => boolean) =>
   value === undefined || (record(value) && Object.entries(value).every(([key, item]) => record(item) && valid(item, key)))
 
+/** Part names only. One this version does not know is drawn plain. */
+const validLook = (look: unknown) => record(look) && optionalText(look, Object.keys(PLAIN))
+
 /** What a member keeps for themselves (version 14). Older backups have none of these. */
 function validKeeping(data: Record<string, unknown>): boolean {
   const words = (item: Record<string, unknown>) =>
@@ -117,7 +121,7 @@ function validKeeping(data: Record<string, unknown>): boolean {
     && everyEntry(data.keepsakes, (item, key) => item.id === key && stamped(item.foundAtISO) && (item.seenAtISO === undefined || stamped(item.seenAtISO)))
     && (avatar === undefined || (record(avatar)
       && ['skin', 'hair', 'hairColour', 'face', 'glasses', 'clothing', 'clothingColour'].every((key) => typeof avatar[key] === 'string')
-      && optionalText(avatar, ['facialHair'])
+      && validLook(avatar)
       && Array.isArray(avatar.wearing) && avatar.wearing.every((id) => typeof id === 'string')))
 }
 
@@ -149,7 +153,7 @@ function validBooksAndVoices(data: Record<string, unknown>): boolean {
       && optionalText(book.cover, ['line', 'pattern', 'pictureId']))
     && everyEntry(data.voiceNotes, (note, key) => note.id === key && ['from', 'tagId', 'mediaId'].every((field) => typeof note[field] === 'string')
       && numeric(note.duration, 0, 86_400) && stamped(note.receivedAtISO) && stamped(note.updatedAtISO)
-      && optionalText(note, ['contactId', 'heardAtISO']))
+      && optionalText(note, ['contactId', 'heardAtISO', 'lookKeptAtISO']) && (note.look === undefined || validLook(note.look)))
     && everyEntry(data.media, (item, key) => /^media_[\w-]+$/.test(key) && typeof item.type === 'string' && isMediaType(item.type)
       && typeof item.data === 'string' && /^[A-Za-z0-9+/]*={0,2}$/.test(item.data) && item.data.length % 4 === 0)
 }

@@ -1,120 +1,29 @@
-import { useEffect, useId, useState, type ReactNode } from 'react'
-import * as RadioGroupPrimitive from '@radix-ui/react-radio-group'
-import * as TabsPrimitive from '@radix-ui/react-tabs'
-import { Check } from 'lucide-react'
+import { useEffect, useMemo, useState, type MouseEvent } from 'react'
 import { WritingStatus } from '@/components/WritingStatus'
+import { patchSpots, rimFor } from '@/components/avatar/art'
+import { beltTags } from '@/components/avatar/belt'
+import { DEFAULT_AVATAR, isWrapped } from '@/components/avatar/catalogue'
 import { describeFigure } from '@/components/avatar/describe'
-import { Figure, KeepsakePicture } from '@/components/avatar/Figure'
-import {
-  CLOTHES,
-  CLOTHES_COLOURS,
-  DEFAULT_AVATAR,
-  FACES,
-  FACIAL_HAIRS,
-  GLASSES,
-  HAIR_COLOURS,
-  HAIRS,
-  SKINS,
-  isWrapped,
-  pick,
-  type Colour,
-  type Option,
-} from '@/components/avatar/catalogue'
+import { initialsOf, type Friend } from '@/components/avatar/friends'
+import { FriendSheet } from '@/components/avatar/FriendSheet'
 import { KEEPSAKES, toggleWearing } from '@/components/avatar/keepsakes'
+import { LookPicker } from '@/components/avatar/LookPicker'
+import { KeepsakePicture, Patch, Person } from '@/components/avatar/Person'
+import { useFriends } from '@/components/avatar/useFriends'
+import { keytagLabel } from '@/components/home/keytags'
 import { SwitchRow } from '@/components/settings/SettingRow'
 import { Section } from '@/components/ui/section'
+import { useRecordings, useVoicePlayer, voiceToPlay } from '@/components/voices/useVoices'
 import { haptics } from '@/lib/haptics'
+import { useReduceMotion } from '@/lib/motion'
 import { useRecoveryStore } from '@/store'
-import type { Avatar as AvatarParts } from '@/store/types'
 
-type Part = Exclude<keyof AvatarParts, 'wearing'>
+/** Head to belt: x, y, width, height in the drawing. */
+const STAGE = [0, -26, 430, 640] as const
+/** How far from a patch a finger can land and still mean it, in pixels. */
+const NEAR = 30
 
-const HEAD = '20 26 120 96'
-const HEAD_AND_HAIR = '14 4 132 150'
-const BUST = '10 88 140 104'
-
-const ITEM =
-  'group relative flex flex-col items-center gap-2 rounded-2xl text-center text-[0.8125rem] font-medium leading-tight text-muted-foreground transition-[color,transform] duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-[state=checked]:font-semibold data-[state=checked]:text-foreground [overflow-wrap:anywhere]'
-
-/** Filled and ticked, so the choice never rests on colour. */
-function Chosen({ className }: { className: string }) {
-  return (
-    <RadioGroupPrimitive.Indicator className={`absolute grid size-5 place-items-center rounded-full bg-foreground text-background ring-2 ring-background ${className}`}>
-      <Check className="size-3" strokeWidth={3.5} aria-hidden="true" />
-    </RadioGroupPrimitive.Indicator>
-  )
-}
-
-interface PartChoiceProps {
-  label: string
-  part: Part
-  value: string
-  onChange: (part: Part, id: string) => void
-}
-
-function Choices({ label, part, value, onChange, className, children }: PartChoiceProps & { className: string; children: ReactNode }) {
-  const labelId = useId()
-  return (
-    <div>
-      <p id={labelId} className="mb-3 text-[0.9375rem] font-semibold text-foreground">
-        {label}
-      </p>
-      <RadioGroupPrimitive.Root
-        aria-labelledby={labelId}
-        value={value}
-        onValueChange={(id) => {
-          haptics.light()
-          onChange(part, id)
-        }}
-        className={className}
-        data-testid={`avatar-${part}`}
-      >
-        {children}
-      </RadioGroupPrimitive.Root>
-    </div>
-  )
-}
-
-/** Each option drawn on the member's own figure, so they see it before they choose it. */
-function PictureChoice({ options, avatar, view, ...choice }: PartChoiceProps & { options: readonly Option[]; avatar: AvatarParts; view: string }) {
-  return (
-    <Choices {...choice} className="grid grid-cols-[repeat(auto-fill,minmax(4.75rem,1fr))] gap-x-3 gap-y-4">
-      {options.map(({ id, label }) => (
-        <RadioGroupPrimitive.Item key={id} value={id} className={ITEM} data-testid={`avatar-${choice.part}-${id}`}>
-          <span className="block w-full overflow-hidden rounded-2xl bg-[#e9e3d5] ring-foreground ring-offset-2 ring-offset-background group-data-[state=checked]:ring-2">
-            <Figure avatar={{ ...avatar, [choice.part]: id, wearing: [] }} view={view} className="block w-full" />
-          </span>
-          {label}
-          <Chosen className="-right-2 -top-2" />
-        </RadioGroupPrimitive.Item>
-      ))}
-    </Choices>
-  )
-}
-
-function ColourChoice({ options, ...choice }: PartChoiceProps & { options: readonly Colour[] }) {
-  return (
-    <Choices {...choice} className="grid grid-cols-[repeat(auto-fill,minmax(3.75rem,1fr))] gap-x-2 gap-y-4">
-      {options.map(({ id, label, colour }) => (
-        <RadioGroupPrimitive.Item key={id} value={id} className={ITEM} data-testid={`avatar-${choice.part}-${id}`}>
-          <span className="relative block size-11 rounded-full shadow-[inset_0_0_0_1px_rgba(128,128,128,.55)]" style={{ background: colour }}>
-            <Chosen className="-right-1 -top-1" />
-          </span>
-          {label}
-        </RadioGroupPrimitive.Item>
-      ))}
-    </Choices>
-  )
-}
-
-const TABS = [
-  { id: 'hair', label: 'Hair' },
-  { id: 'face', label: 'Face' },
-  { id: 'skin', label: 'Skin' },
-  { id: 'clothes', label: 'Clothes' },
-] as const
-
-/** The member's figure and the drawer of things found along the way. Everything saves as it is chosen and stays on the phone. */
+/** The member's figure, the friends whose voices they keep, and the drawer of things found along the way. Everything saves as it is chosen and stays on the phone. */
 export default function Avatar() {
   const saved = useRecoveryStore((state) => state.avatar)
   const setAvatar = useRecoveryStore((state) => state.setAvatar)
@@ -133,7 +42,45 @@ export default function Avatar() {
     if (!discreet) markKeepsakesSeen()
   }, [keepsakes, discreet, markKeepsakesSeen])
 
-  const change = (part: Part, id: string) => setAvatar({ ...avatar, [part]: id })
+  const reduce = useReduceMotion()
+  const cleanDate = useRecoveryStore((state) => state.profile?.cleanDate)
+  const seeds = useRecoveryStore((state) => state.garden.seeds)
+  const tags = useMemo(() => beltTags(cleanDate, seeds, new Date(openedAt)), [cleanDate, seeds, openedAt])
+  const shownTags = discreet ? [] : tags
+  const { friends } = useFriends()
+  const [openKey, setOpenKey] = useState<string | null>(null)
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const openFriend = friends.findIndex(({ key }) => key === openKey)
+  const friend = friends[openFriend]
+  // The next voice from each friend is ready before it is asked for: a phone only plays a sound straight from a tap.
+  const recordings = useRecordings([...new Set(friends.flatMap(({ key, notes }) => (key === openKey ? notes : [voiceToPlay(notes, null)])).flatMap((note) => note?.mediaId ?? []))])
+  const player = useVoicePlayer(recordings)
+  const { stop } = player
+  const hear = ({ key, notes }: Friend) => {
+    haptics.light()
+    setOpenKey(key)
+    setSheetOpen(true)
+    const note = voiceToPlay(notes, null)
+    if (note && !(player.playing && player.activeId === note.id)) player.toggle(note)
+  }
+  const showSheet = (open: boolean) => {
+    if (!open) stop()
+    setSheetOpen(open)
+  }
+  const spots = patchSpots(avatar, avatar.wearing)
+  // The patches on the figure answer a tap too. The same buttons below it are what a keyboard or a screen reader uses.
+  const tapFigure = (event: MouseEvent<HTMLDivElement>) => {
+    const box = event.currentTarget.getBoundingClientRect()
+    const [x, y, width, height] = STAGE
+    const scale = Math.min(box.width / width, box.height / height)
+    const left = box.left + (box.width - width * scale) / 2
+    const top = box.bottom - height * scale
+    const distances = spots.slice(0, friends.length).map(([px, py]) => Math.hypot(left + (px - x) * scale - event.clientX, top + (py - y) * scale - event.clientY))
+    const nearest = distances.indexOf(Math.min(...distances))
+    const tapped = friends[nearest]
+    if (tapped && (distances[nearest] ?? NEAR) < NEAR) hear(tapped)
+  }
+
   const found = KEEPSAKES.filter(({ id }) => Object.hasOwn(keepsakes, id))
 
   const visitedBefore = found.some(({ id }) => (keepsakes[id]?.seenAtISO ?? openedAt) < openedAt)
@@ -151,44 +98,54 @@ export default function Avatar() {
     <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8">
       <header>
         <h1 className="font-serif text-[min(2.5rem,12vw)] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]">Avatar</h1>
-        <p className="mt-3 text-base text-muted-foreground">A small paper you. It stays on this phone.</p>
+        <p className="mt-3 text-base text-muted-foreground">Make it look like you. It stays on this phone.</p>
       </header>
 
       {/* Stays in view while the member tries things on, where there is height for it. */}
-      <div data-sticky-figure className="z-10 -mx-6 mt-3 flex justify-center bg-background py-3 [@media(min-height:600px)]:sticky [@media(min-height:600px)]:top-0">
-        <Figure avatar={avatar} label={`Your avatar: ${describeFigure(avatar)}`} className="h-[clamp(140px,28vh,208px)] w-auto" />
+      <div data-sticky-figure className="z-10 -mx-6 mb-5 mt-5 [@media(min-height:600px)]:sticky [@media(min-height:600px)]:top-0">
+        <div className="person-wall h-[clamp(176px,39dvh,352px)] overflow-hidden rounded-b-3xl shadow-[0_8px_24px_rgba(0,0,0,.18)]" onClick={tapFigure}>
+          <Person
+            look={avatar}
+            wearing={avatar.wearing}
+            tags={shownTags.map((tag) => tag.colour)}
+            patches={friends.map(({ look, name }) => ({ look, initials: initialsOf(name) }))}
+            view={STAGE.join(' ')}
+            moves={!reduce}
+            label={[
+              `Your avatar: ${describeFigure(avatar)}`,
+              shownTags.length > 0 && `On your belt: ${shownTags.map(keytagLabel).join(', ')}`,
+            ].filter(Boolean).join('. ')}
+            className="h-full w-full"
+          />
+        </div>
       </div>
 
-      <TabsPrimitive.Root defaultValue="hair" className="mt-3">
-        <TabsPrimitive.List aria-label="Change your avatar" className="grid grid-cols-[repeat(auto-fit,minmax(4.25rem,1fr))] rounded-[1.75rem] bg-foreground/[0.06] p-1">
-          {TABS.map(({ id, label }) => (
-            <TabsPrimitive.Trigger
-              key={id}
-              value={id}
-              className="min-h-11 rounded-full px-2 text-sm font-medium text-muted-foreground transition-[background-color,color] duration-150 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring data-[state=active]:bg-foreground data-[state=active]:font-semibold data-[state=active]:text-background"
-              data-testid={`avatar-tab-${id}`}
-            >
-              {label}
-            </TabsPrimitive.Trigger>
-          ))}
-        </TabsPrimitive.List>
-        <TabsPrimitive.Content value="hair" className="space-y-8 pt-6">
-          <PictureChoice label="Hair or wrap" part="hair" value={pick(HAIRS, avatar.hair).id} options={HAIRS} avatar={avatar} view={HEAD_AND_HAIR} onChange={change} />
-          <ColourChoice label="Colour" part="hairColour" value={pick(HAIR_COLOURS, avatar.hairColour).id} options={HAIR_COLOURS} onChange={change} />
-        </TabsPrimitive.Content>
-        <TabsPrimitive.Content value="face" className="space-y-8 pt-6">
-          <PictureChoice label="Expression" part="face" value={pick(FACES, avatar.face).id} options={FACES} avatar={avatar} view={HEAD} onChange={change} />
-          <PictureChoice label="Glasses" part="glasses" value={pick(GLASSES, avatar.glasses).id} options={GLASSES} avatar={avatar} view={HEAD} onChange={change} />
-          <PictureChoice label="Facial hair" part="facialHair" value={pick(FACIAL_HAIRS, avatar.facialHair).id} options={FACIAL_HAIRS} avatar={avatar} view={HEAD} onChange={change} />
-        </TabsPrimitive.Content>
-        <TabsPrimitive.Content value="skin" className="pt-6">
-          <ColourChoice label="Skin" part="skin" value={pick(SKINS, avatar.skin).id} options={SKINS} onChange={change} />
-        </TabsPrimitive.Content>
-        <TabsPrimitive.Content value="clothes" className="space-y-8 pt-6">
-          <PictureChoice label="Top" part="clothing" value={pick(CLOTHES, avatar.clothing).id} options={CLOTHES} avatar={avatar} view={BUST} onChange={change} />
-          <ColourChoice label="Colour" part="clothingColour" value={pick(CLOTHES_COLOURS, avatar.clothingColour).id} options={CLOTHES_COLOURS} onChange={change} />
-        </TabsPrimitive.Content>
-      </TabsPrimitive.Root>
+      {friends.length > 0 && (
+        <section aria-labelledby="avatar-friends" className="mb-6" data-testid="avatar-friends">
+          <h2 id="avatar-friends" className="text-[0.9375rem] font-semibold text-foreground">
+            On your {avatar.wearing.includes('jacket') ? 'jacket' : 'top'}
+            <span className="block text-sm font-normal text-muted-foreground">A patch for each friend whose voice you keep. Tap one to hear them.</span>
+          </h2>
+          <ul className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(4.625rem,1fr))] gap-x-2 gap-y-3">
+            {friends.map((each, i) => (
+              <li key={each.key}>
+                <button
+                  type="button"
+                  onClick={() => hear(each)}
+                  aria-label={`Hear ${each.name}`}
+                  className="flex w-full flex-col items-center gap-1 rounded-2xl text-center text-sm font-medium leading-tight text-foreground transition-transform duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring [overflow-wrap:anywhere]"
+                  data-testid={`patch-${i}`}
+                >
+                  <Patch face={{ look: each.look, initials: initialsOf(each.name) }} rim={rimFor(i)} className="size-16" />
+                  {each.name}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <LookPicker look={avatar} onChange={(part, id) => setAvatar({ ...avatar, [part]: id })} label="Change your avatar"/>
       <div className="mt-6 min-h-5">{saved && <WritingStatus />}</div>
 
       <Section id="avatar-drawer" label="In the drawer" className="mt-8" testId="avatar-drawer">
@@ -206,7 +163,7 @@ export default function Avatar() {
                     className="-mx-3 flex min-h-20 w-[calc(100%+1.5rem)] items-center gap-4 rounded-2xl px-3 py-2.5 text-left transition-colors duration-150 hover:bg-foreground/[0.04] active:bg-foreground/[0.07] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
                     data-testid={`keepsake-${id}`}
                   >
-                    <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-[#e9e3d5]" aria-hidden="true">
+                    <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-foreground/[0.07]" aria-hidden="true">
                       <KeepsakePicture id={id} view={view} className="size-11" />
                     </span>
                     <span className="min-w-0 flex-1">
@@ -235,6 +192,14 @@ export default function Avatar() {
         </p>
       </Section>
 
+      {!discreet && friends.length === 0 && (
+        <Section id="avatar-friends" label="From friends" className="mt-9">
+          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground" data-testid="avatar-friends-note">
+            When someone leaves you a voice, they can choose how they look. Their face goes on your {avatar.wearing.includes('jacket') ? 'jacket' : 'top'} as a patch, and you tap it to hear them.
+          </p>
+        </Section>
+      )}
+
       <Section id="avatar-home" label="On Home" className="mt-9">
         <SwitchRow
           id="avatar-on-home"
@@ -245,6 +210,8 @@ export default function Avatar() {
           testId="switch-avatar-home"
         />
       </Section>
+
+      {friend && <FriendSheet key={friend.key} friend={friend} rim={rimFor(openFriend)} open={sheetOpen} onOpenChange={showSheet} player={player} recordings={recordings} tags={tags} moves={!reduce} />}
     </div>
   )
 }

@@ -8,6 +8,9 @@ import { deleteMedia } from '@/lib/media'
 import { formatDuration } from '@/lib/voice'
 import { markVoiceRemoved } from '@/lib/voice-link/collect'
 import { saveOrRevert, useRecoveryStore, type VoiceNote } from '@/store'
+import { LazyHead, LazyPerson } from '@/components/avatar/lazy'
+import { useFriends } from '@/components/avatar/useFriends'
+import { useReduceMotion } from '@/lib/motion'
 import { keytagLabel, type KeytagSpec } from '@/components/home/keytags'
 import { useBackCloses } from './useBackCloses'
 import type { Recording, VoicePlayer } from './useVoices'
@@ -35,12 +38,16 @@ interface VoiceListProps {
   recordings: ReadonlyMap<string, Recording>
   /** Where a note can be moved to. */
   tags: KeytagSpec[]
+  /** The note whose person is already on show above the list, so its row does not show them twice. */
+  stageId?: string | null
   /** Said aloud after a move or removal. The row is gone by then, so the parent also takes focus. */
   onGone: (message: string) => void
 }
 
 /** The voices on one keytag: who, when, how long, and a way to hear any part again. */
-export function VoiceList({ notes, player, recordings, tags, onGone }: VoiceListProps) {
+export function VoiceList({ notes, player, recordings, tags, stageId, onGone }: VoiceListProps) {
+  const { lookOf } = useFriends()
+  const reduce = useReduceMotion()
   const [options, setOptions] = useState<string | null>(null)
   // Kept after the sheet closes, so its words don't change while it slides away.
   const [removing, setRemoving] = useState<VoiceNote | null>(null)
@@ -84,6 +91,8 @@ export function VoiceList({ notes, player, recordings, tags, onGone }: VoiceList
           const playing = active && player.playing
           const at = active ? player.time : 0
           const missing = recording === 'missing'
+          const look = lookOf(note)
+          const Icon = playing ? Pause : Play
           const panel = `${baseId}-${note.id}`
           return (
             <li key={note.id} className="py-3" data-testid={`voice-${note.id}`}>
@@ -94,10 +103,19 @@ export function VoiceList({ notes, player, recordings, tags, onGone }: VoiceList
                   onClick={() => player.toggle(note)}
                   disabled={missing}
                   aria-label={`${playing ? 'Pause' : 'Play'} ${note.from}’s voice from ${when(note.receivedAtISO)}`}
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-foreground text-background transition-transform duration-150 active:scale-95 disabled:bg-foreground/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className={`relative flex shrink-0 items-center justify-center rounded-full transition-transform duration-150 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${look ? 'size-14 bg-foreground/[0.09] disabled:opacity-50' : 'size-11 bg-foreground text-background disabled:bg-foreground/20'}`}
                   data-testid={`play-${note.id}`}
                 >
-                  {playing ? <Pause className="h-4 w-4" fill="currentColor" aria-hidden="true" /> : <Play className="ml-0.5 h-4 w-4" fill="currentColor" aria-hidden="true" />}
+                  {look ? (
+                    <>
+                      <LazyHead look={look} view="66 -26 300 300" className="size-full rounded-full" />
+                      <span className="absolute -bottom-0.5 -right-1 grid size-6 place-items-center rounded-full bg-foreground text-background ring-2 ring-background">
+                        <Icon className="size-3" fill="currentColor" aria-hidden="true" />
+                      </span>
+                    </>
+                  ) : (
+                    <Icon className={`h-4 w-4 ${playing ? '' : 'ml-0.5'}`} fill="currentColor" aria-hidden="true" />
+                  )}
                 </button>
                 <div className="min-w-0 flex-1 basis-32 [overflow-wrap:anywhere]">
                   <p className="text-base font-semibold leading-snug text-foreground">{note.from}</p>
@@ -123,6 +141,11 @@ export function VoiceList({ notes, player, recordings, tags, onGone }: VoiceList
                 <p className="mt-2 text-sm text-foreground" data-testid={`missing-${note.id}`}>
                   This recording is missing from this phone.
                 </p>
+              )}
+              {look && active && !missing && stageId !== note.id && (
+                <div className="person-wall mt-3 h-44 overflow-hidden rounded-2xl">
+                  <LazyPerson look={look} view="-6 -26 440 400" moves={!reduce} playing={playing} loudness={player.loudness} className="h-full w-full" />
+                </div>
               )}
               {/* Only for the one in hand, so swiping past the others can't start or stop anything. */}
               {!missing && active && (

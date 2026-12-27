@@ -1,10 +1,12 @@
+import type { ReactNode } from 'react'
 import { Mail, MessageCircle, Mic, Phone } from 'lucide-react'
 import { RowGlyph } from '@/components/ui/section'
 import { haptics } from '@/lib/haptics'
 import { relationshipLabel } from '@/lib/people'
 import { dial, isDialable } from '@/lib/phone'
 import { cn } from '@/lib/utils'
-import type { FellowshipContact } from '@/store/types'
+import { LazyHead } from '@/components/avatar/lazy'
+import type { FellowshipContact, Look } from '@/store/types'
 
 const initials = (name: string) =>
   name
@@ -17,8 +19,15 @@ const initials = (name: string) =>
 const ACTION =
   'flex h-[max(44px,min(2.75rem,12vw))] w-[max(44px,min(2.75rem,12vw))] shrink-0 items-center justify-center rounded-full transition-[background-color,transform] duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
+/** Their own face once they have sent one. Until then, whatever stands in for it. */
+function Face({ look, children }: { look?: Look; children: ReactNode }) {
+  return look ? <LazyHead look={look} view="66 -26 300 300" className="size-full rounded-full" instead={children} /> : children
+}
+
 interface ContactCardProps {
   contact: FellowshipContact
+  /** How they look, when they have sent that with their voice. */
+  look?: Look
   className?: string
   onEdit: (contact: FellowshipContact) => void
   onText: (contact: { name: string; phone: string }) => void
@@ -28,7 +37,7 @@ interface ContactCardProps {
  * One person: their name opens their details, and the round buttons at the end reach them. Call is filled, because in
  * this list it is almost always the point.
  */
-export function ContactCard({ contact, className, onEdit, onText }: ContactCardProps) {
+export function ContactCard({ contact, look, className, onEdit, onText }: ContactCardProps) {
   const detail = [relationshipLabel(contact.relationshipType), contact.notes].filter(Boolean).join(' · ')
 
   return (
@@ -41,9 +50,11 @@ export function ContactCard({ contact, className, onEdit, onText }: ContactCardP
         data-testid={`button-edit-contact-${contact.id}`}
       >
         <RowGlyph>
-          <span aria-hidden="true" className="font-serif text-[min(1rem,5vw)] font-medium [font-optical-sizing:auto]">
-            {initials(contact.name) || '?'}
-          </span>
+          <Face look={look}>
+            <span aria-hidden="true" className="font-serif text-[min(1rem,5vw)] font-medium [font-optical-sizing:auto]">
+              {initials(contact.name) || '?'}
+            </span>
+          </Face>
         </RowGlyph>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[0.9375rem] font-semibold leading-snug text-foreground group-hover:underline group-hover:underline-offset-4">
@@ -95,7 +106,7 @@ const WIDE =
  * The person Talk calls first, lifted out of the list into a card of their own.
  * Call and Text are wide buttons rather than round icons, and the name opens their details as a row does.
  */
-export function FeaturedContactCard({ contact, onEdit, onText, onVoice }: Omit<ContactCardProps, 'className'> & { onVoice?: (contact: FellowshipContact) => void }) {
+export function FeaturedContactCard({ contact, look, onEdit, onText, onVoice }: Omit<ContactCardProps, 'className'> & { onVoice?: (contact: FellowshipContact) => void }) {
   const detail = [relationshipLabel(contact.relationshipType), contact.notes].filter(Boolean).join(', ')
 
   return (
@@ -108,11 +119,15 @@ export function FeaturedContactCard({ contact, onEdit, onText, onVoice }: Omit<C
         data-testid={`button-edit-contact-${contact.id}`}
       >
         {/* The initials are drawn, not written, so the name above covers every word on the button. */}
-        <span
-          aria-hidden="true"
-          data-initials={initials(contact.name) || '?'}
-          className="before:content-[attr(data-initials)] flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-foreground font-serif text-[1.375rem] font-medium text-background [font-optical-sizing:auto]"
-        />
+        <span className={cn('grid size-14 shrink-0 place-items-center overflow-hidden rounded-full', look ? 'bg-foreground/[0.09]' : 'bg-foreground')}>
+          <Face look={look}>
+            <span
+              aria-hidden="true"
+              data-initials={initials(contact.name) || '?'}
+              className={cn('before:content-[attr(data-initials)] font-serif text-[1.375rem] font-medium [font-optical-sizing:auto]', look ? 'text-foreground' : 'text-background')}
+            />
+          </Face>
+        </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate font-serif text-[1.625rem] font-medium leading-tight tracking-[-0.015em] text-foreground [font-optical-sizing:auto] group-hover:underline group-hover:underline-offset-4">
             {contact.name}

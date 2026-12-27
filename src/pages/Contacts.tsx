@@ -5,6 +5,7 @@ import { stopVoiceLinksFor } from '@/lib/voice-link/collect'
 import { useRecoveryStore } from '@/store'
 import { Lure } from '@/components/garden/Lure'
 import { RowButton, RowGlyph, Section } from '@/components/ui/section'
+import { useFriends } from '@/components/avatar/useFriends'
 import { ContactCard, FeaturedContactCard } from '@/components/contacts/ContactCard'
 import { ContactFormDialog } from '@/components/contacts/ContactFormDialog'
 import { emptyContactForm, type ContactFormState } from '@/components/contacts/contact-form'
@@ -23,6 +24,7 @@ export default function Contacts() {
   const addContact = useRecoveryStore((s) => s.addContact)
   const updateContact = useRecoveryStore((s) => s.updateContact)
   const deleteContact = useRecoveryStore((s) => s.deleteContact)
+  const { lookOfContact } = useFriends()
   const [formOpen, setFormOpen] = useState(false)
   const [editingContact, setEditingContact] = useState<FellowshipContact | null>(null)
   const [form, setForm] = useState<ContactFormState>(() => emptyContactForm())
@@ -112,7 +114,7 @@ export default function Contacts() {
 
       {first && (
         <section aria-label="First to call" className="mb-4">
-          <FeaturedContactCard contact={first} onEdit={openForm} onText={setTexting} onVoice={discreet ? undefined : askVoice} />
+          <FeaturedContactCard contact={first} look={lookOfContact(first.id)} onEdit={openForm} onText={setTexting} onVoice={discreet ? undefined : askVoice} />
         </section>
       )}
 
@@ -164,7 +166,7 @@ export default function Contacts() {
           <ul>
             {others.map((contact) => (
               <li key={contact.id}>
-                <ContactCard contact={contact} onEdit={openForm} onText={setTexting} />
+                <ContactCard contact={contact} look={lookOfContact(contact.id)} onEdit={openForm} onText={setTexting} />
               </li>
             ))}
           </ul>

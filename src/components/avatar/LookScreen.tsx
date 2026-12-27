@@ -1,0 +1,94 @@
+// The page a friend sees after recording. It says nothing about what the app is for and reads no store.
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { ChevronDown, ChevronLeft } from 'lucide-react'
+import { PRIMARY } from '@/components/voices/shared'
+import { isStill } from '@/lib/motion'
+import type { Look } from '@/store/types'
+import { DEFAULT_AVATAR, resolve } from './catalogue'
+import { describeFigure } from './describe'
+import { LookPicker } from './LookPicker'
+import { Person } from './Person'
+
+/** Choices in a box of their own, with a fade and a button for as long as there are more below. */
+function MoreBelow({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [more, setMore] = useState(false)
+  const measure = useCallback(() => {
+    const el = box.current
+    if (el) setMore(el.scrollHeight - el.clientHeight - el.scrollTop > 12)
+  }, [])
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    const watcher = new ResizeObserver(measure)
+    watcher.observe(el)
+    if (el.firstElementChild) watcher.observe(el.firstElementChild)
+    return () => watcher.disconnect()
+  }, [measure])
+  return (
+    <div className="relative">
+      <div
+        ref={box}
+        onScroll={measure}
+        className={`h-[clamp(11rem,34dvh,19rem)] overflow-y-auto overscroll-contain px-5 pb-6 ${more ? '[mask-image:linear-gradient(#000_calc(100%-5rem),transparent_calc(100%-2.5rem))]' : ''}`}
+        data-testid="look-choices"
+      >
+        {children}
+      </div>
+      {more && (
+        <button
+          type="button"
+          onClick={() => box.current?.scrollBy({ top: box.current.clientHeight * 0.75, behavior: isStill() ? 'auto' : 'smooth' })}
+          className="absolute bottom-0 left-1/2 flex min-h-11 -translate-x-1/2 items-center gap-1.5 rounded-full border border-border bg-background px-4 text-sm font-semibold text-foreground shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          data-testid="button-more-choices"
+        >
+          More
+          <ChevronDown className="size-4" aria-hidden="true" />
+        </button>
+      )}
+    </div>
+  )
+}
+
+interface LookScreenProps {
+  look: Look | undefined
+  onLook: (look: Look) => void
+  onBack: () => void
+  /** Sends the voice, with the look or without it. */
+  onSend: (look?: Look) => void
+  sending: boolean
+  problem: string
+}
+
+export default function LookScreen({ look = resolve({ ...DEFAULT_AVATAR, face: 'smile' }), onLook, onBack, onSend, sending, problem }: LookScreenProps) {
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => heading.current?.focus({ preventScroll: true }), [])
+  return (
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200" data-testid="look-page">
+      <div className="person-stage flex flex-1 flex-col pt-[calc(0.5rem+env(safe-area-inset-top))]">
+        <div className="flex items-center justify-between px-3">
+          <button type="button" onClick={onBack} disabled={sending} aria-label="Back to your recording" className="grid size-11 place-items-center rounded-full text-foreground focus-visible:outline-2 focus-visible:outline-ring" data-testid="button-look-back">
+            <ChevronLeft className="size-6" aria-hidden="true" />
+          </button>
+          <button type="button" onClick={() => onSend()} disabled={sending} className="min-h-11 rounded-full px-3 text-base font-semibold text-foreground disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-ring" data-testid="button-look-skip">
+            Skip and send
+          </button>
+        </div>
+        <h1 ref={heading} tabIndex={-1} className="px-5 font-serif text-[min(2rem,9vw)] font-medium leading-[1.05] tracking-[-0.02em] text-foreground [font-optical-sizing:auto] focus:outline-none">Make it look like you</h1>
+        <p className="mt-1 px-5 text-[0.9375rem] text-foreground/75">They’ll see this when your voice plays.</p>
+        <div className="relative mt-2 min-h-32 flex-1">
+          <Person look={look} view="-14 -18 456 440" waving moves={!isStill()} label={`You: ${describeFigure(look)}`} className="!absolute inset-0" />
+        </div>
+      </div>
+      <div className="relative z-10 -mt-5 rounded-t-3xl bg-background pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3 shadow-[0_-10px_30px_rgba(0,0,0,.22)]">
+        <LookPicker look={look} onChange={(part, id) => onLook({ ...look, [part]: id })} label="Change how you look" listClassName="mx-3.5" panel={(_, choices) => <MoreBelow>{choices}</MoreBelow>} />
+        <div className="px-4 pt-3">
+          {problem && <p role="alert" className="mb-3 text-center text-base text-foreground" data-testid="look-problem">{problem}</p>}
+          <button type="button" onClick={() => onSend(look)} disabled={sending} className={PRIMARY} data-testid="button-look-done">
+            {sending ? 'Sending…' : problem ? 'Try again' : 'That’s me, send it'}
+          </button>
+        </div>
+      </div>
+    </main>
+  )
+}
