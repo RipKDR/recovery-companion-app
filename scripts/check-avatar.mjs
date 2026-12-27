@@ -71,7 +71,7 @@ try {
   assert.equal(friendsFrom(voice('b', 2, { look: second }))[0].look, second, 'with the first voice gone, so is its look')
   const third = { ...both, ...voice('b', 2, { look: second, lookKeptAtISO: '2026-02-01' }), ...voice('a', 1, { look: first, lookKeptAtISO: '2026-02-02' }), ...voice('d', 4, { look: first, lookKeptAtISO: '2026-02-02' }) }
   delete third.a
-  assert.deepEqual(friendsFrom(third)[0].look, first, 'the chosen look stays while any voice still has it')
+  assert.deepEqual(friendsFrom(third).find(({ key }) => key === 'c').look, first, 'the chosen look stays while any voice still has it')
   assert.equal(friendsFrom({}).length, 0)
 
   const { beltTags } = await dev.ssrLoadModule('/src/components/avatar/belt.ts')
