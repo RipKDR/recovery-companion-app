@@ -160,6 +160,10 @@ try {
   await page.clock.fastForward(1201000)
   await button('Keep going').waitFor()
   await shots('rest')
+  const paused = await read()
+  await load({ ...paused, board: mesh })
+  await page.clock.fastForward(1201000)
+  await button('Make room').tap()
   await button('Keep going').tap()
 
   const next = scene => button(['Colour Red Centre', 'Colour Ningaloo', 'Colour Cape Otway again'][scene])

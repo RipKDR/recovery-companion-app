@@ -43,6 +43,7 @@ export default function Puzzle({ close }: { close: () => void }) {
   const stuck = !finished && !tray.some(s => board.some((_, i) => fits(board, s, i)))
 
   const scene = scenes[game.scene]
+  const pausing = rest && !finished && !stuck
   const following = (game.scene + 1) % scenes.length
   const active = !gallery && !finished && !hidden && !talking
   useEffect(() => {
@@ -168,6 +169,7 @@ export default function Puzzle({ close }: { close: () => void }) {
       const shape = e.currentTarget.firstElementChild!.cloneNode(true) as HTMLElement
       piece.style.setProperty('--cell', size + 'px')
       piece.append(shape)
+      dragged.current = true
       select(-1)
       e.currentTarget.setAttribute('data-lifted', '')
       if (!isStill()) shape.animate([{ transform: 'scale(.75)' }, {}], { duration: 140, easing: easeOut })
@@ -244,7 +246,7 @@ export default function Puzzle({ close }: { close: () => void }) {
                   ))}
                   <div ref={ghost} className="pz-ghost" aria-hidden="true" />
                 </div>
-                <p className="text-sm" role="status">{rest ? `A good time to pause.${unsaved ? '' : ' Your picture is saved.'}` : stuck ? 'No space? Make room keeps your colours.' : /^(Try|You)/.test(message) ? message : hint}</p>
+                <p className="text-sm" role="status">{pausing ? `A good time to pause.${unsaved ? '' : ' Your picture is saved.'}` : stuck ? 'No space? Make room keeps your colours.' : /^(Try|You)/.test(message) ? message : hint}</p>
                 <div className="pz-tray" ref={holdTouches}>
                   {tray.map((s, slot) => (
                     <button key={slot} disabled={s < 0} aria-label={s < 0 ? 'Placed' : shapes[s].name} aria-pressed={selected === slot}
@@ -261,7 +263,6 @@ export default function Puzzle({ close }: { close: () => void }) {
                         preview(e, slot)
                         const at = drag.current.at
                         if (at === undefined) return resetDrag()
-                        dragged.current = true
                         if (at < 0 || !fits(board, s, at)) sendHome(e.currentTarget)
                         else resetDrag()
                         if (at >= 0) drop(slot, at)
@@ -281,8 +282,9 @@ export default function Puzzle({ close }: { close: () => void }) {
                 </div>
               </>}
               <div className="pz-bar pz-foot">
+                {/* ponytail: replaying an undone line counts it twice. No scores or prizes, and taking colour back would feel worse. */}
                 {!finished && <button disabled={!undo} onClick={() => { if (undo) change({ ...undo, count }, 'Move undone'); setUndo(undefined) }}><Undo2 size={18} />Undo</button>}
-                {rest && !finished ? <button onClick={() => { remaining.current = 20 * 60 * 1000; offerRest(false) }}>Keep going</button> : stuck && <button onClick={() => { setUndo(game); change({ ...game, board: empty }, 'Board cleared') }}>Make room</button>}
+                {pausing ? <button onClick={() => { remaining.current = 20 * 60 * 1000; offerRest(false) }}>Keep going</button> : stuck && <button onClick={() => { setUndo(game); change({ ...game, board: empty }, 'Board cleared') }}>Make room</button>}
                 <button className="pz-done" onClick={close}>Done</button>
               </div>
               <span className="sr-only" role="status">{message}</span>
