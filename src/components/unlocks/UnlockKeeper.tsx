@@ -67,15 +67,17 @@ export function UnlockKeeper() {
     window.addEventListener('pointerdown', touch, true)
     window.addEventListener('keydown', touch, true)
     const timer = window.setTimeout(async () => {
+      const { celebratedMilestones, profile, celebrateMilestone } = useRecoveryStore.getState()
+      const counting = baselined(celebratedMilestones ?? {}, profile?.cleanDate)
+      // Away from Home there is nothing to do once counting has begun: looking around writes nothing.
+      if (counting && (location !== '/' || discreet)) return
       await recordAchievements()
       if (left) return
-      const { celebratedMilestones, profile, celebrateMilestone } = useRecoveryStore.getState()
-      if (!baselined(celebratedMilestones ?? {}, profile?.cleanDate)) {
+      if (!counting) {
         for (const item of reachedItems(reached())) keep(seenKey(item), 'seen')
         celebrateMilestone({ id: BASELINE, type: 'seen', cleanDate: profile?.cleanDate })
         return
       }
-      if (location !== '/' || discreet) return
       const items = freshItems(reached())
       if (!items.length) return
       if (touched || document.hidden || document.querySelector('[role="dialog"], [role="alertdialog"]')) {
