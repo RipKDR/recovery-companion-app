@@ -242,8 +242,8 @@ const CASES = {
 
     // A real tap presses the icon in. Headless Chrome only marks :active as the finger lifts, so the held look is
     // asked for directly.
-    await id('nav-home').tap()
-    await moved(page, /^transform nav-icon/)
+    // Watching starts before the tap: 160 ms is over before a busy runner could ask afterwards.
+    await Promise.all([moved(page, /^transform nav-icon/), id('nav-home').tap()])
     await settle()
     const cdp = await page.context().newCDPSession(page)
     await cdp.send('DOM.enable')
