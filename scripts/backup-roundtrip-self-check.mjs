@@ -69,9 +69,12 @@ assert.equal(isImportableBackup(noStars().exportData()), true, 'an export with n
 // Nothing starred: the last search (where it was made from, what it found) stays on the phone.
 const searched = profile()
 Object.assign(searched(), { meetingCache: { location: { lat: -37.81, lng: 144.96 }, radiusKm: 20, expiresAtISO: '2026-12-24T00:00:00.000Z',
-  meetings: [{ id: 'bmlt_1', date: '', name: 'Synthetic result', isFavorite: false, distanceKm: 3 }] } })
+  meetings: [{ id: 'bmlt_1', date: '', name: 'Synthetic result', isFavorite: false, distanceKm: 3 }] },
+  // The first build copied the distance from the search onto a logged attendance.
+  meetings: [{ id: 'bmlt_2', date: '2026-12-01', name: 'Synthetic attendance', distanceKm: 4.3 }] })
 const unstarred = searched().exportData()
 assert.equal('meetingCache' in unstarred, false, 'no search point or results leave when nothing is starred')
+assert.deepEqual(unstarred.meetings, [{ id: 'bmlt_2', date: '2026-12-01', name: 'Synthetic attendance' }])
 assert.equal(isImportableBackup(unstarred), true)
 
 const legacy = JSON.parse(JSON.stringify(sourceProfile().exportData()))

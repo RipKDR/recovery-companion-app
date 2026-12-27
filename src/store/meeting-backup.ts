@@ -27,6 +27,7 @@ export function backupMeetings<T extends RecoveryData>(state: T) {
   const meetings = savedListings(state)
   return {
     ...(rest as T),
+    meetings: state.meetings.map(({ distanceKm: _far, ...row }) => row),
     ...(meetings.length ? { meetingCache: { meetings, expiresAtISO: expired } } : {}),
     settings: { ...state.settings, meetingPlace: undefined, meetingPlan: undefined },
     meetingSearchFilters: {}, bmltApiRoot: undefined, bmltApiKey: undefined,
