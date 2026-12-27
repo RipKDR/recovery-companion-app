@@ -168,6 +168,7 @@ export default function Puzzle({ close }: { close: () => void }) {
       const shape = e.currentTarget.firstElementChild!.cloneNode(true) as HTMLElement
       piece.style.setProperty('--cell', size + 'px')
       piece.append(shape)
+      select(-1)
       e.currentTarget.setAttribute('data-lifted', '')
       if (!isStill()) shape.animate([{ transform: 'scale(.75)' }, {}], { duration: 140, easing: easeOut })
       haptics.light()
@@ -208,7 +209,7 @@ export default function Puzzle({ close }: { close: () => void }) {
                   <figcaption>{name}{i >= game.completed && ', still to colour'}</figcaption>
                 </figure>
               ))}
-              <div className="pz-bar pz-foot"><button onClick={back}>Back</button></div></>
+              <div className="pz-bar pz-foot"><button className="pz-done" onClick={back}>Back</button></div></>
             ) : <>
               {finished ? <>
                 <div className="pz-card">
@@ -225,7 +226,7 @@ export default function Puzzle({ close }: { close: () => void }) {
               </> : <>
                 <div ref={picture}><Scene scene={game.scene} count={count} /></div>
                 <div className="pz-caption">
-                  <div className="pz-meter" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <i key={i} data-lit={i < count % 12} />)}</div>
+                  <div className="pz-meter" aria-hidden="true">{scene.parts.map((part, i) => <i key={part}><b style={{ width: `${Math.max(0, Math.min(1, count / 12 - i)) * 100}%` }} /></i>)}</div>
                   <span>{12 - count % 12} {count % 12 === 11 ? 'line' : 'lines'} to colour the {scene.parts[Math.floor(count / 12)]}</span>
                 </div>
                 <div className="pz-grid" ref={grid} onKeyDown={e => {
@@ -243,7 +244,7 @@ export default function Puzzle({ close }: { close: () => void }) {
                   ))}
                   <div ref={ghost} className="pz-ghost" aria-hidden="true" />
                 </div>
-                <p className="text-sm" role="status">{rest ? 'A good time to pause.' : stuck ? `No space? Make room${undo ? ' or undo' : ''}.` : /^(Try|You)/.test(message) ? message : hint}</p>
+                <p className="text-sm" role="status">{rest ? `A good time to pause.${unsaved ? '' : ' Your picture is saved.'}` : stuck ? 'No space? Make room keeps your colours.' : /^(Try|You)/.test(message) ? message : hint}</p>
                 <div className="pz-tray" ref={holdTouches}>
                   {tray.map((s, slot) => (
                     <button key={slot} disabled={s < 0} aria-label={s < 0 ? 'Placed' : shapes[s].name} aria-pressed={selected === slot}
@@ -280,7 +281,7 @@ export default function Puzzle({ close }: { close: () => void }) {
                 </div>
               </>}
               <div className="pz-bar pz-foot">
-                {!finished && <button disabled={!undo} onClick={() => { if (undo) change(undo, 'Move undone'); setUndo(undefined) }}><Undo2 size={18} />Undo</button>}
+                {!finished && <button disabled={!undo} onClick={() => { if (undo) change({ ...undo, count }, 'Move undone'); setUndo(undefined) }}><Undo2 size={18} />Undo</button>}
                 {rest && !finished ? <button onClick={() => { remaining.current = 20 * 60 * 1000; offerRest(false) }}>Keep going</button> : stuck && <button onClick={() => { setUndo(game); change({ ...game, board: empty }, 'Board cleared') }}>Make room</button>}
                 <button className="pz-done" onClick={close}>Done</button>
               </div>

@@ -4,9 +4,10 @@
 .pz-bar button { min-height: 44px; padding: 0 12px; border-radius: 24px; display: flex; align-items: center; gap: 6px; background: hsl(var(--card)); font-weight: 550; }
 .pz-bar button:disabled { opacity: .55; }
 .pz-scene { width: 100%; border-radius: 18px; }
-.pz-paper { fill: #b5afa6; }
-.light .pz-paper { fill: #f1ece3; }
-.pz-ink { fill-opacity: .14; stroke-opacity: .7; }
+.pz-paper { fill: var(--paper); }
+.pz-shell { --paper: #b5afa6; }
+.light .pz-shell { --paper: #f1ece3; }
+.pz-ink * { fill: var(--paper); fill-opacity: .82; }
 .pz-caption { font-size: .875rem; gap: 12px; }
 .pz-shell button { touch-action: manipulation; }
 .pz-grid { contain: layout paint; position: relative; }
@@ -41,8 +42,8 @@
 .pz-tray [data-lifted] .pz-piece { opacity: .2; }
 .pz-scene g { transition: opacity 500ms ease-out; }
 .pz-meter { flex: 1; display: flex; gap: 3px; }
-.pz-meter i { flex: 1; height: 6px; border-radius: 4px; background: hsl(var(--foreground) / .22); }
-.pz-meter [data-lit=true] { background: #24ab98; }
+.pz-meter i { flex: 1; height: 7px; border-radius: 4px; overflow: hidden; background: hsl(var(--foreground) / .28); }
+.pz-meter b { display: block; height: 100%; border-radius: 4px; background: #24ab98; }
 @media (max-height: 720px) {
   .pz-scene { height: 14dvh; }
   .pz-body { width: min(100%, max(260px, calc(85dvh - 231px - env(safe-area-inset-bottom) - env(safe-area-inset-top)))); }
@@ -54,7 +55,7 @@
 .pz-card .pz-scene { height: auto; border-radius: 7px; margin-bottom: 14px; }
 .pz-next { margin-bottom: auto; padding: 8px; background: hsl(var(--card)); border-radius: 28px; font-weight: 600; }
 .pz-go { display: grid; place-items: center; min-height: 48px; border-radius: 24px; background: hsl(var(--foreground)); color: hsl(var(--background)); }
-.pz-next .pz-scene { border-radius: 20px; margin-bottom: 8px; }
+.pz-next .pz-scene { height: auto; border-radius: 20px; margin-bottom: 8px; }
 @media (prefers-reduced-motion: no-preference) {
   .pz-card { animation: pz-card 420ms cubic-bezier(.23, 1, .32, 1); }
   @keyframes pz-card { from { opacity: 0; transform: translateY(18px) scale(.96); } }
