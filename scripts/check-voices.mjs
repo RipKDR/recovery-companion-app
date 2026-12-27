@@ -370,6 +370,43 @@ const CASES = {
   'link, leave, collect, play, reload and play offline, with motion': () => trip('no-preference'),
   'the same with reduced motion': () => trip('reduce'),
 
+  async 'Home and More lead to the voice ask until a first voice arrives or it is dismissed'() {
+    const mail = mailbox()
+    const v = await member(mail)
+    const { page, id } = v
+    const settings = async (at = page) => (await stored(at)).settings
+    await id('nav-home').tap()
+    await id('home-voices-ask').tap()
+    await page.getByText('Whose voice?').waitFor()
+    await v.look('home-voices-sheet')
+    await id('button-close-ask-voice').tap()
+    await id('ask-voice-sheet').waitFor({ state: 'detached' })
+    await id('home-voices').scrollIntoViewIfNeeded()
+    await v.shot('home-voices-row')
+
+    await id('nav-more').tap()
+    await id('more-voices').tap()
+    await id('input-voice-name').fill('Sam')
+    await id('button-voice-name').tap()
+    assert.notEqual((await settings()).voiceInviteOff, true, 'nothing put away yet')
+    await addFile(v)
+    await id('nav-home').tap()
+    await id('home-people').waitFor()
+    await until(async () => (await settings()).voiceInviteOff === true, 'the invitation has done its job')
+    assert.equal(await id('home-voices').count(), 0)
+    await v.ctx.close()
+
+    const other = await member(mail)
+    await other.id('nav-home').tap()
+    await other.id('home-voices-dismiss').tap()
+    await other.id('home-voices').waitFor({ state: 'detached' })
+    await until(async () => (await settings(other.page)).voiceInviteOff === true, 'dismissal is kept')
+    await other.page.reload()
+    await other.id('home-people').waitFor()
+    assert.equal(await other.id('home-voices').count(), 0)
+    await other.ctx.close()
+  },
+
   async 'record here, add a file, move, remove, and turn the link off'() {
     const mail = mailbox()
     const home = await member(mail, {})

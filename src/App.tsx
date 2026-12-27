@@ -11,7 +11,6 @@ import { ErrorBoundary } from '@/components/layout/ErrorBoundary'
 import { NotFound } from '@/components/layout/NotFound'
 import { PageLoading } from '@/components/layout/PageLoading'
 import { PageTransition } from '@/components/layout/PageTransition'
-import { UpdatePrompt } from '@/components/layout/UpdatePrompt'
 import { Toaster } from '@/components/ui/toaster'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { registerServiceWorker } from '@/lib/service-worker'
@@ -142,7 +141,6 @@ function LeaveGate() {
 }
 
 function MemberShell() {
-  const [isUpdateAvailable, setIsUpdateAvailable] = useState(false)
   const [isPaletteOpen, setPaletteOpen] = useState(false)
   const onboarded = useRecoveryStore((s) => s.onboardingComplete)
 
@@ -161,9 +159,7 @@ function MemberShell() {
     return () => document.removeEventListener('keydown', toggle)
   }, [onboarded, isPaletteOpen])
 
-  useEffect(() => {
-    registerServiceWorker(() => setIsUpdateAvailable(true))
-  }, [])
+  useEffect(() => { registerServiceWorker() }, [])
 
   useEffect(() => startSponsorLinkPublisher(), [])
 
@@ -202,7 +198,6 @@ function MemberShell() {
       {isPaletteOpen && onboarded && (
         <Suspense fallback={null}><CommandPalette open onOpenChange={setPaletteOpen} /></Suspense>
       )}
-      {isUpdateAvailable && <UpdatePrompt onDismiss={() => setIsUpdateAvailable(false)} />}
     </>
   )
 }

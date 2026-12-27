@@ -332,6 +332,8 @@ export interface Settings {
   cloudSync: boolean
   notifications: NotificationSettings
   enableVoiceRecording: boolean
+  /** The invitation on Home to ask for a voice: dismissed, or done its job. */
+  voiceInviteOff?: boolean
   analytics: AnalyticsSettings
   /** Shared-phone mode: plain shapes instead of keytags and no recovery words on Home. */
   discreetMode: boolean

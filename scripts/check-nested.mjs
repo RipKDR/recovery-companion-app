@@ -13,15 +13,15 @@ import { buildLinkUrl, bytesToBase64Url } from '../src/lib/sponsor-link/format.t
 
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE || 'playwright-core')
 const SHOTS = process.env.RC_SCREENSHOTS
-// The next release's service worker, once `newer` is set: the same file with one more line.
-let newer = false
+// The next release's service worker, once `newer` names one: the same build under a new cache version.
+let newer = ''
 const nextRelease = {
   name: 'next-release',
   configurePreviewServer({ middlewares }) {
     middlewares.use('/sw.js', (_request, response, next) => {
       if (!newer) return next()
       response.setHeader('Content-Type', 'text/javascript')
-      return response.end(`${readFileSync(new URL('../dist/sw.js', import.meta.url), 'utf8')}\n// A newer release.\n`)
+      return response.end(readFileSync(new URL('../dist/sw.js', import.meta.url), 'utf8').replace(/"version":"[0-9a-f]+"/, `"version":"${newer}"`))
     })
   },
 }
@@ -446,7 +446,7 @@ const CASES = {
     await v.ctx.close()
   },
 
-  async 'a new version says so, never takes the screen away, and starts next time the app is opened'() {
+  async 'a new version is offered in a row, never takes the screen away, and Reload or the next opening starts it'() {
     const v = await member(() => {}, { serviceWorkers: 'allow' })
     const waiting = async (page) => {
       try {
@@ -457,40 +457,70 @@ const CASES = {
         return true
       }
     }
+    const caches = (page) => page.evaluate(() => window.caches.keys())
+    const open = async () => {
+      const page = await v.ctx.newPage()
+      page.on('pageerror', (error) => problems.push(error.message))
+      await page.clock.setSystemTime(NOW)
+      return page
+    }
     await v.page.goto(base)
     await v.page.evaluate(() => navigator.serviceWorker.ready.then(() => {}))
     await v.page.reload()
     await v.id('nav-home').waitFor()
     await v.page.waitForFunction(() => navigator.serviceWorker.controller)
     assert.equal(await v.id('update-prompt').count(), 0, 'nothing to say yet')
-    newer = true
+    const old = await caches(v.page)
     try {
-      await v.page.goto(`${base}journal`)
-      await v.id('update-prompt').getByText('close all app windows').waitFor()
+      // An installed app left open: nothing loads, the member only comes back to it.
+      newer = 'next'
       await v.page.evaluate(() => { window.__same = true })
-      await v.shot('update-prompt')
-      await v.id('button-dismiss-update').click()
-      await v.id('update-prompt').waitFor({ state: 'detached' })
-      await v.id('button-new-entry').click()
-      await v.page.waitForTimeout(500)
-      assert.equal(await v.page.evaluate(() => window.__same), true, 'the page is not reloaded')
-      assert.equal(await waiting(v.page), true, 'the new version waits')
-      assert.equal(await v.id('update-prompt').count(), 0)
+      await v.page.clock.setSystemTime(new Date(NOW.getTime() + 120_000))
+      await v.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+      await v.id('update-prompt').getByText('A newer version is ready').waitFor()
+      await v.shot('update-row')
 
-      // Another window still using the old build holds the update back.
-      const other = await v.ctx.newPage()
-      other.on('pageerror', (error) => problems.push(error.message))
+      // Not over writing: the row is on Today and More only.
+      await v.id('nav-more').click()
+      await v.id('update-prompt').waitFor()
+      await v.id('nav-journal').click()
+      await v.id('button-new-entry').click()
+      assert.equal(await v.id('update-prompt').count(), 0, 'nothing over the writing')
+      await v.page.keyboard.press('Escape')
+      await v.id('nav-more').click()
+      await v.id('update-prompt').waitFor()
+      assert.equal(await v.page.evaluate(() => window.__same), true, 'the page is not reloaded by itself')
+
+      // Another window still using the old build holds the update back, and Reload says why.
+      const other = await open()
       await other.goto(base)
       await other.getByTestId('nav-home').waitFor()
-      await other.waitForTimeout(500)
+      await v.id('button-reload-update').click()
+      await v.id('update-prompt').getByText('Close your other windows').waitFor()
       assert.equal(await waiting(v.page), true, 'another open window keeps the update waiting')
       assert.equal(await v.page.evaluate(() => window.__same), true, 'the open page is still untouched')
       await other.close()
 
-      // As it says: closed everywhere, then opened again.
+      await v.id('button-reload-update').click()
+      await v.until(async () => {
+        try {
+          return await v.page.evaluate(() => window.__same === undefined)
+        } catch {
+          return false
+        }
+      }, 'Reload starts the new version')
+      await v.id('nav-home').waitFor()
+      assert.equal(await waiting(v.page), false)
+      assert.equal(await v.id('update-prompt').count(), 0)
+      const now = await caches(v.page)
+      assert.deepEqual(now, ['recovery-shell-next'], `the old build ${old} is replaced`)
+
+      // Without a tap: closed everywhere, then opened again.
+      newer = 'later'
+      await v.page.reload()
+      await v.id('update-prompt').waitFor()
       await v.page.close()
-      const next = await v.ctx.newPage()
-      next.on('pageerror', (error) => problems.push(error.message))
+      const next = await open()
       await v.until(async () => {
         try {
           await next.goto(base)
@@ -505,8 +535,9 @@ const CASES = {
       await next.waitForTimeout(500)
       await next.getByTestId('nav-home').waitFor()
       assert.equal(await next.getByTestId('update-prompt').count(), 0)
+      assert.deepEqual(await caches(next), ['recovery-shell-later'])
     } finally {
-      newer = false
+      newer = ''
     }
     await v.ctx.close()
   },
