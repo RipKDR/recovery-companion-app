@@ -274,7 +274,7 @@ export function ColourChooser({ onDone, toScene }: { onDone: () => void; toScene
             Back
           </button>
         )}
-        {view !== 'own' && view !== 'scenes' && <WritingStatus />}
+        {view !== 'own' && <WritingStatus />}
         <button
           type="button"
           onClick={async () => {

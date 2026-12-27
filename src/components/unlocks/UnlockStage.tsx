@@ -123,6 +123,23 @@ export default function UnlockStage({ items, onClose }: { items: UnlockItem[]; o
     land()
   }
 
+  // Any sheet or drawer ends it, whether or not it takes focus: nothing is ever shared with, or laid over, one.
+  useEffect(() => {
+    if (chooser) return
+    const yieldToSheet = () => {
+      const sheets = [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')]
+      if (!sheets.some((sheet) => !sheet.closest('[data-testid="unlock-stage"]'))) return
+      land()
+      onClose()
+    }
+    const watch = new MutationObserver(yieldToSheet)
+    watch.observe(document.body, { childList: true, subtree: true })
+    yieldToSheet()
+    return () => watch.disconnect()
+    // land and onClose do the same whichever render they come from.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chooser])
+
   useEffect(() => {
     const timer = window.setTimeout(land, reduce ? 0 : CATCH_MS)
     return () => window.clearTimeout(timer)
@@ -176,10 +193,7 @@ export default function UnlockStage({ items, onClose }: { items: UnlockItem[]; o
           className="unlock-stage fixed inset-x-0 top-0 z-50 flex flex-col items-center overflow-y-auto overflow-x-hidden px-6 pb-4 pt-[calc(1.25rem+env(safe-area-inset-top))] text-center text-foreground focus:outline-none"
           style={{ bottom: bar }}
           // A tap on the bottom bar goes where it says; leaving Home ends the moment.
-          // Another sheet opening (Talk, say) ends it too: nothing is ever shared with, or laid over, a sheet.
-          onInteractOutside={(event) => {
-            if (!(event.target as Element).closest('[role="dialog"], [role="alertdialog"]')) event.preventDefault()
-          }}
+          onInteractOutside={(event) => event.preventDefault()}
           data-testid="unlock-stage"
           data-settled={settled || reduce || undefined}
           data-reduce={reduce || undefined}

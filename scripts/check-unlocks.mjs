@@ -88,7 +88,6 @@ try {
   await page.evaluate(() => {
     const sheet = document.body.appendChild(document.createElement('div'))
     sheet.setAttribute('role', 'dialog')
-    sheet.appendChild(document.createElement('button')).focus()
   })
   await id('unlock-stage').waitFor({ state: 'detached' })
   await page.reload()
