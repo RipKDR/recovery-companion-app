@@ -22,11 +22,14 @@ export function voiceToPlay(notes: readonly VoiceNote[], inHandId: string | null
   return notes.find((note) => note.id === inHandId) ?? notes.find((note) => !note.heardAtISO) ?? notes[0]
 }
 
-/** The recordings for the notes on screen, as blob: URLs that are revoked as soon as they are not. */
-export function useRecordings(mediaIds: string[]): ReadonlyMap<string, Recording> {
+/**
+ * The recordings for the notes on screen, as blob: URLs that are revoked as soon as they are not. What is wanted can
+ * depend on what has loaded, so another can be asked for once one turns out to be missing.
+ */
+export function useRecordings(mediaIds: string[] | ((loaded: ReadonlyMap<string, Recording>) => string[])): ReadonlyMap<string, Recording> {
   const [loaded, setLoaded] = useState<ReadonlyMap<string, Recording>>(new Map())
   const held = useRef(new Map<string, Recording>())
-  const wanted = mediaIds.join(',')
+  const wanted = (typeof mediaIds === 'function' ? mediaIds(loaded) : mediaIds).join(',')
 
   useEffect(() => {
     let live = true

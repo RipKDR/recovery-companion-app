@@ -634,6 +634,26 @@ const CASES = {
     await home.id('button-friend-play').tap()
     await home.look('friend-sheet')
     await large(home.page, 'friend sheet')
+
+    // The recording that would play next is gone from the phone: the first tap plays another of theirs instead.
+    const next = (await voices(home.page)).find((note) => !note.heardAtISO)
+    await home.page.evaluate((id) => new Promise((resolve, reject) => {
+      const request = indexedDB.open('recovery-companion-media')
+      request.onerror = () => reject(request.error)
+      request.onsuccess = () => {
+        const change = request.result.transaction('media', 'readwrite')
+        change.objectStore('media').delete(id)
+        change.oncomplete = () => { request.result.close(); resolve() }
+      }
+    }), next.mediaId)
+    assert.equal(await mediaCount(home.page), 1)
+    await home.page.reload()
+    await home.id('patch-0').waitFor()
+    await home.page.waitForTimeout(800)
+    await home.id('patch-0').tap()
+    await home.id('button-friend-play').filter({ hasText: 'Pause' }).waitFor()
+    await home.id('button-friend-play').tap()
+
     for (const left of [1, 0]) {
       const [note] = await voices(home.page)
       await home.id(`options-${note.id}`).tap()

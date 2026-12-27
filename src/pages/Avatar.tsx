@@ -59,7 +59,12 @@ export default function Avatar() {
   const openFriend = friends.findIndex(({ key }) => key === openKey)
   const friend = friends[openFriend] ?? (opened && { ...opened, notes: [], looks: [] })
   // The next voice from each friend is ready before it is asked for: a phone only plays a sound straight from a tap.
-  const recordings = useRecordings([...new Set(friends.flatMap(({ key, notes }) => (key === openKey ? notes : [voiceToPlay(notes, null)])).flatMap((note) => note?.mediaId ?? []))])
+  // One missing from the phone is passed over for another of theirs.
+  const recordings = useRecordings((loaded) => [...new Set(friends.flatMap(({ key, notes }) => {
+    if (key === openKey) return notes
+    const missing = notes.filter(({ mediaId }) => loaded.get(mediaId) === 'missing')
+    return [...missing, voiceToPlay(notes.filter((note) => !missing.includes(note)), null)]
+  }).flatMap((note) => note?.mediaId ?? []))])
   const player = useVoicePlayer(recordings)
   const { stop } = player
   const hear = (each: Friend) => {
