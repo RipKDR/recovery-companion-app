@@ -11,7 +11,7 @@ import { begin, play, resume, save } from './journey'
 import { motionAllowed } from './motion'
 import './ride.css'
 
-type Stage = 'play' | 'pause' | 'first' | 'last' | 'end'
+type Stage = 'play' | 'pause' | 'pausedFirst' | 'first' | 'last' | 'end'
 const name = 'Ride it out'
 
 export default function Ride({ permission, close }: { permission: Promise<boolean>; close: () => void }) {
@@ -32,6 +32,7 @@ export default function Ride({ permission, close }: { permission: Promise<boolea
   const pit = useRef<SVGGElement>(null)
   const ratings = useRecoveryStore(s => s.copingToolUsage)
   const hasRatings = Object.values(ratings ?? {}).some(entry => entry?.toolName === name)
+  const paused = stage === 'pause' || stage === 'pausedFirst'
   const active = stage === 'play' && !unwell && !hidden && !talking
 
   function back() {
@@ -39,8 +40,8 @@ export default function Ride({ permission, close }: { permission: Promise<boolea
     else if (unwell) setUnwell(false)
     else if (stage === 'end') return close()
     else if (stage === 'last') setStage('end')
-    else if (stage === 'pause') setStage('last')
-    else setStage('pause')
+    else if (paused) setStage('last')
+    else setStage(stage === 'first' ? 'pausedFirst' : 'pause')
     return true
   }
   useBackCloses(true, back)
@@ -112,7 +113,7 @@ export default function Ride({ permission, close }: { permission: Promise<boolea
   }
 
   const rating = stage === 'first' || stage === 'last'
-  const title = unwell ? 'Feeling unwell?' : stage === 'pause' ? 'Take a moment' :
+  const title = unwell ? 'Feeling unwell?' : paused ? 'Take a moment' :
     stage === 'first' ? 'First crossing' : stage === 'end' || stage === 'last' ? 'Take a breath' : name
   return (
     <Dialog.Root open onOpenChange={open => { if (!open) back() }}>
@@ -163,9 +164,9 @@ export default function Ride({ permission, close }: { permission: Promise<boolea
                 </div>
                 <button onClick={() => rate()}>Skip</button>
               </>
-            ) : stage === 'pause' ? (
+            ) : paused ? (
               <>
-                <button className="ride-primary" onClick={() => setStage('play')}>Keep going</button>
+                <button className="ride-primary" onClick={() => setStage(stage === 'pausedFirst' ? 'first' : 'play')}>Keep going</button>
                 <button onClick={() => setStage('last')}>Leave for now</button>
               </>
             ) : (
@@ -176,7 +177,7 @@ export default function Ride({ permission, close }: { permission: Promise<boolea
             )}
             {(stage !== 'play' || unwell) && <HumanSupport look="strong" testId="ride-talk" />}
             {!unwell && stage === 'end' && <button onClick={close}>Done</button>}
-            {!unwell && (stage === 'pause' || stage === 'end') && hasRatings &&
+            {!unwell && (paused || stage === 'end') && hasRatings &&
               <button className="ride-link" onClick={forget}>Delete all Ride ratings</button>}
             {!unwell && <button className="ride-link" onClick={() => setUnwell(true)}>Feeling physically unwell?</button>}
           </div>
