@@ -21,9 +21,12 @@ function savedListings(data: Partial<RecoveryData>, active?: string): Meeting[] 
 
 const expired = '1970-01-01T00:00:00.000Z'
 
-export function backupMeetings(state: RecoveryData) {
+export function backupMeetings<T extends RecoveryData>(state: T) {
+  // The last search is dropped whole, even with nothing starred: it holds where the member looked from.
+  const { meetingCache: _search, ...rest } = state
   const meetings = savedListings(state)
   return {
+    ...(rest as T),
     ...(meetings.length ? { meetingCache: { meetings, expiresAtISO: expired } } : {}),
     settings: { ...state.settings, meetingPlace: undefined, meetingPlan: undefined },
     meetingSearchFilters: {}, bmltApiRoot: undefined, bmltApiKey: undefined,

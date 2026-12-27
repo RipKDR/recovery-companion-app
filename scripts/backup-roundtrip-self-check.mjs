@@ -66,6 +66,14 @@ console.log('PASS new-day draft encrypted backup and restore')
 const noStars = profile()
 assert.equal(isImportableBackup(noStars().exportData()), true, 'an export with no starred meetings is importable as-is')
 
+// Nothing starred: the last search (where it was made from, what it found) stays on the phone.
+const searched = profile()
+Object.assign(searched(), { meetingCache: { location: { lat: -37.81, lng: 144.96 }, radiusKm: 20, expiresAtISO: '2026-12-24T00:00:00.000Z',
+  meetings: [{ id: 'bmlt_1', date: '', name: 'Synthetic result', isFavorite: false, distanceKm: 3 }] } })
+const unstarred = searched().exportData()
+assert.equal('meetingCache' in unstarred, false, 'no search point or results leave when nothing is starred')
+assert.equal(isImportableBackup(unstarred), true)
+
 const legacy = JSON.parse(JSON.stringify(sourceProfile().exportData()))
 delete legacy.dailyCards[date].updatedAtISO
 for (const restored of [

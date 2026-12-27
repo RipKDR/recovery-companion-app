@@ -194,7 +194,7 @@ export function KeyringHero({ cleanDate, now, timezone, figure }: KeyringHeroPro
                 </span>
               )}
             </span>
-            <span className="font-semibold text-foreground underline decoration-foreground/25 underline-offset-4">{pickup ? 'Write on it' : 'Turn over'}<span className="sr-only"> your keytags</span></span>
+            <span className="font-semibold text-foreground underline decoration-foreground/25 underline-offset-4">{pickup ? 'Write on it' : <>Turn over<span className="sr-only"> your keytags</span></>}</span>
           </button>
           <div aria-live="polite" className="mt-4 empty:hidden" data-testid="voice-arrived">
             {arrived && arrivedOn && <Arrived text={`${arrived.from} left you their voice. Tap your ${keytagLabel(arrivedOn)} keytag.`} onOpen={() => openSheet(arrived.tagId)} />}

@@ -291,7 +291,7 @@ export const createAccountSlice: Slice<
   setShareCard: (shareCard) => set({ shareCard }),
 
   // Encrypted backup only. Restoring an old file must not restart sharing.
-  exportData: () => ({ ...get(), ...backupMeetings(get()), sponsorLink: undefined, voiceLinks: {} }),
+  exportData: () => ({ ...backupMeetings(get()), sponsorLink: undefined, voiceLinks: {} }),
 
   importData: (data) =>
     set((state) => ({
