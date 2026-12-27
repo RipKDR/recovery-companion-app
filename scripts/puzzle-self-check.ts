@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
-import { deal, empty, fits, goal, play, solvable, start } from '../src/components/puzzle/board.ts'
+import { deal, empty, fits, goal, play, restore, solvable, start } from '../src/components/puzzle/board.ts'
 
+assert.deepEqual(restore(JSON.stringify(start())), start())
+for (const bad of [{ board: [1] }, { tray: [0, 99, 1] }, { turn: -1 }, { scene: 3 }, { count: 50 }]) {
+  assert.throws(() => restore(JSON.stringify({ ...start(), ...bad })))
+}
 const cross = empty.map((_, i) => Number(i > 0 && (i < 8 || i % 8 === 0)))
 assert.equal(play({ ...start(), board: cross, tray: [0, 1, 2] }, 0, 0)?.full.length, 2)
 assert.equal(fits(empty, 1, 7), false)

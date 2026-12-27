@@ -369,6 +369,7 @@ export const createAccountSlice: Slice<
     for (const voiceLink of voiceLinks) void closeMailbox(voiceLink)
     try {
       localStorage.removeItem('rc-ride')
+      localStorage.removeItem('rc-puzzle')
       localStorage.removeItem('rc-voice-kept')
       localStorage.removeItem('rc-voice-removed')
     } catch {

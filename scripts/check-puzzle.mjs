@@ -15,7 +15,6 @@ try {
     document.addEventListener('click', e => {
       if (e.target.closest('a[href^="tel:"],a[href^="sms:"]')) { e.preventDefault(); throw Error('external call') }
     }, true)
-
   })
   const page = await ctx.newPage()
   const errors = []
@@ -70,10 +69,107 @@ try {
   await shots('dragged')
   await button('Undo').tap()
   await corner.tap()
+  await shots('selected')
   await grid.locator('button').first().tap()
   assert.equal(await grid.locator('button[data-tone="1"]').count(), 3)
   await shots('placed')
   console.log('PASS offline touch drag, undo and tap placement')
+  const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('rc-puzzle')))
+  const open = async () => {
+    await id('more-puzzle').tap()
+    await page.locator('.pz-shell').waitFor()
+  }
+  const load = async data => {
+    await button('Done').tap()
+    await page.locator('.pz-shell').waitFor({ state: 'hidden' })
+    await page.evaluate(data => localStorage.setItem('rc-puzzle', JSON.stringify(data)), data)
+    await open()
+  }
+  const placed = await read()
+  await id('puzzle-talk').tap()
+  await page.locator('[data-talk-heading]').waitFor()
+  await shots('talk')
+  await page.keyboard.press('Escape')
+  await page.locator('#support-dialog').waitFor({ state: 'hidden' })
+  await button('Gallery').tap()
+  await shots('empty')
+  await button('Back').tap()
+  await button('Done').tap()
+  await page.reload()
+  await open()
+  assert.deepEqual(await read(), placed)
+  assert.equal(await grid.locator('button[data-tone="1"]').count(), 3)
+  await button('Rail').press('Enter')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Enter')
+  assert.equal((await read()).board[3], 2)
+  await button('Undo').tap()
+  assert.deepEqual(await read(), placed)
+
+  const mesh = placed.board.map((_, i) => (i + Math.floor(i / 8)) % 2)
+  await load({ ...placed, board: mesh, count: 7 })
+  await shots('stuck')
+  await button('Make room').tap()
+  assert.equal((await read()).count, 7)
+  assert.ok((await read()).board.every(x => !x))
+  await button('Undo').tap()
+  assert.deepEqual((await read()).board, mesh)
+  await button('Make room').tap()
+
+  await page.clock.install()
+  await button('Done').tap()
+  await open()
+  await page.clock.fastForward(1201000)
+  await button('Keep going').waitFor()
+  await shots('rest')
+  await button('Keep going').tap()
+
+  const almost = placed.board.map((_, i) => Number(i > 0 && i < 8))
+  for (let scene = 0; scene < 3; scene++) {
+    const data = { ...placed, tray: [0, 3, 5], board: almost, scene, completed: scene }
+    for (const count of [12, 24, 35]) {
+      await load({ ...data, count })
+      await shots('scene-' + scene + '-' + count)
+    }
+    await button('Pebble').tap()
+    await cell(0).tap()
+    await button(scene < 2 ? 'Next' : 'Play again').waitFor()
+    await shots('finished-' + scene)
+    assert.equal((await read()).completed, scene + 1)
+    assert.equal((await read()).scene, scene)
+    if (scene < 2) {
+      await button('Next').tap()
+      assert.equal((await read()).scene, scene + 1)
+      await shots('begin-' + (scene + 1))
+    }
+  }
+  await button('Done').tap()
+  await page.reload()
+  await open()
+  await button('Gallery').tap()
+  assert.equal(await page.locator('.pz-shell figure').count(), 3)
+  await shots('gallery')
+  await button('Back').tap()
+  await button('Play again').tap()
+  assert.equal((await read()).completed, 3)
+  await page.evaluate(() => {
+    const write = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'rc-puzzle') throw Error('Full')
+      write.call(this, key, value)
+    }
+  })
+  await corner.tap()
+  await cell(0).tap()
+  await page.locator('.pz-body [role=alert]').waitFor()
+  await shots('unsaved')
+  await button('Done').tap()
+  await page.goto(url + 'settings')
+  await id('button-reset-data').tap()
+  await id('button-reset-confirm').tap()
+  await id('input-name').waitFor()
+  assert.equal(await read(), null)
+  console.log('PASS Talk, offline resume, keyboard, make room, pause, three scenes, gallery, failed writes and wipe')
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

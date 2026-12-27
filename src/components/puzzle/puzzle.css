@@ -41,3 +41,8 @@
   .pz-scene { height: 14dvh; background: #f9daba; }
   .pz-body { width: min(100%, max(260px, calc(85dvh - 231px - env(safe-area-inset-bottom) - env(safe-area-inset-top)))); }
 }
+
+.pz-next { min-height: 48px; background: hsl(var(--foreground)); color: hsl(var(--background)); border-radius: 25px; font-weight: 600; }
+.pz-rest .pz-grid { width: min(100%, max(240px, 85dvh - 264px)); }
+.pz-done { margin-left: auto; }
+.pz-body:has([role=alert]) .pz-grid { width: min(100%, max(220px, 85dvh - 288px)); }

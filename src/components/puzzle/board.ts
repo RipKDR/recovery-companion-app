@@ -1,3 +1,9 @@
+export const scenes = [
+  { name: 'Cape Otway', parts: ['sky', 'sea', 'lighthouse'] },
+  { name: 'Red Centre', parts: ['sunset', 'ranges', 'desert oaks'] },
+  { name: 'Ningaloo', parts: ['lagoon', 'reef', 'turtle'] },
+]
+
 export const shapes = [
   { name: 'Pebble', cells: [0] },
   { name: 'Pair across', cells: [0, 1] },
@@ -76,4 +82,20 @@ export function play(game: Game, slot: number, at: number) {
     next: { ...game, board, turn, count, tray: turn === game.turn ? tray : deal(board, turn),
       completed: count === goal ? Math.max(game.completed, game.scene + 1) : game.completed },
   }
+}
+
+export function restore(raw: string | null) {
+  const total = scenes.length
+  if (!raw) return start()
+  const g = JSON.parse(raw)
+  const between = (n: number, max: number, min = 0) => Number.isInteger(n) && n >= min && n <= max
+  if (!g || !between(g.scene, total - 1) || !between(g.completed, total, g.scene) ||
+    !between(g.count, goal) || (g.count === goal && g.completed <= g.scene) ||
+    !between(g.turn, Number.MAX_SAFE_INTEGER - 1000) ||
+    !Array.isArray(g.board) || g.board.length !== 64 || !g.board.every((n: number) => between(n, 3)) ||
+    lines.some(line => line.every(i => g.board[i])) ||
+    !Array.isArray(g.tray) || g.tray.length !== 3 || !g.tray.every((n: number) => between(n, shapes.length - 1, -1)) ||
+    g.tray.every((s: number) => s < 0)) throw Error('Invalid puzzle')
+  const { scene, completed, count, turn, board, tray } = g
+  return { scene, completed, count, turn, board, tray } as Game
 }

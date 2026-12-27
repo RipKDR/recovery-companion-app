@@ -1,16 +1,26 @@
-import { useRef, useState, type PointerEvent } from 'react'
+import { useContext, useEffect, useRef, useState, type PointerEvent } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { Images, Undo2 } from 'lucide-react'
+import { SupportDialog } from '@/components/emergency/support-dialog'
 import { HumanSupport } from '@/components/emergency/HumanSupport'
 import { CloseOnBack } from '@/components/ui/close-on-back'
 import { useBackCloses } from '@/components/voices/useBackCloses'
 import { haptics } from '@/lib/haptics'
-import { empty, fits, goal, place, play, shapes, start, type Game } from './board'
+import { empty, fits, goal, place, play, restore, scenes, shapes, start, type Game } from './board'
 import { Scene } from './Scene'
 import './puzzle.css'
 
 export default function Puzzle({ close }: { close: () => void }) {
-  const [game, setGame] = useState(() => start())
+  const [initial] = useState(() => {
+    try { return restore(localStorage.getItem('rc-puzzle')) }
+    catch { return null }
+  })
+  const [game, setGame] = useState(initial ?? start())
+  const [unsaved, warn] = useState(!initial)
+  const [hidden, setHidden] = useState(document.hidden)
+  const talking = useContext(SupportDialog).active
+  const remaining = useRef(20 * 60 * 1000)
+  const [rest, offerRest] = useState(false)
   const [undo, setUndo] = useState<Game>()
   const [selected, select] = useState(-1)
   const [gallery, showGallery] = useState(false)
@@ -22,7 +32,36 @@ export default function Puzzle({ close }: { close: () => void }) {
   const finished = count === goal
   const stuck = !tray.some(s => board.some((_, i) => fits(board, s, i)))
 
+  const scene = scenes[game.scene]
+  const active = !gallery && !finished && !hidden && !talking
+  useEffect(() => {
+    const visibility = () => setHidden(document.hidden)
+    document.addEventListener('visibilitychange', visibility)
+    window.addEventListener('resize', resetDrag)
+    return () => {
+      document.removeEventListener('visibilitychange', visibility)
+      window.removeEventListener('resize', resetDrag)
+    }
+  }, [])
+  useEffect(() => {
+    if (!active) {
+      resetDrag()
+      return
+    }
+    if (rest) return
+    const since = performance.now()
+    const timer = setTimeout(() => offerRest(true), remaining.current)
+    return () => {
+      clearTimeout(timer)
+      remaining.current -= performance.now() - since
+    }
+  }, [active, rest])
+
   function back() {
+    if (talking) {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      return true
+    }
     if (!gallery) return close()
     showGallery(false)
     return true
@@ -30,12 +69,19 @@ export default function Puzzle({ close }: { close: () => void }) {
   useBackCloses(true, back)
 
   function change(next: Game, message: string) {
+    if (initial) {
+      try {
+        localStorage.setItem('rc-puzzle', JSON.stringify(next))
+        warn(false)
+      } catch { warn(true) }
+    }
     setGame(next)
     select(-1)
     announce(message)
   }
 
   function drop(slot: number, at: number) {
+    if (!active) return
     if (slot < 0) return announce('Pick a shape first.')
     const move = play(game, slot, at)
     if (!move) return announce('Try a different space.')
@@ -94,30 +140,53 @@ export default function Puzzle({ close }: { close: () => void }) {
       <Dialog.Portal>
         <Dialog.Content className="pz-shell" aria-describedby={undefined}>
           <CloseOnBack />
-          <div className="pz-body">
+          <div className={rest && active ? "pz-body pz-rest" : "pz-body"}>
             <div className="pz-bar">
               {gallery ? <button onClick={back}>Back</button> :
                 <button onClick={() => showGallery(true)}><Images size={18} /> Gallery</button>}
-              <Dialog.Title className="font-serif text-xl">{gallery ? 'Gallery' : 'Cape Otway'}</Dialog.Title>
+              <Dialog.Title className="font-serif text-xl">{gallery ? 'Gallery' : scene.name}</Dialog.Title>
               <HumanSupport testId="puzzle-talk" label="Talk" />
             </div>
+            {unsaved && <p role="alert">Changes to this puzzle won’t be saved.</p>}
             {gallery ? (
-              game.completed ? <Scene count={goal} /> : <p>Your finished scenes will appear here.</p>
+              game.completed ? scenes.slice(0, game.completed).map((picture, i) => (
+                <figure key={picture.name}>
+                  <Scene scene={i} count={goal} />
+                  <figcaption>{picture.name}</figcaption>
+                </figure>
+              )) : <p>Your finished scenes will appear here.</p>
             ) : <>
-              <Scene count={count} />
-              {finished ? <p>Picture complete</p> : <>
+              <Scene scene={game.scene} count={count} />
+              {finished ? <>
+                <p role="status">Picture complete. Saved in Gallery{unsaved ? ' for this game' : ''}.</p>
+                <button className="pz-next" onClick={() => {
+                  setUndo(undefined)
+                  change(start((game.scene + 1) % scenes.length, game.completed), 'New picture')
+                }}>{game.scene === scenes.length - 1 ? 'Play again' : 'Next'}</button>
+              </> : <>
                 <div className="pz-caption">
                   <div className="pz-meter" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <i key={i} data-lit={i < count % 12} />)}</div>
-                  <span>{12 - count % 12} {count % 12 === 11 ? 'line' : 'lines'} to colour the {['sky', 'sea', 'lighthouse'][Math.floor(count / 12)]}</span>
+                  <span>{12 - count % 12} {count % 12 === 11 ? 'line' : 'lines'} to colour the {scene.parts[Math.floor(count / 12)]}</span>
                 </div>
-                <div className="pz-grid" ref={grid}>
+                <div className="pz-grid" ref={grid} onKeyDown={e => {
+                  const i = Array.prototype.indexOf.call(e.currentTarget.children, e.target)
+                  const offset = { ArrowDown: 8, ArrowUp: -8, ArrowRight: 1, ArrowLeft: -1 }[e.key]
+                  if (offset) {
+                    e.preventDefault()
+                    const cell = e.currentTarget.children[i + offset]
+                    if (cell instanceof HTMLButtonElement) cell.focus()
+                  }
+                }}>
                   {board.map((colour, i) => (
-                    <button key={i} data-tone={colour} onClick={() => drop(selected, i)}
+                    <button key={i} tabIndex={i === 0 ? 0 : -1} data-tone={colour} onClick={() => drop(selected, i)}
                       aria-label={`Row ${Math.floor(i / 8) + 1}, column ${i % 8 + 1}, ${colour ? 'filled' : 'empty'}`} />
                   ))}
                   <div ref={ghost} className="pz-ghost" aria-hidden="true" />
                 </div>
-                <p className="text-sm" role="status">{stuck ? 'No space? Make room or undo.' : message === 'Try a different space.' ? message : hint}</p>
+                {rest ? <div className="pz-bar text-sm">
+                  <span>A good time to pause.</span>
+                  <button onClick={() => { remaining.current = 20 * 60 * 1000; offerRest(false) }}>Keep going</button>
+                </div> : <p className="text-sm" role="status">{stuck ? 'No space? Make room or undo.' : message === 'Try a different space.' ? message : hint}</p>}
                 <div className="pz-tray">
                   {tray.map((s, slot) => (
                     <button key={slot} disabled={s < 0} aria-label={s < 0 ? 'Placed' : shapes[s].name} aria-pressed={selected === slot}
@@ -137,6 +206,7 @@ export default function Puzzle({ close }: { close: () => void }) {
                       onClick={e => {
                         if (e.detail && e.clientY < e.currentTarget.getBoundingClientRect().top) return
                         select(slot)
+                        if (e.detail === 0) (grid.current?.firstElementChild as HTMLButtonElement)?.focus()
                         announce('')
                       }}>
                       <span className="pz-piece">
