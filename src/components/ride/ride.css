@@ -19,3 +19,12 @@
 .ride-switch { display: flex; background: hsl(var(--secondary)); border-radius: 80px; padding: 3px; }
 .ride-switch button { min-width: 72px; }
 .ride-link { text-decoration: underline; text-underline-offset: 4px; font-size: .9rem; }
+.ride-field { margin-block: auto; }
+.ride-body [aria-controls=support-dialog] { background: hsl(var(--foreground)); color: hsl(var(--background)); }
+.ride-ratings { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.ride-ratings button { min-width: 46px; border: 1px solid hsl(var(--muted-foreground)); }
+@media (orientation: landscape) and (max-height: 540px) {
+  .ride-body:has(.ride-field) { display: grid; grid-template-columns: 1fr 1fr; max-width: 52rem; }
+  .ride-field { grid-row: 1 / 4; }
+  .ride-board { width: min(100%, calc((100dvh - 70px) * .8)); }
+}
