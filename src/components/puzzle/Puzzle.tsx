@@ -194,21 +194,21 @@ export default function Puzzle({ close }: { close: () => void }) {
       <Dialog.Portal>
         <Dialog.Content className="pz-shell" aria-describedby={undefined}>
           <CloseOnBack />
-          <div className={gallery || finished ? 'pz-body pz-page' : rest ? 'pz-body pz-rest' : 'pz-body'}>
+          <div className={gallery || finished ? 'pz-body pz-page' : 'pz-body'}>
             <div className="pz-bar">
-              {gallery ? <button onClick={back}>Back</button> :
-                <button onClick={() => showGallery(true)}><Images size={18} /> Gallery</button>}
+              {!gallery && <button onClick={() => showGallery(true)}><Images size={18} /> Gallery</button>}
               <Dialog.Title className="font-serif text-xl">{gallery ? 'Gallery' : scene.name}</Dialog.Title>
               <HumanSupport testId="puzzle-talk" label="Talk" />
             </div>
             {unsaved && <p role="alert">Changes to this puzzle won’t be saved.</p>}
             {gallery ? (
-              scenes.map(({ name }, i) => (
+              <>{scenes.map(({ name }, i) => (
                 <figure key={name}>
                   <Scene scene={i} count={i < game.completed ? goal : i === game.scene ? count : 0} />
                   <figcaption>{name}{i >= game.completed && ', still to colour'}</figcaption>
                 </figure>
-              ))
+              ))}
+              <div className="pz-bar pz-foot"><button onClick={back}>Back</button></div></>
             ) : <>
               {finished ? <>
                 <div className="pz-card">
@@ -220,7 +220,7 @@ export default function Puzzle({ close }: { close: () => void }) {
                   change(start(following, game.completed), 'New picture')
                 }}>
                   <span aria-hidden="true"><Scene scene={following} count={0} /></span>
-                  {following ? 'Next' : 'Play again'}: {scenes[following].name}
+                  <span className="pz-go">Colour {scenes[following].name}{following ? '' : ' again'}</span>
                 </button>
               </> : <>
                 <div ref={picture}><Scene scene={game.scene} count={count} /></div>
@@ -243,10 +243,7 @@ export default function Puzzle({ close }: { close: () => void }) {
                   ))}
                   <div ref={ghost} className="pz-ghost" aria-hidden="true" />
                 </div>
-                {rest ? <div className="pz-bar text-sm">
-                  <span role="status">A good time to pause.</span>
-                  <button onClick={() => { remaining.current = 20 * 60 * 1000; offerRest(false) }}>Keep going</button>
-                </div> : <p className="text-sm" role="status">{stuck ? `No space? Make room${undo ? ' or undo' : ''}.` : /^(Try|You)/.test(message) ? message : hint}</p>}
+                <p className="text-sm" role="status">{rest ? 'A good time to pause.' : stuck ? `No space? Make room${undo ? ' or undo' : ''}.` : /^(Try|You)/.test(message) ? message : hint}</p>
                 <div className="pz-tray" ref={holdTouches}>
                   {tray.map((s, slot) => (
                     <button key={slot} disabled={s < 0} aria-label={s < 0 ? 'Placed' : shapes[s].name} aria-pressed={selected === slot}
@@ -282,9 +279,9 @@ export default function Puzzle({ close }: { close: () => void }) {
                   ))}
                 </div>
               </>}
-              <div className="pz-bar">
+              <div className="pz-bar pz-foot">
                 {!finished && <button disabled={!undo} onClick={() => { if (undo) change(undo, 'Move undone'); setUndo(undefined) }}><Undo2 size={18} />Undo</button>}
-                {stuck && <button onClick={() => { setUndo(game); change({ ...game, board: empty }, 'Board cleared') }}>Make room</button>}
+                {rest && !finished ? <button onClick={() => { remaining.current = 20 * 60 * 1000; offerRest(false) }}>Keep going</button> : stuck && <button onClick={() => { setUndo(game); change({ ...game, board: empty }, 'Board cleared') }}>Make room</button>}
                 <button className="pz-done" onClick={close}>Done</button>
               </div>
               <span className="sr-only" role="status">{message}</span>

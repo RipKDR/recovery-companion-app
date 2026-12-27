@@ -1,6 +1,6 @@
 export const scenes = [
   { name: 'Cape Otway', parts: ['sky', 'sea', 'lighthouse'] },
-  { name: 'Red Centre', parts: ['sunset', 'ranges', 'desert oaks'] },
+  { name: 'Red Centre', parts: ['sunset', 'ranges', 'trees'] },
   { name: 'Ningaloo', parts: ['lagoon', 'reef', 'turtle'] },
 ]
 

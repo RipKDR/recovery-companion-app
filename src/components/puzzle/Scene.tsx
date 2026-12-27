@@ -1,15 +1,13 @@
-import { goal } from './board'
-
-import { scenes } from './board'
+import { goal, scenes } from './board'
 
 export function Scene({ scene, count }: { scene: number; count: number }) {
-  const sky = .14 + .86 * Math.min(1, count / 12)
-  const middle = .14 + .86 * Math.max(0, Math.min(1, (count - 12) / 12))
+  const sky = .1 + .9 * Math.min(1, count / 12)
+  const middle = .1 + .9 * Math.max(0, Math.min(1, (count - 12) / 12))
   const ink = count === goal ? '' : 'pz-ink'
   return (
     <svg preserveAspectRatio="xMidYMin slice" viewBox="0 0 360 122" role="img" aria-label={`${scenes[scene].name}, ${Math.floor(count / (goal / 3))} of 3 parts coloured`} className="pz-scene">
       {scene === 1 ? <>
-        <rect width="360" height="122" fill="#fde1b3"/>
+        <rect width="360" height="122" className="pz-paper"/>
         <g opacity={sky}>
           <path fill="#875990" d="M0 0h360v56L0 35Z"/>
           <path fill="#d67872" d="M0 23q66 9 127 5t233 7v51H0Z"/>
@@ -31,7 +29,7 @@ export function Scene({ scene, count }: { scene: number; count: number }) {
           <path fill="#efa64d" d="M75 114 61 87l19 18-1-22 9 21 9-14-5 24Zm197-1-15-20 17 12 6-22 2 22 13-12-9 20Z"/>
         </g>
       </> : scene === 2 ? <>
-        <rect width="360" height="122" fill="#d8f1df"/>
+        <rect width="360" height="122" className="pz-paper"/>
         <g opacity={sky}>
           <rect width="360" height="122" fill="#118797"/>
           <path fill="#36c2be" d="M0 0h360v17q-181 14-360 6Z"/>
@@ -58,7 +56,7 @@ export function Scene({ scene, count }: { scene: number; count: number }) {
           <stop stopColor="#759bba"/><stop offset=".59" stopColor="#f5b196"/><stop offset="1" stopColor="#ffe8af"/>
         </linearGradient>
       </defs>
-      <rect width="360" height="122" fill="#ffe6c4"/>
+      <rect width="360" height="122" className="pz-paper"/>
       <g opacity={sky}>
         <rect width="360" height="82" fill="url(#pz-sky)"/>
         <circle cx="98" cy="60" r="31" fill="#fff6c9" stroke="#c77852"/>

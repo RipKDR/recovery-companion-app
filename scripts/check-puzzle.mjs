@@ -144,7 +144,7 @@ try {
   await shots('rest')
   await button('Keep going').tap()
 
-  const next = scene => button(['Next: Red Centre', 'Next: Ningaloo', 'Play again: Cape Otway'][scene])
+  const next = scene => button(['Colour Red Centre', 'Colour Ningaloo', 'Colour Cape Otway again'][scene])
   const almost = placed.board.map((_, i) => Number(i > 0 && i < 8))
   for (let scene = 0; scene < 3; scene++) {
     const data = { ...placed, tray: [0, 3, 5], board: almost, scene, completed: scene }
