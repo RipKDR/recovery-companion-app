@@ -106,12 +106,16 @@ export function formatDayLabel(timeZone = DEFAULT_TIMEZONE, now: Date = new Date
     .replace(',', '')
 }
 
-export function detectTimezone(): string {
+export function deviceTimezone(): string | undefined {
   try {
-    return safeTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone)
+    return Intl.DateTimeFormat().resolvedOptions().timeZone
   } catch {
-    return DEFAULT_TIMEZONE
+    return undefined
   }
+}
+
+export function detectTimezone(): string {
+  return safeTimeZone(deviceTimezone())
 }
 
 /**

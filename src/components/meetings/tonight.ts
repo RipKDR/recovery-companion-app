@@ -23,7 +23,7 @@ export function lengthOf(meeting: MeetingRecord): number {
 /** The sitting that is on now, or else the next one. */
 export function sittingOf(meeting: MeetingRecord, now: Date): Sitting | null {
   const length = lengthOf(meeting) * MINUTE
-  const start = nextWeeklyStart(meeting.dayOfWeek, meeting.time, new Date(now.getTime() - length + MINUTE), meeting.timeZone)
+  const start = nextWeeklyStart(meeting.dayOfWeek, meeting.time, new Date(now.getTime() - length + 1), meeting.timeZone)
   return start && { meeting, start, end: new Date(start.getTime() + length) }
 }
 
