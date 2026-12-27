@@ -157,6 +157,11 @@ try {
   await page.getByText('Not saved. Check free space').waitFor()
   assert.equal(await id('coming-back').count(), 0, 'it opened on a date that was not saved')
   await page.evaluate(() => window.freeSpace())
+  await page.getByTestId('button-cancel-profile').tap()
+  await id('input-profile-clean-date').waitFor({ state: 'hidden' })
+  await id('button-edit-profile').tap()
+  assert.equal(await id('input-profile-clean-date').inputValue(), '2026-02-20', 'a date that was not saved was kept')
+  await id('input-profile-clean-date').fill('2026-12-22')
   await id('button-save-profile').tap()
   await page.getByRole('heading', { name: 'You came back.' }).waitFor()
   assert.equal(new URL(page.url()).pathname, '/coming-back')
@@ -210,7 +215,7 @@ try {
   const kept = (await saved()).profile.cleanDate
   await evening(app, '#clean-no')
   await id('coming-back').getByText('Your clean date hasn’t changed.').waitFor()
-  await until((state) => state.dailyCards['2026-12-23']?.eveningCompleted, 'the evening was not saved')
+  await until((state) => state.dailyCards['2026-12-23']?.eveningStayedClean === 'no', 'the evening was not saved')
   assert.equal((await saved()).profile.cleanDate, kept)
   // The sheet it came from leaves nothing behind that blocks a scroll or a tap.
   assert.deepEqual(await page.evaluate(() => [getComputedStyle(document.body).pointerEvents, getComputedStyle(document.body).overflowY === 'hidden', scrollY]), ['auto', false, 0])

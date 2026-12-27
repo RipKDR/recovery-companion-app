@@ -2,7 +2,7 @@ import { useLocalClock } from '@/hooks/use-local-clock'
 import { useId, useState } from 'react'
 import { useLocation } from 'wouter'
 import { comingBack, startsAgain } from '@/components/coming-back/coming-back'
-import { useRecoveryStore, waitForSave } from '@/store'
+import { saveOrRevert, useRecoveryStore } from '@/store'
 import { useToast } from '@/hooks/use-toast'
 import { Question } from '@/components/home/check-in-kit'
 import {
@@ -31,8 +31,6 @@ export function EditProfileDialog({ open, onOpenChange }: EditProfileDialogProps
   // The parent remounts this sheet (via key) each time it opens, so the fields start from the current profile.
   const [name, setName] = useState(profile?.name ?? '')
   const [cleanDate, setCleanDate] = useState(() => cleanDateInputValue(profile?.cleanDate, timezone))
-  // Kept from before the first try, so a save that failed and worked the second time is still a new start.
-  const [startDate] = useState(cleanDate)
   const [problem, setProblem] = useState<string | null>(null)
   const nameId = useId()
   const dateId = useId()
@@ -46,9 +44,9 @@ export function EditProfileDialog({ open, onOpenChange }: EditProfileDialogProps
       setProblem('Check your date. It must not be in the future or skip your start time when clocks change.')
       return
     }
-    const again = startsAgain(startDate, cleanDate, todayKey)
-    updateProfile({ name: name.trim(), cleanDate: nextCleanDate })
-    if (!(await waitForSave())) {
+    const again = startsAgain(cleanDateInputValue(profile?.cleanDate, timezone), cleanDate, todayKey)
+    // A failed save puts the old date back, so trying again is still the same change.
+    if (!(await saveOrRevert(() => updateProfile({ name: name.trim(), cleanDate: nextCleanDate })))) {
       setProblem('Not saved. Check free space and try again before closing the app.')
       return
     }
