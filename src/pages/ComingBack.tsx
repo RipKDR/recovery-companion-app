@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowUpRight, ChevronDown, MapPin, Pause, Phone, Play, X } from 'lucide-react'
 import { Link, useSearch } from 'wouter'
 import { OpenDoor } from '@/components/coming-back/OpenDoor'
+import { WritingStatus } from '@/components/WritingStatus'
 import { HumanSupport } from '@/components/emergency/HumanSupport'
 import { countries } from '@/components/emergency/support-lines'
 import { countryOfZone } from '@/components/meetings/places'
@@ -11,8 +12,8 @@ import { haptics } from '@/lib/haptics'
 import { callName, toCall } from '@/lib/people'
 import { dial, firstName } from '@/lib/phone'
 import { formatDuration } from '@/lib/voice'
-import { detectTimezone } from '@/lib/time'
-import { useRecoveryStore } from '@/store'
+import { deviceTimezone } from '@/lib/time'
+import { useRecoveryStore, useStorageStatus } from '@/store'
 
 const NALOXONE_URL = 'https://www.health.gov.au/our-work/take-home-naloxone-program/where-to-access-naloxone'
 
@@ -65,7 +66,9 @@ function VoiceRow({ discreet }: { discreet: boolean }) {
 /** What a body that has had a break can no longer take, what reverses an overdose, and who to ring. */
 function Safety() {
   const region = useRecoveryStore((s) => s.settings.talkRegion)
-  const here = countries.find(({ name }) => name === (region || COUNTRY[countryOfZone(detectTimezone()) ?? '']))
+  // A default clock for dates must never decide an emergency number.
+  const country = region || COUNTRY[countryOfZone(deviceTimezone() ?? '') ?? '']
+  const here = countries.find(({ name }) => name === country)
   const australian = here?.name === 'Australia'
   return (
     <>
@@ -111,6 +114,7 @@ function Safety() {
  */
 export default function ComingBack() {
   const from = new URLSearchParams(useSearch()).get('from')
+  const failed = useStorageStatus((status) => status === 'failed')
   const contacts = useRecoveryStore((s) => s.fellowshipContacts)
   const { discreetMode: discreet, talkContactId } = useRecoveryStore((s) => s.settings)
   const people = discreet ? [] : toCall(contacts, talkContactId)
@@ -165,7 +169,7 @@ export default function ComingBack() {
         <RowGroup>
           <li>
             <RowLink
-              href="/meetings?tab=finder"
+              href="/meetings?tab=finder&day=today"
               leading={<RowGlyph><MapPin className={GLYPH} aria-hidden="true" /></RowGlyph>}
               title={discreet ? 'Find a group today' : 'Find a meeting today'}
               detail="In person or online"
@@ -174,6 +178,7 @@ export default function ComingBack() {
           </li>
           <VoiceRow discreet={discreet} />
         </RowGroup>
+        {from === 'day' && failed && <WritingStatus />}
       </div>
 
       {discreet ? (

@@ -89,6 +89,7 @@ function searchErrorMessage(error: unknown): string {
 interface MeetingFinderProps {
   onOpen: (meeting: MeetingRecord) => void
   savedCount?: number
+  today?: boolean
 }
 
 /**
@@ -96,7 +97,7 @@ interface MeetingFinderProps {
  * with the time they were checked. The words typed go to the member's meeting list only when they press Search; location
  * is asked for only when they tap Near me, each time they do. Nothing here searches in the background.
  */
-export function MeetingFinder({ onOpen, savedCount = 0 }: MeetingFinderProps) {
+export function MeetingFinder({ onOpen, savedCount = 0, today = false }: MeetingFinderProps) {
   const [query, setQuery] = useState('')
   // The words the results on screen came from. Until they change again, the field does not narrow those results.
   const [searched, setSearched] = useState('')
@@ -118,8 +119,16 @@ export function MeetingFinder({ onOpen, savedCount = 0 }: MeetingFinderProps) {
   const apiRoot = useRecoveryStore((s) => s.bmltApiRoot)
   const apiKey = useRecoveryStore((s) => s.bmltApiKey)
   const rawCache = useRecoveryStore((s) => s.meetingCache)
-  const rawFilters = useRecoveryStore((s) => s.meetingSearchFilters)
-  const updateMeetingSearchFilters = useRecoveryStore((s) => s.updateMeetingSearchFilters)
+  // A one-off search for today shouldn't inherit or overwrite the member's usual filters.
+  const savedFilters = useRecoveryStore((s) => s.meetingSearchFilters)
+  const saveFilters = useRecoveryStore((s) => s.updateMeetingSearchFilters)
+  const [visitFilters, setVisitFilters] = useState<SearchFilters>({})
+  const todayOnly = today && !('dayOfWeek' in visitFilters)
+  const rawFilters = today ? visitFilters : savedFilters
+  const updateMeetingSearchFilters = (updates: Partial<SearchFilters>) => {
+    if (today) setVisitFilters((before) => ({ ...before, ...updates }))
+    else saveFilters(updates)
+  }
   const setMeetingCache = useRecoveryStore((s) => s.setMeetingCache)
   const addFavoriteMeeting = useRecoveryStore((s) => s.addFavoriteMeeting)
   const removeFavoriteMeeting = useRecoveryStore((s) => s.removeFavoriteMeeting)
@@ -127,17 +136,23 @@ export function MeetingFinder({ onOpen, savedCount = 0 }: MeetingFinderProps) {
   const cache = useMemo(() => toSearchCache(rawCache), [rawCache])
   // How far the results reach, when they came from Near me. Only a shorter distance narrows them.
   const reachKm = cache?.location ? (cache.radiusKm ?? DEFAULT_RADIUS) : 0
+  const weekday = todayOnly ? now.getDay() : undefined
   const filters = useMemo(() => {
     const saved = toSearchFilters(rawFilters)
+    if (weekday !== undefined) saved.dayOfWeek = [weekday]
     return (saved.maxDistanceKm ?? reachKm) < reachKm ? saved : { ...saved, maxDistanceKm: undefined }
-  }, [rawFilters, reachKm])
+  }, [rawFilters, reachKm, weekday])
   const isAA = filters.program === 'AA'
   const active = describeFilters(filters)
   const words = query.trim()
   const typing = words !== '' && words !== searched
   const stored = useMemo(() => latestMeetingCache(cache), [cache])
   const inWords = useMemo(() => (typing ? stored.filter((meeting) => matchesWords(meeting, words)) : stored), [stored, typing, words])
-  const results = useMemo(() => (empty ? [] : applyFilters(inWords, filters, now)), [empty, inWords, filters, now])
+  const results = useMemo(() => {
+    if (empty) return []
+    const matches = applyFilters(inWords, filters, now)
+    return todayOnly ? matches.filter((meeting) => dayLabel(nextOccurrence(meeting, now), now) === 'Today') : matches
+  }, [empty, inWords, filters, now, todayOnly])
   const kinds = useMemo(() => {
     const present = new Set([...stored.flatMap(kindsOf), ...(filters.type ?? [])])
     return KIND_LABELS.filter((kind) => present.has(kind))

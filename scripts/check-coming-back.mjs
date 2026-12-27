@@ -109,6 +109,11 @@ async function evening({ page, id }, answer) {
   await id('complete-evening-inventory').tap()
   await id('evening-inventory-card').waitFor({ state: 'hidden' })
 }
+const denyWrites = () => {
+  const put = IDBObjectStore.prototype.put
+  IDBObjectStore.prototype.put = () => { throw new DOMException('full', 'QuotaExceededError') }
+  window.freeSpace = () => { IDBObjectStore.prototype.put = put }
+}
 const quiet = async ({ page, id }, what) => {
   await page.waitForTimeout(700)
   assert.equal(await id('coming-back').count(), 0, what)
@@ -150,11 +155,7 @@ try {
   await page.goto(url + 'settings')
   await id('button-edit-profile').tap()
   await id('input-profile-clean-date').fill('2026-12-22')
-  await page.evaluate(() => {
-    const put = IDBObjectStore.prototype.put
-    IDBObjectStore.prototype.put = () => { throw new DOMException('full', 'QuotaExceededError') }
-    window.freeSpace = () => { IDBObjectStore.prototype.put = put }
-  })
+  await page.evaluate(denyWrites)
   await id('button-save-profile').evaluate((button) => { button.click(); button.click() })
   await page.getByText('Not saved. Check free space').waitFor()
   assert.equal(await id('coming-back').count(), 0, 'it opened on a date that was not saved')
@@ -206,7 +207,30 @@ try {
   await page.getByRole('dialog', { name: 'Talk to someone' }).waitFor()
   await page.keyboard.press('Escape')
   await id('coming-back-meeting').tap()
-  await page.waitForURL('**/meetings?tab=finder')
+  await page.waitForURL('**/meetings?tab=finder&day=today')
+  assert.equal(await id('meeting-day-0').getAttribute('aria-pressed'), 'true')
+  await page.goBack()
+  await id('coming-back').waitFor()
+
+  // Monday was saved, but today is Wednesday. A meeting that already ended is next week.
+  await saved(`
+    state.bmltApiRoot = 'https://bmlt.fixture.invalid/main_server'
+    state.meetingSearchFilters = { dayOfWeek: [1] }
+    const at = '2026-12-23T07:30:00Z'
+    const meeting = { date: '', dayOfWeek: 3, format: 'online', program: 'NA', source: 'bmlt', timeZone: 'Australia/Melbourne' }
+    state.meetingCache = { cachedAtISO: at, expiresAtISO: at, meetings: [
+      { ...meeting, id: 'bmlt_1', name: 'Tonight Example', time: '20:00' },
+      { ...meeting, id: 'bmlt_2', name: 'Earlier Example', time: '10:00' },
+    ] }
+  `)
+  await page.reload()
+  await id('coming-back-meeting').tap()
+  await page.waitForURL('**/meetings?tab=finder&day=today')
+  await id('meetings-find').getByText('Tonight Example', { exact: true }).waitFor()
+  assert.doesNotMatch(await id('meetings-find').innerText(), /Earlier Example/)
+  await id('button-clear-filters').tap()
+  await id('meetings-find').getByText('Earlier Example', { exact: true }).waitFor()
+  assert.deepEqual((await saved()).meetingSearchFilters.dayOfWeek, [1])
 
   // Closed means closed: not on Home, not after a restart.
   await page.goto(url + 'coming-back?from=date')
@@ -221,8 +245,15 @@ try {
   await evening(app, '#clean-close')
   await quiet(app, 'a close call opened it')
   const kept = (await saved()).profile.cleanDate
-  await evening(app, '#clean-no')
+  await page.goto(`${url}?checkin=evening`)
+  await page.locator('#clean-no').tap()
+  await page.evaluate(denyWrites)
+  await id('complete-evening-inventory').tap()
   await id('coming-back').getByText('Your clean date hasn’t changed.').waitFor()
+  await id('coming-back').getByTestId('write-failed').waitFor()
+  await page.evaluate(() => window.freeSpace())
+  await id('write-failed').getByRole('button').tap()
+  await id('write-failed').waitFor({ state: 'hidden' })
   await until((state) => state.dailyCards['2026-12-23']?.eveningStayedClean === 'no', 'the evening was not saved')
   assert.equal((await saved()).profile.cleanDate, kept)
   // The sheet it came from leaves nothing behind that blocks a scroll or a tap.
@@ -256,9 +287,24 @@ try {
   await app.ctx.close()
 
   // The phone's clock says which number, before any country is chosen. Where it can't, there is none to get wrong.
-  for (const [timezoneId, number] of [['Pacific/Auckland', 'tel:111'], ['UTC', null]]) {
+  for (const [timezoneId, number] of [['Pacific/Auckland', 'tel:111'], ['UTC', null], [undefined, null]]) {
     const abroad = await open({ timezoneId })
-    await abroad.page.goto(url + 'coming-back')
+    if (!timezoneId) {
+      await abroad.page.goto(url + 'resources')
+      await abroad.page.evaluate(() => {
+        // Playwright's clock gives every formatter its own bound resolvedOptions.
+        Intl.DateTimeFormat = new Proxy(Intl.DateTimeFormat, {
+          apply(target, self, args) {
+            const formatter = Reflect.apply(target, self, args)
+            const options = formatter.resolvedOptions()
+            formatter.resolvedOptions = () => ({ ...options, timeZone: undefined })
+            return formatter
+          },
+        })
+      })
+      assert.equal(await abroad.page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone), undefined)
+      await abroad.id('link-coming-back').tap()
+    } else await abroad.page.goto(url + 'coming-back')
     await abroad.id('coming-back-safety').waitFor()
     const link = abroad.id('coming-back-emergency')
     assert.equal(await link.count() ? await link.getAttribute('href') : null, number, timezoneId)

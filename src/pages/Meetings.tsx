@@ -234,7 +234,9 @@ export default function Meetings() {
         </FlipList>
 
         {ownList ? (
-          <Suspense fallback={null}><MeetingFinder onOpen={openMeeting} savedCount={favorites.length} /></Suspense>
+          <Suspense fallback={null}>
+            <MeetingFinder onOpen={openMeeting} savedCount={favorites.length} today={new URLSearchParams(search).get('day') === 'today'} />
+          </Suspense>
         ) : (
           <MeetingBrowser onOpen={openMeeting} />
         )}
