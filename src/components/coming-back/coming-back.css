@@ -1,0 +1,5 @@
+:root { --door-light: 40 84% 70%; --door-wood: 20 28% 27%; }
+.light { --door-light: 40 92% 68%; --door-wood: 22 34% 36%; }
+.door-light { animation: door-light 0.9s ease-out both; }
+@keyframes door-light { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .door-light { animation: none; } }

@@ -1,0 +1,207 @@
+import { useEffect, useRef, useState } from 'react'
+import { ArrowUpRight, ChevronDown, MapPin, Pause, Phone, Play, X } from 'lucide-react'
+import { Link, useSearch } from 'wouter'
+import { OpenDoor } from '@/components/coming-back/OpenDoor'
+import { HumanSupport } from '@/components/emergency/HumanSupport'
+import { countries } from '@/components/emergency/support-lines'
+import { useMeetingPlace } from '@/components/meetings/na-list'
+import { inAustralia } from '@/components/meetings/places'
+import { RowAnchor, RowButton, RowGlyph, RowGroup, RowLink } from '@/components/ui/section'
+import { useRecordings, useVoicePlayer } from '@/components/voices/useVoices'
+import { haptics } from '@/lib/haptics'
+import { callName, toCall } from '@/lib/people'
+import { dial, firstName } from '@/lib/phone'
+import { formatDuration } from '@/lib/voice'
+import { useRecoveryStore } from '@/store'
+
+const NALOXONE_URL = 'https://www.health.gov.au/our-work/take-home-naloxone-program/where-to-access-naloxone'
+
+const GLYPH = 'h-[1.125rem] w-[1.125rem]'
+
+/** One saved voice, a tap away: one not heard yet if there is one, else the newest. Nothing without a recording. */
+function VoiceRow({ discreet }: { discreet: boolean }) {
+  // Chosen once: playing it marks it heard, and that must not swap it for another under the member's thumb.
+  const [notes] = useState(() =>
+    Object.values(useRecoveryStore.getState().voiceNotes).sort(
+      (a, b) => Number(Boolean(a.heardAtISO)) - Number(Boolean(b.heardAtISO)) || b.receivedAtISO.localeCompare(a.receivedAtISO),
+    ),
+  )
+  const [at, setAt] = useState(0)
+  const note = notes[at]
+  const recordings = useRecordings(note ? [note.mediaId] : [])
+  const player = useVoicePlayer(recordings)
+  const recording = note && recordings.get(note.mediaId)
+  if (recording === 'missing') setAt(at + 1)
+  if (!note) return null
+
+  const playing = player.activeId === note.id && player.playing
+  const Icon = playing ? Pause : Play
+  const who = firstName(note.from) || note.from
+  const what = discreet ? 'a saved message' : `${who}’s voice`
+  return (
+    <li>
+      <RowButton
+        onClick={() => player.toggle(note)}
+        disabled={!recording}
+        leading={<RowGlyph><Icon className={GLYPH} fill="currentColor" aria-hidden="true" /></RowGlyph>}
+        title={`${playing ? 'Pause' : 'Play'} ${what}`}
+        detail={
+          player.failedId === note.id
+            ? 'This phone couldn’t play this recording.'
+            : player.activeId === note.id
+              ? `${formatDuration(player.time)} of ${formatDuration(note.duration)}`
+              : formatDuration(note.duration)
+        }
+        trailing={false}
+        testId="coming-back-voice"
+      />
+    </li>
+  )
+}
+
+/** What a body that has had a break can no longer take, what reverses an overdose, and who to ring. */
+function Safety() {
+  const region = useRecoveryStore((s) => s.settings.talkRegion)
+  const nearAustralia = inAustralia(useMeetingPlace())
+  const here = countries.find(({ name }) => name === (region || (nearAustralia ? 'Australia' : '')))
+  const australian = here?.name === 'Australia'
+  return (
+    <>
+      <p className="text-base leading-relaxed text-foreground">
+        After a break, your body can’t take what it used to. The same amount can be an overdose.
+      </p>
+      <p className="mt-3 text-base leading-relaxed text-foreground">
+        Naloxone can reverse an opioid overdose while help is on the way.{' '}
+        {australian ? 'It’s free at participating pharmacies, with no prescription.' : 'Ask a pharmacy near you about it.'}
+      </p>
+      <div className="mt-2">
+        {australian && (
+          <RowAnchor
+            href={NALOXONE_URL}
+            external
+            title="Where to get naloxone"
+            detail="Opens health.gov.au"
+            trailing={<ArrowUpRight aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />}
+            testId="coming-back-naloxone"
+          />
+        )}
+        {here ? (
+          <RowAnchor
+            href={`tel:${here.emergency}`}
+            title={`Call ${here.emergency}`}
+            detail="If someone isn’t breathing or won’t wake up"
+            trailing={<Phone aria-hidden="true" className="h-4 w-4 shrink-0" />}
+            testId="coming-back-emergency"
+          />
+        ) : (
+          <p className="py-2 text-base font-semibold">If someone isn’t breathing or won’t wake up, call your local emergency number.</p>
+        )}
+      </div>
+    </>
+  )
+}
+
+/**
+ * After a new clean date or an evening that says they used. A person, a meeting and a voice, one tap each, then how to
+ * stay safe. It counts nothing and says nothing of what was before. Leaving is one tap, and it never opens by itself again.
+ */
+export default function ComingBack() {
+  const from = new URLSearchParams(useSearch()).get('from')
+  const contacts = useRecoveryStore((s) => s.fellowshipContacts)
+  const { discreetMode: discreet, talkContactId } = useRecoveryStore((s) => s.settings)
+  const people = discreet ? [] : toCall(contacts, talkContactId)
+  const person = people[0]
+  const heading = useRef<HTMLHeadingElement>(null)
+
+  useEffect(() => { heading.current?.focus({ preventScroll: true }) }, [])
+
+  return (
+    <main className="mx-auto max-w-2xl px-[min(1.5rem,6vw)] pb-[calc(7rem+env(safe-area-inset-bottom))] pt-[calc(0.5rem+env(safe-area-inset-top))]" data-testid="coming-back">
+      <div className="flex justify-end">
+        <Link
+          href="/"
+          replace
+          aria-label="Close"
+          className="-mr-2 grid size-11 place-items-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+          data-testid="coming-back-close"
+        >
+          <X className="size-5" aria-hidden="true" />
+        </Link>
+      </div>
+      <header className="flex items-end justify-between gap-4">
+        <div className="min-w-0">
+          <h1
+            ref={heading}
+            tabIndex={-1}
+            className="font-serif text-[min(2.5rem,11vw)] font-medium leading-[1.02] tracking-[-0.025em] text-foreground [font-optical-sizing:auto] [text-wrap:balance] focus:outline-none"
+          >
+            {discreet ? 'Good to see you.' : 'You came back.'}
+          </h1>
+          <p className="mt-2.5 text-base leading-snug text-muted-foreground">
+            {discreet ? 'Everything you’ve saved is still here.' : 'Everything you’ve written, saved and grown here is still yours.'}
+          </p>
+        </div>
+        {!discreet && <OpenDoor className="w-[min(6rem,25vw)] shrink-0" />}
+      </header>
+
+      <div className="mt-5 space-y-3">
+        {person ? (
+          <a
+            href={`tel:${dial(person.phone)}`}
+            onClick={() => haptics.success()}
+            className="flex min-h-14 w-full items-center justify-center gap-2.5 rounded-full bg-foreground px-5 text-lg font-semibold text-background transition-transform duration-150 [overflow-wrap:anywhere] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            data-testid="coming-back-call"
+          >
+            <Phone className="size-5 shrink-0" aria-hidden="true" />
+            Call {callName(person, people)}
+          </a>
+        ) : (
+          <HumanSupport look="strong" testId="coming-back-talk" />
+        )}
+        <RowGroup>
+          <li>
+            <RowLink
+              href="/meetings?tab=finder"
+              leading={<RowGlyph><MapPin className={GLYPH} aria-hidden="true" /></RowGlyph>}
+              title={discreet ? 'Find a group today' : 'Find a meeting today'}
+              detail="In person or online"
+              testId="coming-back-meeting"
+            />
+          </li>
+          <VoiceRow discreet={discreet} />
+        </RowGroup>
+      </div>
+
+      {discreet ? (
+        // Shut until asked for: the words in it say more than a phone someone else picks up should.
+        <details className="group mt-7 border-t border-border/70 pt-2" data-testid="coming-back-safety">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-[1.0625rem] font-semibold focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+            Health note
+            <ChevronDown className="size-4 text-muted-foreground group-open:rotate-180" aria-hidden="true" />
+          </summary>
+          <div className="pt-2"><Safety /></div>
+        </details>
+      ) : (
+        <section aria-labelledby="coming-back-safety" className="mt-7 border-t border-border/70 pt-5" data-testid="coming-back-safety">
+          <h2 id="coming-back-safety" className="mb-2 text-[1.0625rem] font-semibold tracking-[-0.01em]">Go carefully</h2>
+          <Safety />
+        </section>
+      )}
+
+      {from === 'day' && (
+        <p className="mt-6 text-sm leading-relaxed text-muted-foreground">
+          {discreet ? 'Your start date hasn’t changed.' : 'Your clean date hasn’t changed.'} If you want to, you can change it in{' '}
+          <Link href="/settings" className="font-semibold text-foreground underline underline-offset-4">Settings</Link>.
+        </p>
+      )}
+      <Link
+        href="/"
+        replace
+        className="mt-6 flex min-h-12 items-center justify-center rounded-full bg-foreground/[0.07] px-6 font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+        data-testid="coming-back-home"
+      >
+        Go to Home
+      </Link>
+    </main>
+  )
+}

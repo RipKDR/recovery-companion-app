@@ -1,0 +1,258 @@
+// Coming back: a later clean date or an evening that says "No" opens one calm page, once. A person, a meeting and a saved
+// voice are one tap each, the safety words are there, nothing is taken, and discreet mode gives nothing away.
+// Synthetic data in throwaway profiles on touch screens. Only the local build is reachable, and nothing is ever dialled.
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { join } from 'node:path'
+import { preview } from 'vite'
+import { serveNaList } from './na-list.mjs'
+
+const require = createRequire(import.meta.url)
+const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core')
+const axe = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8')
+const out = process.env.RC_SCREENSHOTS
+const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
+const url = server.resolvedUrls.local[0]
+const browser = await chromium.launch({ channel: process.env.RC_BROWSER || 'chrome' })
+const problems = []
+
+async function open({ width = 360, height = 640, theme = 'dark', reducedMotion = 'reduce' } = {}) {
+  const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, reducedMotion, timezoneId: 'Australia/Melbourne', locale: 'en-AU', serviceWorkers: 'block' })
+  await ctx.route('**/*', (route) => (route.request().url().startsWith(url) && !route.request().url().startsWith(`${url}api/`) ? route.continue() : route.abort()))
+  await serveNaList(ctx)
+  await ctx.addInitScript((theme) => {
+    localStorage.setItem('theme', theme)
+    // A call is noted, never placed.
+    addEventListener('click', (event) => {
+      const link = event.target.closest?.('a[href^="tel:"]')
+      if (link) { event.preventDefault(); window.dialled = link.getAttribute('href') }
+    }, true)
+  }, theme)
+  const page = await ctx.newPage()
+  page.setDefaultTimeout(15_000)
+  await page.clock.setFixedTime(new Date('2026-12-23T18:30:00+11:00'))
+  page.on('pageerror', (error) => problems.push(error.message))
+  const id = (key) => page.getByTestId(key)
+  const saved = (source = '') =>
+    page.evaluate((source) => new Promise((done, fail) => {
+      const request = indexedDB.open('keyval-store')
+      request.onsuccess = () => {
+        const store = () => request.result.transaction('keyval', 'readwrite').objectStore('keyval')
+        const get = store().get('recovery-companion-storage')
+        get.onsuccess = () => {
+          const value = typeof get.result === 'string' ? JSON.parse(get.result) : get.result
+          if (!source) { request.result.close(); return done(value.state) }
+          new Function('state', source)(value.state)
+          const put = store().put(typeof get.result === 'string' ? JSON.stringify(value) : value, 'recovery-companion-storage')
+          put.onsuccess = () => { request.result.close(); done(value.state) }
+          put.onerror = () => fail(put.error)
+        }
+      }
+    }), source)
+  const until = async (test, what) => {
+    for (let tries = 0; tries < 60; tries++) {
+      if (test(await saved())) return
+      await page.waitForTimeout(100)
+    }
+    assert.fail(what)
+  }
+  await page.goto(url)
+  await id('input-name').fill('Demo')
+  await id('input-clean-date').fill('2026-03-01')
+  for (const key of ['button-continue-step-1', 'button-continue-step-2', 'button-finish-onboarding']) await id(key).click()
+  await until((state) => state.onboardingComplete && state.celebratedMilestones['seen-baseline'], 'setup was not saved')
+  return { ctx, page, id, saved, until }
+}
+
+/** Two people, a journal page, and two voices: the newest has lost its recording, so the other is the one to play. */
+async function furnish({ page, saved }) {
+  await page.evaluate(() => new Promise((done, fail) => {
+    // One second of a quiet tone.
+    const rate = 8000
+    const wav = new DataView(new ArrayBuffer(44 + rate * 2))
+    const text = (at, word) => [...word].forEach((letter, i) => wav.setUint8(at + i, letter.charCodeAt(0)))
+    text(0, 'RIFF'); wav.setUint32(4, 36 + rate * 2, true); text(8, 'WAVEfmt '); wav.setUint32(16, 16, true); wav.setUint16(20, 1, true); wav.setUint16(22, 1, true)
+    wav.setUint32(24, rate, true); wav.setUint32(28, rate * 2, true); wav.setUint16(32, 2, true); wav.setUint16(34, 16, true); text(36, 'data'); wav.setUint32(40, rate * 2, true)
+    for (let i = 0; i < rate; i++) wav.setInt16(44 + i * 2, Math.sin(i / 6) * 2000, true)
+    const request = indexedDB.open('recovery-companion-media')
+    request.onupgradeneeded = () => request.result.createObjectStore('media')
+    request.onerror = () => fail(request.error)
+    request.onsuccess = () => {
+      const put = request.result.transaction('media', 'readwrite').objectStore('media').put({ type: 'audio/wav', bytes: wav.buffer }, 'media_kept')
+      put.onsuccess = () => { request.result.close(); done() }
+    }
+  }))
+  await saved(`
+    const at = '2026-10-01T00:00:00.000Z'
+    state.fellowshipContacts = {
+      a: { id: 'a', name: 'Dana Example', phone: '0400 000 021', relationshipType: 'sponsor', createdAtISO: at, updatedAtISO: at },
+      b: { id: 'b', name: 'Lee Sample', phone: '0400 000 022', relationshipType: 'friend', createdAtISO: at, updatedAtISO: at } }
+    const voice = { tagId: '6m', duration: 1, source: 'file', updatedAtISO: at }
+    state.voiceNotes = {
+      gone: { ...voice, id: 'gone', from: 'Lee Sample', mediaId: 'media_gone', receivedAtISO: '2026-12-02T00:00:00.000Z' },
+      kept: { ...voice, id: 'kept', from: 'Dana Example', mediaId: 'media_kept', receivedAtISO: '2026-12-01T00:00:00.000Z' } }
+    state.journalEntries = { j: { id: 'j', content: 'A made-up page', tags: [], createdAtISO: at, updatedAtISO: at } }
+  `)
+}
+
+async function changeDate({ page, id }, date) {
+  await page.goto(url + 'settings')
+  await id('button-edit-profile').tap()
+  await id('input-profile-clean-date').fill(date)
+  await id('button-save-profile').tap()
+  await id('input-profile-clean-date').waitFor({ state: 'hidden' })
+}
+async function evening({ page, id }, answer) {
+  await page.goto(`${url}?checkin=evening`)
+  await page.locator(answer).tap()
+  await id('complete-evening-inventory').tap()
+  await id('evening-inventory-card').waitFor({ state: 'hidden' })
+}
+const quiet = async ({ page, id }, what) => {
+  await page.waitForTimeout(700)
+  assert.equal(await id('coming-back').count(), 0, what)
+}
+async function look({ page }, name) {
+  await page.evaluate(() => document.fonts.ready)
+  await page.waitForTimeout(550)
+  await page.evaluate(axe)
+  const report = await page.evaluate(async () => {
+    const audit = await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } })
+    const small = [...document.querySelectorAll('main :is(a,button,summary)')].filter((el) => el.getClientRects().length && !el.closest('p'))
+      .map((el) => [el.dataset.testid ?? el.innerText, Math.round(el.getBoundingClientRect().height)]).filter(([, tall]) => tall < 44)
+    return { overflow: document.documentElement.scrollWidth - innerWidth, small, axe: audit.violations.map(({ id, nodes }) => [id, nodes.map((node) => node.html.slice(0, 160))]) }
+  })
+  if (out) await page.screenshot({ path: join(out, `${name}.png`) })
+  assert.deepEqual(report, { overflow: 0, small: [], axe: [] }, name)
+}
+
+try {
+  const app = await open()
+  const { page, id, saved, until } = app
+  await furnish(app)
+
+  // Fixing the date to earlier, or by years long ago, is not starting again.
+  await changeDate(app, '2026-02-20')
+  await quiet(app, 'an earlier date opened it')
+  await changeDate(app, '2020-02-20')
+  await quiet(app, 'an earlier date opened it')
+  await changeDate(app, '2020-02-25')
+  await quiet(app, 'fixing an old date opened it')
+  await changeDate(app, '2026-02-20')
+  await id('coming-back').waitFor()
+  await page.goto(url)
+  const before = await saved()
+
+  await changeDate(app, '2026-12-22')
+  await page.getByRole('heading', { name: 'You came back.' }).waitFor()
+  assert.equal(new URL(page.url()).pathname, '/coming-back')
+  assert.equal(await page.evaluate(() => document.activeElement?.tagName), 'H1', 'the page is not read out from its heading')
+  await until((state) => state.profile.cleanDate.startsWith('2026-12-2'), 'the new date was not saved')
+  const after = await saved()
+  for (const key of ['journalEntries', 'fellowshipContacts', 'voiceNotes', 'stepAnswers']) assert.deepEqual(after[key], before[key], `${key} changed`)
+  for (const key of Object.keys(before.celebratedMilestones)) assert.ok(after.celebratedMilestones[key], `${key} was taken back`)
+  assert.equal(after.garden.standing.length, before.garden.standing.length + 1, 'the old tree is not standing')
+  assert.doesNotMatch(await id('coming-back').innerText(), /\bdays?\b|streak|relapse|lost|start(ing)? over|again/i, 'it counts or blames')
+
+  // Everything that matters is on the first screen of a small phone, above the bar, and one tap each.
+  await id('coming-back-voice').getByText('Play Dana’s voice').waitFor()
+  const bar = (await page.getByRole('navigation', { name: 'Main navigation' }).boundingBox()).y
+  for (const key of ['coming-back-close', 'coming-back-call', 'coming-back-meeting', 'coming-back-voice']) {
+    const box = await id(key).boundingBox()
+    assert.ok(box.y >= 0 && box.y + box.height <= bar, `${key} is not on the first screen`)
+  }
+  assert.ok((await page.getByRole('heading', { name: 'Go carefully' }).boundingBox()).y < bar, 'nothing shows there are safety words below')
+  await look(app, 'back-360-dark')
+  await id('coming-back-call').tap()
+  assert.equal(await page.evaluate(() => window.dialled), 'tel:0400000021')
+  await id('coming-back-voice').tap()
+  await until((state) => state.voiceNotes.kept.heardAtISO, 'the voice did not play')
+  await id('coming-back-voice').getByText('Dana’s voice').waitFor()
+  const words = await id('coming-back').innerText()
+  for (const said of [/can’t take what it used to/, /Naloxone can reverse an opioid overdose/, /free at participating pharmacies, with no prescription/, /isn’t breathing/]) assert.match(words, said)
+  assert.equal(await id('coming-back-emergency').getAttribute('href'), 'tel:000')
+  assert.match(await id('coming-back-naloxone').getAttribute('href'), /^https:\/\/www\.health\.gov\.au\//)
+  await id('coming-back-home').scrollIntoViewIfNeeded()
+  if (out) await page.screenshot({ path: join(out, 'back-360-dark-end.png') })
+  await id('nav-emergency').tap()
+  await page.getByRole('dialog', { name: 'Talk to someone' }).waitFor()
+  await page.keyboard.press('Escape')
+  await id('coming-back-meeting').tap()
+  await page.waitForURL('**/meetings?tab=finder')
+
+  // Closed means closed: not on Home, not after a restart.
+  await page.goto(url + 'coming-back?from=date')
+  await id('coming-back-close').tap()
+  await id('button-arrange-top').waitFor()
+  assert.equal(new URL(page.url()).pathname, '/')
+  await page.reload()
+  await id('button-arrange-top').waitFor()
+  await quiet(app, 'it came back by itself')
+
+  // The evening: only "No" opens it, and only the first time.
+  await evening(app, '#clean-close')
+  await quiet(app, 'a close call opened it')
+  const kept = (await saved()).profile.cleanDate
+  await evening(app, '#clean-no')
+  await id('coming-back').getByText('Your clean date hasn’t changed.').waitFor()
+  await until((state) => state.dailyCards['2026-12-23']?.eveningCompleted, 'the evening was not saved')
+  assert.equal((await saved()).profile.cleanDate, kept)
+  // The sheet it came from leaves nothing behind that blocks a scroll or a tap.
+  assert.deepEqual(await page.evaluate(() => [getComputedStyle(document.body).pointerEvents, getComputedStyle(document.body).overflowY === 'hidden', scrollY]), ['auto', false, 0])
+  await page.goBack()
+  await id('button-arrange-top').waitFor()
+  await evening(app, '#clean-no')
+  await quiet(app, 'the same evening opened it twice')
+  // It can always be found again.
+  await page.goto(url + 'resources')
+  await id('link-coming-back').tap()
+  await id('coming-back').waitFor()
+
+  // Outside Australia nothing Australian is promised.
+  await saved(`state.settings.talkRegion = 'New Zealand'`)
+  await page.goto(url + 'coming-back')
+  assert.equal(await id('coming-back-emergency').getAttribute('href'), 'tel:111')
+  assert.equal(await id('coming-back-naloxone').count(), 0)
+  assert.doesNotMatch(await id('coming-back').innerText(), /participating|000/)
+
+  // Discreet: no names, nothing that says what it is about until the note is opened.
+  await saved(`state.settings.discreetMode = true; delete state.settings.talkRegion`)
+  await page.goto(url + 'coming-back?from=day')
+  await id('coming-back-voice').getByText('Play a saved message').waitFor()
+  assert.doesNotMatch(await id('coming-back').innerText(), /clean|recover|meeting|naloxone|overdose|opioid|Dana|Lee|came back|use/i)
+  await look(app, 'back-discreet-360-dark')
+  await id('coming-back-safety').locator('summary').tap()
+  await id('coming-back-emergency').waitFor()
+  await id('coming-back-talk').tap()
+  await page.getByRole('dialog', { name: 'Talk to someone' }).waitFor()
+  await app.ctx.close()
+
+  // Nobody saved, light paper, large text, and with motion on.
+  const bare = await open({ width: 390, height: 844, theme: 'light', reducedMotion: 'no-preference' })
+  await bare.page.goto(url + 'coming-back?from=date')
+  await bare.id('coming-back-talk').waitFor()
+  assert.equal(await bare.id('coming-back-voice').count(), 0)
+  await bare.page.waitForTimeout(900)
+  await look(bare, 'back-nobody-390-light')
+  await furnish(bare)
+  await bare.page.goto(url + 'coming-back?from=day')
+  await bare.id('coming-back-voice').waitFor()
+  await bare.page.waitForTimeout(900)
+  await look(bare, 'back-390-light')
+  if (out) await bare.page.screenshot({ path: join(out, 'back-390-light-full.png'), fullPage: true })
+  await bare.page.setViewportSize({ width: 320, height: 640 })
+  await bare.page.evaluate(() => { document.documentElement.style.fontSize = '200%' })
+  await look(bare, 'big-320-light')
+  await bare.ctx.close()
+
+  assert.deepEqual(problems, [])
+  console.log('PASS coming back: opens once, one tap each, nothing taken, safety words, discreet')
+} catch (error) {
+  if (out) for (const [i, page] of browser.contexts().flatMap((ctx) => ctx.pages()).entries()) await page.screenshot({ path: join(out, `failed-${i}.png`) }).catch(() => {})
+  throw error
+} finally {
+  await browser.close()
+  await server.close()
+}
+process.exit(0)

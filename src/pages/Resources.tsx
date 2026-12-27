@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import { meetingLine, naAustralia, telHref } from '@/components/emergency/support-lines'
-import { ArrowUpRight, BookOpen, Briefcase, FileText, HeartHandshake, Map as MapIcon, MessageSquare, Phone, Presentation, Users } from 'lucide-react'
+import { ArrowUpRight, BookOpen, Briefcase, DoorOpen, FileText, HeartHandshake, Map as MapIcon, MessageSquare, Phone, Presentation, Users } from 'lucide-react'
 import { RowAnchor, RowGlyph, RowLink, Section } from '@/components/ui/section'
+import { useRecoveryStore } from '@/store'
 import { NA_AUSTRALIA_MEETINGS } from '@/components/meetings/meeting-utils'
 
 const GLYPH = 'h-[1.125rem] w-[1.125rem]'
@@ -101,6 +102,7 @@ function LinkList({ links }: { links: ResourceLink[] }) {
 }
 
 export default function Resources() {
+  const discreet = useRecoveryStore((s) => s.settings.discreetMode)
   return (
     <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8">
       <header className="mb-5">
@@ -115,6 +117,20 @@ export default function Resources() {
       </header>
 
       <div className="space-y-7">
+        <Section id="resources-coming-back" label={discreet ? 'After a break' : 'If you’ve used'} testId="resources-coming-back">
+          <RowLink
+            href="/coming-back"
+            testId="link-coming-back"
+            leading={
+              <RowGlyph>
+                <DoorOpen className={GLYPH} strokeWidth={1.75} aria-hidden="true" />
+              </RowGlyph>
+            }
+            title="Coming back"
+            detail={discreet ? 'Someone to ring, and a group today' : 'Someone to ring, a meeting today, and staying safe'}
+          />
+        </Section>
+
         <Section id="resources-call" label="Call or text" testId="resources-call">
           <ul>
             <li>

@@ -1,5 +1,7 @@
 import { useLocalClock } from '@/hooks/use-local-clock'
 import { useId, useState } from 'react'
+import { useLocation } from 'wouter'
+import { comingBack, startsAgain } from '@/components/coming-back/coming-back'
 import { useRecoveryStore, waitForSave } from '@/store'
 import { useToast } from '@/hooks/use-toast'
 import { Question } from '@/components/home/check-in-kit'
@@ -23,6 +25,7 @@ export function EditProfileDialog({ open, onOpenChange }: EditProfileDialogProps
   const profile = useRecoveryStore((s) => s.profile)
   const updateProfile = useRecoveryStore((s) => s.updateProfile)
   const { toast } = useToast()
+  const [, navigate] = useLocation()
   const timezone = profile?.timezone || detectTimezone()
   const todayKey = getTodayDateKey(timezone, useLocalClock())
   // The parent remounts this sheet (via key) each time it opens, so the fields start from the current profile.
@@ -41,13 +44,15 @@ export function EditProfileDialog({ open, onOpenChange }: EditProfileDialogProps
       setProblem('Check your date. It must not be in the future or skip your start time when clocks change.')
       return
     }
+    const again = startsAgain(cleanDateInputValue(profile?.cleanDate, timezone), cleanDate, todayKey)
     updateProfile({ name: name.trim(), cleanDate: nextCleanDate })
     if (!(await waitForSave())) {
       setProblem('Not saved. Check free space and try again before closing the app.')
       return
     }
-    toast({ title: 'Saved' })
     onOpenChange(false)
+    if (again) navigate(comingBack('date'))
+    else toast({ title: 'Saved' })
   }
 
   return (

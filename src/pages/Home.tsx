@@ -4,6 +4,7 @@ import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useState, ty
 import { BookOpen, MapPin, Phone, SlidersHorizontal } from 'lucide-react'
 import { Link, useLocation, useSearch } from 'wouter'
 import type { StayedCleanAnswer, StayedConnected } from '@/components/home/check-in-data'
+import { comingBack, newlyUsed } from '@/components/coming-back/coming-back'
 import { DEFAULT_AVATAR } from '@/components/avatar/catalogue'
 import { Figure } from '@/components/avatar/Figure'
 import { GardenCard } from '@/components/home/GardenCard'
@@ -107,9 +108,12 @@ export default function Home() {
     [setMorningIntention],
   )
   const completeEvening = useCallback(
-    (date: string, stayedClean: StayedCleanAnswer, connected: StayedConnected, gratitude?: string, improvement?: string) =>
-      setEveningInventory(date, stayedClean, connected, gratitude, improvement),
-    [setEveningInventory],
+    (date: string, stayedClean: StayedCleanAnswer, connected: StayedConnected, gratitude?: string, improvement?: string) => {
+      const used = newlyUsed(useRecoveryStore.getState().dailyCards[date], stayedClean)
+      setEveningInventory(date, stayedClean, connected, gratitude, improvement)
+      if (used) navigate(comingBack('day'))
+    },
+    [setEveningInventory, navigate],
   )
 
   const actOnNotice = (action: InterventionActionType) => {
