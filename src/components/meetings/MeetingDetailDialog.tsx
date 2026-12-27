@@ -27,6 +27,7 @@ import {
   NA_WORLD_MEETINGS,
 } from './meeting-utils'
 import { reflectOn } from './reflect-on'
+import { sittingOf } from './tonight'
 import type { MeetingRecord } from './types'
 import { useLiveMeeting } from './use-favorite-meetings'
 import { canScheduleReminders, ensureNotificationPermission } from '@/components/settings/notification-manager'
@@ -56,11 +57,13 @@ interface MeetingDetailDialogProps {
 
 /** "Today at 7:30 PM · every Thursday", or "Saturday at 10:00 AM · every week" when the next one is days away. */
 function whenLine(meeting: MeetingRecord): string {
-  const { dayOfWeek, time } = localStart(meeting)
-  const label = dayLabel(nextOccurrence(meeting))
+  const now = new Date()
+  const start = sittingOf(meeting, now)?.start ?? nextOccurrence(meeting, now)
+  const { dayOfWeek, time } = localStart(meeting, start)
+  const label = start < now ? 'Started' : dayLabel(start, now)
   const weekday = DAY_NAMES[dayOfWeek] ?? ''
   const repeat = label === weekday ? 'every week' : `every ${weekday}`
-  const note = zoneNote(meeting)
+  const note = zoneNote(meeting, start)
   // Beside "8:00 PM Perth time", the first time has to say whose it is.
   return [`${label} at ${formatTime(time)}${note.endsWith(' time') ? ' your time' : ''}`, note, repeat].filter(Boolean).join(' · ')
 }

@@ -9,7 +9,7 @@ import { RowAnchor, RowButton, RowGlyph, RowLink, Section } from '@/components/u
 import { Choice, Question } from '@/components/home/check-in-kit'
 import { FIELD } from '@/components/ui/field-styles'
 import { applyFilters, createMeetingCache, latestMeetingCache, matchesWords, meetingCacheAge, searchMeetings, withSavedChoices, type MeetingSearch } from './bmlt-client'
-import { AA_FINDER_URL, DAY_NAMES, KIND_LABELS, NA_AUSTRALIA_MEETINGS, dayLabel, formatLabel, hostOf, kindsOf, nextOccurrence } from './meeting-utils'
+import { AA_FINDER_URL, DAY_NAMES, KIND_LABELS, NA_AUSTRALIA_MEETINGS, dayLabel, formatLabel, hostOf, kindsOf, nextOccurrence, startsSoon } from './meeting-utils'
 import { MeetingRow } from './MeetingRow'
 import { dayFrom, sittings, type Sitting } from './tonight'
 import { toSearchCache, toSearchFilters, type MeetingRecord, type SearchFilters } from './types'
@@ -150,14 +150,16 @@ export function MeetingFinder({ onOpen, savedCount = 0, today = false }: Meeting
   const inWords = useMemo(() => (typing ? stored.filter((meeting) => matchesWords(meeting, words)) : stored), [stored, typing, words])
   const results = useMemo(() => {
     if (empty) return []
-    const matches = applyFilters(inWords, filters, now)
     if (!todayOnly) {
-      return matches.map((meeting) => ({ meeting, start: nextOccurrence(meeting, now) }))
+      return applyFilters(inWords, filters, now).map((meeting) => ({ meeting, start: nextOccurrence(meeting, now) }))
         .sort((a, b) => a.start.getTime() - b.start.getTime())
     }
-    // Include meetings still on, even when they started before midnight.
+    // Filter by this sitting's local time, even if next week's clock changes.
     const tomorrow = dayFrom(now, 1)
-    return sittings(matches, now).filter(({ start }) => start < tomorrow)
+    const { startsSoon: soon, ...choices } = filters
+    return sittings(inWords, now).filter(({ meeting, start }) =>
+      start < tomorrow && (!soon || startsSoon(start, now)) && applyFilters([meeting], choices, start).length > 0,
+    )
   }, [empty, inWords, filters, now, todayOnly])
   const kinds = useMemo(() => {
     const present = new Set([...stored.flatMap(kindsOf), ...(filters.type ?? [])])
