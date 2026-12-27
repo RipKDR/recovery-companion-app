@@ -27,7 +27,7 @@ export default function Ride({ permission, close }: { permission: Promise<boolea
   const [reachOut, setReachOut] = useState(false)
   const [finished, setFinished] = useState(false)
   const talking = useContext(SupportDialog).active
-  const marble = useRef<HTMLDivElement>(null)
+  const [marble, setMarble] = useState<HTMLDivElement | null>(null)
   const gate = useRef<SVGGElement>(null)
   const pit = useRef<SVGGElement>(null)
   const ratings = useRecoveryStore(s => s.copingToolUsage)
@@ -63,9 +63,9 @@ export default function Ride({ permission, close }: { permission: Promise<boolea
   }, [])
 
   useEffect(() => {
-    if (!active || !marble.current) return
+    if (!active || !marble) return
     let arrived = false
-    const stop = play(trip, marble.current, gate.current, pit.current, usingTilt, () => {
+    const stop = play(trip, marble, gate.current, pit.current, usingTilt, () => {
       setUnavailable(true)
       setTilt(false)
     }, () => {
@@ -86,7 +86,7 @@ export default function Ride({ permission, close }: { permission: Promise<boolea
       stop()
       if (!arrived && !save(trip)) setFailed(true)
     }
-  }, [active, trip, usingTilt, centre])
+  }, [active, trip, usingTilt, centre, marble])
 
   function rate(value?: number) {
     if (value !== undefined) {
@@ -136,7 +136,7 @@ export default function Ride({ permission, close }: { permission: Promise<boolea
                     {usingTilt ? 'Tilt to roll the ball into the gold ring' :
                       unavailable ? 'Tilt unavailable. Drag to the gold ring.' : 'Drag to roll the ball into the gold ring'}
                   </p>
-                  <Board course={trip.course} light={trip.startTime / HOME} marble={marble} gate={gate} pit={pit} />
+                  <Board course={trip.course} light={trip.startTime / HOME} marble={setMarble} gate={gate} pit={pit} />
                 </div>
                 <div className="ride-bar">
                   <div className="ride-switch">
