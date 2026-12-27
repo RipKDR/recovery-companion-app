@@ -22,8 +22,10 @@ const CATCH_MS = 850
 
 function Tag({ tag }: { tag: KeytagSpec }) {
   return (
-    <svg viewBox="0 0 160 300" className="h-[min(17rem,32dvh)] overflow-visible" aria-hidden="true">
-      <g className="unlock-swing">
+    // The swing is on the box, not inside the drawing, so it moves as one layer. The ring is its centre of turning.
+    <div className="unlock-swing">
+    <svg viewBox="0 0 160 300" className="block h-[min(17rem,32dvh)] overflow-visible" aria-hidden="true">
+      <g>
         <rect x="71" y="46" width="18" height="44" rx="9" fill="none" stroke="#9aa1a9" strokeWidth="5" />
         <path
           d="M80 62c34 0 60 27 60 61v135q0 22-22 22H42q-22 0-22-22V123c0-34 26-61 60-61Z"
@@ -49,6 +51,7 @@ function Tag({ tag }: { tag: KeytagSpec }) {
       <circle cx="80" cy="30" r="24" fill="none" stroke="#7d848c" strokeWidth="7" />
       <circle cx="80" cy="30" r="24" fill="none" stroke="#e8ebee" strokeWidth="2.5" />
     </svg>
+    </div>
   )
 }
 

@@ -1,6 +1,6 @@
 /* The unlock stage: a swing with weight, a glint, light leaving the thing, then the words. Over within 2 seconds. */
 .unlock-stage { background: hsl(var(--background) / 0.96); animation: unlock-dim 0.3s ease-out both; }
-.unlock-swing { transform-origin: 80px 30px; animation: unlock-swing 1.45s cubic-bezier(.3, .1, .4, 1) both; }
+.unlock-swing { transform-origin: 50% 10%; will-change: transform; animation: unlock-swing 1.45s cubic-bezier(.3, .1, .4, 1) both; }
 .unlock-glint { animation: unlock-glint 0.7s ease-in-out 0.95s both; }
 .unlock-rise { animation: unlock-rise 0.85s cubic-bezier(.2, 1.3, .4, 1) both; }
 .unlock-words { animation: unlock-words 0.45s ease-out 1s both; }
