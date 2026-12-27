@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type MouseEvent } from 'react'
+import { Check } from 'lucide-react'
 import { WritingStatus } from '@/components/WritingStatus'
 import { patchSpots, rimFor } from '@/components/avatar/art'
 import { beltTags } from '@/components/avatar/belt'
@@ -19,8 +20,9 @@ import { useReduceMotion } from '@/lib/motion'
 import { useRecoveryStore } from '@/store'
 import type { Look } from '@/store/types'
 
-/** Head to belt: x, y, width, height in the drawing. */
-const STAGE = [0, -26, 430, 640] as const
+/** Head to belt, and closer for the face: x, y, width, height in the drawing. */
+const WHOLE = [0, -26, 430, 640] as const
+const CLOSER = [0, -26, 430, 430] as const
 /** How far from a patch a finger can land and still mean it, in pixels. */
 const NEAR = 30
 
@@ -71,11 +73,13 @@ export default function Avatar() {
     if (!open) stop()
     setSheetOpen(open)
   }
+  const [closeUp, setCloseUp] = useState(false)
+  const stage = closeUp ? CLOSER : WHOLE
   const spots = patchSpots(avatar, avatar.wearing)
   // The patches on the figure answer a tap too. The same buttons below it are what a keyboard or a screen reader uses.
   const tapFigure = (event: MouseEvent<HTMLDivElement>) => {
     const box = event.currentTarget.getBoundingClientRect()
-    const [x, y, width, height] = STAGE
+    const [x, y, width, height] = stage
     const scale = Math.min(box.width / width, box.height / height)
     const left = box.left + (box.width - width * scale) / 2
     const top = box.bottom - height * scale
@@ -92,6 +96,7 @@ export default function Avatar() {
   const toggle = (id: string, label: string) => {
     const wearing = toggleWearing(avatar.wearing, id)
     haptics.light()
+    setCloseUp(false)
     setAvatar({ ...avatar, wearing })
     const putBack = avatar.wearing.filter((other) => other !== id && !wearing.includes(other))
     const back = KEEPSAKES.find((item) => item.id === putBack[0])?.label
@@ -113,7 +118,7 @@ export default function Avatar() {
             wearing={avatar.wearing}
             tags={shownTags.map((tag) => tag.colour)}
             patches={friends.map(({ look, name }) => ({ look, initials: initialsOf(name) }))}
-            view={STAGE.join(' ')}
+            view={stage.join(' ')}
             moves={!reduce}
             label={[
               `Your avatar: ${describeFigure(avatar)}`,
@@ -149,7 +154,7 @@ export default function Avatar() {
         </section>
       )}
 
-      <LookPicker look={avatar} onChange={change} label="Change your avatar"/>
+      <LookPicker look={avatar} onChange={change} label="Change your avatar" onCloseUp={setCloseUp} />
       <div className="mt-6 min-h-5">{saved && <WritingStatus />}</div>
 
       <Section id="avatar-drawer" label="In the drawer" className="mt-8" testId="avatar-drawer">
@@ -177,7 +182,8 @@ export default function Avatar() {
                         {!discreet && visitedBefore && (keepsakes[id]?.seenAtISO ?? openedAt) >= openedAt && '. New here.'}
                       </span>
                     </span>
-                    <span className={`shrink-0 text-sm ${on ? 'font-medium text-foreground' : 'text-muted-foreground'}`}>
+                    <span className={`flex shrink-0 items-center gap-1.5 text-sm font-semibold text-foreground ${on ? '' : 'look-solid rounded-full px-3.5 py-2'}`}>
+                      {on && <Check className="size-4" strokeWidth={3} aria-hidden="true" />}
                       {on ? 'On you' : 'Put on'}
                     </span>
                   </button>

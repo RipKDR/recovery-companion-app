@@ -33,6 +33,10 @@
 html[data-still] .person-lids { animation: none; }
 @media (prefers-reduced-motion: reduce) { .person-lids { animation: none !important; } }
 
+/* Solid, so scenery behind the page does not run through the pictures. */
+.look-solid { background: color-mix(in srgb, hsl(var(--foreground)) 9%, hsl(var(--background))); }
+.look-solid[data-state='checked'], .look-solid[aria-pressed='true'] { background: color-mix(in srgb, hsl(var(--foreground)) 19%, hsl(var(--background))); }
+
 /* What a large person stands in front of: one flat disc, lighter than the wall behind it. */
 .person-stage { --wall: #2b323c; --disc: #414a57; background: linear-gradient(hsl(var(--background)) 0, var(--wall) 45%); }
 .light .person-stage { --wall: #cdd4db; --disc: #dfe4e9; }

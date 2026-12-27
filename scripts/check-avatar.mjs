@@ -179,6 +179,10 @@ try {
     await page.keyboard.press('ArrowRight', { delay: 80 })
     await until((s) => s.avatar?.hair === 'fade', 'arrow key chooses the next hair')
     await id('avatar-hair-braids').click()
+    // The colours sit under fourteen pictures, so a button jumps to them.
+    await id('button-hair-colours').click()
+    await page.waitForFunction(() => document.activeElement?.closest('[data-testid="avatar-hairColour"]'))
+    await page.waitForFunction(() => document.activeElement.getBoundingClientRect().bottom < innerHeight)
     await id('avatar-hairColour-copper').click()
     await page.getByRole('tab', { name: 'Hair' }).focus()
     await page.keyboard.press('ArrowRight')

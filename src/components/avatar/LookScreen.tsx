@@ -48,6 +48,7 @@ interface LookScreenProps {
 export default function LookScreen({ look = resolve({ ...DEFAULT_AVATAR, face: 'smile' }), onLook, onBack, onSend, sending, problem }: LookScreenProps) {
   const choices = useRef<HTMLDivElement>(null)
   const [more, setMore] = useState(false)
+  const [closeUp, setCloseUp] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => heading.current?.focus({ preventScroll: true }), [])
   return (
@@ -65,11 +66,11 @@ export default function LookScreen({ look = resolve({ ...DEFAULT_AVATAR, face: '
         <p className="mt-1 px-5 text-[0.9375rem] text-foreground/75">They’ll see this when your voice plays.</p>
         <div className="relative mt-2 min-h-32 flex-1 overflow-hidden">
           <div className="absolute left-1/2 top-0 aspect-square h-[128%] -translate-x-1/2 rounded-full bg-[var(--disc)]" aria-hidden="true" />
-          <Person look={look} view="-14 -18 456 440" waving moves={!isStill()} label={`You: ${describeFigure(look)}`} className="!absolute inset-0" />
+          <Person look={look} view={closeUp ? '20 -20 390 350' : '-14 -18 456 440'} waving moves={!isStill()} label={`You: ${describeFigure(look)}`} className="!absolute inset-0" />
         </div>
       </div>
       <div className="relative z-10 -mt-5 rounded-t-3xl bg-background pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3 shadow-[0_-10px_30px_rgba(0,0,0,.22)]">
-        <LookPicker look={look} onChange={(change) => onLook({ ...look, ...change })} label="Change how you look" listClassName="mx-3.5" panel={(_, list) => <ScrollingChoices box={choices} more={more} onMore={setMore}>{list}</ScrollingChoices>} />
+        <LookPicker look={look} onChange={(change) => onLook({ ...look, ...change })} label="Change how you look" onCloseUp={setCloseUp} listClassName="mx-3.5" panel={(_, list) => <ScrollingChoices box={choices} more={more} onMore={setMore}>{list}</ScrollingChoices>} />
         <div className="px-4 pt-3">
           {problem && <p role="alert" className="mb-3 text-center text-base text-foreground" data-testid="look-problem">{problem}</p>}
           <div className="flex flex-wrap gap-2">

@@ -268,14 +268,16 @@ export default function KeytagSheet({ tagIds, initialTagId, open, onOpenChange }
             </TagVoice>
             </div>
             {beside && (
-              <LazyPerson
-                look={beside}
-                view="36 -26 356 460"
-                moves={!reduce}
-                playing={sounding}
-                loudness={player.loudness}
-                className="!absolute bottom-3 left-1/2 h-56 w-[min(50%,13rem)] motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-right-6 motion-safe:duration-300"
-              />
+              <div className="person-wall absolute bottom-3 right-6 h-56 w-[min(44%,13rem)] overflow-hidden rounded-3xl motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-right-6 motion-safe:duration-300">
+                <LazyPerson
+                  look={beside}
+                  view="52 -40 326 430"
+                  moves={!reduce}
+                  playing={sounding}
+                  loudness={player.loudness}
+                  className="h-full w-full"
+                />
+              </div>
             )}
           </div>
 

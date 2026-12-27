@@ -1,8 +1,9 @@
-import { memo, useDeferredValue, useId, type ReactNode } from 'react'
+import { memo, useDeferredValue, useId, useRef, type ReactNode } from 'react'
 import * as RadioGroupPrimitive from '@radix-ui/react-radio-group'
 import * as TabsPrimitive from '@radix-ui/react-tabs'
-import { Check } from 'lucide-react'
+import { ArrowDown, Check } from 'lucide-react'
 import { haptics } from '@/lib/haptics'
+import { isStill } from '@/lib/motion'
 import type { Look } from '@/store/types'
 import {
   AGES,
@@ -41,7 +42,7 @@ type Part = keyof Look
 type Change = (change: Partial<Look>) => void
 
 const HEAD = '74 -22 284 276'
-const BEARDED = '48 -26 336 326'
+const BEARDED = '72 14 284 276'
 const TOP = '60 236 316 307'
 /** Nothing hanging over the clothes. */
 const BARE: Partial<Look> = { hair: 'none', facialHair: 'none' }
@@ -49,24 +50,27 @@ const EYES_VIEW = '160 108 140 136'
 const MOUTH = '176 172 118 115'
 
 const ITEM =
-  'group relative flex flex-col items-center rounded-2xl text-center text-[0.8125rem] font-medium leading-tight text-muted-foreground transition-[background-color,color,transform] duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [overflow-wrap:anywhere]'
+  'group relative flex flex-col items-center rounded-2xl text-center text-[0.8125rem] tracking-[-0.01em] font-medium leading-tight text-muted-foreground transition-[background-color,color,transform] duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [overflow-wrap:anywhere]'
 const TILE =
-  'min-h-24 justify-between bg-foreground/[0.07] px-0.5 pb-2 pt-1 data-[state=checked]:bg-foreground/[0.16] data-[state=checked]:font-semibold data-[state=checked]:text-foreground data-[state=checked]:shadow-[0_0_0_3px_hsl(var(--foreground))] aria-pressed:bg-foreground/[0.16] aria-pressed:font-semibold aria-pressed:text-foreground aria-pressed:shadow-[0_0_0_3px_hsl(var(--foreground))]'
+  'look-solid min-h-24 justify-between px-0.5 pb-2 pt-1 data-[state=checked]:font-semibold data-[state=checked]:text-foreground data-[state=checked]:shadow-[0_0_0_3px_hsl(var(--foreground))] aria-pressed:font-semibold aria-pressed:text-foreground aria-pressed:shadow-[0_0_0_3px_hsl(var(--foreground))]'
 const TICK = 'absolute grid size-[1.375rem] place-items-center rounded-full bg-foreground text-background ring-[2.5px] ring-background'
-const TILES = 'grid grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))] gap-2'
+const TILES = 'grid grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))] gap-x-1.5 gap-y-2'
 
 const PICTURE = 'block aspect-[1.03] w-full max-w-20 rounded-xl'
 
 const Tick = () => <Check className="size-3.5" strokeWidth={3.5} aria-hidden="true" />
 
-function Group({ label, note, children }: { label: string; note?: string; children: (labelId: string) => ReactNode }) {
+function Group({ label, note, aside, children }: { label: string; note?: string; aside?: ReactNode; children: (labelId: string) => ReactNode }) {
   const id = useId()
   return (
     <div>
-      <p id={id} className="mb-2.5 text-[0.9375rem] font-semibold text-foreground">
-        {label}
-        {note && <span className="block text-sm font-normal text-muted-foreground">{note}</span>}
-      </p>
+      <div className="mb-2.5 flex items-center justify-between gap-3">
+        <p id={id} className="text-[0.9375rem] font-semibold text-foreground">
+          {label}
+          {note && <span className="block text-sm font-normal text-muted-foreground">{note}</span>}
+        </p>
+        {aside}
+      </div>
       {children(id)}
     </div>
   )
@@ -75,14 +79,16 @@ function Group({ label, note, children }: { label: string; note?: string; childr
 interface ChoiceProps {
   label: string
   note?: string
+  /** Beside the label. */
+  aside?: ReactNode
   part: Part
   look: Look
   onChange: Change
 }
 
-function Choices({ label, note, part, look, onChange, className, children }: ChoiceProps & { className: string; children: ReactNode }) {
+function Choices({ label, note, aside, part, look, onChange, className, children }: ChoiceProps & { className: string; children: ReactNode }) {
   return (
-    <Group label={label} note={note}>
+    <Group label={label} note={note} aside={aside}>
       {(labelId) => (
         <RadioGroupPrimitive.Root
           aria-labelledby={labelId}
@@ -190,9 +196,26 @@ const TABS = [
   { id: 'clothes', label: 'Clothes' },
 ] as const
 type Tab = (typeof TABS)[number]['id']
+/** Where the face is what is being changed, so it is worth a closer look. */
+const CLOSE: readonly string[] = ['hair', 'face', 'extras'] satisfies Tab[]
 
 function TabChoices({ tab, look, onChange }: { tab: Tab; look: Look; onChange: Change }) {
   const both = { look, onChange }
+  const colours = useRef<HTMLDivElement>(null)
+  const toColours = (
+    <button
+      type="button"
+      onClick={() => {
+        colours.current?.querySelector<HTMLElement>('[role=radio][data-state=checked]')?.focus({ preventScroll: true })
+        colours.current?.scrollIntoView({ block: 'start', behavior: isStill() ? 'auto' : 'smooth' })
+      }}
+      className="-my-3 flex min-h-11 items-center gap-1 rounded-full px-2 text-sm font-semibold text-foreground underline decoration-foreground/25 underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+      data-testid="button-hair-colours"
+    >
+      Colour
+      <ArrowDown className="size-3.5" aria-hidden="true" />
+    </button>
+  )
   switch (tab) {
     case 'body': return (
       <>
@@ -205,9 +228,11 @@ function TabChoices({ tab, look, onChange }: { tab: Tab; look: Look; onChange: C
     )
     case 'hair': return (
       <>
-        <Pictures look={look} onChange={({ hair }) => onChange({ hair, ...(hair === 'headscarf' || hair === 'turban' ? clothFor(look) : {}) })} label="Hair or wrap" part="hair" options={HAIRS} view={HEAD} shown={clothFor(look)} />
-        {isWrapped(look) && <Colours {...both} label="Wrap colour" part="wrap" options={WRAPS.map((wrap) => (wrap.id === 'hair' ? { ...wrap, colour: HAIR_COLOURS.find(({ id }) => id === resolve(look).hairColour)?.colour ?? '' } : wrap))} />}
-        <Colours {...both} label={isWrapped(look) ? 'Hair colour' : 'Colour'} part="hairColour" options={HAIR_COLOURS} />
+        <Pictures look={look} onChange={({ hair }) => onChange({ hair, ...(hair === 'headscarf' || hair === 'turban' ? clothFor(look) : {}) })} label="Hair or wrap" aside={toColours} part="hair" options={HAIRS} view={HEAD} shown={clothFor(look)} />
+        <div ref={colours} className="scroll-mt-4 space-y-7">
+          {isWrapped(look) && <Colours {...both} label="Wrap colour" part="wrap" options={WRAPS.map((wrap) => (wrap.id === 'hair' ? { ...wrap, colour: HAIR_COLOURS.find(({ id }) => id === resolve(look).hairColour)?.colour ?? '' } : wrap))} />}
+          <Colours {...both} label={isWrapped(look) ? 'Hair colour' : 'Colour'} part="hairColour" options={HAIR_COLOURS} />
+        </div>
       </>
     )
     case 'face': return (
@@ -246,6 +271,8 @@ interface LookPickerProps {
   look: Look
   onChange: Change
   label: string
+  /** Whether what is being chosen is best seen close up. */
+  onCloseUp: (close: boolean) => void
   className?: string
   listClassName?: string
   /** Wraps each tab's choices, when they scroll by themselves. */
@@ -253,10 +280,10 @@ interface LookPickerProps {
 }
 
 /** Everything about how someone looks, in five tabs. It reads no store: the page a friend opens uses it too. */
-export const LookPicker = memo(function LookPicker({ look, onChange, label, className = '', listClassName = '', panel = (_, choices) => choices }: LookPickerProps) {
+export const LookPicker = memo(function LookPicker({ look, onChange, label, onCloseUp, className = '', listClassName = '', panel = (_, choices) => choices }: LookPickerProps) {
   return (
-    <TabsPrimitive.Root defaultValue="body" className={className}>
-      <TabsPrimitive.List aria-label={label} className={`flex flex-wrap rounded-[1.625rem] bg-foreground/[0.07] p-1 ${listClassName}`}>
+    <TabsPrimitive.Root defaultValue="body" onValueChange={(tab) => onCloseUp(CLOSE.includes(tab))} className={className}>
+      <TabsPrimitive.List aria-label={label} className={`look-solid flex flex-wrap rounded-[1.625rem] p-1 ${listClassName}`}>
         {TABS.map(({ id, label }) => (
           <TabsPrimitive.Trigger
             key={id}
@@ -270,7 +297,10 @@ export const LookPicker = memo(function LookPicker({ look, onChange, label, clas
       </TabsPrimitive.List>
       {TABS.map(({ id }) => (
         <TabsPrimitive.Content key={id} value={id} tabIndex={-1}>
-          {panel(id, <div className="space-y-7 pt-4"><TabChoices tab={id} look={look} onChange={onChange} /></div>)}
+          {panel(id, <div className="space-y-7 pt-4"><TabChoices tab={id} look={look} onChange={(change) => {
+            onCloseUp(CLOSE.includes(id) && !('tattoo' in change))
+            onChange(change)
+          }} /></div>)}
         </TabsPrimitive.Content>
       ))}
     </TabsPrimitive.Root>

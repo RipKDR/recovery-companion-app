@@ -13,6 +13,8 @@ import { initialsOf, sameLook, type Friend } from './friends'
 import { HeadPicture, Patch, Person } from './Person'
 import { keepLook } from './useFriends'
 
+const lookName = (index: number, of: number) => (index === 0 ? 'First' : index === of - 1 ? 'Newest' : 'Later')
+
 interface FriendSheetProps {
   friend: Friend
   rim: string
@@ -67,7 +69,8 @@ export function FriendSheet({ friend, rim, open, onOpenChange, player, recording
           {looks.length > 1 && (
             <div className="mt-6">
               <p id="friend-looks" className="text-[0.9375rem] font-semibold text-foreground">
-                Which one do you want to keep?
+                Which look do you want to keep?
+                <span className="block text-sm font-normal text-muted-foreground">Their voices stay either way.</span>
               </p>
               <RadioGroupPrimitive.Root
                 aria-labelledby="friend-looks"
@@ -83,11 +86,12 @@ export function FriendSheet({ friend, rim, open, onOpenChange, player, recording
                       haptics.light()
                       keepLook(friend, note.look)
                     }}
-                    aria-label={`${i === 0 ? 'The first one' : `Number ${i + 1}`}: ${describeFigure(note.look)}`}
-                    className="relative size-20 rounded-2xl bg-foreground/[0.07] p-1.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring data-[state=checked]:shadow-[0_0_0_3px_hsl(var(--foreground))]"
+                    aria-label={`${lookName(i, looks.length)}: ${describeFigure(note.look)}`}
+                    className="look-solid relative w-20 rounded-2xl p-1.5 text-[0.8125rem] font-medium text-foreground focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring data-[state=checked]:shadow-[0_0_0_3px_hsl(var(--foreground))]"
                     data-testid={`look-${note.id}`}
                   >
-                    <HeadPicture look={note.look} view="74 -22 284 276" className="size-full" />
+                    <HeadPicture look={note.look} view="74 -22 284 276" className="block aspect-square w-full" />
+                    {lookName(i, looks.length)}
                     <RadioGroupPrimitive.Indicator className="absolute -right-1.5 -top-1.5 grid size-[1.375rem] place-items-center rounded-full bg-foreground text-background ring-[2.5px] ring-background">
                       <Check className="size-3.5" strokeWidth={3.5} aria-hidden="true" />
                     </RadioGroupPrimitive.Indicator>
