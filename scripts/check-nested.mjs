@@ -18,10 +18,16 @@ let newer = ''
 const nextRelease = {
   name: 'next-release',
   configurePreviewServer({ middlewares }) {
+    // A release whose download fails part way, as on a patchy signal.
+    middlewares.use('/assets/never-arrives.js', (_request, response) => {
+      response.statusCode = 503
+      response.end()
+    })
     middlewares.use('/sw.js', (_request, response, next) => {
       if (!newer) return next()
       response.setHeader('Content-Type', 'text/javascript')
-      return response.end(readFileSync(new URL('../dist/sw.js', import.meta.url), 'utf8').replace(/"version":"[0-9a-f]+"/, `"version":"${newer}"`))
+      const release = readFileSync(new URL('../dist/sw.js', import.meta.url), 'utf8').replace(/"version":"[0-9a-f]+"/, `"version":"${newer}"`)
+      return response.end(newer === 'broken' ? release.replace('"files":[', '"files":["/assets/never-arrives.js",') : release)
     })
   },
 }
@@ -473,10 +479,27 @@ const CASES = {
     const old = await caches(v.page)
     try {
       // An installed app left open: nothing loads, the member only comes back to it.
-      newer = 'next'
       await v.page.evaluate(() => { window.__same = true })
-      await v.page.clock.setSystemTime(new Date(NOW.getTime() + 120_000))
-      await v.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+      const comeBack = async (minutes) => {
+        await v.page.clock.setSystemTime(new Date(NOW.getTime() + minutes * 60_000))
+        await v.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+      }
+      // Downloads that fail part way, and a later return that still finds the release.
+      for (const minutes of [2, 4]) {
+        newer = 'broken'
+        await v.page.evaluate(() => navigator.serviceWorker.getRegistration().then((registration) => {
+          window.__failed = false
+          registration.addEventListener('updatefound', () => {
+            const worker = registration.installing
+            worker.addEventListener('statechange', () => { if (worker.state === 'redundant') window.__failed = true })
+          }, { once: true })
+        }))
+        await comeBack(minutes)
+        await v.page.waitForFunction(() => window.__failed)
+        assert.equal(await v.id('update-prompt').count(), 0, 'a failed download offers nothing')
+      }
+      newer = 'next'
+      await comeBack(6)
       await v.id('update-prompt').getByText('A newer version is ready').waitFor()
       await v.shot('update-row')
 

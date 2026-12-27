@@ -9,7 +9,7 @@
     "lint": "oxlint",
     "check:sponsor": "node --experimental-strip-types scripts/sponsor-link-self-check.ts",
     "check:voice-link": "node --experimental-strip-types --experimental-test-module-mocks scripts/voice-link-self-check.ts",
-    "check:clean-time":"node --experimental-strip-types scripts/clean-time-self-check.ts",
+    "check:clean-time": "node --experimental-strip-types scripts/clean-time-self-check.ts",
     "check:ai-budget": "node --experimental-strip-types scripts/ai-budget-self-check.ts",
     "check:palette": "node --experimental-strip-types scripts/palette-self-check.ts",
     "check:live-headers": "node scripts/check-live-headers.mjs",
@@ -65,7 +65,6 @@
     "recharts": "^3.11.3",
     "tailwind-merge": "^3.7.3",
     "vaul": "^1.1.2",
-    "workbox-window": "^7.4.1",
     "wouter": "^3.13.0",
     "zustand": "^5.1.0"
   },

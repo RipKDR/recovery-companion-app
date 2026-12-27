@@ -11,8 +11,8 @@ export function VoiceInvite() {
   const off = useRecoveryStore((s) => s.settings.voiceInviteOff === true)
   const heardFrom = useRecoveryStore((s) => Object.keys(s.voiceNotes).length > 0)
   const updateSettings = useRecoveryStore((s) => s.updateSettings)
-  // null until first asked for, so its code only loads when it is wanted.
-  const [open, setOpen] = useState<boolean | null>(null)
+  // null until first asked for, so its code only loads when it is wanted. A new number starts the sheet afresh.
+  const [sheet, setSheet] = useState<{ n: number; open: boolean } | null>(null)
 
   // It has done its job: taking that voice down later does not bring the invitation back.
   useEffect(() => {
@@ -25,7 +25,7 @@ export function VoiceInvite() {
       {!off && !heardFrom && (
         <div className="flex items-center rounded-2xl border border-border/80 bg-card pl-3" data-testid="home-voices">
           <RowButton
-            onClick={() => setOpen(true)}
+            onClick={() => setSheet((was) => ({ n: (was?.n ?? 0) + 1, open: true }))}
             testId="home-voices-ask"
             className="min-w-0 flex-1"
             leading={
@@ -49,9 +49,9 @@ export function VoiceInvite() {
         </div>
       )}
       {/* Outside the row: the sheet stays up to say the voice was kept, after the row has gone. */}
-      {open !== null && (
+      {sheet && (
         <Suspense fallback={null}>
-          <AskVoiceSheet open={open} onOpenChange={(next) => setOpen(next ? true : off || heardFrom ? null : false)} />
+          <AskVoiceSheet key={sheet.n} open={sheet.open} onOpenChange={(open) => setSheet((was) => was && { ...was, open })} />
         </Suspense>
       )}
     </>
