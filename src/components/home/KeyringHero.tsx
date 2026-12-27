@@ -60,7 +60,8 @@ export function KeyringHero({ cleanDate, now, timezone, figure }: KeyringHeroPro
   const celebrateMilestone = useRecoveryStore((state) => state.celebrateMilestone)
   // The tag picked up during this visit. Kept after the store records it, so the caption stays while Home is open.
   const [pickup, setPickup] = useState<KeytagSpec | null>(null)
-  const [turnedUp, setTurnedUp] = useState<{ tag: KeytagSpec; stage: boolean } | null>(null)
+  // The tag left for the stage, decided as Home comes up. Undefined until then.
+  const [turnedUp, setTurnedUp] = useState<KeytagSpec | null | undefined>(undefined)
 
   const clean = parseCleanDate(cleanDate, now.getTime())
   // A clean date the app can't read (in the future, or malformed) gets a way to fix it, not an empty hero.
@@ -99,18 +100,18 @@ export function KeyringHero({ cleanDate, now, timezone, figure }: KeyringHeroPro
         .sort((a, b) => b.receivedAtISO.localeCompare(a.receivedAtISO))[0]
   const arrivedOn = arrived && keytagsFromIds(arrived.tagId)[0]
   const toPickUp = discreet ? null : keytagToPickUp(clean, now, pickedUp || {})
-  // A tag earned since moments began swings onto the ring on the unlock stage instead of dropping here. Decided once,
-  // as the tag turns up: with a sheet open there is no stage, and it drops behind the sheet as it always has.
-  if (toPickUp && turnedUp?.tag.id !== toPickUp.id) {
+  // A tag already due as Home comes up, and earned since moments began, swings onto the ring on the unlock stage
+  // instead of dropping here. One earned while Home is open drops here as it always has.
+  if (turnedUp === undefined) {
     const stage =
+      toPickUp !== null &&
       baselined(pickedUp ?? {}, cleanDate) &&
-      !pickedUp?.[seenKey({ kind: 'keytag', id: toPickUp.id })] &&
-      !document.querySelector('[role="dialog"], [role="alertdialog"]')
-    setTurnedUp({ tag: toPickUp, stage })
+      !pickedUp?.[seenKey({ kind: 'keytag', id: toPickUp.id })]
+    setTurnedUp(toPickUp && stage ? toPickUp : null)
   }
-  const arriving = toPickUp && turnedUp?.tag.id === toPickUp.id && turnedUp.stage ? null : toPickUp
+  const arriving = toPickUp && turnedUp?.id === toPickUp.id ? null : toPickUp
   // The tag to say so about: dropped here, or put on the ring by the stage.
-  const onRing = pickup ?? (turnedUp?.stage && pickedUp?.[pickupId(turnedUp.tag)] ? turnedUp.tag : null)
+  const onRing = pickup ?? (turnedUp && pickedUp?.[pickupId(turnedUp)] ? turnedUp : null)
 
   const days = getCleanDays(cleanDate, now.getTime()) ?? 0
   const next = nextKeytag(clean, now)

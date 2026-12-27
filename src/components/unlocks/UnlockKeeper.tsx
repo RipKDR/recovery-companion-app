@@ -37,7 +37,7 @@ function reached() {
 }
 
 /**
- * Keeps what has been unlocked, for good, and shows the new of it once. Only on coming to Home with nothing open, so it
+ * Keeps what has been unlocked, for good, and shows the new of it once. Only on arriving at Home with nothing open, so it
  * never lands on writing, recording, Talk or a visitor's page; and never in discreet mode.
  */
 export function UnlockKeeper() {
@@ -96,7 +96,8 @@ export function UnlockKeeper() {
       window.removeEventListener('pointerdown', touch, true)
       window.removeEventListener('keydown', touch, true)
     }
-  }, [ready, location, discreet, cleanDate, days])
+    // Not on a new day: the moment greets an arrival, it never lands on a Home already in use.
+  }, [ready, location, discreet, cleanDate])
 
   // Leaving Home, or turning discreet on, takes it away for good: it has been seen.
   if (moment && (location !== '/' || discreet)) setMoment(null)

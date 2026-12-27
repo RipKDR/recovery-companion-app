@@ -22,7 +22,7 @@ export function SceneChoice({ onPick, autoFocus }: { onPick: (scene: string | un
     const on = chosen === value
     return (
       <button key={value ?? 'newest'} type="button" aria-pressed={on} autoFocus={autoFocus && on} onClick={() => onPick(value)} data-testid={`scene-${value ?? 'newest'}`} className={cn(TILE, PICK)}>
-        <span className={FRAME}>{picture && <SceneArt id={picture} years={years} className="scene-bold size-full" />}</span>
+        <span className={`${FRAME} [content-visibility:auto]`}>{picture && <SceneArt id={picture} years={years} className="scene-bold size-full" />}</span>
         {name}
         {on && (
           <span aria-hidden="true" className="absolute right-2 top-2 grid size-5 place-items-center rounded-full bg-foreground text-background">
