@@ -338,12 +338,7 @@ const CASES = {
       await link.waitFor()
       // Midnight passes with the sheet open: a new keytag lands on the ring behind it, and its colour sets out.
       await page.clock.fastForward('03:00')
-      await page.waitForFunction(() => document.getAnimations().some((move) => move.effect?.pseudoElement === '::view-transition-new(root)'), null, { polling: 20 })
-      await page.evaluate(() => {
-        const wave = document.getAnimations().find((move) => move.effect?.pseudoElement === '::view-transition-new(root)')
-        wave.pause()
-        wave.currentTime = 300
-      })
+      await holdWave(page, 300)
       const box = await link.boundingBox()
       const at = [box.x + box.width / 2, box.y + box.height / 2]
       // What a finger meets now is the picture of the page, not the link, so the app has to pass the tap on.
@@ -491,23 +486,27 @@ const CASES = {
   },
 }
 
+// Find and pause in the same browser task. A round trip to a busy runner can outlast the wave.
+function holdWave(page, time) {
+  return page.waitForFunction((time) => {
+    const wave = document.getAnimations().find((move) => move.effect?.pseudoElement === '::view-transition-new(root)')
+    if (!wave) return false
+    wave.pause()
+    wave.currentTime = time
+    return true
+  }, time, { polling: 20 })
+}
+
 /** The wave from the ring as a tag catches, then from the finger, with taps made while it is held part way. */
 async function waves(size) {
   const { width, theme, touch } = size
   const { ctx, page, id, worn, wears, shot, openColours } = await open({ ...size, at: '2026-12-23T23:58:00+11:00', clean: '2026-11-24', motion: 'no-preference' })
     await wears(primary('welcome', theme), 'white to begin with')
     const tap = (x, y) => (touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y))
-  const hold = (time) => page.evaluate((time) => {
-      const wave = document.getAnimations().find((move) => move.effect?.pseudoElement === '::view-transition-new(root)')
-      wave.pause()
-      wave.currentTime = time
-    }, time)
-    const waving = () => page.waitForFunction(() => document.getAnimations().some((move) => move.effect?.pseudoElement === '::view-transition-new(root)'), null, { polling: 20 })
     // From the ring, as the new tag catches.
     await page.clock.fastForward('03:00')
-    await waving()
     for (const time of [180, 420, 660]) {
-      await hold(time)
+      await holdWave(page, time)
       await shot(`wave-ring-${time}-${width}-${theme}`)
     }
     await page.evaluate(() => document.getAnimations().find((move) => move.effect?.pseudoElement === '::view-transition-new(root)')?.finish())
@@ -520,8 +519,7 @@ async function waves(size) {
     await new Promise((done) => setTimeout(done, 600))
     const jade = await id('ink-jade').boundingBox()
     await tap(jade.x + jade.width / 2, jade.y + jade.height / 2)
-    await waving()
-    await hold(300)
+    await holdWave(page, 300)
     await shot(`wave-finger-${width}-${theme}`)
     const berry = await id('ink-berry').boundingBox()
     await tap(berry.x + berry.width / 2, berry.y + berry.height / 2)
@@ -535,8 +533,7 @@ async function waves(size) {
     await openColours()
     await new Promise((done) => setTimeout(done, 600))
     await id('ink-ocean').click()
-    await waving()
-    await hold(200)
+    await holdWave(page, 200)
     await page.keyboard.press('Escape')
     await id('colour-sheet').waitFor({ state: 'hidden' })
     // A real tap at Talk, with the wave still held: a locator click would wait for the wave to end.
