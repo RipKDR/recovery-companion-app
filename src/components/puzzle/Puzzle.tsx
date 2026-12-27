@@ -32,10 +32,11 @@ export default function Puzzle({ close }: { close: () => void }) {
   const ghost = useRef<HTMLDivElement>(null)
   const picture = useRef<HTMLDivElement>(null)
   const lifted = useRef<HTMLDivElement>(null)
+  const dragged = useRef(false)
   const drag = useRef<{ id: number; x: number; y: number; box: DOMRect; at?: number }>(null)
   const { board, tray, count } = game
   const finished = count === goal
-  const stuck = !tray.some(s => board.some((_, i) => fits(board, s, i)))
+  const stuck = !finished && !tray.some(s => board.some((_, i) => fits(board, s, i)))
 
   const scene = scenes[game.scene]
   const active = !gallery && !finished && !hidden && !talking
@@ -232,7 +233,7 @@ export default function Puzzle({ close }: { close: () => void }) {
                   <div ref={ghost} className="pz-ghost" aria-hidden="true" />
                 </div>
                 {rest ? <div className="pz-bar text-sm">
-                  <span>A good time to pause.</span>
+                  <span role="status">A good time to pause.</span>
                   <button onClick={() => { remaining.current = 20 * 60 * 1000; offerRest(false) }}>Keep going</button>
                 </div> : <p className="text-sm" role="status">{stuck ? 'No space? Make room or undo.' : /^(Try|You)/.test(message) ? message : hint}</p>}
                 <div className="pz-tray">
@@ -241,6 +242,7 @@ export default function Puzzle({ close }: { close: () => void }) {
                       onPointerDown={e => {
                         if (!e.isPrimary || e.button !== 0) return
                         resetDrag()
+                        dragged.current = false
                         e.currentTarget.setPointerCapture(e.pointerId)
                         drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, box: grid.current!.getBoundingClientRect() }
                       }}
@@ -250,12 +252,14 @@ export default function Puzzle({ close }: { close: () => void }) {
                         preview(e, slot)
                         const at = drag.current.at
                         if (at === undefined) return resetDrag()
+                        dragged.current = true
                         if (at < 0 || !fits(board, s, at)) sendHome(e.currentTarget)
                         else resetDrag()
                         if (at >= 0) drop(slot, at)
                       }}
                       onClick={e => {
-                        if (e.detail && e.clientY < e.currentTarget.getBoundingClientRect().top) return
+                        // Letting go of a drag over the tray also clicks it. Enter and Space have no pointer (detail 0).
+                        if (e.detail && dragged.current) return
                         select(slot)
                         if (e.detail === 0) (grid.current?.firstElementChild as HTMLButtonElement)?.focus()
                         announce('')

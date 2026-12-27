@@ -66,6 +66,7 @@ try {
   await touch('touchMove', from.x + 80, from.y + 60)
   await touch('touchEnd')
   await carried.waitFor({ state: 'detached' })
+  assert.equal(await page.locator('.pz-tray [aria-pressed=true]').count(), 0)
   assert.equal(await grid.locator('button[data-tone="1"]').count(), 0)
   await touch('touchStart', from.x + 25, from.y + 25)
   // A single instantaneous jump is a fling in Chromium and suppresses the following tap.
