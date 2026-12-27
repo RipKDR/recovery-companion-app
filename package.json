@@ -11,6 +11,7 @@
     "check:voice-link": "node --experimental-strip-types --experimental-test-module-mocks scripts/voice-link-self-check.ts",
     "check:clean-time": "node --experimental-strip-types scripts/clean-time-self-check.ts",
     "check:ai-budget": "node --experimental-strip-types scripts/ai-budget-self-check.ts",
+    "check:garden": "node --experimental-strip-types scripts/garden-self-check.ts",
     "check:palette": "node --experimental-strip-types scripts/palette-self-check.ts",
     "check:live-headers": "node scripts/check-live-headers.mjs",
     "check:browser": "node scripts/run-browser.mjs",

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { isStill } from '@/lib/motion'
-import { SCENE, growTree } from './tree'
+import { WHOLE, place, type View } from './GardenScene'
+import { growTree } from './tree'
 
 /** The leaf already shown growing since the app opened. In memory only, so nothing new is kept on the phone. */
 let grown = 0
@@ -9,7 +10,7 @@ let grown = 0
  * Today's leaf coming out, drawn over the scene so the picture itself is never repainted. It waits until the tree is on
  * screen with the app in front, and happens once.
  */
-export function NewLeaf({ days, viewY = 0, viewHeight = SCENE.height }: { days: number; viewY?: number; viewHeight?: number }) {
+export function NewLeaf({ days, view = WHOLE }: { days: number; view?: View }) {
   const leaf = useMemo(() => growTree(days).leaves.find((item) => item.day === days), [days])
   const [due] = useState(() => grown !== days && !isStill())
   const [seen, setSeen] = useState(false)
@@ -34,10 +35,10 @@ export function NewLeaf({ days, viewY = 0, viewHeight = SCENE.height }: { days: 
       ref={at}
       aria-hidden="true"
       className="pointer-events-none absolute"
-      style={{ left: `${(leaf.x / SCENE.width) * 100}%`, top: `${((leaf.y - viewY) / viewHeight) * 100}%`, width: `${100 / SCENE.width}%`, height: `${100 / viewHeight}%` }}
+      style={place(view, leaf.x - 9, leaf.y + 1, 18, 18)}
       data-testid="new-leaf"
     >
-      {seen && <span className="garden-bud block h-full w-full bg-[#e8f7a8]" />}
+      {seen && <span className="garden-bud block h-full w-full rounded-full bg-[#eefcae] opacity-0 shadow-[0_0_14px_6px_rgba(238,252,174,0.7)]" />}
     </span>
   )
 }
@@ -60,7 +61,7 @@ export function Motes({ touch, night, onDone }: { touch: Touch; night: boolean; 
       {DRIFTS.map(([dx, dy], index) => (
         <span
           key={index}
-          className={`garden-mote absolute -left-1 -top-1 size-2 opacity-0 ${night ? 'bg-[#f7e98a]' : 'bg-[#fff3c4]'}`}
+          className={`garden-mote absolute -left-1 -top-1 size-2 rounded-full opacity-0 ${night ? 'bg-[#f7e98a]' : 'bg-[#fff3c4]'}`}
           style={drift(dx, dy)}
           onAnimationEnd={index === 0 ? onDone : undefined}
         />
