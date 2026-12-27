@@ -179,9 +179,12 @@ export default function Ride({ permission, close }: { permission: Promise<boolea
             )}
             {(stage !== 'play' || unwell) && <HumanSupport look="strong" testId="ride-talk" />}
             {!unwell && stage === 'end' && <button onClick={close}>Done</button>}
-            {deleteFailed && <p role="alert">Ratings could not be deleted. Please try again.</p>}
+
             {!unwell && (paused || stage === 'end') && hasRatings &&
-              <button className="ride-link" onClick={forget}>Delete all Ride ratings</button>}
+              <>
+                {deleteFailed && <p role="alert">Ratings could not be deleted. Please try again.</p>}
+                <button className="ride-link" onClick={forget}>Delete all Ride ratings</button>
+              </>}
             {!unwell && <button className="ride-link" onClick={() => setUnwell(true)}>Feeling physically unwell?</button>}
           </div>
         </Dialog.Content>
