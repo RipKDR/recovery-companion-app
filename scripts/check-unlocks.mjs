@@ -68,6 +68,8 @@ try {
   assert.equal(await page.getByRole('dialog', { name: '90 days keytag' }).count(), 1, 'the moment has no name to read out')
   await id('unlock-others').getByText('Gum trees').waitFor()
   for (const button of ['unlock-see', 'unlock-not-now']) assert.ok((await id(button).boundingBox()).height >= 44, `${button} is too small to tap`)
+  // Help stays one tap away: the bottom bar is not under the stage.
+  await id('nav-emergency').click({ trial: true })
   await id('unlock-not-now').tap()
   await id('unlock-stage').waitFor({ state: 'detached' })
   await until((state) => state.celebratedMilestones['keytag-90d'], 'the tag did not reach the ring')

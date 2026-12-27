@@ -22,7 +22,7 @@ const CATCH_MS = 850
 
 function Tag({ tag }: { tag: KeytagSpec }) {
   return (
-    <svg viewBox="0 0 160 300" className="h-[min(17rem,38dvh)] overflow-visible" aria-hidden="true">
+    <svg viewBox="0 0 160 300" className="h-[min(17rem,32dvh)] overflow-visible" aria-hidden="true">
       <g className="unlock-swing">
         <rect x="71" y="46" width="18" height="44" rx="9" fill="none" stroke="#9aa1a9" strokeWidth="5" />
         <path
@@ -69,6 +69,11 @@ export default function UnlockStage({ items, onClose }: { items: UnlockItem[]; o
   const [achievements, setAchievements] = useState<Achievement[]>([])
   const records = useRecoveryStore((s) => s.celebratedMilestones)
   const caught = useRef(false)
+  // Talk is never covered: the stage stops at the top of the bottom bar, and the bar stays live.
+  const [bar] = useState(() => {
+    const nav = document.querySelector('nav[aria-label="Main navigation"]')?.getBoundingClientRect()
+    return nav ? Math.max(0, window.innerHeight - nav.top) : 0
+  })
 
   const hero = items[0]!
   const tag = hero.kind === 'keytag' ? keytagsFromIds(hero.id)[0] : undefined
@@ -138,10 +143,13 @@ export default function UnlockStage({ items, onClose }: { items: UnlockItem[]; o
   }
 
   return (
-    <Dialog.Root open onOpenChange={(open) => !open && close()}>
+    <Dialog.Root open modal={false} onOpenChange={(open) => !open && close()}>
       <Dialog.Portal>
         <Dialog.Content
-          className="unlock-stage fixed inset-0 z-50 flex flex-col items-center overflow-y-auto overflow-x-hidden px-6 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-[calc(1.25rem+env(safe-area-inset-top))] text-center text-foreground focus:outline-none"
+          className="unlock-stage fixed inset-x-0 top-0 z-50 flex flex-col items-center overflow-y-auto overflow-x-hidden px-6 pb-4 pt-[calc(1.25rem+env(safe-area-inset-top))] text-center text-foreground focus:outline-none"
+          style={{ bottom: bar }}
+          // A tap on the bottom bar goes where it says; leaving Home ends the moment.
+          onInteractOutside={(event) => event.preventDefault()}
           data-testid="unlock-stage"
           data-settled={settled || reduce || undefined}
           data-reduce={reduce || undefined}
