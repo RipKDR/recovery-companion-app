@@ -128,8 +128,9 @@ export default function ComingBack() {
           <X className="size-5" aria-hidden="true" />
         </Link>
       </div>
-      <header className="flex items-end justify-between gap-4">
-        <div className="min-w-0">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        {/* Set large, the words take the whole width and the door goes under them. */}
+        <div className="min-w-0 flex-1 basis-40">
           <h1
             ref={heading}
             tabIndex={-1}
@@ -174,15 +175,15 @@ export default function ComingBack() {
 
       {discreet ? (
         // Shut until asked for: the words in it say more than a phone someone else picks up should.
-        <details className="group mt-7 border-t border-border/70 pt-2" data-testid="coming-back-safety">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-[1.0625rem] font-semibold focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+        <details className="group mt-3 rounded-3xl border border-border/80 bg-card px-4 py-1" data-testid="coming-back-safety">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between text-[1.0625rem] font-semibold focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
             Health note
             <ChevronDown className="size-4 text-muted-foreground group-open:rotate-180" aria-hidden="true" />
           </summary>
-          <div className="pt-2"><Safety /></div>
+          <div className="pb-2 pt-1"><Safety /></div>
         </details>
       ) : (
-        <section aria-labelledby="coming-back-safety" className="mt-7 border-t border-border/70 pt-5" data-testid="coming-back-safety">
+        <section aria-labelledby="coming-back-safety" className="mt-3 rounded-3xl border border-border/80 bg-card px-4 pb-2 pt-4" data-testid="coming-back-safety">
           <h2 id="coming-back-safety" className="mb-2 text-[1.0625rem] font-semibold tracking-[-0.01em]">Go carefully</h2>
           <Safety />
         </section>
