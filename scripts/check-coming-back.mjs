@@ -221,12 +221,19 @@ try {
     state.meetingCache = { cachedAtISO: at, expiresAtISO: at, meetings: [
       { ...meeting, id: 'bmlt_1', name: 'Tonight Example', time: '20:00' },
       { ...meeting, id: 'bmlt_2', name: 'Earlier Example', time: '10:00' },
+      { ...meeting, id: 'bmlt_3', name: 'In progress Example', time: '18:00', durationMinutes: 60 },
     ] }
   `)
   await page.reload()
+  await page.route(url + 'assets/MeetingFinder-*.js', async (route) => {
+    await page.waitForTimeout(500)
+    await route.continue()
+  })
   await id('coming-back-meeting').tap()
   await page.waitForURL('**/meetings?tab=finder&day=today')
   await id('meetings-find').getByText('Tonight Example', { exact: true }).waitFor()
+  await page.waitForFunction(() => document.querySelector('[data-testid=meetings-find]').getBoundingClientRect().top < 60)
+  assert.match(await id('meetings-find').innerText(), /In progress Example/)
   assert.doesNotMatch(await id('meetings-find').innerText(), /Earlier Example/)
   await id('button-clear-filters').tap()
   await id('meetings-find').getByText('Earlier Example', { exact: true }).waitFor()

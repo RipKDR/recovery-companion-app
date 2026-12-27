@@ -11,6 +11,7 @@ import { FIELD } from '@/components/ui/field-styles'
 import { applyFilters, createMeetingCache, latestMeetingCache, matchesWords, meetingCacheAge, searchMeetings, withSavedChoices, type MeetingSearch } from './bmlt-client'
 import { AA_FINDER_URL, DAY_NAMES, KIND_LABELS, NA_AUSTRALIA_MEETINGS, dayLabel, formatLabel, hostOf, kindsOf, nextOccurrence } from './meeting-utils'
 import { MeetingRow } from './MeetingRow'
+import { dayFrom, sittings } from './tonight'
 import { toSearchCache, toSearchFilters, type MeetingRecord, type SearchFilters } from './types'
 
 const RADII = [5, 10, 25, 50, 100]
@@ -136,14 +137,14 @@ export function MeetingFinder({ onOpen, savedCount = 0, today = false }: Meeting
   const cache = useMemo(() => toSearchCache(rawCache), [rawCache])
   // How far the results reach, when they came from Near me. Only a shorter distance narrows them.
   const reachKm = cache?.location ? (cache.radiusKm ?? DEFAULT_RADIUS) : 0
-  const weekday = todayOnly ? now.getDay() : undefined
   const filters = useMemo(() => {
     const saved = toSearchFilters(rawFilters)
-    if (weekday !== undefined) saved.dayOfWeek = [weekday]
     return (saved.maxDistanceKm ?? reachKm) < reachKm ? saved : { ...saved, maxDistanceKm: undefined }
-  }, [rawFilters, reachKm, weekday])
+  }, [rawFilters, reachKm])
+  const selectedDays = todayOnly ? [now.getDay()] : filters.dayOfWeek
   const isAA = filters.program === 'AA'
   const active = describeFilters(filters)
+  if (todayOnly) active.unshift('today')
   const words = query.trim()
   const typing = words !== '' && words !== searched
   const stored = useMemo(() => latestMeetingCache(cache), [cache])
@@ -151,13 +152,20 @@ export function MeetingFinder({ onOpen, savedCount = 0, today = false }: Meeting
   const results = useMemo(() => {
     if (empty) return []
     const matches = applyFilters(inWords, filters, now)
-    return todayOnly ? matches.filter((meeting) => dayLabel(nextOccurrence(meeting, now), now) === 'Today') : matches
+    if (!todayOnly) return matches
+    // Include meetings still on, even when they started before midnight.
+    const tomorrow = dayFrom(now, 1)
+    return sittings(matches, now).filter(({ start }) => start < tomorrow).map(({ meeting }) => meeting)
   }, [empty, inWords, filters, now, todayOnly])
   const kinds = useMemo(() => {
     const present = new Set([...stored.flatMap(kindsOf), ...(filters.type ?? [])])
     return KIND_LABELS.filter((kind) => present.has(kind))
   }, [stored, filters.type])
   const cacheAge = meetingCacheAge(cache, now)
+  useEffect(() => {
+    // The lazy finder may arrive after the route's initial scroll.
+    if (today) field.current?.closest('section')?.scrollIntoView({ block: 'start' })
+  }, [today])
   const starred = useMemo(
     () => new Set((cache?.meetings ?? []).filter((meeting) => meeting.isFavorite).map((meeting) => meeting.id)),
     [cache],
@@ -315,7 +323,7 @@ export function MeetingFinder({ onOpen, savedCount = 0, today = false }: Meeting
     }
   }
 
-  const groups = useMemo(() => groupByDay(results, now), [results, now])
+  const groups = useMemo(() => todayOnly ? [{ label: 'Today', meetings: results }] : groupByDay(results, now), [results, now, todayOnly])
   const visible = useMemo(() => {
     if (showAll) return groups
     let left = SHOWN
@@ -468,11 +476,11 @@ export function MeetingFinder({ onOpen, savedCount = 0, today = false }: Meeting
               {chips(
                 'Day',
                 <>
-                  <Choice shape="chip" pressed={!filters.dayOfWeek?.length} onPress={() => setFilters({ dayOfWeek: undefined })} testId="filter-day-any">
+                  <Choice shape="chip" pressed={!selectedDays?.length} onPress={() => setFilters({ dayOfWeek: undefined })} testId="filter-day-any">
                     Any
                   </Choice>
                   {WEEK.map((day) => (
-                    <Choice key={day} shape="chip" pressed={!!filters.dayOfWeek?.includes(day)} onPress={() => setFilters({ dayOfWeek: toggled(filters.dayOfWeek, day) })} testId={`filter-day-${day}`}>
+                    <Choice key={day} shape="chip" pressed={!!selectedDays?.includes(day)} onPress={() => setFilters({ dayOfWeek: toggled(selectedDays, day) })} testId={`filter-day-${day}`}>
                       <span aria-hidden="true">{DAY_NAMES[day].slice(0, 3)}</span>
                       <span className="sr-only">{DAY_NAMES[day]}</span>
                     </Choice>
