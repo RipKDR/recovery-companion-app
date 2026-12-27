@@ -518,10 +518,14 @@ const CASES = {
       const other = await open()
       await other.goto(base)
       await other.getByTestId('nav-home').waitFor()
+      // Something kept in the other window, which this one has not seen.
+      await other.getByTestId('home-voices-dismiss').click()
+      await v.until(async () => (await v.state()).settings.voiceInviteOff === true, 'kept in the other window')
       await v.id('button-reload-update').click()
       await v.id('update-prompt').getByText('Close your other windows').waitFor()
       assert.equal(await waiting(v.page), true, 'another open window keeps the update waiting')
       assert.equal(await v.page.evaluate(() => window.__same), true, 'the open page is still untouched')
+      assert.equal((await v.state()).settings.voiceInviteOff, true, 'Reload wrote nothing over it')
       await other.close()
 
       await v.id('button-reload-update').click()

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { cn } from '@/lib/utils'
 import { applyUpdate, useUpdateWaiting } from '@/lib/service-worker'
-import { retrySave, waitForSave } from '@/store'
+import { retrySave, useStorageStatus, waitForSave } from '@/store'
 
 /**
  * A newer version is downloaded. A row in the page, on screens with no writing, recording or playback to interrupt,
@@ -16,8 +16,9 @@ export function UpdateRow({ className }: { className?: string }) {
   const reload = async () => {
     setBusy(true)
     setProblem('')
-    // Writes again first, so freeing space is enough after a save that failed.
-    retrySave()
+    // After a failed save, writes again, so freeing space is enough. Never otherwise: a window that has fallen
+    // behind another would put its older copy back.
+    if (useStorageStatus.getState() === 'failed') retrySave()
     if (!(await waitForSave())) {
       setProblem('Something isn’t saved yet. Free some space, then try again.')
       return setBusy(false)
