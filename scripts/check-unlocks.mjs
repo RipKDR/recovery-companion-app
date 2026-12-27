@@ -75,9 +75,19 @@ try {
   await id('nav-home').waitFor()
   await quiet('the moment replayed')
 
+  // Left open and navigated away from, it is over: it does not come back with Home.
+  await saved(forget)
+  await page.reload()
+  await id('unlock-stage').waitFor()
+  await page.evaluate(() => { history.pushState(null, '', '/journal') })
+  await id('unlock-stage').waitFor({ state: 'detached' })
+  await page.evaluate(() => { history.pushState(null, '', '/') })
+  await quiet('a moment left behind came back')
+
   // A new clean date takes nothing back.
   await saved(`state.profile.cleanDate = '2026-12-20'`)
   await page.reload()
+  await quiet('editing the clean date was announced')
   await page.locator('[data-testid=backdrop] [data-scene=gum-trees]').waitFor({ state: 'attached' })
 
   // Keep one, or none; the ones ahead say when they open.
@@ -90,6 +100,13 @@ try {
   await id('scene-none').click()
   await until((state) => state.settings.scene === 'none', 'none was not saved')
   assert.equal(await id('backdrop').count(), 0, 'none still shows a background')
+
+  // Corrected to earlier: the new keytag is not a moment, and it still drops onto the ring.
+  await page.goto(url)
+  await saved(`state.profile.cleanDate = '2026-06-01'`)
+  await page.reload()
+  await until((state) => state.celebratedMilestones['keytag-6m'], 'the tag never reached the ring')
+  await quiet('a corrected clean date was announced')
 
   // Discreet: no background and no moment, whatever is waiting.
   await saved(`state.settings.scene = undefined; state.settings.discreetMode = true; ${forget}`)

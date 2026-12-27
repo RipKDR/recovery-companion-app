@@ -1,4 +1,5 @@
 import { deleteSponsorSnapshot } from '@/lib/sponsor-link/client'
+import { BASELINE } from '@/lib/unlocks'
 import { closeMailbox } from '@/lib/voice-link/client'
 import { createStreak, isStreakBroken, recordStreakActivity, resetStreak } from '@/lib/streaks'
 import { clearMedia } from '@/lib/media'
@@ -312,7 +313,10 @@ export const createAccountSlice: Slice<
       garden: mergeGardens(state.garden, data.garden),
       room: mergeRooms(state.room, data.room),
       readingDays: [...new Set([...(data.readingDays ?? []), ...state.readingDays])].sort(),
-      celebratedMilestones: { ...data.celebratedMilestones, ...state.celebratedMilestones },
+      // What a backup brings back was reached before, so it is not news: without the baseline it is recorded silently.
+      celebratedMilestones: Object.fromEntries(
+        Object.entries({ ...data.celebratedMilestones, ...state.celebratedMilestones }).filter(([id]) => id !== BASELINE),
+      ),
       unlockedAchievements: { ...data.unlockedAchievements, ...state.unlockedAchievements },
       dailyCards: data.dailyCards ? mergeDailyCards(state.dailyCards, data.dailyCards) : state.dailyCards,
       journalEntries: data.journalEntries
@@ -341,6 +345,8 @@ export const createAccountSlice: Slice<
         meetingPlan: state.settings.meetingPlan,
         notifications: state.settings.notifications,
         analytics: state.settings.analytics,
+        // A background kept on the old phone comes across when none has been chosen on this one.
+        scene: state.settings.scene ?? data.settings.scene,
       } : state.settings,
       recoveryPoints: data.recoveryPoints
         ? mergeRecoveryPoints(state.recoveryPoints, data.recoveryPoints)

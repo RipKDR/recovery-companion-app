@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { palette, type Depth, type Scheme } from '../src/lib/palette.ts'
 import { SCENES, sceneKeysReached, sceneToShow, yearsAdded } from '../src/lib/scenes.ts'
-import { BASELINE, freshItems, reachedItems, seenKey } from '../src/lib/unlocks.ts'
+import { BASELINE, baselined, freshItems, reachedItems, seenKey } from '../src/lib/unlocks.ts'
 
 assert.deepEqual(sceneKeysReached(0), [])
 assert.deepEqual(sceneKeysReached(29), ['scene-first-light', 'scene-still-water'])
@@ -24,6 +24,9 @@ for (const item of reachedItems(reached)) reached.records[seenKey(item)] = {}
 reached.records[BASELINE] = {}
 assert.deepEqual(freshItems(reached), [], 'seen once, never again')
 assert.deepEqual(freshItems({ ...reached, keytag: '6m', records: { ...reached.records, 'keytag-6m': {} } }), [], 'already picked up off the ring')
+assert.equal(baselined({}, undefined), false, 'no baseline yet')
+assert.equal(baselined({ [BASELINE]: { cleanDate: 'a' } }, 'a'), true)
+assert.equal(baselined({ [BASELINE]: { cleanDate: 'a' } }, 'b'), false, 'an edited date counts afresh')
 reached.records['scene-year-4'] = {}
 assert.deepEqual(freshItems(reached), [{ kind: 'year', id: '4' }])
 

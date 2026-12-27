@@ -6,7 +6,7 @@ import { formatDateTime, getCleanDays, getTodayDateKey, parseCleanDate } from '@
 import { useRecoveryStore } from '@/store'
 import { Keyring } from './Keyring'
 import { earnedKeytags, formatCleanDuration, keytagLabel, keytagToPickUp, keytagsFromIds, nextKeytag, pickupId, type KeytagSpec } from './keytags'
-import { BASELINE, seenKey } from '@/lib/unlocks'
+import { baselined, seenKey } from '@/lib/unlocks'
 import { OPEN_KEYTAGS } from '@/components/unlocks/events'
 
 const KeytagSheet = lazy(() => import('./KeytagSheet'))
@@ -99,7 +99,7 @@ export function KeyringHero({ cleanDate, now, timezone, figure }: KeyringHeroPro
   const arrivedOn = arrived && keytagsFromIds(arrived.tagId)[0]
   const toPickUp = discreet ? null : keytagToPickUp(clean, now, pickedUp || {})
   // A tag earned since moments began swings onto the ring on the unlock stage instead of dropping here.
-  const staged = toPickUp !== null && Boolean(pickedUp?.[BASELINE]) && !pickedUp?.[seenKey({ kind: 'keytag', id: toPickUp.id })]
+  const staged = toPickUp !== null && baselined(pickedUp ?? {}, cleanDate) && !pickedUp?.[seenKey({ kind: 'keytag', id: toPickUp.id })]
   const arriving = staged ? null : toPickUp
 
   const days = getCleanDays(cleanDate, now.getTime()) ?? 0

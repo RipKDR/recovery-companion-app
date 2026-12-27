@@ -5,7 +5,7 @@ import { useLocalClock } from '@/hooks/use-local-clock'
 import { checkNewAchievements } from '@/lib/achievements'
 import { sceneKeysReached } from '@/lib/scenes'
 import { getCleanDays, parseCleanDate } from '@/lib/time'
-import { BASELINE, freshItems, reachedItems, seenKey, type UnlockItem } from '@/lib/unlocks'
+import { BASELINE, baselined, freshItems, reachedItems, seenKey, type UnlockItem } from '@/lib/unlocks'
 import { useRecoveryStore, useStorageStatus } from '@/store'
 
 const UnlockStage = lazy(() => import('./UnlockStage'))
@@ -69,9 +69,10 @@ export function UnlockKeeper() {
     const timer = window.setTimeout(async () => {
       await recordAchievements()
       if (left) return
-      if (!useRecoveryStore.getState().celebratedMilestones?.[BASELINE]) {
+      const { celebratedMilestones, profile, celebrateMilestone } = useRecoveryStore.getState()
+      if (!baselined(celebratedMilestones ?? {}, profile?.cleanDate)) {
         for (const item of reachedItems(reached())) keep(seenKey(item), 'seen')
-        keep(BASELINE, 'seen')
+        celebrateMilestone({ id: BASELINE, type: 'seen', cleanDate: profile?.cleanDate })
         return
       }
       if (location !== '/' || discreet || touched || document.hidden) return
@@ -88,9 +89,10 @@ export function UnlockKeeper() {
       window.removeEventListener('pointerdown', touch, true)
       window.removeEventListener('keydown', touch, true)
     }
-  }, [ready, location, discreet, days])
+  }, [ready, location, discreet, cleanDate, days])
 
-  // Leaving Home, or turning discreet on, takes it away at once.
+  // Leaving Home, or turning discreet on, takes it away for good: it has been seen.
+  if (moment && (location !== '/' || discreet)) setMoment(null)
   if (!moment || location !== '/' || discreet) return null
   return (
     <Suspense fallback={null}>

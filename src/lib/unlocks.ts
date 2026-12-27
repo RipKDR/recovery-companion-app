@@ -7,8 +7,15 @@ export type UnlockItem =
   | { kind: 'year'; id: string }
   | { kind: 'achievement'; id: string }
 
-/** Set once, silently, on the first run with moments: what was already reached is not news. */
+/**
+ * Where moments count from. What was already reached is not news: on the first run with moments, after a restore, and
+ * after the clean date is edited, everything reached is recorded silently. A moment is for time passing and things done.
+ */
 export const BASELINE = 'seen-baseline'
+export const baselined = (records: Record<string, unknown>, cleanDate: string | undefined) => {
+  const record = records[BASELINE] as { cleanDate?: string } | undefined
+  return record !== undefined && record.cleanDate === cleanDate
+}
 export const seenKey = ({ kind, id }: UnlockItem) => `seen-${kind}-${id}`
 
 interface Reached {

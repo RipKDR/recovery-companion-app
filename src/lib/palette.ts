@@ -271,19 +271,21 @@ export function palette(colour: string, depth: Depth, scheme: Scheme, highContra
 
   const away = dark ? 1 : -1
   const inkHue = (dark ? undefined : mood.day) ?? mood.hue
-  const words = readable(dark ? mood.dark : mood.light, mood.chroma * (dark ? 0.9 : 1), inkHue, surfaces, highContrast || behind ? 7.2 : 4.7, away)
+  const inked = (target: number) => readable(dark ? mood.dark : mood.light, mood.chroma * (dark ? 0.9 : 1), inkHue, surfaces, target, away)
+  const plain = inked(highContrast ? 7.2 : 4.7)
+  // Words over a background scene keep their margin, so they are inked a step stronger. Fills and buttons stay put.
+  const words = behind ? inked(7.2) : plain
   // A fill stays its true colour unless it would vanish into the page. High contrast uses the strong one throughout.
   const [fillL, fillC, fillH] = mood.fill ?? []
   const fill = highContrast || fillL === undefined || fillC === undefined || fillH === undefined
-    ? words
+    ? plain
     : readable(dark ? Math.max(fillL, levels.accent[0]) : Math.min(fillL, levels.border[0]), fillC, fillH, surfaces, 1.2, away)
-  const onFill = inkOn(fill, mood.chroma, fill === words ? inkHue : (fillH ?? inkHue))
+  const onFill = inkOn(fill, mood.chroma, fill === plain ? inkHue : (fillH ?? inkHue))
   const quiet = readable(
     highContrast ? (dark ? 0.86 : 0.34) : dark ? 0.77 : 0.48,
     depth === 'none' ? 0.008 : 0.004 + 0.012 * Math.min(1, mood.tint),
     hue,
     surfaces,
-    // Words over a background scene keep their margin, so they are inked a step stronger.
     highContrast || behind ? 7.2 : 5,
     away,
   )
