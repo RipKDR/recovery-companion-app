@@ -421,7 +421,7 @@ const CASES = {
     const shots = []
     const chooser = []
     const sizes = [[390, 844, 'light'], [360, 640, 'light'], [320, 640, 'dark'], [360, 640, 'dark', true], [390, 844, 'dark']]
-    await Readable.from(sizes).forEach(async ([width, height, theme, touch]) => {
+    const checkSize = async ([width, height, theme, touch]) => {
       const { ctx, page, id, wears, look, openColours } = await open({ width, height, theme, touch })
       const picture = (name) => chooser.push({ label: `${name} ${width} ${theme}`, file: join(out ?? '', `${name}-${width}-${theme}.png`) })
       await page.goto(`${url}settings`)
@@ -481,7 +481,16 @@ const CASES = {
         await look(path)
       }
       await ctx.close()
+    }
+    const errors = []
+    await Readable.from(sizes).forEach(async (size) => {
+      try {
+        await checkSize(size)
+      } catch (error) {
+        errors.push(error)
+      }
     }, { concurrency: 3 })
+    if (errors.length) throw errors[0]
     if (out) {
       const order = (item) => `${item.label.split(' ').slice(1).join(' ')} ${item.label}`
       await contactSheet('contact-sheet', 9, ['dark', 'light'].flatMap((theme) => NINE.map((tag) => shots.find((shot) => shot.tag === tag && shot.theme === theme))).map((shot) => ({ label: `${shot.tag} ${shot.theme}`, file: shot.file })))
