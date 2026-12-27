@@ -13,7 +13,6 @@ import {
 } from '@/lib/voice'
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
 import { RULED_PAGE } from '@/components/ui/field-styles'
-import { Slider } from '@/components/ui/slider'
 import { Choice, OptionalRating, Question, Submit } from '@/components/home/check-in-kit'
 import { formatLongDay, moodWord } from './mood'
 
@@ -37,6 +36,7 @@ const PILL =
 interface NewEntryDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
+  onSaved: (trigger: boolean) => void
   /** The day the journal page was opened on, for the heading. */
   today: Date
   /** Today's question from the journal page, shown in the empty page. */
@@ -47,7 +47,7 @@ interface NewEntryDialogProps {
  * The new-entry sheet. The draft survives closing the sheet (a swipe down is easy to do by accident) and is cleared
  * only on save.
  */
-export function NewEntryDialog({ open, onOpenChange, today, prompt = 'What actually happened today?' }: NewEntryDialogProps) {
+export function NewEntryDialog({ open, onOpenChange, onSaved, today, prompt = 'What actually happened today?' }: NewEntryDialogProps) {
   const draft = useRecoveryStore((s) => s.journalDrafts.new)
   const [submitting, setSubmitting] = useState(false)
   const [submitFailed, setSubmitFailed] = useState(false)
@@ -60,7 +60,7 @@ export function NewEntryDialog({ open, onOpenChange, today, prompt = 'What actua
 
   const {
     content = '', mood, tagsText = '', isTrigger = false, triggerType = '',
-    triggerIntensity = 5, copingActions = '', audioData, audioDuration,
+    triggerIntensity, copingActions = '', audioData, audioDuration,
   } = draft ?? {}
   const [phase, setPhase] = useState<'idle' | 'waiting' | 'recording' | 'listening' | 'finishing'>('idle')
   const [micError, setMicError] = useState('')
@@ -178,6 +178,7 @@ export function NewEntryDialog({ open, onOpenChange, today, prompt = 'What actua
     haptics.success()
     // "hasSponsor" carries isTrigger: the original's key name, kept so analytics history stays comparable.
     trackAnalyticsEvent('journal_entry_created', { hasSponsor: isTrigger, hasAudio: !!audioData })
+    onSaved(isTrigger)
     onOpenChange(false)
   }
 
@@ -280,24 +281,16 @@ export function NewEntryDialog({ open, onOpenChange, today, prompt = 'What actua
                     ))}
                   </div>
                 </div>
-                <div className="space-y-4">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <Question>How strong was it?</Question>
-                    <span className="text-[0.875rem] font-semibold tabular-nums text-foreground" aria-hidden="true">
-                      {triggerIntensity}/10
-                    </span>
-                  </div>
-                  <Slider
-                    value={[triggerIntensity]}
-                    onValueChange={(value) => update({ triggerIntensity: value[0] })}
-                    min={1}
-                    max={10}
-                    step={1}
-                    thumbLabel="How strong was it?"
-                    valueText={`${triggerIntensity} out of 10`}
-                    data-testid="slider-trigger-intensity"
-                  />
-                </div>
+                <OptionalRating
+                  question="How strong was it?"
+                  label="How strong was it?"
+                  testId="slider-trigger-intensity"
+                  min={1}
+                  max={10}
+                  value={triggerIntensity}
+                  describe={(score) => `${score} out of 10`}
+                  onChange={(score) => update({ triggerIntensity: score })}
+                />
                 <div className="space-y-3">
                   <Question htmlFor={copingId}>What did you do about it?</Question>
                   <textarea

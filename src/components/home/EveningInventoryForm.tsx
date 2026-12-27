@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import * as RadioGroupPrimitive from '@radix-ui/react-radio-group'
-import { useLocation } from 'wouter'
 import { haptics } from '@/lib/haptics'
 import type { CheckInDraft, DailyCard } from '@/store/types'
 import { readStayedClean, readStayedConnected, type StayedCleanAnswer, type StayedConnected } from './check-in-data'
@@ -27,7 +26,6 @@ interface EveningInventoryFormProps {
 
 /** Tiny inventory: the day looked at once, honestly, without a score. */
 export function EveningInventoryForm({ dailyCard, onComplete, onDraft }: EveningInventoryFormProps) {
-  const [, navigate] = useLocation()
   const draft = dailyCard?.checkInDrafts?.evening
   const [stayedClean, setStayedClean] = useState(() => draft?.eveningStayedClean ?? readStayedClean(dailyCard))
   const [connected, setConnected] = useState(() => draft?.eveningStayedConnected ?? readStayedConnected(dailyCard))
@@ -42,13 +40,6 @@ export function EveningInventoryForm({ dailyCard, onComplete, onDraft }: Evening
     if (!stayedClean) return
     haptics.light()
     onComplete(stayedClean, connected, gratitude.trim() || undefined, improvement.trim() || undefined)
-  }
-
-  // The reflection goes to the AI guide in More through session storage, never through the URL.
-  const reflectOnToday = () => {
-    const message = `Can you help me reflect on today? I stayed clean today. ${connected.meetings ? 'I went to a meeting. ' : ''}${connected.sponsor ? 'I connected with my sponsor. ' : ''}${connected.recoveryFriends ? 'I connected with recovery friends. ' : ''}${gratitude ? `I'm grateful for: ${gratitude}. ` : ''}${improvement ? `I'd like to improve: ${improvement}. ` : ''}Can you help me process today and prepare for tomorrow?`
-    sessionStorage.setItem('copilot_initial_message', message)
-    navigate('/ai-sponsor')
   }
 
   return (
@@ -108,6 +99,9 @@ export function EveningInventoryForm({ dailyCard, onComplete, onDraft }: Evening
           ))}
         </div>
       </div>
+      {stayedClean === 'yes' && !Object.values(connected).some(Boolean) && (
+        <HardMoment>Want to catch up with someone before bed?</HardMoment>
+      )}
       <div className="space-y-2">
         <Question htmlFor="evening-gratitude">One thing I'm grateful for</Question>
         <Field
@@ -137,16 +131,7 @@ export function EveningInventoryForm({ dailyCard, onComplete, onDraft }: Evening
         >
           Save inventory
         </Submit>
-        {/* After a hard day the sheet offers people, so the AI guide is only here for an ordinary one. */}
-        {stayedClean === 'yes' && (
-          <button
-            type="button"
-            onClick={reflectOnToday}
-            className="flex min-h-11 w-full items-center justify-center text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground"
-          >
-            Talk it through with the AI guide
-          </button>
-        )}
+        {!stayedClean && <p className="text-sm text-muted-foreground">Choose an answer to the first question to save. The rest is optional.</p>}
       </div>
     </div>
   )

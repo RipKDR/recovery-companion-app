@@ -1,5 +1,5 @@
 import type { Meeting, MeetingCache } from '@/store/types'
-import { formatTime, localStart, nextWeeklyStart, withoutSeconds } from '@/components/meetings/meeting-utils'
+import { formatTime, localStart, nextWeeklyStart, startsSoon, withoutSeconds } from '@/components/meetings/meeting-utils'
 import { toMeetingRecord, type MeetingRecord } from '@/components/meetings/types'
 
 /** The store's Meeting type only declares id/date; these fields come from the BMLT cache and favourites. */
@@ -40,7 +40,7 @@ function nextStartForDisplay(meeting: MeetingView, now: Date): Date | null {
   return nextWeeklyStart(meeting.dayOfWeek, meeting.time, now, meeting.timeZone)
 }
 
-/** Cached and favourite meetings starting within the next hour, soonest first. */
+/** Cached and favourite meetings starting in the next two hours, soonest first. */
 export function getMeetingsStartingSoon(cache: MeetingCache | undefined, favorites: Meeting[], now: Date = new Date()): MeetingView[] {
   const all: Meeting[] = cache ? [...cache.meetings] : []
   favorites.forEach((favorite) => {
@@ -48,12 +48,11 @@ export function getMeetingsStartingSoon(cache: MeetingCache | undefined, favorit
   })
   return all
     .map(toMeetingView)
-    .map((meeting) => {
+    .flatMap((meeting) => {
       const start = nextStartForDisplay(meeting, now)
-      return start ? { meeting, minutes: Math.floor((start.getTime() - now.getTime()) / 60_000) } : null
+      return start && startsSoon(start, now) ? [{ meeting, start }] : []
     })
-    .filter((entry): entry is { meeting: MeetingView; minutes: number } => !!entry && entry.minutes >= 0 && entry.minutes <= 60)
-    .sort((a, b) => a.minutes - b.minutes)
+    .sort((a, b) => a.start.getTime() - b.start.getTime())
     .map(({ meeting }) => meeting)
 }
 

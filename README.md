@@ -24,7 +24,9 @@ Only these features send member data over the network, and each one starts with 
 
 | Feature | What leaves the phone |
 | --- | --- |
-| Home group and meeting corrections | The home group choice stays with saved meetings on the device and in backups. The correction link opens a public website without submitting a report or including the home group choice. |
+| Home: I’m going | Nothing. One meeting ID and start time stay on this phone, outside backups. No RSVP, reminder or attendance record. |
+| Check-ins and trigger notes | Hunger, anger, loneliness and tiredness offer a next step on the phone, linking to an existing screen or local check-in. They send nothing. A saved trigger note offers a person or a meeting directly; it does not open the Writing Helper. |
+| Home group and meeting corrections | A full encrypted backup keeps starred listings and their directory identities, not finder history, search location or API keys. Restoring keeps a local home group and never turns on a reminder. The correction link opens a public website without sending a report or the home group choice. |
 | Journal and midday check-in | New entries leave unchosen mood and craving ratings blank. Existing ratings are preserved. The Writing Helper can include recorded ratings only in a preview the member confirms. |
 | Meeting search, with the member's own list address set in Settings | The words typed in search, or, after tapping Near me, coordinates rounded to about a kilometre and a distance, or a request for online meetings. Sent to the meeting directory (BMLT) server the member chose. Filters stay on the phone |
 | Sponsor link | Only the step answers the member picks, previews and confirms, with their question ids, the wording of each question as it was answered, the round when it is a later pass, and edit and send times. Encrypted on the phone; the key stays in the link and is never sent to our server |

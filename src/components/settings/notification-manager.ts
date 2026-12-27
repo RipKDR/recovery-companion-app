@@ -65,6 +65,13 @@ export function inQuietHours(time: string, quiet: NotificationSettings['quietHou
   return start <= end ? at >= start && at < end : at >= start || at < end
 }
 
+/** Whether a midday reminder will actually fire: master on, its switch on, a real time and outside quiet hours. */
+export function middayReminderOn(notifications: NotificationSettings | undefined): boolean {
+  const setting = notifications?.middayPulseCheck
+  if (!notifications?.enabled || !setting?.enabled) return false
+  return toMinutes(setting.time) !== null && !inQuietHours(setting.time, notifications.quietHours)
+}
+
 /** A stable notification id for a meeting, so the same meeting always replaces its own reminder. */
 export function meetingNotificationId(meetingId: string): number {
   let hash = 5381

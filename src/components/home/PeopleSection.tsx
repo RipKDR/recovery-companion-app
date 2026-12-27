@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'wouter'
-import { MessageCircle, NotebookPen, Phone, Users } from 'lucide-react'
+import { MessageCircle, NotebookPen, Phone, RefreshCw, Users } from 'lucide-react'
 import { OpenerSheet } from '@/components/contacts/OpenerSheet'
 import { Section } from '@/components/ui/section'
 
@@ -48,50 +48,39 @@ function Tile({ href, icon, title, detail, testId }: TileProps) {
 const REACH =
   'flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full text-[0.9375rem] font-semibold active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
 
-/** Where to turn on Home: one person to call today, then the people list and the journal as two tiles. */
-export function PeopleSection({ contacts, today }: PeopleSectionProps) {
-  const discreet = useRecoveryStore((s) => s.settings.discreetMode)
-  const contactCount = contacts.length
+/** No logging. A call only goes to the dialler when the member taps the named link. */
+export function DailyCall({ contacts, today }: PeopleSectionProps) {
   const [skip, setSkip] = useState(0)
   const [texting, setTexting] = useState<{ name: string; phone: string } | null>(null)
-  const person = discreet ? null : oneToCall(contacts, today, skip)
-  const hasOthers = person !== null && oneToCall(contacts, today, skip + 1)?.id !== person.id
+  const person = oneToCall(contacts, today, skip)
+  if (!person) return <Link href="/contacts" className={`${REACH} bg-foreground/[0.07] text-foreground`}><Users className="size-4" aria-hidden="true" />Add someone to call</Link>
+  const name = firstName(person.name)
+  const hasOthers = oneToCall(contacts, today, skip + 1)?.id !== person.id
+  return (
+    <div className="flex flex-wrap items-stretch gap-2" data-testid="one-to-call">
+      <a href={`tel:${dial(person.phone)}`} onClick={() => haptics.success()} className={`${REACH} min-w-0 basis-32 bg-foreground px-3 py-2 text-background`} data-testid="one-to-call-phone">
+        <Phone className="size-4 shrink-0" aria-hidden="true" />
+        <span className="[overflow-wrap:anywhere]" aria-live="polite">Call {name}</span>
+      </a>
+      <button type="button" onClick={() => setTexting(person)} className={`${REACH} basis-20 bg-foreground/[0.07] px-3 text-foreground`} aria-label={`Text ${name}`} data-testid="one-to-call-text">
+        <MessageCircle className="size-4 shrink-0" aria-hidden="true" />Text
+      </button>
+      {hasOthers && (
+        <button type="button" onClick={() => setSkip((value) => value + 1)} aria-label="Someone else" title="Someone else" className="grid min-h-12 min-w-12 place-items-center rounded-full bg-foreground/[0.07] text-foreground focus-visible:outline-2 focus-visible:outline-ring" data-testid="one-to-call-next">
+          <RefreshCw className="size-4" aria-hidden="true" />
+        </button>
+      )}
+      <OpenerSheet person={texting} onClose={() => setTexting(null)} />
+    </div>
+  )
+}
 
+export function PeopleSection({ contacts, today, callFirst }: PeopleSectionProps & { callFirst: boolean }) {
+  const discreet = useRecoveryStore((s) => s.settings.discreetMode)
+  const contactCount = contacts.length
   return (
     <Section id="support-heading" label="People" testId="home-people">
-      {person && (
-        <div className="mt-2 rounded-3xl border border-border/80 bg-card p-4" data-testid="one-to-call">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <p className="min-w-0 [overflow-wrap:anywhere]">
-              <span className="block text-[0.8125rem] font-semibold text-muted-foreground">Someone to call today</span>
-              <span className="mt-0.5 block font-serif text-[1.625rem] font-medium leading-tight tracking-[-0.015em] text-foreground [overflow-wrap:anywhere]" aria-live="polite">
-                {firstName(person.name)}
-              </span>
-            </p>
-            {hasOthers && (
-              <button
-                type="button"
-                onClick={() => setSkip((value) => value + 1)}
-                className="-mr-1 min-h-11 shrink-0 rounded-full px-2 text-sm font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-                data-testid="one-to-call-next"
-              >
-                Someone else
-              </button>
-            )}
-          </div>
-          <div className="mt-3 flex gap-2.5">
-            <a href={`tel:${dial(person.phone)}`} onClick={() => haptics.success()} className={`${REACH} bg-foreground text-background`} aria-label={`Call ${firstName(person.name)}`} data-testid="one-to-call-phone">
-              <Phone className="h-4 w-4" aria-hidden="true" />
-              Call
-            </a>
-            <button type="button" onClick={() => setTexting(person)} className={`${REACH} bg-foreground/[0.07] text-foreground`} aria-label={`Text ${firstName(person.name)}`} data-testid="one-to-call-text">
-              <MessageCircle className="h-4 w-4" aria-hidden="true" />
-              Text
-            </button>
-          </div>
-        </div>
-      )}
-      {!discreet && <OpenerSheet person={texting} onClose={() => setTexting(null)} />}
+      {!discreet && !callFirst && <DailyCall contacts={contacts} today={today} />}
       <div className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-3">
         <Tile
           href="/contacts"

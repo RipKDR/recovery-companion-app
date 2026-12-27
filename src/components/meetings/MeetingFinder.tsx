@@ -64,7 +64,7 @@ function describeFilters(filters: SearchFilters): string[] {
   const { program, startsSoon, dayOfWeek = [], timeRange, type = [], maxDistanceKm, format = [] } = filters
   return [
     program ?? '',
-    startsSoon ? 'starting soon' : '',
+    startsSoon ? 'starting soon (next 2 hours)' : '',
     WEEK.filter((day) => dayOfWeek.includes(day)).map((day) => DAY_NAMES[day]).join(' or '),
     TIMES.find(({ start }) => start === timeRange?.start)?.label.toLowerCase() ?? '',
     format.map((value) => formatLabel(value).toLowerCase()).join(' or '),

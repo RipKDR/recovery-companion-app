@@ -162,6 +162,20 @@ function validBooksAndVoices(data: Record<string, unknown>): boolean {
       && typeof item.data === 'string' && /^[A-Za-z0-9+/]*={0,2}$/.test(item.data) && item.data.length % 4 === 0)
 }
 
+/** Older files can have an entire search. Only its starred listings are read, even without a date or timestamp. */
+function validMeeting(value: unknown, cached = false): boolean {
+  if (!record(value)) return false
+  if (cached && value.isFavorite !== true) return value.isFavorite === undefined || value.isFavorite === false
+  return typeof value.id === 'string' && value.id.length > 0 && value.id.length < (cached ? 2048 : 180)
+    && optionalText(value, ['name', 'notes', 'time', 'date'])
+    && ['isFavorite', 'isHomeGroup', 'reminderEnabled'].every((key) => value[key] === undefined || typeof value[key] === 'boolean')
+    && (value.dayOfWeek === undefined || (Number.isInteger(value.dayOfWeek) && numeric(value.dayOfWeek, 0, 6)))
+    && (value.reminderMinutesBefore === undefined || (typeof value.reminderMinutesBefore === 'number' && value.reminderMinutesBefore >= 0 && value.reminderMinutesBefore < 10080))
+    && (cached ? !value.date && typeof value.name === 'string' && value.dayOfWeek !== undefined
+      && typeof value.time === 'string' && /^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(value.time)
+      : typeof value.updatedAtISO === 'string' || typeof value.date === 'string')
+}
+
 /** Validate editor fields before they can replace a usable profile. Older backups may omit drafts. */
 export function isImportableBackup(data: unknown): data is Backup {
   if (!record(data) || !['profile', 'stepAnswers', 'journalEntries', 'journalDrafts', 'dailyCards', 'settings', 'reflections', 'dailyNotes'].some((key) => key in data)) return false
@@ -178,16 +192,9 @@ export function isImportableBackup(data: unknown): data is Backup {
   if ('fellowshipContacts' in data && (!record(data.fellowshipContacts) || !Object.values(data.fellowshipContacts).every((contact) =>
     record(contact) && typeof contact.id === 'string' && typeof contact.name === 'string' &&
     ['phone', 'email', 'notes'].every((key) => contact[key] === undefined || contact[key] === null || typeof contact[key] === 'string')))) return false
-  if ('meetings' in data && (!Array.isArray(data.meetings) || !data.meetings.every((meeting) =>
-    record(meeting) && typeof meeting.id === 'string' && meeting.id.length > 0 && meeting.id.length < 180
-    && (meeting.name === undefined || typeof meeting.name === 'string')
-    && (meeting.notes === undefined || typeof meeting.notes === 'string')
-    && (meeting.isFavorite === undefined || typeof meeting.isFavorite === 'boolean')
-    && (meeting.reminderEnabled === undefined || typeof meeting.reminderEnabled === 'boolean')
-    && (meeting.time === undefined || typeof meeting.time === 'string')
-    && (meeting.dayOfWeek === undefined || (typeof meeting.dayOfWeek === 'number' && Number.isInteger(meeting.dayOfWeek) && meeting.dayOfWeek >= 0 && meeting.dayOfWeek <= 6))
-    && (meeting.reminderMinutesBefore === undefined || (typeof meeting.reminderMinutesBefore === 'number' && Number.isFinite(meeting.reminderMinutesBefore) && meeting.reminderMinutesBefore >= 0 && meeting.reminderMinutesBefore < 10080))
-    && (typeof meeting.updatedAtISO === 'string' || typeof meeting.date === 'string')))) return false
+  if ('meetings' in data && (!Array.isArray(data.meetings) || !data.meetings.every((row) => validMeeting(row)))) return false
+  if ('meetingCache' in data && (!record(data.meetingCache) || !Array.isArray(data.meetingCache.meetings)
+    || !data.meetingCache.meetings.every((row) => validMeeting(row, true)) || !optionalText(data, ['bmltApiRoot']))) return false
   if ('settings' in data) {
     const settings = data.settings
     if (!record(settings)) return false

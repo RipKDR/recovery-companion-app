@@ -15,6 +15,7 @@ import { JournalEmptyState } from '@/components/journal/JournalEmptyState'
 import { JournalEntryCard } from '@/components/journal/JournalEntryCard'
 import { JournalEntryEditor, type JournalEntryChanges } from '@/components/journal/JournalEntryEditor'
 import { NewEntryDialog } from '@/components/journal/NewEntryDialog'
+import { HardMoment } from '@/components/home/HardMoment'
 import { ReflectionList } from '@/components/journal/ReflectionList'
 import { ReflectionSheet } from '@/components/journal/ReflectionSheet'
 import { hasWords, startReflection } from '@/components/journal/reflection-draft'
@@ -52,6 +53,7 @@ export default function Journal() {
   const query = new URLSearchParams(useSearch())
   const requested = query.get('write') === 'new'
   const [newEntryOpen, setNewEntryOpen] = useState(requested)
+  const [offerCall, setOfferCall] = useState(false)
   const [handledRequest, setHandledRequest] = useState(requested)
   if (requested !== handledRequest) {
     setHandledRequest(requested)
@@ -228,12 +230,16 @@ export default function Journal() {
         )}
       </header>
 
+      {offerCall && !newEntryOpen && (
+        <HardMoment>Want to talk it through with someone?</HardMoment>
+      )}
       <TodayPage
         hasDraft={hasDraft}
         today={today}
         prompt={prompt}
         writtenToday={writtenToday}
         onWrite={() => {
+          setOfferCall(false)
           setNewEntryOpen(true)
           haptics.light()
         }}
@@ -448,7 +454,7 @@ export default function Journal() {
         undoTestId="button-undo-delete"
       />
 
-      <NewEntryDialog open={newEntryOpen} onOpenChange={setNewEntryOpen} today={today} prompt={prompt} />
+      <NewEntryDialog open={newEntryOpen} onOpenChange={setNewEntryOpen} onSaved={setOfferCall} today={today} prompt={prompt} />
       <ReflectionSheet
         open={reflecting.open}
         onClose={() => setReflecting((current) => ({ ...current, open: false }))}

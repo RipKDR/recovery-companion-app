@@ -6,6 +6,7 @@ import { NA_LIST_KEY, ONLINE_LIST_KEY, storageManager } from '@/lib/storage'
 import { sanitizeCleanDateISO } from '@/lib/time'
 import { initialRecoveryData, longIdSuffix } from '../state'
 import { mergeBooks } from '../step-books'
+import { backupMeetings, restoreMeetings } from '../meeting-backup'
 import type { Slice } from '../slice-types'
 import type { DailyCard, DailyNote, FoundKeepsake, Garden, RecoveryPoints, Reflection, ReflectionDraft, RoomSession, StreakType, Streaks } from '../types'
 
@@ -173,23 +174,6 @@ function mergeRecoveryPoints(local: RecoveryPoints, incoming: RecoveryPoints | u
   }
 }
 
-/** Lists of saved meetings use id, not the object key. Keep local data on a tie. A restore never turns a reminder on. */
-function mergeMeetings<T extends Timestamped & { id: string; date?: string; reminderEnabled?: boolean; isHomeGroup?: boolean }>(local: T[], incoming: T[]): T[] {
-  const result = [...local]
-  for (const record of incoming) {
-    const index = result.findIndex((entry) => entry.id === record.id)
-    if (index < 0) { result.push({ ...record, reminderEnabled: false }); continue }
-    const stamp = (entry: T) => {
-      const value = Date.parse(entry.updatedAtISO ?? entry.date ?? '')
-      return Number.isFinite(value) ? value : 0
-    }
-    if (stamp(record) > stamp(result[index])) result[index] = { ...record, isHomeGroup: result[index].isHomeGroup, reminderEnabled: result[index].reminderEnabled ?? false }
-  }
-  // An explicit local home-group choice stays there (null marks the phone's choice cleared). A fresh phone takes one from the file.
-  const home = result.find((m) => m.isHomeGroup && !m.date)
-  return home ? result.map((m) => m.date || m === home || !m.isHomeGroup ? m : { ...m, isHomeGroup: undefined }) : result
-}
-
 const STREAK_TYPES: StreakType[] = ['journaling', 'dailyCards', 'meetings', 'stepWork', 'recoveryRhythm']
 
 function streakUpdater(type: StreakType) {
@@ -307,7 +291,7 @@ export const createAccountSlice: Slice<
   setShareCard: (shareCard) => set({ shareCard }),
 
   // Encrypted backup only. Restoring an old file must not restart sharing.
-  exportData: () => ({ ...get(), sponsorLink: undefined, voiceLinks: {}, bmltApiKey: undefined }),
+  exportData: () => ({ ...get(), ...backupMeetings(get()), sponsorLink: undefined, voiceLinks: {} }),
 
   importData: (data) =>
     set((state) => ({
@@ -316,7 +300,7 @@ export const createAccountSlice: Slice<
       profile: state.profile
         ? { ...data.profile, ...state.profile, cleanDate: sanitizeCleanDateISO(state.profile.cleanDate) }
         : data.profile ? { ...data.profile, cleanDate: sanitizeCleanDateISO(data.profile.cleanDate) } : undefined,
-      meetings: data.meetings ? mergeMeetings(state.meetings, data.meetings) : state.meetings,
+      ...restoreMeetings(state, data),
       ...mergeBooks(state, data),
       voiceNotes: mergeByUpdatedAt(state.voiceNotes, data.voiceNotes ?? {}),
       journalDrafts: { ...data.journalDrafts, ...state.journalDrafts },
@@ -353,6 +337,8 @@ export const createAccountSlice: Slice<
       settings: data.settings ? {
         ...(state.onboardingComplete ? state.settings : { ...state.settings, ...data.settings }),
         discreetMode: state.settings.discreetMode || (!state.onboardingComplete && data.settings.discreetMode === true),
+        meetingPlace: state.settings.meetingPlace,
+        meetingPlan: state.settings.meetingPlan,
         notifications: state.settings.notifications,
         analytics: state.settings.analytics,
       } : state.settings,

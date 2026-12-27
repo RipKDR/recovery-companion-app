@@ -133,6 +133,7 @@ export default function ArrangeHomeSheet({ open, onOpenChange }: ArrangeHomeShee
                   )
                 })}
               </div>
+              <p className="mt-2 text-sm text-muted-foreground">Keep it simple hides check-ins, step work{discreet ? '' : ' and the garden'} here. Nothing is deleted.</p>
               {undo && (
                 <button type="button" className="min-h-11 text-sm font-medium text-muted-foreground underline underline-offset-4" data-testid="undo-preset"
                   onClick={() => { save(undo); setUndo(null); setAnnouncement('Previous layout restored') }}>

@@ -15,8 +15,7 @@ import { dial } from '@/lib/phone'
 import { meetingCacheAge } from '@/components/meetings/bmlt-client'
 import { toSearchCache } from '@/components/meetings/types'
 import { NoticedNote } from '@/components/home/NoticedNote'
-import { PeopleSection } from '@/components/home/PeopleSection'
-import { PullToRefresh } from '@/components/home/PullToRefresh'
+import { DailyCall, PeopleSection } from '@/components/home/PeopleSection'
 import { StepTrack } from '@/components/home/StepTrack'
 import { homeLayout, type HomeSectionId } from '@/components/home/home-layout'
 import { partOfDay } from '@/components/home/check-in-data'
@@ -137,6 +136,9 @@ export default function Home() {
     </Link>
   )
   const layout = homeLayout(homeSections)
+  // Where Meetings and People lead together, put the one call above the list, not below all the results.
+  const shown = layout.filter((entry) => entry.shown)
+  const callFirst = !discreet && shown[0]?.id === 'meetings' && shown[1]?.id === 'people' && homeAction !== 'contacts'
   const clean = parseCleanDate(profile?.cleanDate, now.getTime())
   const sections: Record<HomeSectionId, ReactNode> = {
     words:
@@ -162,15 +164,18 @@ export default function Home() {
       />
     ),
     meetings: (
-      <MeetingsSection
-        soon={meetingsSoon}
-        nextReminder={nextReminder}
-        now={now}
-        cacheNote={meetingsSoon.length > 0 && cacheAge ? `${cacheAge}. Check before you go.` : null}
-        discreet={discreet}
-      />
+      <div className="space-y-2">
+        {callFirst && <DailyCall contacts={contacts} today={today} />}
+        <MeetingsSection
+          soon={meetingsSoon}
+          nextReminder={nextReminder}
+          now={now}
+          cacheNote={meetingsSoon.length > 0 && cacheAge ? `${cacheAge}. Check before you go.` : null}
+          discreet={discreet}
+        />
+      </div>
     ),
-    people: <PeopleSection contacts={contacts} today={today} />,
+    people: <PeopleSection contacts={contacts} today={today} callFirst={callFirst} />,
     steps: discreet ? (
       <Link href="/steps" className="flex min-h-14 items-center gap-3 border-t border-border py-3 font-semibold">
         <BookOpen className="size-5" aria-hidden="true" /> Continue writing
@@ -193,13 +198,7 @@ export default function Home() {
       >
         Skip to main content
       </a>
-      <PullToRefresh
-        onRefresh={async () => {
-          checkAllStreaks()
-          detectRiskSignals()
-        }}
-      >
-        <main id="main-content" className="relative mx-auto max-w-2xl px-[min(1.5rem,6vw)] pb-8 pt-[env(safe-area-inset-top)]">
+      <main id="main-content" className="relative mx-auto max-w-2xl px-[min(1.5rem,6vw)] pb-8 pt-[env(safe-area-inset-top)]">
           <button
             type="button"
             onClick={() => setArranging(true)}
@@ -223,7 +222,7 @@ export default function Home() {
             </>
           )}
 
-          <div className="mt-6 space-y-9">
+          <div className={callFirst ? 'mt-2 space-y-9' : 'mt-6 space-y-9'}>
             {activeSignals.length > 0 && (
               <div className="space-y-6">
                 {activeSignals.map((signal) => (
@@ -264,18 +263,8 @@ export default function Home() {
             )}
             {layout.map(({ id, shown }) => (shown || (id === 'today' && (askedForToday || requestedPart))) && <Fragment key={id}>{sections[id]}</Fragment>)}
 
-            <button
-              type="button"
-              onClick={() => setArranging(true)}
-              className="mx-auto flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-              data-testid="button-arrange-home"
-            >
-              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-              Arrange Home
-            </button>
           </div>
-        </main>
-      </PullToRefresh>
+      </main>
 
       {arranging !== null && (
         <Suspense fallback={null}>

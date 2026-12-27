@@ -1,6 +1,6 @@
 import { calculateDistance, coarse, type Coordinates } from '@/lib/location'
 import type { Meeting } from '@/store/types'
-import { kindsOf, localStart, weeklyMinutes } from './meeting-utils'
+import { kindsOf, localStart, nextWeeklyStart, startsSoon } from './meeting-utils'
 import { toMeetingRecord as readStoredMeeting, type MeetingLocation, type MeetingRecord, type MeetingSearchCache, type SearchFilters } from './types'
 
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000
@@ -214,10 +214,7 @@ export function applyFilters(meetings: MeetingRecord[], filters: SearchFilters, 
   if (maxDistanceKm)
     results = results.filter((meeting) => !meeting.distanceKm || meeting.distanceKm <= maxDistanceKm)
   if (filters.startsSoon) {
-    results = results.filter((meeting) => {
-      const delta = weeklyMinutes(meeting.dayOfWeek, meeting.time, now, meeting.timeZone)
-      return delta !== null && delta >= 0 && delta <= 60
-    })
+    results = results.filter((meeting) => startsSoon(nextWeeklyStart(meeting.dayOfWeek, meeting.time, now, meeting.timeZone), now))
   }
   return results
 }

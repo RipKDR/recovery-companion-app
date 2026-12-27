@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'wouter'
 import { haptics } from '@/lib/haptics'
 import type { CheckInDraft, DailyCard } from '@/store/types'
 import { MOOD_LABELS } from './check-in-data'
@@ -8,7 +9,7 @@ import { Choice, OptionalRating, Question, Submit } from './check-in-kit'
 /** The same line the "high cravings" note uses. */
 const STRONG_CRAVING = 7
 
-const CONTEXT_OPTIONS = ['Alone', 'With people', 'Bored', 'Stressed', 'Hungry']
+const CONTEXT_OPTIONS = ['Hungry', 'Angry', 'Lonely', 'Tired', 'Alone', 'With people', 'Bored', 'Stressed']
 
 const contextId = (option: string) => `context-${option.toLowerCase().replace(' ', '-')}`
 
@@ -33,6 +34,7 @@ export function MiddayPulseForm({ dailyCard, onComplete, onDraft }: MiddayPulseF
     onDraft?.(next)
   }
 
+  const strong = craving !== undefined && craving >= STRONG_CRAVING
   const toggleContext = (option: string) => {
     const next = context.includes(option) ? context.filter((item) => item !== option) : [...context, option]
     keep({ middayContext: next })
@@ -65,7 +67,7 @@ export function MiddayPulseForm({ dailyCard, onComplete, onDraft }: MiddayPulseF
         describe={(score) => score === 0 ? 'None' : `${score} of 10`}
         onChange={(score) => { haptics.light(); keep({ middayCraving: score }) }}
       />
-      {craving !== undefined && craving >= STRONG_CRAVING && (
+      {strong && (
         <HardMoment line={dailyCard?.morningReminder}>That's strong. You don't have to sit with it alone.</HardMoment>
       )}
       <div className="space-y-3" role="group" aria-labelledby="context-question">
@@ -85,6 +87,14 @@ export function MiddayPulseForm({ dailyCard, onComplete, onDraft }: MiddayPulseF
           ))}
         </div>
       </div>
+      {context.includes('Hungry') && <p role="status">Have a bite to eat. What’s within reach?</p>}
+      {context.includes('Angry') && !strong && <HardMoment>Give it a minute. Want to call someone?</HardMoment>}
+      {context.includes('Lonely') && (
+        <Link href="/meetings" className="flex min-h-12 items-center justify-center rounded-full bg-foreground/[0.07] px-4 text-center font-semibold focus-visible:outline-2 focus-visible:outline-ring" data-testid="checkin-meeting">
+          Find a meeting
+        </Link>
+      )}
+      {context.includes('Tired') && <p role="status">Time for a rest? Put the phone aside and get some sleep.</p>}
       <Submit onPress={complete} testId="complete-midday-pulse" ariaLabel="Complete pulse check">
         Save check-in
       </Submit>

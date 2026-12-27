@@ -14,7 +14,7 @@ export const HOME_SECTIONS: Record<HomeSectionId, string> = {
 
 export type HomeLayout = (HomeSectionPref & { id: HomeSectionId })[]
 
-const DEFAULT_ORDER: readonly HomeSectionId[] = ['words', 'jft', 'meetings', 'garden', 'today', 'people', 'steps']
+const DEFAULT_ORDER: readonly HomeSectionId[] = ['words', 'meetings', 'people', 'jft', 'garden', 'today', 'steps']
 
 /** Never on Home on a shared phone, so not offered there either. */
 export const NOT_WHEN_DISCREET: readonly HomeSectionId[] = ['words', 'jft', 'garden']
@@ -45,7 +45,7 @@ export function moveSection(layout: HomeLayout, id: HomeSectionId, by: -1 | 1): 
 }
 
 export const HOME_PRESETS: readonly { id: string; label: string; order: readonly HomeSectionId[] }[] = [
-  { id: 'everything', label: 'Everything', order: ['jft', 'meetings', 'garden', 'today', 'people', 'steps'] },
+  { id: 'everything', label: 'Everything', order: ['meetings', 'people', 'jft', 'garden', 'today', 'steps'] },
   { id: 'new', label: 'New here', order: ['people', 'meetings', 'jft', 'garden', 'today'] },
   { id: 'steps', label: 'Working my steps', order: ['steps', 'today', 'jft', 'people', 'meetings', 'garden'] },
   { id: 'simple', label: 'Keep it simple', order: ['jft', 'meetings', 'people'] },
