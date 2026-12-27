@@ -62,6 +62,21 @@ assert.equal(destination().getDailyCard(date).morningCompleted, false)
 assert.ok(Number.isFinite(Date.parse(destination().getDailyCard(date).updatedAtISO)))
 console.log('PASS new-day draft encrypted backup and restore')
 
+// A member who has never starred a meeting still gets an export a phone can import as it stands.
+const noStars = profile()
+assert.equal(isImportableBackup(noStars().exportData()), true, 'an export with no starred meetings is importable as-is')
+
+// Nothing starred: the last search (where it was made from, what it found) stays on the phone.
+const searched = profile()
+Object.assign(searched(), { meetingCache: { location: { lat: -37.81, lng: 144.96 }, radiusKm: 20, expiresAtISO: '2026-12-24T00:00:00.000Z',
+  meetings: [{ id: 'bmlt_1', date: '', name: 'Synthetic result', isFavorite: false, distanceKm: 3 }] },
+  // The first build copied the distance from the search onto a logged attendance.
+  meetings: [{ id: 'bmlt_2', date: '2026-12-01', name: 'Synthetic attendance', distanceKm: 4.3 }] })
+const unstarred = searched().exportData()
+assert.equal('meetingCache' in unstarred, false, 'no search point or results leave when nothing is starred')
+assert.deepEqual(unstarred.meetings, [{ id: 'bmlt_2', date: '2026-12-01', name: 'Synthetic attendance' }])
+assert.equal(isImportableBackup(unstarred), true)
+
 const legacy = JSON.parse(JSON.stringify(sourceProfile().exportData()))
 delete legacy.dailyCards[date].updatedAtISO
 for (const restored of [
@@ -386,6 +401,64 @@ console.log('PASS reflections, daily notes, figure and keepsakes: save, edit, mi
   empty().importData({ meetings: [listing('mine', later, { isHomeGroup: false })] })
   assert.equal(empty().getFavoriteMeetings().find((m) => m.isHomeGroup).id, 'mine', 'a newer row without a choice does not remove it')
   console.log('PASS one home group round-trips, a local choice wins, and checking a box never duplicates it')
+
+  // Before finder stars were restored, full backups held the entire last search, sometimes without dates.
+  const root = 'https://other.fixture.invalid/main_server'
+  const star = { ...listing('bmlt_1', created), date: undefined, updatedAtISO: undefined, time: '18:00:00',
+    isHomeGroup: true, reminderEnabled: true, distanceKm: 10, location: { name: 'Venue', lat: -37, lng: 145 } }
+  const search = { meetings: [star, { ...star, id: 'bmlt_2', isFavorite: false }], expiresAtISO: created,
+    cachedAtISO: created, location: { lat: -36, lng: 144 }, radiusKm: 20 }
+  const previous = await encryptedRoundTrip({ settings: { meetingPlace: { near: search.location } }, meetings: [], meetingCache: search, bmltApiRoot: root })
+  assert.ok(isImportableBackup(previous))
+  const transfer = profile()
+  transfer().setMeetingCache({ meetings: [listing('bmlt_1', earlier, { name: 'Other directory', isHomeGroup: true, reminderEnabled: true, reminderMinutesBefore: 15 })], expiresAtISO: created })
+  transfer().importData(previous)
+  transfer().importData(previous)
+  const rows = transfer().getFavoriteMeetings()
+  assert.deepEqual(rows.map(m => m.id), ['bmlt_1', `bmlt_1@${root}`])
+  assert.deepEqual(rows.filter(m => m.isHomeGroup).map(m => m.name), ['Other directory'])
+  assert.deepEqual(transfer().getMeetingsWithReminders().map(m => m.reminderMinutesBefore), [15])
+  assert.equal(rows[1].location.name, 'Venue')
+  assert.equal(rows[1].time, '18:00')
+  assert.equal(rows[1].distanceKm, undefined)
+  assert.equal(transfer().meetingCache.location, undefined)
+  assert.equal(transfer().settings.meetingPlace, undefined)
+  const match = profile()
+  match().setBMLTConfig(root, 'synthetic-only')
+  match().updateSettings({ meetingPlace: { state: 'VIC' }, meetingPlan: { id: 'bmlt_1', start: 123 } })
+  match().setMeetingCache({ ...search, meetings: [listing('bmlt_1', later, { name: 'Live facts', isFavorite: false })] })
+  match().updateMeetingSearchFilters({ startsSoon: true })
+  match().importData(previous)
+  assert.equal(match().meetingCache.meetings.length, 1)
+  assert.equal(match().getFavoriteMeetings()[0].name, 'Live facts')
+  assert.equal(match().getFavoriteMeetings()[0].isHomeGroup, true)
+  assert.deepEqual(match().meetingCache.location, search.location, 'an existing local search stays')
+  assert.deepEqual(match().settings.meetingPlace, { state: 'VIC' })
+  assert.deepEqual(match().getMeetingsWithReminders(), [])
+  match().setMeetingCache(search)
+  const portable = await encryptedRoundTrip(match().exportData())
+  assert.ok(isImportableBackup(portable))
+  assert.equal(portable.meetingCache.meetings.length, 1)
+  assert.deepEqual(portable.meetingSearchFilters, {})
+  assert.doesNotMatch(JSON.stringify(portable), /synthetic-only|bmltApiRoot|distanceKm|radiusKm|bmlt_2/)
+  assert.equal(portable.meetingCache.location, undefined)
+  assert.equal(portable.settings.meetingPlace, undefined)
+  assert.equal(portable.settings.meetingPlan, undefined)
+  assert.deepEqual(match().settings.meetingPlan, { id: 'bmlt_1', start: 123 })
+  const sameList = profile()
+  sameList().setBMLTConfig(root)
+  sameList().importData(portable)
+  assert.equal(sameList().getFavoriteMeetings()[0].id, 'bmlt_1')
+  sameList().setBMLTConfig('https://elsewhere.fixture.invalid')
+  sameList().importData(portable)
+  sameList().setBMLTConfig(root)
+  assert.deepEqual(sameList().getFavoriteMeetings().map(m => m.id), ['bmlt_1'])
+  for (const bad of [{ isHomeGroup: 'yes' }, { dayOfWeek: 7 }, { time: '25:00' }, { name: {} }, { id: 1 }]) {
+    assert.equal(isImportableBackup({ ...previous, meetingCache: { meetings: [{ ...star, ...bad }] } }), false)
+  }
+  assert.equal(isImportableBackup({ ...previous, meetingCache: { meetings: {} } }), false)
+  assert.equal(isImportableBackup({ ...previous, meetings: [{ ...listing('bad', created), isHomeGroup: 1 }] }), false)
+  console.log('PASS older finder caches, same-number collisions across lists, local facts and alerts, redacted export, invalid records')
 }
 
 // account.ts spreads mergeBooks(state, data) over the whole store. The helper must hand back only the

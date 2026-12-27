@@ -17,51 +17,6 @@ interface KeyringHeroProps {
   figure?: ReactNode
 }
 
-interface PickupProps {
-  tag: KeytagSpec
-  discreet: boolean
-}
-
-/**
- * Said once, as the tag catches on the ring. Points at the room, where the real keytag is handed over, instead of
- * cheering. Discreet mode says only that something was added.
- */
-function Pickup({ tag, discreet }: PickupProps) {
-  if (discreet) {
-    return <p className="text-base font-medium text-foreground">Something new on your keyring.</p>
-  }
-  return (
-    <div className="flex gap-3">
-      <span
-        aria-hidden="true"
-        className="mt-[0.3rem] h-3 w-3 shrink-0 rounded-full shadow-[inset_0_0_0_1px_rgba(0,0,0,.25)]"
-        style={{ background: tag.colour }}
-      />
-      <div>
-        <p className="text-[0.8125rem] font-semibold text-muted-foreground">
-          {keytagLabel(tag)}
-        </p>
-        <p className="mt-1 text-base font-semibold text-foreground">Your {tag.name} keytag is on the ring.</p>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {tag.id === 'welcome'
-            ? 'Any meeting will hand you one, new or coming back.'
-            : 'Pick up the real one at your next meeting.'}{' '}
-          <Link
-            href="/meetings"
-            className="inline-flex min-h-11 items-center font-semibold text-foreground underline decoration-foreground/30 underline-offset-4 hover:decoration-foreground"
-          >
-            Find a meeting
-          </Link>
-        </p>
-      </div>
-    </div>
-  )
-}
-
-/**
- * Home's top: the keyring, then clean time said plainly. No streaks, no score. A newly earned keytag drops onto
- * the ring instead of opening a pop-up.
- */
 /** A voice has just landed. The words say where, and pressing them goes there. */
 function Arrived({ text, onOpen }: { text: string; onOpen: () => void }) {
   return (
@@ -212,53 +167,38 @@ export function KeyringHero({ cleanDate, now, timezone, figure }: KeyringHeroPro
       />
       {discreet ? <h2 id="sobriety-heading" className="sr-only">Home</h2> : (
         <>
-          <div className="flex items-end justify-between gap-4">
-            <div className="min-w-0">
-              <h2 id="sobriety-heading" className="mt-1 text-foreground">
-                <span className="block font-serif text-[clamp(2.75rem,19vw,5rem)] font-medium leading-[0.9] text-primary tracking-[-0.035em] [font-optical-sizing:auto]" data-testid="clean-days">
-                  {dayOne ? 'Day one' : days.toLocaleString()}
+          <div className="flex items-center justify-between gap-4">
+            <h2 id="sobriety-heading" className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 text-foreground [overflow-wrap:anywhere]">
+              <span className="font-serif text-[clamp(2.75rem,18vw,5rem)] font-medium leading-[0.95] text-primary tracking-[-0.035em] [font-optical-sizing:auto] data-[first]:text-[min(2.75rem,12vw)]" data-first={dayOne || undefined} data-testid="clean-days">
+                {dayOne ? 'Day one' : days.toLocaleString()}
+              </span>
+              <span className="min-w-0 flex-1 basis-28">
+                {!dayOne && <span className="block text-xl font-semibold tracking-[-0.01em]">{days === 1 ? 'day clean' : 'days clean'}</span>}
+                <span className="block text-base font-normal text-muted-foreground">
+                  {dayOne ? `Counting from ${countingFrom}` : formatCleanDuration(clean, now)}
                 </span>
-                {!dayOne && (
-                  <>
-                    {' '}
-                    <span className="mt-2 block text-xl font-semibold tracking-[-0.01em]">
-                      {days === 1 ? 'day clean' : 'days clean'}
-                    </span>
-                  </>
-                )}
-              </h2>
-              <p className={dayOne ? 'mt-3 text-base text-muted-foreground' : 'mt-1 text-base text-muted-foreground'}>
-                {dayOne ? `Counting from ${countingFrom}` : formatCleanDuration(clean, now)}
-              </p>
-            </div>
+              </span>
+            </h2>
             {figure}
           </div>
-          {/* Always mounted, so a screen reader hears the pickup when it lands. */}
-          {/* A voice that came in while Home was open. Always mounted, so it is read out when it lands. */}
-          <div aria-live="polite" className="mt-4 empty:hidden" data-testid="voice-arrived">
-            {arrived && arrivedOn && (
-              <Arrived text={`${arrived.from} left you their voice. Tap your ${keytagLabel(arrivedOn)} keytag.`} onOpen={() => openSheet(arrived.tagId)} />
-            )}
-          </div>
-          <div aria-live="polite" className="empty:hidden mt-5 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 motion-safe:duration-500" data-testid="keytag-pickup">
-            {pickup && <Pickup tag={pickup} discreet={discreet} />}
-          </div>
-          {next && !pickup && (
-            <p className="mt-4 text-sm text-muted-foreground" data-testid="next-keytag">
-              <span className="font-semibold text-foreground">
-                {next.daysLeft} {next.daysLeft === 1 ? 'day' : 'days'}
-              </span>{' '}
-              {`to your ${next.tag.unit === 'YEARS' ? `${next.tag.figure}-year` : next.tag.name} keytag`}
-            </p>
-          )}
           <button
             type="button"
             onClick={() => openSheet(arrived?.tagId)}
-            className="mt-3 min-h-11 text-sm font-semibold text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="flex min-h-11 w-full flex-wrap items-center justify-between gap-x-3 rounded-lg text-left text-sm text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"
             data-testid="button-keytags"
           >
-            {pickup ? 'Write on the back of it' : 'Turn your keytags over'}
+            <span aria-live="polite" data-testid="keytag-pickup">
+              {pickup ? `Your ${pickup.name} keytag is on the ring.` : next && (
+                <span data-testid="next-keytag">
+                  {next.daysLeft} {next.daysLeft === 1 ? 'day' : 'days'} to your {next.tag.unit === 'YEARS' ? `${next.tag.figure}-year` : next.tag.name} keytag
+                </span>
+              )}
+            </span>
+            <span className="font-semibold text-foreground underline decoration-foreground/25 underline-offset-4">{pickup ? 'Write on it' : <>Turn over<span className="sr-only"> your keytags</span></>}</span>
           </button>
+          <div aria-live="polite" className="mt-4 empty:hidden" data-testid="voice-arrived">
+            {arrived && arrivedOn && <Arrived text={`${arrived.from} left you their voice. Tap your ${keytagLabel(arrivedOn)} keytag.`} onOpen={() => openSheet(arrived.tagId)} />}
+          </div>
         </>
       )}
       {!discreet && sheetOpen !== null && (

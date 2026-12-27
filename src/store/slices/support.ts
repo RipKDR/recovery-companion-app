@@ -1,6 +1,6 @@
 import { calculateToolEffectiveness, getPersonalPlaybook, getRecommendedTools } from '@/lib/coping-tools'
 import { detectRiskSignals, getPersonalizedSuggestions } from '@/lib/risk-signals'
-import { NA_AUSTRALIA_LIST } from '@/components/meetings/meeting-utils'
+import { meetingIdOnList, NA_AUSTRALIA_LIST } from '@/components/meetings/meeting-utils'
 import { shortIdSuffix } from '../state'
 import type { Slice } from '../slice-types'
 import type {
@@ -44,13 +44,13 @@ function allKnownMeetings(meetings: Meeting[], cache: MeetingCache | undefined):
  * What the meeting cache keeps when the member changes meeting list: starred and reminded meetings only, so no result from
  * the old list shows under the new one. Lists number their meetings separately, so a kept id gains its list's address.
  */
-function leaveList(cache: MeetingCache | undefined, list = ''): MeetingCache | undefined {
+function leaveList(cache: MeetingCache | undefined, list: string, next: string): MeetingCache | undefined {
   if (!cache) return undefined
   const kept = cache.meetings
     .filter((meeting) => meeting.isFavorite || meeting.reminderEnabled)
     .map((meeting) => ({
       ...meeting,
-      id: meeting.id.includes('@') ? meeting.id : `${meeting.id}@${list}`,
+      id: meetingIdOnList(meeting.id, list, next),
       distanceKm: undefined,
       keptAfterSearch: true,
     }))
@@ -373,10 +373,8 @@ export const createSupportSlice: Slice<
     // No address means NA Australia's list, so choosing that by name changes nothing.
     const before = get().bmltApiRoot || NA_AUSTRALIA_LIST
     const next = apiRoot || NA_AUSTRALIA_LIST
-    const cache = next === before ? undefined : leaveList(get().meetingCache, before)
-    // Back on NA Australia's list, the meetings kept from it are its own rows again.
-    const home = (id: string) => (next === NA_AUSTRALIA_LIST ? id.replace(`@${NA_AUSTRALIA_LIST}`, '') : id)
-    if (cache) set({ meetingCache: { ...cache, meetings: cache.meetings.map((meeting) => ({ ...meeting, id: home(meeting.id) })) } })
+    const cache = next === before ? undefined : leaveList(get().meetingCache, before, next)
+    if (cache) set({ meetingCache: cache })
     set({ bmltApiRoot: apiRoot, bmltApiKey: apiKey })
   },
 

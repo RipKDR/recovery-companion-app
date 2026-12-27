@@ -74,7 +74,7 @@ const CASES = {
     const tonight = await rows()
     assert.match(tonight, /7:00 PM Desert Kettle In 15 min · Phoenix · Open meeting · Steps/, 'kinds come from the shared format names')
     assert.match(tonight, /7:30 PM River Bend In 45 min · Bullhead City · Open meeting/, 'a border town keeps Arizona’s time')
-    assert.match(tonight, /8:00 PM Wrong Clock Tucson · Women/, 'a time zone from the wrong side of the world is not believed')
+    assert.match(tonight, /8:00 PM Wrong Clock In 1 h (14|15) min · Tucson · Women/, 'a time zone from the wrong side of the world is not believed')
     assert.match(await id('meeting-cache-age').innerText(), /BMLT aggregator’s daily copy of NA’s own lists, checked today/)
     assert.equal(await id('link-finder-na-map').getAttribute('href'), 'https://na.org/meetingsearch/')
     assert.equal(await id('meetings-sms').count() + await id('button-finder-text').count(), 0, 'NA Australia’s text line is no use here')

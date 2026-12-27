@@ -10,7 +10,7 @@ import { FlipList } from '@/components/ui/flip-list'
 import { FIELD } from '@/components/ui/field-styles'
 import { RowAnchor, RowButton, RowGlyph, RowLink, Section } from '@/components/ui/section'
 import { matchesWords } from './bmlt-client'
-import { AA_FINDER_URL, DAY_NAMES, KIND_LABELS, NA_AUSTRALIA_MEETINGS, NA_WORLD_MEETINGS, UKNA_MEETINGS, dayLabel, kindsOf } from './meeting-utils'
+import { AA_FINDER_URL, DAY_NAMES, KIND_LABELS, NA_AUSTRALIA_MEETINGS, NA_WORLD_MEETINGS, UKNA_MEETINGS, dayLabel, kindsOf, startsSoon } from './meeting-utils'
 import { MeetingRow } from './MeetingRow'
 import { retryNaList, retryOnlineList, useMeetingPlace, useNaList, useOnlineList } from './na-list'
 import { PlaceSelect } from './PlaceSelect'
@@ -31,9 +31,8 @@ interface Group {
 /** On now, soon, then the parts of the day. */
 function groupDay(day: readonly Sitting[], now: Date): Group[] {
   const partOf = (sitting: Sitting) => {
-    const minutes = (sitting.start.getTime() - now.getTime()) / 60_000
     if (isOn(sitting, now)) return 'On now'
-    if (minutes <= 60) return 'Within the hour'
+    if (startsSoon(sitting.start, now)) return 'Next two hours'
     const hour = sitting.start.getHours()
     return hour < 12 ? 'Morning' : hour < 17 ? 'Afternoon' : 'Evening'
   }
@@ -102,6 +101,7 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
   const place = useMeetingPlace()
   const rooms = useNaList()
   const [dayIndex, setDayIndex] = useState(0)
+  const [soon, setSoon] = useState(false)
   const [wantsOnline, setOnline] = useState(false)
   const unlisted = listsOf(place) === null
   const online = wantsOnline || unlisted
@@ -143,11 +143,16 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
     const listed = onDay(all, days[dayIndex])
     return dayIndex === 0 ? [...all.filter((sitting) => sitting.start < days[0] && isOn(sitting, now)), ...listed] : listed
   }, [all, days, dayIndex, now])
-  const found = words ? all : day
+  // Search the whole local directory, not just the rows shown for one calendar day.
+  const found = useMemo(() => {
+    if (!soon) return words ? all : day
+    return all.filter(({ start }) => startsSoon(start, now))
+      .sort((a, b) => (a.meeting.distanceKm ?? Infinity) - (b.meeting.distanceKm ?? Infinity))
+  }, [soon, words, all, day, now])
   const groups = useMemo(() => {
     const shown = showAll ? found : found.slice(0, SHOWN)
-    return words ? groupBy(shown, (sitting) => dayLabel(sitting.start, now)) : groupDay(shown, now)
-  }, [found, showAll, words, now])
+    return words || soon ? groupBy(shown, (sitting) => dayLabel(sitting.start, now)) : groupDay(shown, now)
+  }, [found, showAll, words, soon, now])
 
   const change = (update: () => void) => {
     update()
@@ -201,7 +206,7 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
   const here = placeFromZone(zone)
   const wider = listsOf(here) && !unlisted ? here : null
   const townWord = home ? 'Suburb' : 'Town'
-  const emptyText = words
+  const emptyText = soon ? 'Nothing starting in the next two hours. Pick a day or try online.' : words
     ? `Nothing matches “${words}”. Try a ${townWord.toLowerCase()}, a postcode or part of the name.`
     : near && !online
       ? `No meetings within ${formatDistance(NEAR_KM)} ${label === 'Today' ? 'for the rest of today' : `on ${label}`}. Try another day, somewhere wider, or online.`
@@ -210,7 +215,7 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
   return (
     <Section id="meetings-find" label="Find a meeting" className="scroll-mt-6 border-t-0 pt-0 [&>div:first-child]:sr-only" testId="meetings-find">
       <p className="font-serif text-[min(1.9rem,8.4vw)] font-medium leading-[1.12] tracking-[-0.02em] text-foreground [font-optical-sizing:auto] [text-wrap:balance]" data-testid="meetings-sentence">
-        {loading ? (online ? 'Getting what’s on online.' : 'Getting tonight’s meetings.') : failed ? 'The meeting list didn’t load.' : words ? `${count(all.length)} ${all.length === 1 ? 'meeting' : 'meetings'} for “${words}”.` : daySentence(day, label, now)}
+        {loading ? (online ? 'Getting what’s on online.' : 'Getting tonight’s meetings.') : failed ? 'The meeting list didn’t load.' : soon ? `${count(found.length)} in the next two hours.` : words ? `${count(all.length)} ${all.length === 1 ? 'meeting' : 'meetings'} for “${words}”.` : daySentence(day, label, now)}
       </p>
 
       <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Where">
@@ -257,13 +262,13 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
       {!words && (
         <div className="mt-3 grid grid-cols-7 gap-1 max-[379px]:-mx-[min(1.25rem,6vw)] max-[379px]:gap-0" role="group" aria-label="Day" data-testid="meeting-days">
           {days.map((date, index) => {
-            const chosen = index === dayIndex
+            const chosen = !soon && index === dayIndex
             return (
               <button
                 key={date.getTime()}
                 type="button"
                 aria-pressed={chosen}
-                onClick={() => { haptics.light(); change(() => setDayIndex(index)) }}
+                onClick={() => { haptics.light(); change(() => { setSoon(false); setDayIndex(index) }) }}
                 className={cn(
                   'flex min-h-14 min-w-0 flex-col items-center justify-center rounded-2xl transition-[background-color,transform] duration-150 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring',
                   chosen ? 'bg-foreground text-background' : 'text-foreground hover:bg-foreground/[0.06]',
@@ -279,9 +284,9 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
         </div>
       )}
 
-      {offered.length > 0 && (
-        // tabIndex so the strip can be scrolled from a keyboard as well as by a thumb.
-        <div className="-mx-6 mt-3 flex gap-2 overflow-x-auto px-6 pb-1 [scrollbar-width:none] [&>button]:shrink-0" role="group" aria-label="Kind of meeting" tabIndex={0}>
+      {/* The strip scrolls from a keyboard as well as by thumb. */}
+      <div className="-mx-6 mt-3 flex gap-2 overflow-x-auto px-6 pb-1 [scrollbar-width:none] [&>button]:shrink-0" role="group" aria-label="Meeting filters" tabIndex={0}>
+          <Choice shape="chip" pressed={soon} onPress={() => change(() => setSoon(!soon))} testId="filter-starts-soon">Next 2 hours</Choice>
           {offered.map((kind) => (
             <Choice
               key={kind}
@@ -293,8 +298,7 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
               {kind}
             </Choice>
           ))}
-        </div>
-      )}
+      </div>
 
       <p className="sr-only" role="status" data-testid="finder-status">
         {loading ? 'Getting the meeting list.' : failed ? '' : `${found.length} ${found.length === 1 ? 'meeting' : 'meetings'}.`}
@@ -348,7 +352,7 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
                     starred={starred.has(sitting.meeting.id)}
                     onOpen={onOpen}
                     onStar={guest ? undefined : toggleStar}
-                    lead={isOn(sitting, now) || (sitting.start.getTime() - now.getTime() <= 60 * 60_000) ? startsIn(sitting, now) : undefined}
+                    lead={isOn(sitting, now) || startsSoon(sitting.start, now) ? startsIn(sitting, now) : undefined}
                   />
                 ))}
               </ul>
