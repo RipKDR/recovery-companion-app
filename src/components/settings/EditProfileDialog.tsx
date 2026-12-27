@@ -1,5 +1,5 @@
 import { useLocalClock } from '@/hooks/use-local-clock'
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { useLocation } from 'wouter'
 import { comingBack, startsAgain } from '@/components/coming-back/coming-back'
 import { saveOrRevert, useRecoveryStore } from '@/store'
@@ -32,11 +32,14 @@ export function EditProfileDialog({ open, onOpenChange }: EditProfileDialogProps
   const [name, setName] = useState(profile?.name ?? '')
   const [cleanDate, setCleanDate] = useState(() => cleanDateInputValue(profile?.cleanDate, timezone))
   const [problem, setProblem] = useState<string | null>(null)
+  const saving = useRef(false)
   const nameId = useId()
   const dateId = useId()
   const problemId = useId()
 
   const save = async () => {
+    // One save at a time: a second tap would take the unsaved date for the one to go back to.
+    if (saving.current) return
     const nextCleanDate = profile?.cleanDate && cleanDate === cleanDateInputValue(profile.cleanDate, timezone)
       ? profile.cleanDate
       : buildCleanDateISO(cleanDate, cleanTimeInputValue(profile?.cleanDate, timezone), timezone)
@@ -45,8 +48,11 @@ export function EditProfileDialog({ open, onOpenChange }: EditProfileDialogProps
       return
     }
     const again = startsAgain(cleanDateInputValue(profile?.cleanDate, timezone), cleanDate, todayKey)
+    saving.current = true
     // A failed save puts the old date back, so trying again is still the same change.
-    if (!(await saveOrRevert(() => updateProfile({ name: name.trim(), cleanDate: nextCleanDate })))) {
+    const saved = await saveOrRevert(() => updateProfile({ name: name.trim(), cleanDate: nextCleanDate }))
+    saving.current = false
+    if (!saved) {
       setProblem('Not saved. Check free space and try again before closing the app.')
       return
     }
