@@ -221,9 +221,11 @@ try {
     state.meetingCache = { cachedAtISO: at, expiresAtISO: at, meetings: [
       { ...meeting, id: 'bmlt_1', name: 'Tonight Example', time: '20:00' },
       { ...meeting, id: 'bmlt_2', name: 'Earlier Example', time: '10:00' },
-      { ...meeting, id: 'bmlt_3', name: 'In progress Example', time: '18:00', durationMinutes: 60 },
+      { ...meeting, id: 'bmlt_3', name: 'In progress Example', time: '16:31', timeZone: 'Australia/Brisbane', durationMinutes: 60 },
     ] }
   `)
+  // Melbourne changes clocks before next Wednesday, Brisbane doesn't. The last minute still counts.
+  await page.clock.setFixedTime(new Date('2027-03-31T18:30:01+11:00'))
   await page.reload()
   await page.route(url + 'assets/MeetingFinder-*.js', async (route) => {
     await page.waitForTimeout(500)
@@ -234,10 +236,13 @@ try {
   await id('meetings-find').getByText('Tonight Example', { exact: true }).waitFor()
   await page.waitForFunction(() => document.querySelector('[data-testid=meetings-find]').getBoundingClientRect().top < 60)
   assert.match(await id('meetings-find').innerText(), /In progress Example/)
+  await id('meetings-find').getByRole('heading', { name: 'On now' }).waitFor()
+  await id('meetings-find').getByText('5:31', { exact: true }).waitFor()
   assert.doesNotMatch(await id('meetings-find').innerText(), /Earlier Example/)
   await id('button-clear-filters').tap()
   await id('meetings-find').getByText('Earlier Example', { exact: true }).waitFor()
   assert.deepEqual((await saved()).meetingSearchFilters.dayOfWeek, [1])
+  await page.clock.setFixedTime(new Date('2026-12-23T18:30:00+11:00'))
 
   // Closed means closed: not on Home, not after a restart.
   await page.goto(url + 'coming-back?from=date')
@@ -258,6 +263,7 @@ try {
   await id('complete-evening-inventory').tap()
   await id('coming-back').getByText('Your clean date hasn’t changed.').waitFor()
   await id('coming-back').getByTestId('write-failed').waitFor()
+  await id('coming-back').getByText('Latest changes to your evening check-in').waitFor()
   await page.evaluate(() => window.freeSpace())
   await id('write-failed').getByRole('button').tap()
   await id('write-failed').waitFor({ state: 'hidden' })

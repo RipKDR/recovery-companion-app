@@ -348,7 +348,7 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
                   <MeetingRow
                     key={sitting.meeting.id}
                     meeting={sitting.meeting}
-                    now={now}
+                    now={sitting.start}
                     starred={starred.has(sitting.meeting.id)}
                     onOpen={onOpen}
                     onStar={guest ? undefined : toggleStar}

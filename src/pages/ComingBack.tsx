@@ -178,7 +178,12 @@ export default function ComingBack() {
           </li>
           <VoiceRow discreet={discreet} />
         </RowGroup>
-        {from === 'day' && failed && <WritingStatus />}
+        {from === 'day' && failed && (
+          <div>
+            <p className="text-sm font-semibold">Latest changes to your evening check-in</p>
+            <WritingStatus />
+          </div>
+        )}
       </div>
 
       {discreet ? (
