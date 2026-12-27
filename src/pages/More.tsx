@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react'
-import { Bot, ChartColumn, Coffee, FileText, Library, Mic, NotebookPen, Phone, Settings, Timer, Trophy, UserCheck, UserRound } from 'lucide-react'
+import { Bot, ChartColumn, Coffee, FileText, Library, Mic, Puzzle, NotebookPen, Phone, Settings, Timer, Trophy, UserCheck, UserRound } from 'lucide-react'
 import { lazy, Suspense, useState } from 'react'
 import { Link } from 'wouter'
 import { UpdateRow } from '@/components/layout/UpdateRow'
@@ -7,6 +7,7 @@ import { useStepProgress } from '@/components/steps/use-step-progress'
 import { useRecoveryStore } from '@/store'
 import { RowButton, RowGlyph, RowGroup, RowLink } from '@/components/ui/section'
 
+const PuzzleGame = lazy(() => import('@/components/puzzle/Puzzle'))
 const AskVoiceSheet = lazy(() => import('@/components/voices/AskVoiceSheet'))
 
 interface MoreItem {
@@ -41,6 +42,7 @@ export default function More() {
   })
   const sponsorLinked = useRecoveryStore((s) => s.sponsorLink !== undefined)
   // null until first asked for, so its code only loads when it is wanted. A new number starts the sheet afresh.
+  const [puzzle, setPuzzle] = useState(false)
   const [voice, setVoice] = useState<{ n: number; open: boolean } | null>(null)
 
   // People first: the reason most members open this screen is to reach someone. Progress sits low, by design.
@@ -183,6 +185,13 @@ export default function More() {
                   </li>
                 )
               })}
+              {group.id === 'more-people' && (
+                <li>
+                  <RowButton testId="more-puzzle" onClick={() => setPuzzle(true)}
+                    leading={<RowGlyph><Puzzle className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" /></RowGlyph>}
+                    title="Piece by piece" detail="Fit shapes to colour Australian scenes" />
+                </li>
+              )}
               {group.id === 'more-people' && !discreet && (
                 <li>
                   <RowButton
@@ -202,6 +211,7 @@ export default function More() {
           </section>
         ))}
       </div>
+      {puzzle && <Suspense fallback={null}><PuzzleGame close={() => setPuzzle(false)} /></Suspense>}
       {voice && (
         <Suspense fallback={null}>
           <AskVoiceSheet key={voice.n} open={voice.open} onOpenChange={(open) => setVoice((was) => was && { ...was, open })} />
