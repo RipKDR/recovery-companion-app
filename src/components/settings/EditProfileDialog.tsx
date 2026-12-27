@@ -31,6 +31,8 @@ export function EditProfileDialog({ open, onOpenChange }: EditProfileDialogProps
   // The parent remounts this sheet (via key) each time it opens, so the fields start from the current profile.
   const [name, setName] = useState(profile?.name ?? '')
   const [cleanDate, setCleanDate] = useState(() => cleanDateInputValue(profile?.cleanDate, timezone))
+  // Kept from before the first try, so a save that failed and worked the second time is still a new start.
+  const [startDate] = useState(cleanDate)
   const [problem, setProblem] = useState<string | null>(null)
   const nameId = useId()
   const dateId = useId()
@@ -44,7 +46,7 @@ export function EditProfileDialog({ open, onOpenChange }: EditProfileDialogProps
       setProblem('Check your date. It must not be in the future or skip your start time when clocks change.')
       return
     }
-    const again = startsAgain(cleanDateInputValue(profile?.cleanDate, timezone), cleanDate, todayKey)
+    const again = startsAgain(startDate, cleanDate, todayKey)
     updateProfile({ name: name.trim(), cleanDate: nextCleanDate })
     if (!(await waitForSave())) {
       setProblem('Not saved. Check free space and try again before closing the app.')

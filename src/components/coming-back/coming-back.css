@@ -3,3 +3,7 @@
 .door-light { animation: door-light 0.9s ease-out both; }
 @keyframes door-light { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .door-light { animation: none; } }
+/* Text set large needs the whole width: the door steps aside. */
+.coming-back-head { container-type: inline-size; }
+.coming-back-door { display: none; }
+@container (min-width: 16rem) { .coming-back-door { display: block; } }

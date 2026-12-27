@@ -17,8 +17,8 @@ const url = server.resolvedUrls.local[0]
 const browser = await chromium.launch({ channel: process.env.RC_BROWSER || 'chrome' })
 const problems = []
 
-async function open({ width = 360, height = 640, theme = 'dark', reducedMotion = 'reduce' } = {}) {
-  const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, reducedMotion, timezoneId: 'Australia/Melbourne', locale: 'en-AU', serviceWorkers: 'block' })
+async function open({ width = 360, height = 640, theme = 'dark', reducedMotion = 'reduce', timezoneId = 'Australia/Melbourne' } = {}) {
+  const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, reducedMotion, timezoneId, locale: 'en-AU', serviceWorkers: 'block' })
   await ctx.route('**/*', (route) => (route.request().url().startsWith(url) && !route.request().url().startsWith(`${url}api/`) ? route.continue() : route.abort()))
   await serveNaList(ctx)
   await ctx.addInitScript((theme) => {
@@ -144,7 +144,20 @@ try {
   await page.goto(url)
   const before = await saved()
 
-  await changeDate(app, '2026-12-22')
+  // A save that fails and then works is still a new start.
+  await page.goto(url + 'settings')
+  await id('button-edit-profile').tap()
+  await id('input-profile-clean-date').fill('2026-12-22')
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = () => { throw new DOMException('full', 'QuotaExceededError') }
+    window.freeSpace = () => { IDBObjectStore.prototype.put = put }
+  })
+  await id('button-save-profile').tap()
+  await page.getByText('Not saved. Check free space').waitFor()
+  assert.equal(await id('coming-back').count(), 0, 'it opened on a date that was not saved')
+  await page.evaluate(() => window.freeSpace())
+  await id('button-save-profile').tap()
   await page.getByRole('heading', { name: 'You came back.' }).waitFor()
   assert.equal(new URL(page.url()).pathname, '/coming-back')
   assert.equal(await page.evaluate(() => document.activeElement?.tagName), 'H1', 'the page is not read out from its heading')
@@ -170,7 +183,7 @@ try {
   await until((state) => state.voiceNotes.kept.heardAtISO, 'the voice did not play')
   await id('coming-back-voice').getByText('Dana’s voice').waitFor()
   const words = await id('coming-back').innerText()
-  for (const said of [/can’t take what it used to/, /Naloxone can reverse an opioid overdose/, /free at participating pharmacies, with no prescription/, /isn’t breathing/]) assert.match(words, said)
+  for (const said of [/can’t take what it used to/, /Naloxone can reverse an opioid overdose/, /free at participating pharmacies, with no prescription/, /isn’t breathing or won’t wake up, call 000/]) assert.match(words, said)
   assert.equal(await id('coming-back-emergency').getAttribute('href'), 'tel:000')
   assert.match(await id('coming-back-naloxone').getAttribute('href'), /^https:\/\/www\.health\.gov\.au\//)
   await id('coming-back-home').scrollIntoViewIfNeeded()
@@ -227,6 +240,17 @@ try {
   await id('coming-back-talk').tap()
   await page.getByRole('dialog', { name: 'Talk to someone' }).waitFor()
   await app.ctx.close()
+
+  // The phone's clock says which number, before any country is chosen. Where it can't, there is none to get wrong.
+  for (const [timezoneId, number] of [['Pacific/Auckland', 'tel:111'], ['UTC', null]]) {
+    const abroad = await open({ timezoneId })
+    await abroad.page.goto(url + 'coming-back')
+    await abroad.id('coming-back-safety').waitFor()
+    const link = abroad.id('coming-back-emergency')
+    assert.equal(await link.count() ? await link.getAttribute('href') : null, number, timezoneId)
+    assert.doesNotMatch(await abroad.id('coming-back').innerText(), /participating|000/)
+    await abroad.ctx.close()
+  }
 
   // Nobody saved, light paper, large text, and with motion on.
   const bare = await open({ width: 390, height: 844, theme: 'light', reducedMotion: 'no-preference' })

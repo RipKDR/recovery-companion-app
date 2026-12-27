@@ -4,17 +4,20 @@ import { Link, useSearch } from 'wouter'
 import { OpenDoor } from '@/components/coming-back/OpenDoor'
 import { HumanSupport } from '@/components/emergency/HumanSupport'
 import { countries } from '@/components/emergency/support-lines'
-import { useMeetingPlace } from '@/components/meetings/na-list'
-import { inAustralia } from '@/components/meetings/places'
+import { countryOfZone } from '@/components/meetings/places'
 import { RowAnchor, RowButton, RowGlyph, RowGroup, RowLink } from '@/components/ui/section'
 import { useRecordings, useVoicePlayer } from '@/components/voices/useVoices'
 import { haptics } from '@/lib/haptics'
 import { callName, toCall } from '@/lib/people'
 import { dial, firstName } from '@/lib/phone'
 import { formatDuration } from '@/lib/voice'
+import { detectTimezone } from '@/lib/time'
 import { useRecoveryStore } from '@/store'
 
 const NALOXONE_URL = 'https://www.health.gov.au/our-work/take-home-naloxone-program/where-to-access-naloxone'
+
+/** Countries in the help lines, by the code the phone's clock gives. Anywhere else gets no number rather than a wrong one. */
+const COUNTRY: Record<string, string> = { AU: 'Australia', NZ: 'New Zealand', GB: 'UK', US: 'US' }
 
 const GLYPH = 'h-[1.125rem] w-[1.125rem]'
 
@@ -62,8 +65,7 @@ function VoiceRow({ discreet }: { discreet: boolean }) {
 /** What a body that has had a break can no longer take, what reverses an overdose, and who to ring. */
 function Safety() {
   const region = useRecoveryStore((s) => s.settings.talkRegion)
-  const nearAustralia = inAustralia(useMeetingPlace())
-  const here = countries.find(({ name }) => name === (region || (nearAustralia ? 'Australia' : '')))
+  const here = countries.find(({ name }) => name === (region || COUNTRY[countryOfZone(detectTimezone()) ?? '']))
   const australian = here?.name === 'Australia'
   return (
     <>
@@ -71,11 +73,24 @@ function Safety() {
         After a break, your body can’t take what it used to. The same amount can be an overdose.
       </p>
       <p className="mt-3 text-base leading-relaxed text-foreground">
+        If someone isn’t breathing or won’t wake up, call {here ? `${here.emergency} straight away.` : 'your local emergency number straight away.'}
+      </p>
+      {here && (
+        <a
+          href={`tel:${here.emergency}`}
+          className="mt-3 flex min-h-12 items-center justify-center gap-2.5 rounded-full border border-foreground/40 px-5 font-semibold text-foreground active:bg-foreground/[0.07] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          data-testid="coming-back-emergency"
+        >
+          <Phone className="size-4 shrink-0" aria-hidden="true" />
+          Call {here.emergency}
+        </a>
+      )}
+      <p className="mt-5 text-base leading-relaxed text-foreground">
         Naloxone can reverse an opioid overdose while help is on the way.{' '}
         {australian ? 'It’s free at participating pharmacies, with no prescription.' : 'Ask a pharmacy near you about it.'}
       </p>
-      <div className="mt-2">
-        {australian && (
+      {australian && (
+        <div className="mt-1">
           <RowAnchor
             href={NALOXONE_URL}
             external
@@ -84,19 +99,8 @@ function Safety() {
             trailing={<ArrowUpRight aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />}
             testId="coming-back-naloxone"
           />
-        )}
-        {here ? (
-          <RowAnchor
-            href={`tel:${here.emergency}`}
-            title={`Call ${here.emergency}`}
-            detail="If someone isn’t breathing or won’t wake up"
-            trailing={<Phone aria-hidden="true" className="h-4 w-4 shrink-0" />}
-            testId="coming-back-emergency"
-          />
-        ) : (
-          <p className="py-2 text-base font-semibold">If someone isn’t breathing or won’t wake up, call your local emergency number.</p>
-        )}
-      </div>
+        </div>
+      )}
     </>
   )
 }
@@ -128,21 +132,20 @@ export default function ComingBack() {
           <X className="size-5" aria-hidden="true" />
         </Link>
       </div>
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        {/* Set large, the words take the whole width and the door goes under them. */}
-        <div className="min-w-0 flex-1 basis-40">
+      <header className="coming-back-head">
+        <div className="flex items-center justify-between gap-4">
           <h1
             ref={heading}
             tabIndex={-1}
-            className="font-serif text-[min(2.5rem,11vw)] font-medium leading-[1.02] tracking-[-0.025em] text-foreground [font-optical-sizing:auto] [text-wrap:balance] focus:outline-none"
+            className="min-w-0 font-serif text-[min(2.5rem,11vw)] font-medium leading-[1.02] tracking-[-0.025em] text-foreground [font-optical-sizing:auto] [text-wrap:balance] focus:outline-none"
           >
             {discreet ? 'Good to see you.' : 'You came back.'}
           </h1>
-          <p className="mt-2.5 text-base leading-snug text-muted-foreground">
-            {discreet ? 'Everything you’ve saved is still here.' : 'Everything you’ve written, saved and grown here is still yours.'}
-          </p>
+          {!discreet && <OpenDoor className="coming-back-door w-[4.75rem] shrink-0" />}
         </div>
-        {!discreet && <OpenDoor className="w-[min(6rem,25vw)] shrink-0" />}
+        <p className="mt-2.5 text-base leading-snug text-muted-foreground">
+            {discreet ? 'Everything you’ve saved is still here.' : 'Everything you’ve written, saved and grown here is still yours.'}
+        </p>
       </header>
 
       <div className="mt-5 space-y-3">
@@ -176,8 +179,11 @@ export default function ComingBack() {
       {discreet ? (
         // Shut until asked for: the words in it say more than a phone someone else picks up should.
         <details className="group mt-3 rounded-3xl border border-border/80 bg-card px-4 py-1" data-testid="coming-back-safety">
-          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between text-[1.0625rem] font-semibold focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
-            Health note
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 py-2 text-[1.0625rem] font-semibold focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+            <span>
+              Health note
+              <span className="block text-sm font-normal text-muted-foreground">Worth reading today</span>
+            </span>
             <ChevronDown className="size-4 text-muted-foreground group-open:rotate-180" aria-hidden="true" />
           </summary>
           <div className="pb-2 pt-1"><Safety /></div>
@@ -190,10 +196,12 @@ export default function ComingBack() {
       )}
 
       {from === 'day' && (
-        <p className="mt-6 text-sm leading-relaxed text-muted-foreground">
-          {discreet ? 'Your start date hasn’t changed.' : 'Your clean date hasn’t changed.'} If you want to, you can change it in{' '}
-          <Link href="/settings" className="font-semibold text-foreground underline underline-offset-4">Settings</Link>.
-        </p>
+        <div className="mt-6 px-1 text-[0.9375rem]">
+          <p className="text-foreground">{discreet ? 'Your start date hasn’t changed.' : 'Your clean date hasn’t changed.'} That’s yours to decide.</p>
+          <Link href="/settings" className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring">
+            Change it in Settings
+          </Link>
+        </div>
       )}
       <Link
         href="/"
