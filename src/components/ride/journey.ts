@@ -84,6 +84,7 @@ export function play(trip: Journey, marble: HTMLElement, gate: SVGGElement | nul
     else input.x = e.key === 'ArrowLeft' ? -on : on
   }
   function draw() {
+    if (pit) pit.style.display = ball.falls >= 2 || ball.age > 45 ? 'none' : ''
     marble.style.transform = `translate3d(${(ball.x - RADIUS) * 100 / 28}%,${(ball.y - RADIUS) * 100 / 28}%,0)`
   }
   function tick(now: number) {
@@ -100,7 +101,7 @@ export function play(trip: Journey, marble: HTMLElement, gate: SVGGElement | nul
     }
     draw()
     if (gate && opening !== ball.opening) gate.setAttribute('transform', `scale(1 ${1 - ball.opening})`)
-    if (pit && (ball.falls >= 2 || ball.age > 45)) pit.style.display = 'none'
+
     if (ball.age - lastSave >= 1) {
       if (!save(trip)) saveFailed()
       lastSave = ball.age
