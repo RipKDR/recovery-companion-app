@@ -15,6 +15,8 @@ import { dial } from '@/lib/phone'
 import { meetingCacheAge } from '@/components/meetings/bmlt-client'
 import { toSearchCache } from '@/components/meetings/types'
 import { NoticedNote } from '@/components/home/NoticedNote'
+import { UpdateRow } from '@/components/layout/UpdateRow'
+import { VoiceInvite } from '@/components/voices/VoiceInvite'
 import { DailyCall, PeopleSection } from '@/components/home/PeopleSection'
 import { StepTrack } from '@/components/home/StepTrack'
 import { homeLayout, type HomeSectionId } from '@/components/home/home-layout'
@@ -175,7 +177,12 @@ export default function Home() {
         />
       </div>
     ),
-    people: <PeopleSection contacts={contacts} today={today} callFirst={callFirst} />,
+    people: (
+      <div className="space-y-3">
+        <PeopleSection contacts={contacts} today={today} callFirst={callFirst} />
+        <VoiceInvite />
+      </div>
+    ),
     steps: discreet ? (
       <Link href="/steps" className="flex min-h-14 items-center gap-3 border-t border-border py-3 font-semibold">
         <BookOpen className="size-5" aria-hidden="true" /> Continue writing
@@ -223,6 +230,7 @@ export default function Home() {
           )}
 
           <div className={callFirst ? 'mt-2 space-y-9' : 'mt-6 space-y-9'}>
+            <UpdateRow />
             {activeSignals.length > 0 && (
               <div className="space-y-6">
                 {activeSignals.map((signal) => (

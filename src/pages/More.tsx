@@ -1,9 +1,13 @@
 import type { LucideIcon } from 'lucide-react'
-import { Bot, ChartColumn, Coffee, FileText, Library, NotebookPen, Phone, Settings, Timer, Trophy, UserCheck, UserRound } from 'lucide-react'
+import { Bot, ChartColumn, Coffee, FileText, Library, Mic, NotebookPen, Phone, Settings, Timer, Trophy, UserCheck, UserRound } from 'lucide-react'
+import { lazy, Suspense, useState } from 'react'
 import { Link } from 'wouter'
+import { UpdateRow } from '@/components/layout/UpdateRow'
 import { useStepProgress } from '@/components/steps/use-step-progress'
 import { useRecoveryStore } from '@/store'
-import { RowGlyph, RowGroup, RowLink } from '@/components/ui/section'
+import { RowButton, RowGlyph, RowGroup, RowLink } from '@/components/ui/section'
+
+const AskVoiceSheet = lazy(() => import('@/components/voices/AskVoiceSheet'))
 
 interface MoreItem {
   title: string
@@ -36,6 +40,8 @@ export default function More() {
     return !s.settings.discreetMode && all.some((item) => item.seenAtISO) && all.some((item) => !item.seenAtISO)
   })
   const sponsorLinked = useRecoveryStore((s) => s.sponsorLink !== undefined)
+  // null until first asked for, so its code only loads when it is wanted. A new number starts the sheet afresh.
+  const [voice, setVoice] = useState<{ n: number; open: boolean } | null>(null)
 
   // People first: the reason most members open this screen is to reach someone. Progress sits low, by design.
   const groups: MoreGroup[] = [
@@ -130,6 +136,7 @@ export default function More() {
       <header className="mb-8">
         <h1 className="font-serif text-[min(2.5rem,14vw)] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]">More</h1>
       </header>
+      <UpdateRow className="mb-4" />
       <div className="mb-8 grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-2.5">
         <Link href="/steps" className={TILE} data-testid="nav-steps">
           <span className="font-serif text-[min(4.5rem,20vw)] font-medium leading-[0.8] tracking-[-0.05em] [font-optical-sizing:auto]" aria-hidden="true">{current.number}</span>
@@ -176,10 +183,30 @@ export default function More() {
                   </li>
                 )
               })}
+              {group.id === 'more-people' && !discreet && (
+                <li>
+                  <RowButton
+                    onClick={() => setVoice((was) => ({ n: (was?.n ?? 0) + 1, open: true }))}
+                    testId="more-voices"
+                    leading={
+                      <RowGlyph>
+                        <Mic className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" />
+                      </RowGlyph>
+                    }
+                    title="Hear from your people"
+                    detail="Ask someone for a voice message"
+                  />
+                </li>
+              )}
             </RowGroup>
           </section>
         ))}
       </div>
+      {voice && (
+        <Suspense fallback={null}>
+          <AskVoiceSheet key={voice.n} open={voice.open} onOpenChange={(open) => setVoice((was) => was && { ...was, open })} />
+        </Suspense>
+      )}
     </div>
   )
 }
