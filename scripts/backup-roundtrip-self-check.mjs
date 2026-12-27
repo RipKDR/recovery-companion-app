@@ -77,6 +77,16 @@ assert.equal('meetingCache' in unstarred, false, 'no search point or results lea
 assert.deepEqual(unstarred.meetings, [{ id: 'bmlt_2', date: '2026-12-01', name: 'Synthetic attendance' }])
 assert.equal(isImportableBackup(unstarred), true)
 
+// Unlocked backgrounds and the one kept come across, and nothing a backup brings back is announced as new.
+const unlocked = profile()
+Object.assign(unlocked(), { settings: { ...unlocked().settings, scene: 'low-hills' }, celebratedMilestones: { 'scene-low-hills': { id: 'scene-low-hills' }, 'seen-baseline': { id: 'seen-baseline' } } })
+const phone = profile()
+Object.assign(phone(), { onboardingComplete: true, celebratedMilestones: { 'seen-baseline': { id: 'seen-baseline' } } })
+phone().importData(await encryptedRoundTrip(unlocked().exportData()))
+assert.equal(phone().settings.scene, 'low-hills')
+assert.deepEqual(Object.keys(phone().celebratedMilestones), ['scene-low-hills'])
+console.log('PASS backgrounds restore, quietly')
+
 const legacy = JSON.parse(JSON.stringify(sourceProfile().exportData()))
 delete legacy.dailyCards[date].updatedAtISO
 for (const restored of [

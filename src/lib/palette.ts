@@ -179,6 +179,22 @@ function ratio(a: number, b: number) {
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
 }
 
+/**
+ * How far a background scene may go from the page towards the fill, in per cent, with every ink still readable on it.
+ * Each colour gets its own: a deep red can be seen far more than a pale white. `check:scenes` measures the result.
+ */
+function sceneReach(fill: string, page: string, inks: number[]): number {
+  const from = paintedRgb(page)
+  const to = paintedRgb(fill)
+  for (let reach = 60; reach > 0; reach -= 1) {
+    // color-mix in srgb, as index.css writes it.
+    const [r, g, b] = from.map((v, i) => toLinear((v + (to[i]! - v) * (reach / 100)) / 255))
+    const behind = 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
+    if (inks.every((ink) => ratio(ink, behind) >= 4.6)) return reach
+  }
+  return 0
+}
+
 /** Starts at `l` and walks lighter (1) or darker (-1) until it reads on every surface in `against`. */
 function readable(l: number, c: number, h: number, against: number[], target: number, direction: 1 | -1): Swatch {
   for (let step = l; ; step += direction * 0.004) {
@@ -229,7 +245,7 @@ export function nudged(hex: string): 'pale' | 'dark' | null {
  * muted text and primary reach 4.5:1 on every surface, as does the text on a primary fill, and ring and field
  * edges reach 3:1. Danger and status colours are not part of this and never change.
  */
-export function palette(colour: string, depth: Depth, scheme: Scheme, highContrast: boolean): Palette {
+export function palette(colour: string, depth: Depth, scheme: Scheme, highContrast: boolean, behind = false): Palette {
   const mood = moodFor(colour)
   const dark = scheme === 'dark'
   const levels = dark ? NIGHT : PAPER
@@ -255,19 +271,22 @@ export function palette(colour: string, depth: Depth, scheme: Scheme, highContra
 
   const away = dark ? 1 : -1
   const inkHue = (dark ? undefined : mood.day) ?? mood.hue
-  const words = readable(dark ? mood.dark : mood.light, mood.chroma * (dark ? 0.9 : 1), inkHue, surfaces, highContrast ? 7.2 : 4.7, away)
+  const inked = (target: number) => readable(dark ? mood.dark : mood.light, mood.chroma * (dark ? 0.9 : 1), inkHue, surfaces, target, away)
+  const plain = inked(highContrast ? 7.2 : 4.7)
+  // Words over a background scene keep their margin, so they are inked a step stronger. Fills and buttons stay put.
+  const words = behind ? inked(7.2) : plain
   // A fill stays its true colour unless it would vanish into the page. High contrast uses the strong one throughout.
   const [fillL, fillC, fillH] = mood.fill ?? []
   const fill = highContrast || fillL === undefined || fillC === undefined || fillH === undefined
-    ? words
+    ? plain
     : readable(dark ? Math.max(fillL, levels.accent[0]) : Math.min(fillL, levels.border[0]), fillC, fillH, surfaces, 1.2, away)
-  const onFill = inkOn(fill, mood.chroma, fill === words ? inkHue : (fillH ?? inkHue))
+  const onFill = inkOn(fill, mood.chroma, fill === plain ? inkHue : (fillH ?? inkHue))
   const quiet = readable(
     highContrast ? (dark ? 0.86 : 0.34) : dark ? 0.77 : 0.48,
     depth === 'none' ? 0.008 : 0.004 + 0.012 * Math.min(1, mood.tint),
     hue,
     surfaces,
-    highContrast ? 7.2 : 5,
+    highContrast || behind ? 7.2 : 5,
     away,
   )
   const edge = readable(dark ? 0.5 : 0.66, tint(0.022), hue, surfaces, highContrast ? 4.5 : 3.15, away)
@@ -275,6 +294,7 @@ export function palette(colour: string, depth: Depth, scheme: Scheme, highContra
   const [borderLightness] = levels.border
   const popoverEdge = highContrast ? hairline : swatch(borderLightness + away * 0.035, tint(0.024), hue)
 
+  const scene = behind ? { '--scene-reach': `${sceneReach(fill.triple, background.triple, [words.luminance, quiet.luminance])}%` } : undefined
   return {
     background: background.hex,
     vars: {
@@ -293,6 +313,7 @@ export function palette(colour: string, depth: Depth, scheme: Scheme, highContra
       '--border': hairline.triple,
       '--card-border': hairline.triple,
       '--popover-border': popoverEdge.triple,
+      ...scene,
     },
   }
 }

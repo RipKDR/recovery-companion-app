@@ -6,6 +6,8 @@ import { HumanSupport, HumanSupportProvider, SupportPage } from '@/components/em
 import { GardenWatcher } from '@/components/garden/GardenWatcher'
 import { KeepsakeWatcher } from '@/components/avatar/KeepsakeWatcher'
 import { InkKeeper } from '@/components/colour/InkKeeper'
+import { Backdrop } from '@/components/scenes/Backdrop'
+import { UnlockKeeper } from '@/components/unlocks/UnlockKeeper'
 import { BottomNav } from '@/components/layout/BottomNav'
 import { ErrorBoundary } from '@/components/layout/ErrorBoundary'
 import { NotFound } from '@/components/layout/NotFound'
@@ -118,6 +120,7 @@ function AppRouter() {
       {pathname !== '/room' && <BottomNav />}
       <GardenWatcher />
       <KeepsakeWatcher />
+      <UnlockKeeper />
     </>
   )
 }
@@ -191,6 +194,7 @@ function MemberShell() {
     <>
       {/* The app's colour: the member's newest keytag, or whatever they chose instead. */}
       <InkKeeper />
+      <Backdrop />
       <Switch>
         <Route path="/emergency" component={SupportPage} />
         <Route component={AppRouter} />

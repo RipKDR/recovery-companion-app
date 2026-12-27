@@ -130,7 +130,11 @@ export function wave(change: () => void, from: Point, reduce: boolean) {
 export function ringOrigin(): Point {
   const ring = document.querySelector('[data-testid="keyring"]')?.getBoundingClientRect()
   const pocket = document.querySelector('[data-testid="pocket-tags"]')?.getBoundingClientRect()
-  const at = ring
+  // Something just unlocked is where its own colour comes from.
+  const unlocked = document.querySelector('[data-ink-origin]')?.getBoundingClientRect()
+  const at = unlocked
+    ? { x: unlocked.left + unlocked.width / 2, y: unlocked.top + unlocked.height / 2 }
+    : ring
     ? { x: ring.left + ring.width / 2, y: ring.top + 90 }
     : pocket
       ? { x: pocket.left + pocket.width / 2, y: pocket.top + pocket.height / 2 }

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useState, type ReactNode, useEffect } from 'react'
 import { AudioLines } from 'lucide-react'
 import { Link } from 'wouter'
 import { metalFor } from './keyring-style'
@@ -6,6 +6,8 @@ import { formatDateTime, getCleanDays, getTodayDateKey, parseCleanDate } from '@
 import { useRecoveryStore } from '@/store'
 import { Keyring } from './Keyring'
 import { earnedKeytags, formatCleanDuration, keytagLabel, keytagToPickUp, keytagsFromIds, nextKeytag, pickupId, type KeytagSpec } from './keytags'
+import { baselined, seenKey } from '@/lib/unlocks'
+import { OPEN_KEYTAGS } from '@/components/unlocks/events'
 
 const KeytagSheet = lazy(() => import('./KeytagSheet'))
 
@@ -46,6 +48,11 @@ export function KeyringHero({ cleanDate, now, timezone, figure }: KeyringHeroPro
     setOpened((was) => ({ tagId, n: was.n + 1 }))
     setSheetOpen(true)
   }
+  useEffect(() => {
+    const open = (event: Event) => openSheet((event as CustomEvent<string>).detail)
+    window.addEventListener(OPEN_KEYTAGS, open)
+    return () => window.removeEventListener(OPEN_KEYTAGS, open)
+  })
   const voiceNotes = useRecoveryStore((state) => state.voiceNotes)
   // What was already here when Home opened. Anything from a link after that has just arrived.
   const [known] = useState(() => new Set(Object.keys(useRecoveryStore.getState().voiceNotes)))
@@ -53,6 +60,8 @@ export function KeyringHero({ cleanDate, now, timezone, figure }: KeyringHeroPro
   const celebrateMilestone = useRecoveryStore((state) => state.celebrateMilestone)
   // The tag picked up during this visit. Kept after the store records it, so the caption stays while Home is open.
   const [pickup, setPickup] = useState<KeytagSpec | null>(null)
+  // The tag left for the stage, decided as Home comes up. Undefined until then.
+  const [turnedUp, setTurnedUp] = useState<KeytagSpec | null | undefined>(undefined)
 
   const clean = parseCleanDate(cleanDate, now.getTime())
   // A clean date the app can't read (in the future, or malformed) gets a way to fix it, not an empty hero.
@@ -90,7 +99,21 @@ export function KeyringHero({ cleanDate, now, timezone, figure }: KeyringHeroPro
         .filter((note) => note.source === 'link' && !note.heardAtISO && !known.has(note.id))
         .sort((a, b) => b.receivedAtISO.localeCompare(a.receivedAtISO))[0]
   const arrivedOn = arrived && keytagsFromIds(arrived.tagId)[0]
-  const arriving = discreet ? null : keytagToPickUp(clean, now, pickedUp || {})
+  const toPickUp = discreet ? null : keytagToPickUp(clean, now, pickedUp || {})
+  // A tag already due as Home comes up, and earned since moments began, swings onto the ring on the unlock stage
+  // instead of dropping here. One earned while Home is open drops here as it always has.
+  if (turnedUp === undefined) {
+    const stage =
+      toPickUp !== null &&
+      baselined(pickedUp ?? {}, cleanDate) &&
+      !pickedUp?.[seenKey({ kind: 'keytag', id: toPickUp.id })] &&
+      // The hero can also turn up under an open sheet, as when the cover is changed: no stage then.
+      !document.querySelector('[role="dialog"], [role="alertdialog"]')
+    setTurnedUp(toPickUp && stage ? toPickUp : null)
+  }
+  const arriving = toPickUp && turnedUp?.id === toPickUp.id ? null : toPickUp
+  // The tag to say so about: dropped here, or put on the ring by the stage.
+  const onRing = pickup ?? (turnedUp && pickedUp?.[pickupId(turnedUp)] ? turnedUp : null)
 
   const days = getCleanDays(cleanDate, now.getTime()) ?? 0
   const next = nextKeytag(clean, now)
@@ -188,13 +211,13 @@ export function KeyringHero({ cleanDate, now, timezone, figure }: KeyringHeroPro
             data-testid="button-keytags"
           >
             <span aria-live="polite" data-testid="keytag-pickup">
-              {pickup ? `Your ${pickup.name} keytag is on the ring.` : next && (
+              {onRing ? `Your ${onRing.name} keytag is on the ring.` : next && (
                 <span data-testid="next-keytag">
                   {next.daysLeft} {next.daysLeft === 1 ? 'day' : 'days'} to your {next.tag.unit === 'YEARS' ? `${next.tag.figure}-year` : next.tag.name} keytag
                 </span>
               )}
             </span>
-            <span className="font-semibold text-foreground underline decoration-foreground/25 underline-offset-4">{pickup ? 'Write on it' : <>Turn over<span className="sr-only"> your keytags</span></>}</span>
+            <span className="font-semibold text-foreground underline decoration-foreground/25 underline-offset-4">{onRing ? 'Write on it' : <>Turn over<span className="sr-only"> your keytags</span></>}</span>
           </button>
           <div aria-live="polite" className="mt-4 empty:hidden" data-testid="voice-arrived">
             {arrived && arrivedOn && <Arrived text={`${arrived.from} left you their voice. Tap your ${keytagLabel(arrivedOn)} keytag.`} onOpen={() => openSheet(arrived.tagId)} />}

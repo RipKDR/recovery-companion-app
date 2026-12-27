@@ -187,6 +187,9 @@ try {
     // Home, only when asked for.
     await id('switch-avatar-home').click()
     await until((s) => s.settings.avatarOnHome === true, 'Home choice saved')
+    // The first meeting and step answer are announced once, on this return to Home.
+    await id('nav-home').click()
+    await id('unlock-not-now').click()
     for (const cover of ['keyring', 'pocket', 'today']) {
       await id('nav-home').click()
       await id('button-arrange-top').click()
