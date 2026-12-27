@@ -4,7 +4,7 @@ import { SupportDialog } from '@/components/emergency/support-dialog'
 import { HumanSupport } from '@/components/emergency/HumanSupport'
 import { CloseOnBack } from '@/components/ui/close-on-back'
 import { useBackCloses } from '@/components/voices/useBackCloses'
-import { useRecoveryStore } from '@/store'
+import { saveOrRevert, useRecoveryStore } from '@/store'
 import { Board } from './Board'
 import { HOME } from './course'
 import { begin, play, resume, save } from './journey'
@@ -24,6 +24,7 @@ export default function Ride({ permission, close }: { permission: Promise<boolea
   const [centre, setCentre] = useState(0)
   const [unavailable, setUnavailable] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [deleteFailed, setDeleteFailed] = useState(false)
   const [reachOut, setReachOut] = useState(false)
   const [finished, setFinished] = useState(false)
   const talking = useContext(SupportDialog).active
@@ -105,11 +106,12 @@ export default function Ride({ permission, close }: { permission: Promise<boolea
     setStage(stage === 'first' ? 'play' : 'end')
   }
 
-  function forget() {
-    useRecoveryStore.setState({ copingToolUsage: Object.fromEntries(
+  async function forget() {
+    const deleted = await saveOrRevert(() => useRecoveryStore.setState({ copingToolUsage: Object.fromEntries(
       Object.entries(ratings).filter(([, entry]) => entry?.toolName !== name),
-    ) })
-    setReachOut(false)
+    ) }))
+    setDeleteFailed(!deleted)
+    if (deleted) setReachOut(false)
   }
 
   const rating = stage === 'first' || stage === 'last'
@@ -177,6 +179,7 @@ export default function Ride({ permission, close }: { permission: Promise<boolea
             )}
             {(stage !== 'play' || unwell) && <HumanSupport look="strong" testId="ride-talk" />}
             {!unwell && stage === 'end' && <button onClick={close}>Done</button>}
+            {deleteFailed && <p role="alert">Ratings could not be deleted. Please try again.</p>}
             {!unwell && (paused || stage === 'end') && hasRatings &&
               <button className="ride-link" onClick={forget}>Delete all Ride ratings</button>}
             {!unwell && <button className="ride-link" onClick={() => setUnwell(true)}>Feeling physically unwell?</button>}

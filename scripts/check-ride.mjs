@@ -117,7 +117,20 @@ try {
   await button('0').tap()
   await page.getByText(/Try your sponsor/).waitFor()
   await shots('same')
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function (value, key) {
+      if (key === 'recovery-companion-storage') {
+        IDBObjectStore.prototype.put = put
+        throw new DOMException('Synthetic full disk', 'QuotaExceededError')
+      }
+      return put.apply(this, arguments)
+    }
+  })
   await button('Delete all Ride ratings').tap()
+  await page.getByText(/Ratings could not be deleted/).waitFor()
+  await button('Delete all Ride ratings').tap()
+  await page.getByText(/Ratings could not be deleted/).waitFor({ state: 'hidden' })
   await button('Done').tap()
   await page.reload()
   await page.evaluate(() => { window.grant = true })
