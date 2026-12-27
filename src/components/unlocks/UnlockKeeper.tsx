@@ -8,7 +8,8 @@ import { getCleanDays, parseCleanDate } from '@/lib/time'
 import { BASELINE, baselined, freshItems, reachedItems, seenKey, type UnlockItem } from '@/lib/unlocks'
 import { useRecoveryStore, useStorageStatus } from '@/store'
 
-const UnlockStage = lazy(() => import('./UnlockStage'))
+const loadStage = () => import('./UnlockStage')
+const UnlockStage = lazy(loadStage)
 
 /** Long enough for Home to be there first, short enough to come before the member starts something. */
 const SETTLE_MS = 450
@@ -82,7 +83,8 @@ export function UnlockKeeper() {
       for (let tries = 0; tries < 100 && !left && !document.querySelector('[data-testid="button-arrange-top"]'); tries++) {
         await new Promise((done) => window.setTimeout(done, 100))
       }
-      if (left) return
+      // The stage's own code too, so nothing can be opened between deciding to show it and showing it.
+      if (left || !(await loadStage().catch(() => null)) || left) return
       const items = freshItems(reached())
       if (!items.length) return
       if (touched || document.hidden || document.querySelector('[role="dialog"], [role="alertdialog"]')) {

@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { preview } from 'vite'
 import { palette } from '../src/lib/palette.ts'
 import { NA_MEETINGS, serveNaList } from './na-list.mjs'
+import { dismissUnlocks } from './dismiss-unlocks.mjs'
 
 const require = createRequire(import.meta.url)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core')
@@ -55,6 +56,7 @@ async function open({ width = 390, height = 844, at = EVENING, clean = LONG, the
   })
   await serveNaList(ctx, NA_MEETINGS, { is: 'ok' })
   const page = await ctx.newPage()
+  await dismissUnlocks(page)
   page.on('pageerror', (error) => problems.push(error.message))
   await page.clock.install({ time: new Date(at) })
   const id = (key) => page.getByTestId(key)

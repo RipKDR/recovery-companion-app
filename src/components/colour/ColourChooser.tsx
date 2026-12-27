@@ -1,7 +1,8 @@
+import { SCENES, sceneToShow } from '@/lib/scenes'
 import { SceneChoice } from '@/components/scenes/SceneChoice'
 import { useId, useState, useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
-import { Check, ChevronLeft, ChevronRight, Pipette } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, Mountain, Pipette } from 'lucide-react'
 import { earnedKeytags, keytagsFromIds, type KeytagSpec } from '@/components/home/keytags'
 import { ChoiceRow } from '@/components/settings/SettingRow'
 import { WritingStatus } from '@/components/WritingStatus'
@@ -116,9 +117,12 @@ export function ColourChooser({ onDone, toScene }: { onDone: () => void; toScene
   const held = chosen.source === 'tag' ? keytagsFromIds(chosen.colour)[0] : undefined
   // One of each colour: several years are all black. A kept tag stays in view even if the count has moved.
   const byName = new Map([...earned, ...(held ? [held] : [])].map((tag) => [tag.name, tag]))
+  const records = useRecoveryStore((s) => s.celebratedMilestones)
+  const behind = sceneToShow(settings.scene, records ?? {})
+  const sceneName = settings.scene === 'none' ? 'None' : (SCENES.find((scene) => scene.id === behind)?.name ?? 'Opens at 1 day')
   const own = isHex(settings.inkColour) ? settings.inkColour : FIRST_OWN
   // 'back' is the choices again, with focus returned to the row that was left.
-  const [view, setView] = useState<'all' | 'own' | 'back'>('all')
+  const [view, setView] = useState<'all' | 'own' | 'scenes' | 'back' | 'back-from-scenes'>(toScene ? 'scenes' : 'all')
   // What the sliders are showing before the finger lifts, and the saved colour it was dragged from.
   const [draft, setDraft] = useState<{ from: string; hex: string } | null>(null)
   const shown = view === 'own' && draft?.from === chosen.colour ? draft.hex : chosen.colour
@@ -145,7 +149,9 @@ export function ColourChooser({ onDone, toScene }: { onDone: () => void; toScene
         className={cn('mx-auto min-h-0 w-full max-w-lg overflow-y-auto overscroll-contain border-t border-border px-[min(1.25rem,5vw)] pb-4 pt-4', view === 'own' ? 'mt-auto flex-[0_1_auto]' : 'flex-1')}
         data-testid="colour-choices"
       >
-        {view === 'own' ? (
+        {view === 'scenes' ? (
+          <SceneChoice onPick={(scene) => press({ scene })} autoFocus />
+        ) : view === 'own' ? (
           <OwnColour
             value={chosen.colour}
             onPreview={(hex) => setDraft({ from: chosen.colour, hex })}
@@ -231,7 +237,14 @@ export function ColourChooser({ onDone, toScene }: { onDone: () => void; toScene
               <Mark on={chosen.source === 'custom'} ring />
             </button>
 
-            <SceneChoice onPick={(scene) => press({ scene })} autoFocus={toScene} />
+            <button type="button" autoFocus={view === 'back-from-scenes'} onClick={() => setView('scenes')} data-testid="colour-scenes" className={cn(OPTION, ROW, 'font-semibold')}>
+              <Mountain className="size-6 shrink-0 text-foreground/80" aria-hidden="true" />
+              <span className="min-w-[min(8rem,100%)] flex-1">
+                <span className="block">Background</span>
+                <span className="block text-[0.9375rem] font-normal text-foreground/80" data-testid="colour-scene-now">{sceneName}</span>
+              </span>
+              <ChevronRight className="size-5 shrink-0 text-foreground/70" aria-hidden="true" />
+            </button>
 
             <ChoiceRow
               id={`${id}-depth`}
@@ -248,11 +261,11 @@ export function ColourChooser({ onDone, toScene }: { onDone: () => void; toScene
       {/* A container's rem is the text size: at large text the "Saved" line makes way, so there is room to choose.
           A failed save still shows. */}
       <div className="mx-auto flex w-full max-w-lg shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border px-[min(1.25rem,5vw)] pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 [@container(max-height:28rem)]:[&>[data-testid=write-status]]:hidden">
-        {view === 'own' && (
+        {(view === 'own' || view === 'scenes') && (
           <button
             type="button"
-            autoFocus
-            onClick={() => setView('back')}
+            autoFocus={view === 'own'}
+            onClick={() => setView(view === 'own' ? 'back' : 'back-from-scenes')}
             data-testid="colour-back"
             aria-label="Back to all choices"
             className="flex min-h-12 items-center gap-1 rounded-full bg-foreground/[0.08] px-[min(1rem,3.5vw)] font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
@@ -261,7 +274,7 @@ export function ColourChooser({ onDone, toScene }: { onDone: () => void; toScene
             Back
           </button>
         )}
-        {view !== 'own' && <WritingStatus />}
+        {view !== 'own' && view !== 'scenes' && <WritingStatus />}
         <button
           type="button"
           onClick={async () => {

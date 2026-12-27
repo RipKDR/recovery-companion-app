@@ -176,7 +176,10 @@ export default function UnlockStage({ items, onClose }: { items: UnlockItem[]; o
           className="unlock-stage fixed inset-x-0 top-0 z-50 flex flex-col items-center overflow-y-auto overflow-x-hidden px-6 pb-4 pt-[calc(1.25rem+env(safe-area-inset-top))] text-center text-foreground focus:outline-none"
           style={{ bottom: bar }}
           // A tap on the bottom bar goes where it says; leaving Home ends the moment.
-          onInteractOutside={(event) => event.preventDefault()}
+          // Another sheet opening (Talk, say) ends it too: nothing is ever shared with, or laid over, a sheet.
+          onInteractOutside={(event) => {
+            if (!(event.target as Element).closest('[role="dialog"], [role="alertdialog"]')) event.preventDefault()
+          }}
           data-testid="unlock-stage"
           data-settled={settled || reduce || undefined}
           data-reduce={reduce || undefined}

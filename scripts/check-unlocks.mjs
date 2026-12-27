@@ -80,6 +80,20 @@ try {
   await id('nav-home').waitFor()
   await quiet('the moment replayed')
 
+  // A sheet that opens by itself ends it: the stage is never shared with, or laid over, a sheet.
+  await saved(forget)
+  await page.goto(url + 'journal')
+  await id('nav-home').click()
+  await id('unlock-stage').waitFor()
+  await page.evaluate(() => {
+    const sheet = document.body.appendChild(document.createElement('div'))
+    sheet.setAttribute('role', 'dialog')
+    sheet.appendChild(document.createElement('button')).focus()
+  })
+  await id('unlock-stage').waitFor({ state: 'detached' })
+  await page.reload()
+  await id('nav-home').waitFor()
+
   // Left open and navigated away from, it is over: it does not come back with Home.
   await saved(forget)
   await page.reload()
@@ -98,6 +112,7 @@ try {
   // Keep one, or none; the ones ahead say when they open.
   await page.goto(url + 'settings')
   await id('button-colour').click()
+  await id('colour-scenes').click()
   await id('scene-locked-headland').getByText('Opens at 180 days').waitFor()
   await id('scene-low-hills').click()
   await until((state) => state.settings.scene === 'low-hills', 'the choice was not saved')
