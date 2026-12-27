@@ -1,3 +1,4 @@
+import { RideButton } from '@/components/ride/RideButton'
 import { useLocalClock } from '@/hooks/use-local-clock'
 import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { BookOpen, MapPin, Phone, SlidersHorizontal } from 'lucide-react'
@@ -270,6 +271,7 @@ export default function Home() {
               </section>
             )}
             {layout.map(({ id, shown }) => (shown || (id === 'today' && (askedForToday || requestedPart))) && <Fragment key={id}>{sections[id]}</Fragment>)}
+            <RideButton />
 
           </div>
       </main>

@@ -10,6 +10,12 @@ It is not medical care, not an emergency service, and not affiliated with or end
 - Recovery data is stored on the device in IndexedDB (Zustand store, `idb-keyval`). It is not encrypted at rest by the app. Discreet mode changes what is shown; it is not a lock.
 - In production web builds, a service worker caches the app shell and step content, so it opens offline. Native builds bundle the same files.
 
+| Ride it out | On this device | Removed by |
+| --- | --- | --- |
+| Board, position and time played | Local storage, outside backups | Finishing or deleting app data |
+| Optional ratings | IndexedDB, outside backups | Delete all Ride ratings or delete app data |
+| Tilt readings | In memory during play | Leaving tilt mode |
+
 The app fetches NA's public meeting lists by itself, at most twice a day, wherever meetings are shown:
 
 | Where the member is | List |

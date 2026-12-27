@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { RideButton } from '@/components/ride/RideButton'
 import { HumanSupport } from '@/components/emergency/HumanSupport'
 import { arrivingByTab } from './arrival'
 import { Link, useLocation } from 'wouter'
@@ -51,10 +52,10 @@ export function BottomNav() {
           <div className="min-w-0 flex-1 rounded-2xl border border-card-border bg-card shadow-sm">
             <div className="p-[min(0.375rem,1.6vw)] sm:p-2 [@media(max-height:500px)]:!p-1">
             <div className="relative flex items-center justify-around gap-0.5">
-              {/* Five equal places, four gaps of 0.125rem between them. */}
+              {/* Six equal places, five gaps of 0.125rem between them. */}
               <span
                 aria-hidden="true"
-                className={`absolute inset-y-0 left-0 w-[calc((100%-0.5rem)/5)] rounded-xl bg-primary glow-primary ${mark.glide ? 'nav-mark-glide' : 'nav-mark'}`}
+                className={`absolute inset-y-0 left-0 w-[calc((100%-0.625rem)/6)] rounded-xl bg-primary glow-primary ${mark.glide ? 'nav-mark-glide' : 'nav-mark'}`}
                 style={{ transform: `translateX(calc(${mark.at * 100}% + ${mark.at * 0.125}rem))`, opacity: mark.shown ? 1 : 0 }}
                 data-testid="nav-mark"
               />
@@ -79,12 +80,13 @@ export function BottomNav() {
                     <span className="nav-icon">
                       <Icon className="h-5 w-5" strokeWidth={isActive ? 2.5 : 2} aria-hidden="true" />
                     </span>
-                    <span className={`text-[clamp(12px,min(0.75rem,3.7vw),16px)] whitespace-nowrap text-center ${isActive ? 'font-semibold' : 'font-medium'}`}>
+                    <span className={`text-[clamp(12px,min(0.75rem,3.7vw),16px)] whitespace-nowrap text-center max-[380px]:tracking-tight ${isActive ? 'font-semibold' : 'font-medium'}`}>
                       {label}
                     </span>
                   </Link>
                 )
               })}
+              <RideButton key={location} tab />
               <HumanSupport look="tab" />
             </div>
             </div>

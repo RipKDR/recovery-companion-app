@@ -292,7 +292,10 @@ export const createAccountSlice: Slice<
   setShareCard: (shareCard) => set({ shareCard }),
 
   // Encrypted backup only. Restoring an old file must not restart sharing.
-  exportData: () => ({ ...backupMeetings(get()), sponsorLink: undefined, voiceLinks: {} }),
+  exportData: () => ({
+    ...backupMeetings(get()), sponsorLink: undefined, voiceLinks: {},
+    copingToolUsage: Object.fromEntries(Object.entries(get().copingToolUsage ?? {}).filter(([, entry]) => entry?.toolName !== 'Ride it out')),
+  }),
 
   importData: (data) =>
     set((state) => ({
@@ -365,6 +368,7 @@ export const createAccountSlice: Slice<
     if (link) void deleteSponsorSnapshot(link).catch(() => {})
     for (const voiceLink of voiceLinks) void closeMailbox(voiceLink)
     try {
+      localStorage.removeItem('rc-ride')
       localStorage.removeItem('rc-voice-kept')
       localStorage.removeItem('rc-voice-removed')
     } catch {
