@@ -87,7 +87,7 @@ function searchErrorMessage(error: unknown): string {
 }
 
 interface MeetingFinderProps {
-  onOpen: (meeting: MeetingRecord) => void
+  onOpen: (meeting: MeetingRecord, start: Date) => void
   savedCount?: number
   today?: boolean
 }
@@ -602,7 +602,7 @@ export function MeetingFinder({ onOpen, savedCount = 0, today = false }: Meeting
               <h3 className="pb-0.5 pt-2 text-[0.8125rem] font-semibold text-muted-foreground">{group.label}</h3>
               <ul>
                 {group.meetings.map(({ meeting, start }) => (
-                  <MeetingRow key={meeting.id} meeting={meeting} now={start} starred={starred.has(meeting.id)} onOpen={onOpen} onStar={toggleStar} />
+                  <MeetingRow key={meeting.id} meeting={meeting} start={start} starred={starred.has(meeting.id)} onOpen={onOpen} onStar={toggleStar} />
                 ))}
               </ul>
             </div>

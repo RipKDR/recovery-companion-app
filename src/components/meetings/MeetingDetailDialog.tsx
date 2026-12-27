@@ -27,7 +27,6 @@ import {
   NA_WORLD_MEETINGS,
 } from './meeting-utils'
 import { reflectOn } from './reflect-on'
-import { sittingOf } from './tonight'
 import type { MeetingRecord } from './types'
 import { useLiveMeeting } from './use-favorite-meetings'
 import { canScheduleReminders, ensureNotificationPermission } from '@/components/settings/notification-manager'
@@ -45,6 +44,7 @@ const GLYPH = 'h-[1.125rem] w-[1.125rem]'
 interface MeetingDetailDialogProps {
   /** The meeting to show. Kept by the page while the sheet closes, so the content does not vanish mid-animation. */
   meeting: MeetingRecord | null
+  start?: Date
   /** null when unchosen; omitted in discreet mode and before setup. */
   homeGroupId?: string | null
   open: boolean
@@ -56,9 +56,8 @@ interface MeetingDetailDialogProps {
 }
 
 /** "Today at 7:30 PM · every Thursday", or "Saturday at 10:00 AM · every week" when the next one is days away. */
-function whenLine(meeting: MeetingRecord): string {
+function whenLine(meeting: MeetingRecord, start = nextOccurrence(meeting)): string {
   const now = new Date()
-  const start = sittingOf(meeting, now)?.start ?? nextOccurrence(meeting, now)
   const { dayOfWeek, time } = localStart(meeting, start)
   const label = start < now ? 'Started' : dayLabel(start, now)
   const weekday = DAY_NAMES[dayOfWeek] ?? ''
@@ -95,7 +94,7 @@ function correctionSite(meeting: MeetingRecord, currentList?: string) {
 }
 
 /** One meeting: when and where, a star to keep it, a reminder, and the ways to get there or log it. */
-export function MeetingDetailDialog({ meeting: passed, homeGroupId, open, onOpenChange, onLog, guest = false }: MeetingDetailDialogProps) {
+export function MeetingDetailDialog({ meeting: passed, start, homeGroupId, open, onOpenChange, onLog, guest = false }: MeetingDetailDialogProps) {
   const meeting = useLiveMeeting(passed)
   // Which meeting's calendar file was just saved, so the row can say so until another meeting opens.
   const [calendarSavedFor, setCalendarSavedFor] = useState<string | null>(null)
@@ -194,7 +193,7 @@ export function MeetingDetailDialog({ meeting: passed, homeGroupId, open, onOpen
               </button>
             )}
           </div>
-          <DrawerDescription className="mt-1 text-base text-muted-foreground">{whenLine(meeting)}</DrawerDescription>
+          <DrawerDescription className="mt-1 text-base text-muted-foreground">{whenLine(meeting, start)}</DrawerDescription>
           {closed && (
             <p className="mt-3 rounded-2xl bg-foreground/[0.04] px-4 py-3 text-sm leading-snug text-foreground" data-testid="meeting-closed-note">
               {closed}. {meeting.format === 'in-person' ? 'Ask someone from the group before you travel.' : 'Join from your phone instead.'}

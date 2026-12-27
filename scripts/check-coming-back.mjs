@@ -247,6 +247,11 @@ try {
   assert.doesNotMatch(await id('meetings-find').innerText(), /Earlier Example/)
   await id('button-clear-filters').tap()
   await id('meetings-find').getByText('Earlier Example', { exact: true }).waitFor()
+  await id('filter-time-afternoon').tap()
+  await id('meetings-find').getByText('In progress Example', { exact: true }).tap()
+  await id('meeting-sheet').getByText(/Wednesday at 4:31 PM/).waitFor()
+  await page.keyboard.press('Escape')
+  await id('meeting-sheet').waitFor({ state: 'hidden' })
   assert.deepEqual((await saved()).meetingSearchFilters.dayOfWeek, [1])
   await page.clock.setFixedTime(new Date('2026-12-23T18:30:00+11:00'))
 

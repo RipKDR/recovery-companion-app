@@ -75,7 +75,7 @@ export default function Meetings() {
   const showTimer = new URLSearchParams(search).get('tab') === 'timer'
   const [logOpen, setLogOpen] = useState(false)
   const [form, setForm] = useState<LogMeetingForm>(emptyLogMeetingForm)
-  const [sheetMeeting, setSheetMeeting] = useState<MeetingRecord | null>(null)
+  const [selection, setSelection] = useState<{ meeting: MeetingRecord; start?: Date }>()
   const [sheetOpen, setSheetOpen] = useState(false)
   const [showAllLog, setShowAllLog] = useState(false)
   // "Last 30 days" counts back from when the screen opened, read once so a render never reads the clock.
@@ -125,14 +125,14 @@ export default function Meetings() {
   const changeSheet = (open: boolean) => {
     if (fromHome) {
       // Kept while the sheet slides away.
-      setSheetMeeting(fromHome)
+      setSelection({ meeting: fromHome })
       navigate('/meetings', { replace: true })
     }
     setSheetOpen(open)
   }
 
-  const openMeeting = (meeting: MeetingRecord) => {
-    setSheetMeeting(meeting)
+  const openMeeting = (meeting: MeetingRecord, start?: Date) => {
+    setSelection({ meeting, start })
     setSheetOpen(true)
     haptics.light()
   }
@@ -356,7 +356,7 @@ export default function Meetings() {
         </Section>
       </div>
 
-      <MeetingDetailDialog meeting={fromHome ?? sheetMeeting} homeGroupId={homeGroupId} open={sheetOpen || fromHome !== undefined} onOpenChange={changeSheet} onLog={logFromSheet} />
+      <MeetingDetailDialog meeting={fromHome ?? selection?.meeting ?? null} start={fromHome ? undefined : selection?.start} homeGroupId={homeGroupId} open={sheetOpen || fromHome !== undefined} onOpenChange={changeSheet} onLog={logFromSheet} />
       <LogMeetingDialog open={logOpen} onOpenChange={setLogOpen} form={form} onFormChange={setForm} onSave={saveMeeting} />
       <UndoBar removal={removal} message="Removed from your log" testId="meetings-undo" undoTestId="button-undo-remove-meeting" />
     </div>
@@ -365,7 +365,7 @@ export default function Meetings() {
 
 /** Meetings before setup: no profile, no account, and location only if Near me is tapped. */
 export function GuestMeetings() {
-  const [sheetMeeting, setSheetMeeting] = useState<MeetingRecord | null>(null)
+  const [selection, setSelection] = useState<{ meeting: MeetingRecord; start: Date }>()
   const [sheetOpen, setSheetOpen] = useState(false)
   return (
     <div
@@ -382,7 +382,7 @@ export function GuestMeetings() {
       </header>
 
       <div className="space-y-7">
-        <MeetingBrowser guest onOpen={(meeting) => { setSheetMeeting(meeting); setSheetOpen(true) }} />
+        <MeetingBrowser guest onOpen={(meeting, start) => { setSelection({ meeting, start }); setSheetOpen(true) }} />
 
         <Section id="guest-meetings-find" label="Other ways to look" testId="guest-meetings-find">
           <RowAnchor
@@ -426,7 +426,7 @@ export function GuestMeetings() {
         </Section>
       </div>
 
-      <MeetingDetailDialog guest meeting={sheetMeeting} open={sheetOpen} onOpenChange={setSheetOpen} />
+      <MeetingDetailDialog guest meeting={selection?.meeting ?? null} start={selection?.start} open={sheetOpen} onOpenChange={setSheetOpen} />
     </div>
   )
 }
