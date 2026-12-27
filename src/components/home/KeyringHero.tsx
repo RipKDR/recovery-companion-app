@@ -106,7 +106,9 @@ export function KeyringHero({ cleanDate, now, timezone, figure }: KeyringHeroPro
     const stage =
       toPickUp !== null &&
       baselined(pickedUp ?? {}, cleanDate) &&
-      !pickedUp?.[seenKey({ kind: 'keytag', id: toPickUp.id })]
+      !pickedUp?.[seenKey({ kind: 'keytag', id: toPickUp.id })] &&
+      // The hero can also turn up under an open sheet, as when the cover is changed: no stage then.
+      !document.querySelector('[role="dialog"], [role="alertdialog"]')
     setTurnedUp(toPickUp && stage ? toPickUp : null)
   }
   const arriving = toPickUp && turnedUp?.id === toPickUp.id ? null : toPickUp

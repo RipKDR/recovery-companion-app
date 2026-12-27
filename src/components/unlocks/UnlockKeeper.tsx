@@ -78,6 +78,11 @@ export function UnlockKeeper() {
         celebrateMilestone({ id: BASELINE, type: 'seen', cleanDate: profile?.cleanDate })
         return
       }
+      // On a slow phone Home's code may still be coming: there is no stage until there is a Home under it.
+      for (let tries = 0; tries < 100 && !left && !document.querySelector('[data-testid="button-arrange-top"]'); tries++) {
+        await new Promise((done) => window.setTimeout(done, 100))
+      }
+      if (left) return
       const items = freshItems(reached())
       if (!items.length) return
       if (touched || document.hidden || document.querySelector('[role="dialog"], [role="alertdialog"]')) {
