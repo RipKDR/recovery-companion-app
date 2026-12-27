@@ -8,7 +8,7 @@ import {
   QUIET,
   TEXT_LINK,
   answeredCount,
-  itemKey,
+  answerMapKey,
   type SponsorStep,
 } from '@/components/sponsor-view/shared'
 import { STEP_SHORT_TITLES, isStepData } from '@/components/steps/types'
@@ -332,7 +332,7 @@ export default function SponsorView() {
   const answers = useMemo(
     () =>
       snapshot
-        ? new Map(snapshot.answers.map((answer) => [itemKey(answer.stepNumber, answer.questionId), answer]))
+        ? new Map(snapshot.answers.map((answer) => [answerMapKey(answer), answer]))
         : NO_ANSWERS,
     [snapshot],
   )

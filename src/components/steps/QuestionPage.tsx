@@ -25,6 +25,15 @@ interface QuestionPageProps {
   value: string
   /** The member has typed in this one, even if they took it all out again. */
   touched: boolean
+  /** The round being edited: 1 for the first pass, later for another. */
+  round: number
+  /** Writing a fresh round; the earlier answers stay. */
+  drafting: boolean
+  /** How many earlier rounds this question has. */
+  earlierCount: number
+  onNewRound: () => void
+  onCancelNewRound: () => void
+  onShowEarlier: () => void
   /** Only the current page takes writing, taps and test ids. Its neighbours wait, drawn and inert. */
   side: Side
   register: (number: number, element: HTMLDivElement | null) => void
@@ -44,6 +53,12 @@ export const QuestionPage = memo(function QuestionPage({
   value,
   touched,
   side,
+  round,
+  drafting,
+  earlierCount,
+  onNewRound,
+  onCancelNewRound,
+  onShowEarlier,
   register,
   onAnswer,
   onTalkItThrough,
@@ -101,6 +116,46 @@ export const QuestionPage = memo(function QuestionPage({
           aria-label={`Your answer to question ${number} of ${total}: ${question.prompt}`}
           data-testid={current ? `answer-${question.id}` : undefined}
         />
+
+        {drafting ? (
+          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+            Round {round}. Your earlier answer stays.{' '}
+            <button
+              type="button"
+              onClick={onCancelNewRound}
+              className="inline-flex min-h-11 items-center font-semibold text-foreground underline decoration-foreground/30 underline-offset-4"
+              data-testid={current ? `button-cancel-new-round-${question.id}` : undefined}
+            >
+              Keep my last answer
+            </button>
+          </p>
+        ) : (
+          (round > 1 || earlierCount > 0 || value.trim()) && (
+            <div className="mt-2 flex flex-wrap items-center gap-x-5 text-sm">
+              {round > 1 && <span className="text-muted-foreground">Round {round}</span>}
+              {value.trim() !== '' && (
+                <button
+                  type="button"
+                  onClick={onNewRound}
+                  className="inline-flex min-h-11 items-center font-semibold text-foreground underline decoration-foreground/30 underline-offset-4"
+                  data-testid={current ? `button-write-again-${question.id}` : undefined}
+                >
+                  Write it again
+                </button>
+              )}
+              {earlierCount > 0 && (
+                <button
+                  type="button"
+                  onClick={onShowEarlier}
+                  className="inline-flex min-h-11 items-center font-semibold text-foreground underline decoration-foreground/30 underline-offset-4"
+                  data-testid={current ? `button-earlier-answers-${question.id}` : undefined}
+                >
+                  Earlier answers ({earlierCount})
+                </button>
+              )}
+            </div>
+          )
+        )}
 
         <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 text-sm text-muted-foreground">
           {current && touched ? <WritingStatus /> : <span>Saves as you write</span>}

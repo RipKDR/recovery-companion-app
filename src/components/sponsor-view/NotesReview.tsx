@@ -7,7 +7,7 @@ import {
   LABEL,
   PILL,
   TEXT_LINK,
-  itemKey,
+  questionNoteEntries,
   stepNoteKey,
   unknownKeys,
   type AnswerMap,
@@ -22,9 +22,8 @@ function notesAsText(step: SponsorStep, notes: SponsorNotes, count: number): str
   const lines = [`Sponsor notes, Step ${step.number} (${count} ${count === 1 ? 'note' : 'notes'})`]
   const stepNote = notes[stepNoteKey(step.number)]
   if (stepNote) lines.push('', 'Whole step:', stepNote.text)
-  step.questions.forEach((question, index) => {
-    const note = notes[itemKey(step.number, question.id)]
-    if (note) lines.push('', `Q${index + 1}. ${question.prompt}`, note.text)
+  questionNoteEntries(step, notes).forEach(({ question, index, key, round }) => {
+    lines.push('', `Q${index + 1}. ${question.prompt}${round > 1 ? ` (Round ${round})` : ''}`, notes[key]?.text ?? '')
   })
   for (const key of unknownKeys(step, Object.keys(notes))) lines.push('', `${key}`, notes[key]?.text ?? '')
   return lines.join('\n')
@@ -175,11 +174,7 @@ export function NotesReview({
 
   const prefix = step ? `${step.number}:` : ''
   const count = step ? Object.keys(notes).filter((key) => key.startsWith(prefix)).length : 0
-  const noted = step
-    ? step.questions
-        .map((question, index) => ({ question, index, key: itemKey(step.number, question.id) }))
-        .filter((entry) => notes[entry.key])
-    : []
+  const noted = step ? questionNoteEntries(step, notes) : []
   const others = step ? unknownKeys(step, Object.keys(notes)) : []
 
   const copy = async () => {
@@ -347,10 +342,11 @@ export function NotesReview({
             />
           </div>
           <ul className="mt-2">
-            {noted.map(({ question, index, key }) => (
+            {noted.map(({ question, index, key, round }) => (
               <li key={key} className="space-y-2 border-b border-border/60 py-4 last:border-b-0">
                 <p className="text-[0.8125rem] text-muted-foreground">
                   Q{index + 1}
+                  {round > 1 ? ` · Round ${round}` : ''}
                   {question.section ? ` · ${question.section}` : ''}
                 </p>
                 <p className="text-[0.9375rem] font-semibold leading-snug text-foreground">{question.prompt}</p>

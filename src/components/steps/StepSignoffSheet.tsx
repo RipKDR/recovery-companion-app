@@ -1,0 +1,99 @@
+import { useEffect, useState } from 'react'
+import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
+import type { StepSignoff } from '@/store/types'
+import { hasSignoff, todayLocalISO } from './signoff'
+
+interface StepSignoffSheetProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  stepNumber: number
+  signoff?: StepSignoff
+  onSave: (signoff: StepSignoff) => void
+  onRemove: () => void
+}
+
+/** Through a step with a sponsor: their first name and the day. */
+export function StepSignoffSheet({ open, onOpenChange, stepNumber, signoff, onSave, onRemove }: StepSignoffSheetProps) {
+  const [name, setName] = useState('')
+  const [dateISO, setDateISO] = useState(todayLocalISO())
+
+  useEffect(() => {
+    if (!open) return
+    setName(signoff?.name ?? '')
+    setDateISO(signoff?.dateISO ?? todayLocalISO())
+  }, [open, signoff])
+
+  const draft: StepSignoff = { name: name.trim(), dateISO }
+  const valid = hasSignoff(draft)
+
+  return (
+    <Drawer open={open} onOpenChange={onOpenChange}>
+      <DrawerContent className="max-h-[88dvh] rounded-t-[1.75rem] border-border/80 bg-background" data-testid="step-signoff-sheet">
+        <div className="px-6 pt-5">
+          <p className="text-[0.8125rem] font-semibold text-muted-foreground">Step {stepNumber}</p>
+          <DrawerTitle className="mt-1 font-serif text-[1.75rem] font-medium leading-[1.15] tracking-[-0.02em] [font-optical-sizing:auto] text-foreground">
+            Gone through it with your sponsor
+          </DrawerTitle>
+          <DrawerDescription className="mt-1 text-base leading-relaxed text-muted-foreground">
+            A step is finished when you have been through it together. Their first name and the day stay on this phone.
+          </DrawerDescription>
+        </div>
+        <form
+          className="mt-4 space-y-4 overflow-y-auto px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (!valid) return
+            onSave(draft)
+            onOpenChange(false)
+          }}
+        >
+          <label className="block">
+            <span className="text-[0.8125rem] font-semibold text-muted-foreground">Sponsor's first name</span>
+            <input
+              type="text"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              autoComplete="off"
+              autoCapitalize="words"
+              placeholder="First name"
+              className="mt-1 flex min-h-12 w-full rounded-2xl border-0 bg-foreground/[0.06] px-4 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring"
+              data-testid="signoff-name"
+            />
+          </label>
+          <label className="block">
+            <span className="text-[0.8125rem] font-semibold text-muted-foreground">Day</span>
+            <input
+              type="date"
+              value={dateISO}
+              onChange={(event) => setDateISO(event.target.value)}
+              max="9999-12-31"
+              className="mt-1 flex min-h-12 w-full rounded-2xl border-0 bg-foreground/[0.06] px-4 text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring"
+              data-testid="signoff-date"
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={!valid}
+            className="flex min-h-12 w-full items-center justify-center rounded-full bg-foreground px-6 text-base font-semibold text-background transition-opacity disabled:opacity-35"
+            data-testid="button-save-signoff"
+          >
+            Save
+          </button>
+          {signoff && (
+            <button
+              type="button"
+              onClick={() => {
+                onRemove()
+                onOpenChange(false)
+              }}
+              className="flex min-h-12 w-full items-center justify-center rounded-full bg-foreground/[0.07] px-6 text-[0.9375rem] font-semibold text-foreground"
+              data-testid="button-remove-signoff"
+            >
+              Remove this mark
+            </button>
+          )}
+        </form>
+      </DrawerContent>
+    </Drawer>
+  )
+}

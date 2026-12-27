@@ -70,12 +70,14 @@ export const writtenCount = (book: Pick<StepBook, 'answers'>) => Object.values(b
 
 export const answerCount = (count: number) => `${count} ${count === 1 ? 'answer' : 'answers'}`
 
-/** Where a book is up to, in plain words. */
-export function upTo(book: Pick<StepBook, 'answers'>): string {
+/** Where a book is up to, in plain words. Finished means through with a sponsor, not a count of answers. */
+export function upTo(book: Pick<StepBook, 'answers' | 'signoffs'>): string {
   const count = writtenCount(book)
-  if (count === 0) return 'Nothing written yet'
-  const { steps, current } = stepProgress(book.answers)
-  return `${steps.every((step) => step.completed) ? 'All twelve written' : `Step ${current.number}`}, ${answerCount(count)}`
+  const { steps, current } = stepProgress(book.answers, book.signoffs)
+  const through = steps.filter((step) => step.completed).length
+  if (steps.length > 0 && through === steps.length) return `All twelve through with a sponsor, ${answerCount(count)}`
+  if (count === 0) return through > 0 ? `${through} through with a sponsor` : 'Nothing written yet'
+  return `Step ${current.number}, ${answerCount(count)}`
 }
 
 export function startedOn(book: Pick<StepBook, 'startedAtISO'>): string {

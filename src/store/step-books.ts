@@ -42,6 +42,15 @@ function mergeAnswers(local: Record<string, StepAnswer>, incoming: Record<string
   return merged
 }
 
+function mergeSignoffs(
+  mine: StepBook['signoffs'],
+  theirs: StepBook['signoffs'],
+): StepBook['signoffs'] {
+  // This phone's own mark for a step wins; a restore only fills steps not yet marked here.
+  const merged = { ...theirs, ...mine }
+  return Object.keys(merged).length > 0 ? merged : undefined
+}
+
 /** Book by book, so an old backup's answers go back to the book they were written in, never into a newer one. */
 export function mergeBooks(local: Books, data: Partial<RecoveryData>): Books {
   if (!data.stepAnswers && !data.stepBooks) {
@@ -73,6 +82,7 @@ export function mergeBooks(local: Books, data: Partial<RecoveryData>): Books {
       startedAtISO: mine.startedAtISO || book.startedAtISO,
       answers: mergeAnswers(mine.answers, book.answers),
       lastStepQuestion: { ...book.lastStepQuestion, ...mine.lastStepQuestion },
+      signoffs: mergeSignoffs(mine.signoffs, book.signoffs),
     }
   }
   const open = merged[openBookId] ?? blankBook(openBookId)

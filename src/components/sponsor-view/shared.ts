@@ -1,5 +1,5 @@
 import type { StepQuestion } from '@/components/steps/types'
-import type { SnapshotAnswer } from '@/lib/sponsor-link/format'
+import type { SnapshotAnswer, SponsorNotes } from '@/lib/sponsor-link/format'
 
 export interface SponsorStep {
   number: number
@@ -11,25 +11,76 @@ export interface SponsorStep {
 export type AnswerMap = ReadonlyMap<string, SnapshotAnswer>
 export type SetNote = (key: string, text: string) => void
 
-/** Question ids restart at q1 on every step, so the step number is part of the key. */
-export function itemKey(stepNumber: number, questionId: string): string {
-  return `${stepNumber}:${questionId}`
+/** Question ids restart at q1 on every step, so the step number is part of the key. Round 1 keeps the old key. */
+export function itemKey(stepNumber: number, questionId: string, round = 1): string {
+  const base = `${stepNumber}:${questionId}`
+  return round > 1 ? `${base}:r${round}` : base
 }
 
 export function stepNoteKey(stepNumber: number): string {
   return `${stepNumber}:step`
 }
 
+/** The key an answer is held under in the sponsor's page: one per round. */
+export function answerMapKey(answer: Pick<SnapshotAnswer, 'stepNumber' | 'questionId' | 'round'>): string {
+  return itemKey(answer.stepNumber, answer.questionId, answer.round && answer.round > 1 ? answer.round : 1)
+}
+
+export function roundOfKey(key: string): number {
+  const match = /:r(\d+)$/.exec(key)
+  return match ? Math.max(1, Number(match[1])) : 1
+}
+
+/** Every round of one question, first round first. */
+export function questionRounds(
+  answers: AnswerMap,
+  stepNumber: number,
+  questionId: string,
+): { key: string; round: number; answer: SnapshotAnswer }[] {
+  const base = `${stepNumber}:${questionId}`
+  return [...answers.entries()]
+    .filter(([key]) => key === base || key.startsWith(`${base}:r`))
+    .map(([key, answer]) => ({
+      key,
+      round: answer.round && answer.round > 1 ? answer.round : roundOfKey(key),
+      answer,
+    }))
+    .sort((a, b) => a.round - b.round)
+}
+
 export function answeredCount(step: SponsorStep, answers: AnswerMap): number {
-  return step.questions.filter((question) => answers.has(itemKey(step.number, question.id))).length
+  return step.questions.filter((question) => questionRounds(answers, step.number, question.id).length > 0).length
+}
+
+/** Notes on this step's questions, question order then round order. */
+export function questionNoteEntries(
+  step: SponsorStep,
+  notes: SponsorNotes,
+): { question: StepQuestion; index: number; key: string; round: number }[] {
+  const entries: { question: StepQuestion; index: number; key: string; round: number }[] = []
+  step.questions.forEach((question, index) => {
+    const base = `${step.number}:${question.id}`
+    Object.keys(notes)
+      .filter((key) => key === base || key.startsWith(`${base}:r`))
+      .map((key) => ({ key, round: roundOfKey(key) }))
+      .sort((a, b) => a.round - b.round)
+      .forEach(({ key, round }) => entries.push({ question, index, key, round }))
+  })
+  return entries
 }
 
 /** Answers and notes whose question id is not in the loaded question file. */
 export function unknownKeys(step: SponsorStep, keys: Iterable<string>): string[] {
-  const known = new Set(step.questions.map((question) => itemKey(step.number, question.id)))
-  known.add(stepNoteKey(step.number))
+  const known = new Set(step.questions.map((question) => question.id))
   const prefix = `${step.number}:`
-  return [...keys].filter((key) => key.startsWith(prefix) && !known.has(key))
+  return [...keys].filter((key) => {
+    if (!key.startsWith(prefix)) return false
+    const rest = key.slice(prefix.length)
+    if (rest === 'step') return false
+    const [questionId, roundPart] = rest.split(':')
+    if (questionId && known.has(questionId) && (roundPart === undefined || /^r\d+$/.test(roundPart))) return false
+    return true
+  })
 }
 
 /** The sponsor view's shared looks: the same graphite language as the member's app. */

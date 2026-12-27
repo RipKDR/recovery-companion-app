@@ -56,13 +56,28 @@ function reviewAnswers(stepAnswers: Record<string, StepAnswer>): ReviewAnswer[] 
   return Object.values(stepAnswers)
     .filter((answer) => answer.answer.trim())
     .map((answer) => ({
-      key: stepAnswerKey(answer.stepNumber, answer.questionId),
+      key: stepAnswerKey(answer.stepNumber, answer.questionId, answer.round ?? 1),
       questionId: answer.questionId,
       stepNumber: answer.stepNumber,
       answer: answer.answer,
       updatedAtISO: answer.updatedAtISO,
+      ...(answer.round && answer.round > 1 ? { round: answer.round } : {}),
+      ...(answer.questionText ? { questionText: answer.questionText } : {}),
     }))
-    .sort((a, b) => a.stepNumber - b.stepNumber || a.questionId.localeCompare(b.questionId, undefined, { numeric: true }))
+    .sort(
+      (a, b) =>
+        a.stepNumber - b.stepNumber ||
+        a.questionId.localeCompare(b.questionId, undefined, { numeric: true }) ||
+        (a.round ?? 1) - (b.round ?? 1),
+    )
+}
+
+/** Step, round when it is a later one, and the wording it was written against: stored first, then this phone's copy. */
+function answerLabel(answer: SnapshotAnswer, prompts: Record<string, string>): string {
+  const prompt =
+    answer.questionText ?? prompts[stepAnswerKey(answer.stepNumber, answer.questionId)] ?? `Question ${answer.questionId}`
+  const round = answer.round && answer.round > 1 ? `Round ${answer.round} · ` : ''
+  return `Step ${answer.stepNumber} · ${round}${prompt}`
 }
 
 function reviewedErrorText(error: SponsorLinkError | 'stale'): string {
@@ -104,7 +119,7 @@ function SheetAnswerPreview({ answers, prompts }: { answers: readonly ReviewAnsw
       {answers.map((answer) => (
         <span key={answer.key} className="block rounded-2xl border border-border/80 bg-card px-4 py-3 text-left">
           <span className="block text-[0.8125rem] font-semibold text-muted-foreground">
-            Step {answer.stepNumber} · {prompts[answer.key] ?? `Question ${answer.questionId}`}
+            {answerLabel(answer, prompts)}
           </span>
           <span className="mt-1 block whitespace-pre-wrap break-words text-[0.9375rem] leading-relaxed text-foreground">
             {answer.answer}
@@ -121,7 +136,7 @@ function AnswerPreview({ answers, prompts }: { answers: readonly ReviewAnswer[];
       {answers.map((answer) => (
         <li key={answer.key} className="rounded-2xl border border-border/80 bg-card px-4 py-3">
           <p className="text-[0.8125rem] font-semibold text-muted-foreground">
-            Step {answer.stepNumber} · {prompts[answer.key] ?? `Question ${answer.questionId}`}
+            {answerLabel(answer, prompts)}
           </p>
           <p className="mt-1 whitespace-pre-wrap break-words text-[0.9375rem] leading-relaxed text-foreground">
             {answer.answer}
@@ -209,12 +224,14 @@ export default function SponsorConnection() {
     if (!selectedAnswers.length || busy) return
     setSendError(undefined)
     setSendDraft({
-      answers: selectedAnswers.map(({ key, questionId, stepNumber, answer, updatedAtISO }) => ({
+      answers: selectedAnswers.map(({ key, questionId, stepNumber, answer, updatedAtISO, round, questionText }) => ({
         key,
         questionId,
         stepNumber,
         answer,
         updatedAtISO,
+        ...(round && round > 1 ? { round } : {}),
+        ...(questionText ? { questionText } : {}),
       })),
       creating: !sponsorLink,
     })
@@ -295,7 +312,7 @@ export default function SponsorConnection() {
                 />
                 <span className="min-w-0">
                   <span className="block text-[0.8125rem] font-semibold text-muted-foreground">
-                    Step {answer.stepNumber} · {prompts[answer.key] ?? `Question ${answer.questionId}`}
+                    {answerLabel(answer, prompts)}
                   </span>
                   <span className="mt-1 block whitespace-pre-wrap break-words text-[0.9375rem] leading-relaxed text-foreground">
                     {answer.answer}

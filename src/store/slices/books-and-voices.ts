@@ -3,6 +3,7 @@ import type { Slice } from '../slice-types'
 import { longIdSuffix } from '../state'
 import { stepAnswerKey } from '../step-answer-key'
 import { blankBook } from '../step-books'
+import type { StepAnswer } from '../types'
 
 /** Step books on the shelf, and the voices people have left on the member's keytags. The recordings themselves are in lib/media. */
 export const createBooksAndVoicesSlice: Slice<
@@ -10,6 +11,8 @@ export const createBooksAndVoicesSlice: Slice<
   | 'startNewBook'
   | 'saveBookAnswer'
   | 'deleteBook'
+  | 'setStepSignoff'
+  | 'recordQuestionTexts'
   | 'addVoiceNote'
   | 'updateVoiceNote'
   | 'removeVoiceNote'
@@ -58,7 +61,7 @@ export const createBooksAndVoicesSlice: Slice<
           ...state.stepBooks,
           [id]: {
             ...book,
-            answers: { ...book.answers, [stepAnswerKey(answer.stepNumber, answer.questionId)]: answer },
+            answers: { ...book.answers, [stepAnswerKey(answer.stepNumber, answer.questionId, answer.round ?? 1)]: answer },
             lastStepQuestion: { ...book.lastStepQuestion, [answer.stepNumber]: answer.questionId },
           },
         },
@@ -74,6 +77,54 @@ export const createBooksAndVoicesSlice: Slice<
       const { [id]: _removed, ...stepBooks } = state.stepBooks
       return { stepBooks }
     }),
+
+  setStepSignoff: (id, stepNumber, signoff) => {
+    const state = get()
+    const book = state.stepBooks[id] ?? (id === state.openBookId ? blankBook(id) : undefined)
+    if (!book) return
+    const current = book.signoffs?.[stepNumber]
+    if (!signoff && !current) return
+    if (signoff && current?.name === signoff.name && current.dateISO === signoff.dateISO) return
+    const signoffs = { ...book.signoffs }
+    if (signoff) signoffs[stepNumber] = signoff
+    else delete signoffs[stepNumber]
+    set({
+      stepBooks: {
+        ...state.stepBooks,
+        [id]: {
+          ...book,
+          signoffs: Object.keys(signoffs).length > 0 ? signoffs : undefined,
+          updatedAtISO: new Date().toISOString(),
+        },
+      },
+    })
+  },
+
+  recordQuestionTexts: (id, stepNumber, prompts) => {
+    const state = get()
+    // Stored with each answer, not in a migration: questions load separately from saved data.
+    const filled = (answers: Record<string, StepAnswer>): Record<string, StepAnswer> | null => {
+      let changed = false
+      const next = { ...answers }
+      for (const [key, answer] of Object.entries(answers)) {
+        if (answer.stepNumber !== stepNumber || answer.questionText) continue
+        const text = prompts[answer.questionId]
+        if (!text) continue
+        next[key] = { ...answer, questionText: text }
+        changed = true
+      }
+      return changed ? next : null
+    }
+    if (id === state.openBookId) {
+      const next = filled(state.stepAnswers)
+      if (next) set({ stepAnswers: next })
+      return
+    }
+    const book = state.stepBooks[id]
+    if (!book) return
+    const next = filled(book.answers)
+    if (next) set({ stepBooks: { ...state.stepBooks, [id]: { ...book, answers: next } } })
+  },
 
   addVoiceNote: (note) => {
     const id = `voice_${Date.now()}_${longIdSuffix()}`

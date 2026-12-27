@@ -170,7 +170,8 @@ async function checkSnapshot(link, expected) {
   check(snap.memberName === null, 'profile name shared')
   check(Object.keys(snap).sort().join() === 'answers,lastActivityISO,memberName,publishedAtISO,v', 'unexpected snapshot fields')
   check(snap.answers.length === 1 && snap.answers[0].answer === expected, 'incorrect answer')
-  check(Object.keys(snap.answers[0]).sort().join() === 'answer,questionId,stepNumber,updatedAtISO', 'extra answer metadata')
+  const answerFields = new Set(['answer', 'questionId', 'stepNumber', 'updatedAtISO', 'round', 'questionText'])
+  check(Object.keys(snap.answers[0]).every((key) => answerFields.has(key)), 'extra answer metadata')
   check(!JSON.stringify(snap).includes(privateNote), 'private note shared')
 }
 

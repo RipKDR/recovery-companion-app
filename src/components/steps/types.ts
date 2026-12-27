@@ -1,3 +1,5 @@
+import type { StepSignoff } from '../../lib/step-signoff.ts'
+
 export interface StepQuestion {
   id: string
   prompt: string
@@ -16,9 +18,12 @@ export interface StepData {
 export interface StepSummary {
   number: number
   title: string
+  /** Gone through with a sponsor: a first name and a date. */
   completed: boolean
+  signoff?: StepSignoff
   /** 0 to 100. */
   progress: number
+  /** Questions with an answer in their latest round. */
   answered: number
   /** Questions in the step; 0 until the content has loaded. */
   total: number

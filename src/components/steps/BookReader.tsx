@@ -38,6 +38,8 @@ interface BookReaderProps {
 export function BookReader({ book, isOpen, sharedWithSponsor, visible, step, onStep, onClose, onDress, onStartNew }: BookReaderProps) {
   const [, navigate] = useLocation()
   const saveBookAnswer = useRecoveryStore((s) => s.saveBookAnswer)
+  const setStepSignoff = useRecoveryStore((s) => s.setStepSignoff)
+  const recordQuestionTexts = useRecoveryStore((s) => s.recordQuestionTexts)
   const [opened, setOpened] = useState<Opened | null>(null)
   const [exporting, setExporting] = useState(false)
   // Bumped by "Try again" to load the open step's questions afresh.
@@ -52,7 +54,13 @@ export function BookReader({ book, isOpen, sharedWithSponsor, visible, step, onS
     loadStepContent(step)
       .then((raw) => {
         if (cancelled) return
-        setOpened(isStepData(raw) && raw.questions.length > 0 ? { status: 'ready', step, content: raw } : { status: 'missing', step })
+        if (isStepData(raw) && raw.questions.length > 0) {
+          setOpened({ status: 'ready', step, content: raw })
+          // The wording goes with each answer once the questions are here. Answers that have it are left alone.
+          recordQuestionTexts(book.id, step, Object.fromEntries(raw.questions.map((question) => [question.id, question.prompt])))
+        } else {
+          setOpened({ status: 'missing', step })
+        }
       })
       .catch(() => {
         if (!cancelled) setOpened({ status: 'missing', step })
@@ -74,9 +82,16 @@ export function BookReader({ book, isOpen, sharedWithSponsor, visible, step, onS
     else headingRef.current?.focus({ preventScroll: true })
   }, [step])
 
-  const answerQuestion = (questionId: string, answer: string) => {
+  const answerQuestion = (questionId: string, answer: string, round: number, questionText: string | undefined) => {
     if (step === null) return
-    saveBookAnswer(book.id, { questionId, stepNumber: step, answer, updatedAtISO: new Date().toISOString() })
+    saveBookAnswer(book.id, {
+      questionId,
+      stepNumber: step,
+      answer,
+      updatedAtISO: new Date().toISOString(),
+      ...(round > 1 ? { round } : {}),
+      ...(questionText ? { questionText } : {}),
+    })
   }
 
   const talkItThrough = (question: StepQuestion, index: number) => {
@@ -152,6 +167,8 @@ export function BookReader({ book, isOpen, sharedWithSponsor, visible, step, onS
           answers={book.answers}
           lastQuestionId={book.lastStepQuestion[view.step]}
           sharedWithSponsor={sharedWithSponsor}
+          signoff={book.signoffs?.[view.step]}
+          onSignoff={(signoff) => setStepSignoff(book.id, view.step!, signoff)}
           onBack={backToContents}
           onAnswer={answerQuestion}
           onExport={() => setExporting(true)}
@@ -163,7 +180,7 @@ export function BookReader({ book, isOpen, sharedWithSponsor, visible, step, onS
     )
   }
 
-  const { steps, current } = stepProgress(book.answers)
+  const { steps, current } = stepProgress(book.answers, book.signoffs)
   return (
     <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-3" data-testid="book-contents">
       <ReaderHeader step={null} sharedWithSponsor={sharedWithSponsor} onClose={onClose} onBack={backToContents} />

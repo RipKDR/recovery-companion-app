@@ -15,6 +15,10 @@ export interface SnapshotAnswer {
   stepNumber: number
   answer: string
   updatedAtISO: string
+  /** A later pass at the same question. Absent means the first. */
+  round?: number
+  /** The wording that was answered. Absent in links made before wording travelled with answers. */
+  questionText?: string
 }
 
 export interface SnapshotV1 {
@@ -107,7 +111,9 @@ function isSnapshotAnswer(value: unknown): value is SnapshotAnswer {
     typeof value.questionId === 'string' &&
     typeof value.stepNumber === 'number' &&
     typeof value.answer === 'string' &&
-    typeof value.updatedAtISO === 'string'
+    typeof value.updatedAtISO === 'string' &&
+    (value.round === undefined || (typeof value.round === 'number' && Number.isInteger(value.round) && value.round >= 1)) &&
+    (value.questionText === undefined || typeof value.questionText === 'string')
   )
 }
 

@@ -20,7 +20,7 @@ export function StepHero({ steps, currentStep, onContinue }: StepHeroProps) {
   const started = (step?.answered ?? 0) > 0
 
   const detail = allDone
-    ? 'All twelve written. Go back to any of them, any time.'
+    ? 'All twelve through with a sponsor. Go back to any of them, any time.'
     : step && step.total > 0
       ? started
         ? `${step.answered} of ${step.total} answered`
@@ -43,7 +43,7 @@ export function StepHero({ steps, currentStep, onContinue }: StepHeroProps) {
           </p>
           <h2 id="current-step-heading" className="mt-1.5 text-lg font-semibold leading-snug text-foreground">
             <span className="sr-only">{allDone ? 'All twelve steps.' : `Step ${currentStep}:`} </span>
-            {allDone ? 'All twelve written' : step?.title}
+            {allDone ? 'All twelve through' : step?.title}
           </h2>
         </div>
       </div>

@@ -60,7 +60,7 @@ export const Shelf = memo(
     const current = books.find((book) => book.id === openBookId)
     const earlier = books.filter((book) => book.id !== openBookId).reverse()
     if (!current) return null
-    const step = stepProgress(current.answers).current.number
+    const step = stepProgress(current.answers, current.signoffs).current.number
     const begun = writtenCount(current) > 0
 
     return (

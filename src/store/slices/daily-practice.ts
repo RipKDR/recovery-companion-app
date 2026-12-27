@@ -91,7 +91,7 @@ export const createDailyPracticeSlice: Slice<
     const nowISO = new Date().toISOString()
     set((state) => ({
       lastStepQuestion: { ...state.lastStepQuestion, [answer.stepNumber]: answer.questionId },
-      stepAnswers: { ...state.stepAnswers, [stepAnswerKey(answer.stepNumber, answer.questionId)]: answer },
+      stepAnswers: { ...state.stepAnswers, [stepAnswerKey(answer.stepNumber, answer.questionId, answer.round ?? 1)]: answer },
       streaks: { ...state.streaks, stepWork: recordStreakActivity(state.streaks.stepWork, nowISO) },
     }))
   },

@@ -4,13 +4,13 @@ import { format, formatDistanceToNow } from 'date-fns'
 import { ChevronDown } from 'lucide-react'
 import { Accordion, AccordionContent } from '@/components/ui/accordion'
 import { NoteField } from './NoteField'
-import type { SnapshotV1, SponsorNotes } from '@/lib/sponsor-link/format'
+import type { SnapshotAnswer, SnapshotV1, SponsorNotes } from '@/lib/sponsor-link/format'
 import {
   LABEL,
   QUIET,
   TEXT_LINK,
   answeredCount,
-  itemKey,
+  questionRounds,
   stepNoteKey,
   unknownKeys,
   type AnswerMap,
@@ -22,35 +22,26 @@ function ago(iso: string): string {
   return formatDistanceToNow(new Date(iso), { addSuffix: true })
 }
 
-function QuestionBlock({
-  prompt,
+function RoundAnswer({
   answerKey,
-  answers,
+  label,
+  answer,
   notes,
   setNote,
 }: {
-  prompt: string
   answerKey: string
-  answers: AnswerMap
+  label: string | undefined
+  answer: SnapshotAnswer
   notes: SponsorNotes
   setNote: SetNote
 }) {
-  const answer = answers.get(answerKey)
   const [noteOpen, setNoteOpen] = useState(false)
   const hasNote = Boolean(notes[answerKey])
   return (
-    <li className="border-b border-border/60 py-4 last:border-b-0">
-      <p className="text-[0.9375rem] font-semibold leading-snug text-foreground">{prompt}</p>
-      {answer ? (
-        <>
-          <p className="mt-1.5 whitespace-pre-wrap text-[0.9375rem] leading-relaxed text-foreground">{answer.answer}</p>
-          <p className="mt-1 text-[0.8125rem] text-muted-foreground">
-            Written {ago(answer.updatedAtISO)}
-          </p>
-        </>
-      ) : (
-        <p className="mt-1.5 text-sm text-muted-foreground">Not answered yet</p>
-      )}
+    <div className="mt-3 first:mt-0">
+      {label && <p className="text-[0.8125rem] font-medium text-muted-foreground">{label}</p>}
+      <p className="mt-1 whitespace-pre-wrap text-[0.9375rem] leading-relaxed text-foreground">{answer.answer}</p>
+      <p className="mt-1 text-[0.8125rem] text-muted-foreground">Written {ago(answer.updatedAtISO)}</p>
       {hasNote || noteOpen ? (
         <div className="mt-3">
           <NoteField
@@ -70,6 +61,41 @@ function QuestionBlock({
         >
           Add a note
         </button>
+      )}
+    </div>
+  )
+}
+
+function QuestionBlock({
+  prompt,
+  rounds,
+  notes,
+  setNote,
+}: {
+  prompt: string
+  rounds: readonly { key: string; round: number; answer: SnapshotAnswer }[]
+  notes: SponsorNotes
+  setNote: SetNote
+}) {
+  const latestRound = rounds.at(-1)?.round ?? 1
+  return (
+    <li className="border-b border-border/60 py-4 last:border-b-0">
+      <p className="text-[0.9375rem] font-semibold leading-snug text-foreground">{prompt}</p>
+      {rounds.length > 0 ? (
+        [...rounds]
+          .reverse()
+          .map(({ key, round, answer }) => (
+            <RoundAnswer
+              key={key}
+              answerKey={key}
+              label={rounds.length > 1 ? (round === latestRound ? `Round ${round}` : `Earlier · Round ${round}`) : undefined}
+              answer={answer}
+              notes={notes}
+              setNote={setNote}
+            />
+          ))
+      ) : (
+        <p className="mt-1.5 text-sm text-muted-foreground">Not answered yet</p>
       )}
     </li>
   )
@@ -99,6 +125,9 @@ function StepBody({
         {step.questions.map((question, index) => {
           const heading =
             question.section && question.section !== step.questions[index - 1]?.section ? question.section : undefined
+          const rounds = questionRounds(answers, step.number, question.id)
+          // The wording the member answered travels with the answer; this page's own copy is the fallback.
+          const prompt = rounds.at(-1)?.answer.questionText ?? question.prompt
           return (
             <Fragment key={question.id}>
               {heading && (
@@ -107,9 +136,8 @@ function StepBody({
                 </li>
               )}
               <QuestionBlock
-                prompt={question.prompt}
-                answerKey={itemKey(step.number, question.id)}
-                answers={answers}
+                prompt={prompt}
+                rounds={rounds}
                 notes={notes}
                 setNote={setNote}
               />
@@ -122,9 +150,19 @@ function StepBody({
           <h3 className={LABEL}>Other answers</h3>
           <p className="mt-1 text-sm text-muted-foreground">These don't match any question this page knows.</p>
           <ul>
-            {others.map((key) => (
-              <QuestionBlock key={key} prompt={key} answerKey={key} answers={answers} notes={notes} setNote={setNote} />
-            ))}
+            {others.map((key) => {
+              const answer = answers.get(key)
+              if (!answer) return null
+              return (
+                <QuestionBlock
+                  key={key}
+                  prompt={answer.questionText ?? key}
+                  rounds={[{ key, round: 1, answer }]}
+                  notes={notes}
+                  setNote={setNote}
+                />
+              )
+            })}
           </ul>
         </section>
       )}

@@ -27,7 +27,16 @@ export interface StepAnswer {
   stepNumber: number
   answer: string
   updatedAtISO: ISODateString
+  /** Later passes at the same question are 2, 3 …; absent means the first. */
+  round?: number
+  /** The question's wording when it was answered, so a later content change never moves old words. */
+  questionText?: string
 }
+
+/** Through a step with a sponsor: their first name, and the day. A step is finished by this, not by a count. */
+import type { StepSignoff } from '@/lib/step-signoff'
+
+export type { StepSignoff }
 
 /** What the member put on the front of a step book. */
 export interface BookCover {
@@ -51,6 +60,8 @@ export interface StepBook {
   answers: Record<string, StepAnswer>
   lastStepQuestion: Record<number, string>
   updatedAtISO: ISODateString
+  /** Steps gone through with a sponsor, by step number. Absent on books made before signoff. */
+  signoffs?: Record<number, StepSignoff>
 }
 
 /** A recording someone left for the member. The sound is in lib/media, under `mediaId`. */
