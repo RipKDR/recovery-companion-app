@@ -139,23 +139,26 @@ interface StillProps {
   className?: string
 }
 
+/** Looks are put together afresh on each render, so what is in them is compared rather than the objects. */
+const sameDrawing = (a: object, b: object) => JSON.stringify(a) === JSON.stringify(b)
+
 /** Head only, for choosing between faces. */
 export const HeadPicture = memo(function HeadPicture({ look, view, className = '' }: StillProps) {
   const id = useDrawingId()
   return <svg viewBox={view} className={`person ${className}`} aria-hidden="true" dangerouslySetInnerHTML={markup(drawHead(look, id))} />
-})
+}, sameDrawing)
 
 /** The whole figure without movement or grain, for small pictures. */
 export const StillPerson = memo(function StillPerson({ look, view, className = '', wearing }: StillProps & { wearing?: readonly string[] }) {
   const id = useDrawingId()
   return <svg viewBox={view} className={`person ${className}`} aria-hidden="true" data-testid="figure" dangerouslySetInnerHTML={markup(drawStill(look, { id, wearing }))} />
-})
+}, sameDrawing)
 
 /** Someone's stitched badge. */
-export function Patch({ face, rim, className = '' }: { face: PatchFace; rim: string; className?: string }) {
+export const Patch = memo(function Patch({ face, rim, className = '' }: { face: PatchFace; rim: string; className?: string }) {
   const id = useDrawingId()
   return <svg viewBox="-51 -51 102 102" className={`person ${className}`} aria-hidden="true" data-testid="patch" dangerouslySetInnerHTML={markup(drawPatch(face, id, rim))} />
-}
+}, sameDrawing)
 
 /** A keepsake by itself, for its row in the drawer. */
 export function KeepsakePicture({ id, view, className = '' }: { id: string; view: string; className?: string }) {

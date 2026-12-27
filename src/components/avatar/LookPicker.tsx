@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react'
+import { memo, useDeferredValue, useId, type ReactNode } from 'react'
 import * as RadioGroupPrimitive from '@radix-ui/react-radio-group'
 import * as TabsPrimitive from '@radix-ui/react-tabs'
 import { Check } from 'lucide-react'
@@ -99,11 +99,13 @@ function Choices({ label, note, part, look, onChange, className, children }: Cho
 /** Each option drawn on their own figure, so they see it before they choose it. `shown` is what makes it visible in the picture. */
 function Pictures({ options, view, body = false, shown, ...choice }: ChoiceProps & { options: readonly Option[]; view: string; body?: boolean; shown?: Partial<Look> }) {
   const Picture = body ? StillPerson : HeadPicture
+  // The person changes first, then the small pictures of what else there is.
+  const look = useDeferredValue(choice.look)
   return (
     <Choices {...choice} className={TILES}>
       {options.map(({ id, label }) => (
         <RadioGroupPrimitive.Item key={id} value={id} className={`${ITEM} ${TILE}`} data-testid={`avatar-${choice.part}-${id}`}>
-          <Picture look={{ ...choice.look, ...shown, [choice.part]: id }} view={view} className="block aspect-[1.03] w-full max-w-20" />
+          <Picture look={{ ...look, ...shown, [choice.part]: id }} view={view} className="block aspect-[1.03] w-full max-w-20" />
           {label}
           <RadioGroupPrimitive.Indicator className={`${TICK} -right-1.5 -top-1.5`}><Tick /></RadioGroupPrimitive.Indicator>
         </RadioGroupPrimitive.Item>
@@ -243,7 +245,7 @@ interface LookPickerProps {
 }
 
 /** Everything about how someone looks, in five tabs. It reads no store: the page a friend opens uses it too. */
-export function LookPicker({ look, onChange, label, className = '', listClassName = '', panel = (_, choices) => choices }: LookPickerProps) {
+export const LookPicker = memo(function LookPicker({ look, onChange, label, className = '', listClassName = '', panel = (_, choices) => choices }: LookPickerProps) {
   return (
     <TabsPrimitive.Root defaultValue="body" className={className}>
       <TabsPrimitive.List aria-label={label} className={`grid grid-cols-[repeat(auto-fit,minmax(3.75rem,1fr))] rounded-[1.625rem] bg-foreground/[0.07] p-1 ${listClassName}`}>
@@ -265,4 +267,4 @@ export function LookPicker({ look, onChange, label, className = '', listClassNam
       ))}
     </TabsPrimitive.Root>
   )
-}
+})

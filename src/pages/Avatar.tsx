@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type MouseEvent } from 'react'
+import { useCallback, useEffect, useMemo, useState, type MouseEvent } from 'react'
 import { WritingStatus } from '@/components/WritingStatus'
 import { patchSpots, rimFor } from '@/components/avatar/art'
 import { beltTags } from '@/components/avatar/belt'
@@ -17,6 +17,7 @@ import { useRecordings, useVoicePlayer, voiceToPlay } from '@/components/voices/
 import { haptics } from '@/lib/haptics'
 import { useReduceMotion } from '@/lib/motion'
 import { useRecoveryStore } from '@/store'
+import type { Look } from '@/store/types'
 
 /** Head to belt: x, y, width, height in the drawing. */
 const STAGE = [0, -26, 430, 640] as const
@@ -46,6 +47,7 @@ export default function Avatar() {
   const cleanDate = useRecoveryStore((state) => state.profile?.cleanDate)
   const seeds = useRecoveryStore((state) => state.garden.seeds)
   const tags = useMemo(() => beltTags(cleanDate, seeds, new Date(openedAt)), [cleanDate, seeds, openedAt])
+  const change = useCallback((part: keyof Look, id: string) => setAvatar({ ...avatar, [part]: id }), [avatar, setAvatar])
   const shownTags = discreet ? [] : tags
   const { friends } = useFriends()
   const [openKey, setOpenKey] = useState<string | null>(null)
@@ -145,7 +147,7 @@ export default function Avatar() {
         </section>
       )}
 
-      <LookPicker look={avatar} onChange={(part, id) => setAvatar({ ...avatar, [part]: id })} label="Change your avatar"/>
+      <LookPicker look={avatar} onChange={change} label="Change your avatar"/>
       <div className="mt-6 min-h-5">{saved && <WritingStatus />}</div>
 
       <Section id="avatar-drawer" label="In the drawer" className="mt-8" testId="avatar-drawer">
