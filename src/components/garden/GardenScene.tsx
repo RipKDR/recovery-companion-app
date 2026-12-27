@@ -58,7 +58,7 @@ export const WHOLE: View = { x: 0, y: 0, ...SCENE }
 
 /** Home's cut: wide enough for the tree as it stands now, closer in while it is small. */
 export function cropFor(days: number): View {
-  const tall = 236 + 100 * Math.max(0, (growTree(days).scale - 0.55) / 0.45)
+  const tall = 236 + 114 * Math.max(0, (growTree(days).scale - 0.55) / 0.45)
   return { x: BASE.x - tall * 0.8, y: BASE.y + 22 - tall, width: tall * 1.6, height: tall }
 }
 

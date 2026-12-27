@@ -21,16 +21,16 @@ export interface Visitor {
 }
 
 export const VISITORS: readonly Visitor[] = [
-  { id: 'magpie', name: 'Magpie', hint: 'Log a meeting', says: 'Turned up after your first meeting. Won’t swoop you. Knows your face now.', when: 'day', spot: { x: 264, y: 428 } },
+  { id: 'magpie', name: 'Magpie', hint: 'Log a meeting', says: 'Turned up after your first meeting. Won’t swoop you. Knows your face now.', when: 'day', spot: { x: 270, y: 354 } },
   { id: 'lorikeet', name: 'Lorikeet', hint: 'Save someone’s number', says: 'Loud, bright and always with a mate. Came when you saved a number.', when: 'day', spot: { x: 300, y: 228 }, perch: true },
-  { id: 'bee', name: 'Bee', hint: 'Plant three things', says: 'Three things in the ground and word got around.', when: 'day', spot: { x: 118, y: 352 } },
-  { id: 'bluetongue', name: 'Blue-tongue', hint: 'Answer a step question', says: 'Not in a hurry. One step answer, one warm rock.', when: 'day', spot: { x: 72, y: 480 } },
-  { id: 'frog', name: 'Green tree frog', hint: 'Log 5 meetings', says: 'Five meetings. It only sits where the water’s good.', when: 'any', spot: { x: 160, y: 480 } },
+  { id: 'bee', name: 'Bee', hint: 'Plant three things', says: 'Three things in the ground and word got around.', when: 'day', spot: { x: 118, y: 350 } },
+  { id: 'bluetongue', name: 'Blue-tongue', hint: 'Answer a step question', says: 'Not in a hurry. One step answer, one warm rock.', when: 'day', spot: { x: 66, y: 354 } },
+  { id: 'frog', name: 'Green tree frog', hint: 'Log 5 meetings', says: 'Five meetings. It only sits where the water’s good.', when: 'any', spot: { x: 138, y: 356 } },
   { id: 'possum', name: 'Ringtail possum', hint: 'Log 10 meetings, then look after dark', says: 'Up at the same stupid hours you used to be. Just eating leaves, though.', when: 'night', spot: { x: 146, y: 262 }, perch: true },
-  { id: 'echidna', name: 'Echidna', hint: 'Write 10 things down', says: 'Prickly, keeps digging, finds what it’s after. You’ve written ten things down.', when: 'day', spot: { x: 318, y: 482 } },
+  { id: 'echidna', name: 'Echidna', hint: 'Write 10 things down', says: 'Prickly, keeps digging, finds what it’s after. You’ve written ten things down.', when: 'day', spot: { x: 326, y: 354 } },
   { id: 'kookaburra', name: 'Kookaburra', hint: 'Get a line in room bingo', says: 'It was at the back of that meeting. It saw your card.', when: 'any', spot: { x: 100, y: 246 }, perch: true },
   { id: 'cockatoo', name: 'Cockatoo', hint: 'Log 25 meetings', says: 'Twenty-five meetings. Here for the biscuits.', when: 'day', spot: { x: 252, y: 188 }, perch: true },
-  { id: 'wombat', name: 'Wombat', hint: 'Log 50 meetings, then look after dark', says: 'Fifty. It has moved in under the tree, and that’s that.', when: 'night', spot: { x: 236, y: 424 } },
+  { id: 'wombat', name: 'Wombat', hint: 'Log 50 meetings, then look after dark', says: 'Fifty. It has moved in under the tree, and that’s that.', when: 'night', spot: { x: 236, y: 354 } },
 ]
 
 const wrote = (records: Records) =>
@@ -91,9 +91,9 @@ export function dayMarks(records: Pick<Records, 'meetings' | 'journalEntries' | 
   return marks
 }
 
-/** A perched visitor goes up with the tree, and waits on the lawn while there is nothing to sit on. */
+/** Ground visitors stay above y 356, clear of the planting spots. A perched visitor goes up with the tree, and waits on the lawn while there is nothing to sit on. */
 export const spotOf = ({ spot, perch }: Visitor, scale: number): { x: number; y: number } =>
-  !perch ? spot : scale < 0.75 ? { x: spot.x, y: 420 } : grown(spot.x, spot.y, scale)
+  !perch ? spot : scale < 0.75 ? { x: spot.x, y: 354 } : grown(spot.x, spot.y, scale)
 
 /** Where things can be planted: the middle of each mound, and how near it is. Four at the back, six in front. */
 export const PLOTS: readonly { x: number; y: number; scale: number }[] = [
