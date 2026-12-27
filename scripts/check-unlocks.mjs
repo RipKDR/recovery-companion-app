@@ -70,6 +70,9 @@ try {
   for (const button of ['unlock-see', 'unlock-not-now']) assert.ok((await id(button).boundingBox()).height >= 44, `${button} is too small to tap`)
   // Help stays one tap away: the bottom bar is not under the stage.
   await id('nav-emergency').click({ trial: true })
+  // ...and nothing under the stage can be reached by keyboard or screen reader.
+  assert.ok(await id('button-keytags').evaluate((el) => Boolean(el.closest('[inert]'))), 'Home is still reachable behind the stage')
+  assert.ok(await id('nav-emergency').evaluate((el) => !el.closest('[inert]')), 'Talk was made inert')
   await id('unlock-not-now').tap()
   await id('unlock-stage').waitFor({ state: 'detached' })
   await until((state) => state.celebratedMilestones['keytag-90d'], 'the tag did not reach the ring')

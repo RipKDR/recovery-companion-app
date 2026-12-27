@@ -75,10 +75,17 @@ export function UnlockKeeper() {
         celebrateMilestone({ id: BASELINE, type: 'seen', cleanDate: profile?.cleanDate })
         return
       }
-      if (location !== '/' || discreet || touched || document.hidden) return
-      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return
+      if (location !== '/' || discreet) return
       const items = freshItems(reached())
       if (!items.length) return
+      if (touched || document.hidden || document.querySelector('[role="dialog"], [role="alertdialog"]')) {
+        // No stage while the member is doing something, but a keytag must not be left waiting off the ring for one.
+        for (const item of items) {
+          if (item.kind !== 'keytag') continue
+          celebrateMilestone({ id: `keytag-${item.id}`, type: 'keytag', milestone: item.id, celebratedAtISO: new Date().toISOString() })
+        }
+        return
+      }
       // Seen as it is shown, so closing the app part way never brings it back.
       for (const item of items) keep(seenKey(item), 'seen')
       setMoment(items)

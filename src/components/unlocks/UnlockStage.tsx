@@ -52,6 +52,13 @@ function Tag({ tag }: { tag: KeytagSpec }) {
   )
 }
 
+const bottomBar = () => document.querySelector<HTMLElement>('nav[aria-label="Main navigation"]')
+
+function barHeight() {
+  const top = bottomBar()?.getBoundingClientRect().top
+  return top === undefined ? 0 : Math.max(0, window.innerHeight - top)
+}
+
 interface Shown {
   name: string
   line: string
@@ -70,10 +77,27 @@ export default function UnlockStage({ items, onClose }: { items: UnlockItem[]; o
   const records = useRecoveryStore((s) => s.celebratedMilestones)
   const caught = useRef(false)
   // Talk is never covered: the stage stops at the top of the bottom bar, and the bar stays live.
-  const [bar] = useState(() => {
-    const nav = document.querySelector('nav[aria-label="Main navigation"]')?.getBoundingClientRect()
-    return nav ? Math.max(0, window.innerHeight - nav.top) : 0
-  })
+  const [bar, setBar] = useState(barHeight)
+  useEffect(() => {
+    const measure = () => setBar(barHeight())
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [])
+
+  // Nothing under the stage can be tabbed to or read out; the bottom bar stays as it was.
+  useEffect(() => {
+    if (chooser) return
+    const covered: HTMLElement[] = []
+    for (let node = bottomBar(); node?.parentElement && node.id !== 'root'; node = node.parentElement) {
+      for (const other of node.parentElement.children) {
+        if (other !== node && other instanceof HTMLElement && !other.inert) covered.push(other)
+      }
+    }
+    for (const element of covered) element.inert = true
+    return () => {
+      for (const element of covered) element.inert = false
+    }
+  }, [chooser])
 
   const hero = items[0]!
   const tag = hero.kind === 'keytag' ? keytagsFromIds(hero.id)[0] : undefined
