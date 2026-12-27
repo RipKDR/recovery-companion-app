@@ -1,0 +1,100 @@
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { useLocation } from 'wouter'
+import { earnedKeytags } from '@/components/home/keytags'
+import { useLocalClock } from '@/hooks/use-local-clock'
+import { checkNewAchievements } from '@/lib/achievements'
+import { sceneKeysReached } from '@/lib/scenes'
+import { getCleanDays, parseCleanDate } from '@/lib/time'
+import { BASELINE, freshItems, reachedItems, seenKey, type UnlockItem } from '@/lib/unlocks'
+import { useRecoveryStore, useStorageStatus } from '@/store'
+
+const UnlockStage = lazy(() => import('./UnlockStage'))
+
+/** Long enough for Home to be there first, short enough to come before the member starts something. */
+const SETTLE_MS = 450
+
+const keep = (id: string, type: string) =>
+  useRecoveryStore.getState().celebrateMilestone({ id, type, celebratedAtISO: new Date().toISOString() })
+
+async function recordAchievements() {
+  const found = await checkNewAchievements(useRecoveryStore.getState())
+  const { unlockedAchievements, unlockAchievement } = useRecoveryStore.getState()
+  for (const achievement of found) {
+    if (unlockedAchievements?.[achievement.id]) continue
+    unlockAchievement({ id: `unlock_${achievement.id}_${Date.now()}`, achievementId: achievement.id, unlockedAtISO: new Date().toISOString() })
+  }
+}
+
+function reached() {
+  const { profile, celebratedMilestones, unlockedAchievements } = useRecoveryStore.getState()
+  const now = new Date()
+  const clean = parseCleanDate(profile?.cleanDate, now.getTime())
+  return {
+    keytag: clean ? earnedKeytags(clean, now).at(-1)?.id : undefined,
+    records: celebratedMilestones ?? {},
+    achievements: unlockedAchievements ?? {},
+  }
+}
+
+/**
+ * Keeps what has been unlocked, for good, and shows the new of it once. Only on coming to Home with nothing open, so it
+ * never lands on writing, recording, Talk or a visitor's page; and never in discreet mode.
+ */
+export function UnlockKeeper() {
+  const [location] = useLocation()
+  const now = useLocalClock()
+  const readable = useStorageStatus((status) => status !== 'loading' && status !== 'unreadable')
+  const onboarded = useRecoveryStore((s) => s.onboardingComplete)
+  const discreet = useRecoveryStore((s) => s.settings.discreetMode)
+  const cleanDate = useRecoveryStore((s) => s.profile?.cleanDate)
+  const ready = readable && useRecoveryStore.persist.hasHydrated() && onboarded
+  const days = getCleanDays(cleanDate, now.getTime()) ?? 0
+  const [moment, setMoment] = useState<UnlockItem[] | null>(null)
+
+  useEffect(() => {
+    if (!ready || !days) return
+    const records = useRecoveryStore.getState().celebratedMilestones ?? {}
+    for (const key of sceneKeysReached(days)) if (!records[key]) keep(key, 'scene')
+  }, [ready, days])
+
+  useEffect(() => {
+    if (!ready) return
+    let left = false
+    let touched = false
+    const touch = () => {
+      touched = true
+    }
+    window.addEventListener('pointerdown', touch, true)
+    window.addEventListener('keydown', touch, true)
+    const timer = window.setTimeout(async () => {
+      await recordAchievements()
+      if (left) return
+      if (!useRecoveryStore.getState().celebratedMilestones?.[BASELINE]) {
+        for (const item of reachedItems(reached())) keep(seenKey(item), 'seen')
+        keep(BASELINE, 'seen')
+        return
+      }
+      if (location !== '/' || discreet || touched || document.hidden) return
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return
+      const items = freshItems(reached())
+      if (!items.length) return
+      // Seen as it is shown, so closing the app part way never brings it back.
+      for (const item of items) keep(seenKey(item), 'seen')
+      setMoment(items)
+    }, SETTLE_MS)
+    return () => {
+      left = true
+      window.clearTimeout(timer)
+      window.removeEventListener('pointerdown', touch, true)
+      window.removeEventListener('keydown', touch, true)
+    }
+  }, [ready, location, discreet, days])
+
+  // Leaving Home, or turning discreet on, takes it away at once.
+  if (!moment || location !== '/' || discreet) return null
+  return (
+    <Suspense fallback={null}>
+      <UnlockStage items={moment} onClose={() => setMoment(null)} />
+    </Suspense>
+  )
+}

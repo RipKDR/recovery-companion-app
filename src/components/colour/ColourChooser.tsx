@@ -1,3 +1,4 @@
+import { SceneChoice } from '@/components/scenes/SceneChoice'
 import { useId, useState, useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import { Check, ChevronLeft, ChevronRight, Pipette } from 'lucide-react'
@@ -101,7 +102,7 @@ const GROUP = 'mb-2 text-[0.9375rem] font-semibold text-foreground/85'
  * Making it yours: follow the keytags, keep one of them, one of the four looks, or your own colour, and how far it
  * reaches. Every choice is on at once; there is nothing to save and one tap back to following.
  */
-export function ColourChooser({ onDone }: { onDone: () => void }) {
+export function ColourChooser({ onDone, toScene }: { onDone: () => void; toScene?: boolean }) {
   const id = useId()
   const settings = useRecoveryStore((s) => s.settings)
   const updateSettings = useRecoveryStore((s) => s.updateSettings)
@@ -229,6 +230,8 @@ export function ColourChooser({ onDone }: { onDone: () => void }) {
               <ChevronRight className="size-5 shrink-0 text-foreground/70" aria-hidden="true" />
               <Mark on={chosen.source === 'custom'} ring />
             </button>
+
+            <SceneChoice onPick={(scene) => press({ scene })} autoFocus={toScene} />
 
             <ChoiceRow
               id={`${id}-depth`}

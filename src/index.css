@@ -113,3 +113,18 @@ html[data-fade] *, html[data-fade] *::before, html[data-fade] *::after {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
   html { scroll-behavior: auto; }
 }
+
+/*
+ * Backgrounds earned by clean time (components/scenes). Four opaque tones of the member's colour in the page colour;
+ * check:scenes holds the strongest of them to 4.5:1 under every colour's quiet text.
+ */
+.scene { --reach: var(--scene-reach, 15%); }
+html.light .scene { --reach: var(--scene-reach, 22%); }
+/* A picture of a scene, with no words on top of it: the colour can be seen properly. */
+.scene.scene-bold { --reach: 72%; }
+.scene {
+  --s1: color-mix(in srgb, hsl(var(--primary)) calc(var(--reach) * 0.3), hsl(var(--background)));
+  --s2: color-mix(in srgb, hsl(var(--primary)) calc(var(--reach) * 0.5), hsl(var(--background)));
+  --s3: color-mix(in srgb, hsl(var(--primary)) calc(var(--reach) * 0.72), hsl(var(--background)));
+  --s4: color-mix(in srgb, hsl(var(--primary)) var(--reach), hsl(var(--background)));
+}

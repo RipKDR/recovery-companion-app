@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useState, type ReactNode, useEffect } from 'react'
 import { AudioLines } from 'lucide-react'
 import { Link } from 'wouter'
 import { metalFor } from './keyring-style'
@@ -6,6 +6,8 @@ import { formatDateTime, getCleanDays, getTodayDateKey, parseCleanDate } from '@
 import { useRecoveryStore } from '@/store'
 import { Keyring } from './Keyring'
 import { earnedKeytags, formatCleanDuration, keytagLabel, keytagToPickUp, keytagsFromIds, nextKeytag, pickupId, type KeytagSpec } from './keytags'
+import { BASELINE, seenKey } from '@/lib/unlocks'
+import { OPEN_KEYTAGS } from '@/components/unlocks/events'
 
 const KeytagSheet = lazy(() => import('./KeytagSheet'))
 
@@ -46,6 +48,11 @@ export function KeyringHero({ cleanDate, now, timezone, figure }: KeyringHeroPro
     setOpened((was) => ({ tagId, n: was.n + 1 }))
     setSheetOpen(true)
   }
+  useEffect(() => {
+    const open = (event: Event) => openSheet((event as CustomEvent<string>).detail)
+    window.addEventListener(OPEN_KEYTAGS, open)
+    return () => window.removeEventListener(OPEN_KEYTAGS, open)
+  })
   const voiceNotes = useRecoveryStore((state) => state.voiceNotes)
   // What was already here when Home opened. Anything from a link after that has just arrived.
   const [known] = useState(() => new Set(Object.keys(useRecoveryStore.getState().voiceNotes)))
@@ -90,7 +97,10 @@ export function KeyringHero({ cleanDate, now, timezone, figure }: KeyringHeroPro
         .filter((note) => note.source === 'link' && !note.heardAtISO && !known.has(note.id))
         .sort((a, b) => b.receivedAtISO.localeCompare(a.receivedAtISO))[0]
   const arrivedOn = arrived && keytagsFromIds(arrived.tagId)[0]
-  const arriving = discreet ? null : keytagToPickUp(clean, now, pickedUp || {})
+  const toPickUp = discreet ? null : keytagToPickUp(clean, now, pickedUp || {})
+  // A tag earned since moments began swings onto the ring on the unlock stage instead of dropping here.
+  const staged = toPickUp !== null && Boolean(pickedUp?.[BASELINE]) && !pickedUp?.[seenKey({ kind: 'keytag', id: toPickUp.id })]
+  const arriving = staged ? null : toPickUp
 
   const days = getCleanDays(cleanDate, now.getTime()) ?? 0
   const next = nextKeytag(clean, now)

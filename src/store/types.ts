@@ -355,6 +355,8 @@ export interface Settings {
   inkColour?: string
   /** How far the colour reaches into the background. Absent means soft. */
   inkDepth?: 'none' | 'soft' | 'deep'
+  /** The background kept, or 'none'. Absent follows the newest one unlocked. */
+  scene?: string
   /** References a contact rather than keeping a second copy of their details. */
   talkContactId?: string
   talkWords?: string

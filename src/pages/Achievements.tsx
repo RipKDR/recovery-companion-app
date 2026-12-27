@@ -6,7 +6,7 @@ import type { UnlockedAchievement } from '@/store/types'
 import { Section } from '@/components/ui/section'
 import { MilestoneDialog } from '@/components/MilestoneDialog'
 import { useAchievementUnlocks } from '@/hooks/use-achievement-unlocks'
-import { AheadAchievementRow, DoneAchievementRow } from '@/components/achievements/AchievementRow'
+import { AheadAchievementRow, DoneAchievementTile } from '@/components/achievements/AchievementRow'
 import {
   achievementText,
   getAchievementProgress,
@@ -121,6 +121,11 @@ export default function Achievements() {
       .filter((section) => section.done.length || section.ahead.length)
   }, [achievements, profile, stepAnswers, stepBooks, journalEntries, streaks, dailyCards, meetings, fellowshipContacts, unlockedAchievements])
 
+  // Newest first, whatever they were for.
+  const kept = sections
+    .flatMap(({ category, done }) => done.map((item) => ({ ...item, category })))
+    .sort((a, b) => unlockedTime(b.unlocked) - unlockedTime(a.unlocked))
+
   const open = useCallback((next: Opened) => {
     setOpened(next)
     setSheetOpen(true)
@@ -170,7 +175,21 @@ export default function Achievements() {
         <>
           <p className="mt-3 text-base text-muted-foreground">Your milestones, with the dates you reached them.</p>
           <div className="mt-9 space-y-8">
-            {sections.map(({ category, done, ahead }) => (
+            {kept.length > 0 && (
+              <Section id="achievements-kept" label="Kept" testId="section-kept">
+                <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,9rem),1fr))] gap-3">
+                  {kept.map(({ achievement, unlocked, category }) => {
+                    const label = doneLabel(unlocked)
+                    return (
+                      <li key={achievement.id}>
+                        <DoneAchievementTile achievement={achievement} icon={category.icon} doneLabel={label} onOpen={() => open({ achievement, category, doneLabel: label })} />
+                      </li>
+                    )
+                  })}
+                </ul>
+              </Section>
+            )}
+            {sections.filter((section) => section.ahead.length).map(({ category, ahead }) => (
               <Section
                 card
                 key={category.id}
@@ -179,19 +198,6 @@ export default function Achievements() {
                 testId={`section-${category.id}`}
               >
                 <ul className="[&>li+li]:border-t [&>li+li]:border-border/60">
-                  {done.map(({ achievement, unlocked }) => {
-                    const label = doneLabel(unlocked)
-                    return (
-                      <li key={achievement.id}>
-                        <DoneAchievementRow
-                          achievement={achievement}
-                          icon={category.icon}
-                          doneLabel={label}
-                          onOpen={() => open({ achievement, category, doneLabel: label })}
-                        />
-                      </li>
-                    )
-                  })}
                   {ahead.map(({ achievement, progress }) => (
                     <li key={achievement.id}>
                       <AheadAchievementRow achievement={achievement} icon={category.icon} progress={progress} />
