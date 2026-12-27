@@ -132,13 +132,15 @@ try {
   const { page, id, saved, until } = app
   await furnish(app)
 
-  // Fixing the date to earlier, or by years long ago, is not starting again.
+  // Only a later calendar day opens it, even when the new date is years ago.
   await changeDate(app, '2026-02-20')
   await quiet(app, 'an earlier date opened it')
   await changeDate(app, '2020-02-20')
   await quiet(app, 'an earlier date opened it')
+  await changeDate(app, '2020-02-20')
+  await quiet(app, 'saving an unchanged date opened it')
   await changeDate(app, '2020-02-25')
-  await quiet(app, 'fixing an old date opened it')
+  await id('coming-back').waitFor()
   await changeDate(app, '2026-02-20')
   await id('coming-back').waitFor()
   await page.goto(url)

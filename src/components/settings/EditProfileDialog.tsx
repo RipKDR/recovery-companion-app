@@ -1,7 +1,7 @@
 import { useLocalClock } from '@/hooks/use-local-clock'
 import { useId, useRef, useState } from 'react'
 import { useLocation } from 'wouter'
-import { comingBack, startsAgain } from '@/components/coming-back/coming-back'
+import { comingBack } from '@/components/coming-back/coming-back'
 import { saveOrRevert, useRecoveryStore } from '@/store'
 import { useToast } from '@/hooks/use-toast'
 import { Question } from '@/components/home/check-in-kit'
@@ -40,14 +40,14 @@ export function EditProfileDialog({ open, onOpenChange }: EditProfileDialogProps
   const save = async () => {
     // One save at a time: a second tap would take the unsaved date for the one to go back to.
     if (saving.current) return
-    const nextCleanDate = profile?.cleanDate && cleanDate === cleanDateInputValue(profile.cleanDate, timezone)
+    const previousDay = cleanDateInputValue(profile?.cleanDate, timezone)
+    const nextCleanDate = profile?.cleanDate && cleanDate === previousDay
       ? profile.cleanDate
       : buildCleanDateISO(cleanDate, cleanTimeInputValue(profile?.cleanDate, timezone), timezone)
     if (!nextCleanDate) {
       setProblem('Check your date. It must not be in the future or skip your start time when clocks change.')
       return
     }
-    const again = startsAgain(cleanDateInputValue(profile?.cleanDate, timezone), cleanDate, todayKey)
     saving.current = true
     // A failed save puts the old date back, so trying again is still the same change.
     const saved = await saveOrRevert(() => updateProfile({ name: name.trim(), cleanDate: nextCleanDate }))
@@ -57,7 +57,7 @@ export function EditProfileDialog({ open, onOpenChange }: EditProfileDialogProps
       return
     }
     onOpenChange(false)
-    if (again) navigate(comingBack('date'))
+    if (previousDay && cleanDate > previousDay) navigate(comingBack('date'))
     else toast({ title: 'Saved' })
   }
 
