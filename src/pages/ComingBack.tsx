@@ -70,7 +70,7 @@ function Safety() {
   return (
     <>
       <p className="text-base leading-relaxed text-foreground">
-        After a break, your body can’t take what it used to. The same amount can be an overdose.
+        After a break, your body can’t take what it used to. The same amount can be an overdose. If you use, don’t be alone.
       </p>
       <p className="mt-3 text-base leading-relaxed text-foreground">
         If someone isn’t breathing or won’t wake up, call {here ? `${here.emergency} straight away.` : 'your local emergency number straight away.'}
@@ -133,15 +133,15 @@ export default function ComingBack() {
         </Link>
       </div>
       <header className="coming-back-head">
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center justify-between gap-3">
           <h1
             ref={heading}
             tabIndex={-1}
-            className="min-w-0 font-serif text-[min(2.5rem,11vw)] font-medium leading-[1.02] tracking-[-0.025em] text-foreground [font-optical-sizing:auto] [text-wrap:balance] focus:outline-none"
+            className="min-w-0 font-serif text-[min(2.5rem,9.8vw)] font-medium leading-[1.02] tracking-[-0.025em] text-foreground [font-optical-sizing:auto] [text-wrap:balance] focus:outline-none"
           >
             {discreet ? 'Good to see you.' : 'You came back.'}
           </h1>
-          {!discreet && <OpenDoor className="coming-back-door w-[4.75rem] shrink-0" />}
+          {!discreet && <OpenDoor className="coming-back-door w-[4.5rem] shrink-0" />}
         </div>
         <p className="mt-2.5 text-base leading-snug text-muted-foreground">
             {discreet ? 'Everything you’ve saved is still here.' : 'Everything you’ve written, saved and grown here is still yours.'}
@@ -153,7 +153,7 @@ export default function ComingBack() {
           <a
             href={`tel:${dial(person.phone)}`}
             onClick={() => haptics.success()}
-            className="flex min-h-14 w-full items-center justify-center gap-2.5 rounded-full bg-foreground px-5 text-lg font-semibold text-background transition-transform duration-150 [overflow-wrap:anywhere] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="flex min-h-14 w-full items-center justify-center gap-[min(0.625rem,2vw)] rounded-full bg-foreground px-[min(1.25rem,4vw)] text-lg font-semibold text-background transition-transform duration-150 [overflow-wrap:anywhere] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             data-testid="coming-back-call"
           >
             <Phone className="size-5 shrink-0" aria-hidden="true" />
@@ -182,7 +182,7 @@ export default function ComingBack() {
           <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 py-2 text-[1.0625rem] font-semibold focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
             <span>
               Health note
-              <span className="block text-sm font-normal text-muted-foreground">Worth reading today</span>
+              <span className="block text-sm font-normal text-muted-foreground">Please read this today</span>
             </span>
             <ChevronDown className="size-4 text-muted-foreground group-open:rotate-180" aria-hidden="true" />
           </summary>
@@ -206,7 +206,7 @@ export default function ComingBack() {
       <Link
         href="/"
         replace
-        className="mt-6 flex min-h-12 items-center justify-center rounded-full bg-foreground/[0.07] px-6 font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+        className="mt-6 flex min-h-12 items-center justify-center rounded-full border border-foreground/25 bg-background px-6 font-semibold focus-visible:outline-2 focus-visible:outline-ring"
         data-testid="coming-back-home"
       >
         Go to Home

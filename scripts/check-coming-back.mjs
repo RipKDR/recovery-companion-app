@@ -166,7 +166,7 @@ try {
   for (const key of ['journalEntries', 'fellowshipContacts', 'voiceNotes', 'stepAnswers']) assert.deepEqual(after[key], before[key], `${key} changed`)
   for (const key of Object.keys(before.celebratedMilestones)) assert.ok(after.celebratedMilestones[key], `${key} was taken back`)
   assert.equal(after.garden.standing.length, before.garden.standing.length + 1, 'the old tree is not standing')
-  assert.doesNotMatch(await id('coming-back').innerText(), /\bdays?\b|streak|relapse|lost|start(ing)? over|again/i, 'it counts or blames')
+  assert.doesNotMatch(await id('coming-back').innerText(), /\bdays?\b|streak|relapse|lost|start(ing)? over|\bagain\b/i, 'it counts or blames')
 
   // Everything that matters is on the first screen of a small phone, above the bar, and one tap each.
   await id('coming-back-voice').getByText('Play Dana’s voice').waitFor()
@@ -176,6 +176,7 @@ try {
     assert.ok(box.y >= 0 && box.y + box.height <= bar, `${key} is not on the first screen`)
   }
   assert.ok((await page.getByRole('heading', { name: 'Go carefully' }).boundingBox()).y < bar, 'nothing shows there are safety words below')
+  assert.equal(await page.getByRole('heading', { name: 'You came back.' }).evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight))), 1, 'the headline breaks in two')
   await look(app, 'back-360-dark')
   await id('coming-back-call').tap()
   assert.equal(await page.evaluate(() => window.dialled), 'tel:0400000021')
@@ -183,7 +184,7 @@ try {
   await until((state) => state.voiceNotes.kept.heardAtISO, 'the voice did not play')
   await id('coming-back-voice').getByText('Dana’s voice').waitFor()
   const words = await id('coming-back').innerText()
-  for (const said of [/can’t take what it used to/, /Naloxone can reverse an opioid overdose/, /free at participating pharmacies, with no prescription/, /isn’t breathing or won’t wake up, call 000/]) assert.match(words, said)
+  for (const said of [/can’t take what it used to/, /If you use, don’t be alone/, /Naloxone can reverse an opioid overdose/, /free at participating pharmacies, with no prescription/, /isn’t breathing or won’t wake up, call 000/]) assert.match(words, said)
   assert.equal(await id('coming-back-emergency').getAttribute('href'), 'tel:000')
   assert.match(await id('coming-back-naloxone').getAttribute('href'), /^https:\/\/www\.health\.gov\.au\//)
   await id('coming-back-home').scrollIntoViewIfNeeded()
@@ -264,7 +265,10 @@ try {
   await bare.id('coming-back-voice').waitFor()
   await bare.page.waitForTimeout(900)
   await look(bare, 'back-390-light')
-  if (out) await bare.page.screenshot({ path: join(out, 'back-390-light-full.png'), fullPage: true })
+  // The light comes on once and stays on, whatever the phone's address bar does to the height.
+  await bare.page.setViewportSize({ width: 390, height: 780 })
+  await bare.page.waitForTimeout(100)
+  assert.ok(await bare.page.locator('.door-light').evaluateAll((all) => all.length === 2 && all.every((el) => el.getAnimations().every((move) => move.playState === 'finished'))), 'the light came on twice')
   await bare.page.setViewportSize({ width: 320, height: 640 })
   await bare.page.evaluate(() => { document.documentElement.style.fontSize = '200%' })
   await look(bare, 'big-320-light')
