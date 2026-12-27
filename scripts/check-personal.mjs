@@ -43,7 +43,7 @@ try {
   console.log('PASS a cleared time skips only its own reminder; discreet reminders say nothing')
 
   const { homeLayout, moveSection, applyPreset } = await dev.ssrLoadModule('/src/components/home/home-layout.ts')
-  assert.deepEqual(homeLayout([{ id: 'steps', shown: true }, { id: 'steps' }, { id: 'gone' }, null]).map(({ id }) => id), ['steps', 'words', 'jft', 'meetings', 'garden', 'today', 'people'])
+  assert.deepEqual(homeLayout([{ id: 'steps', shown: true }, { id: 'steps' }, { id: 'gone' }, null]).map(({ id }) => id), ['steps', 'words', 'meetings', 'people', 'jft', 'garden', 'today'])
   assert.equal(homeLayout('broken').length, 7)
   assert.equal(moveSection(homeLayout(), 'words', -1)[0].id, 'words')
   assert.equal(applyPreset(homeLayout(), ['people']).filter(({ shown }) => shown).length, 1)
@@ -165,6 +165,8 @@ try {
     await id('reminder-input').fill('Ring Sam before anything else')
     await id('complete-morning-intention').click()
     await id('morning-line').waitFor()
+    assert.match(await id('rhythm-midday').innerText(), /Midday, optional/)
+    assert.doesNotMatch(await id('rhythm-midday').innerText(), /Midday, now/)
     await id('rhythm-midday').click()
     await id('craving-slider').getByRole('slider').focus()
     await page.keyboard.press('ArrowRight') // Not set to an explicit zero.
@@ -267,7 +269,8 @@ try {
     await page.keyboard.press('Escape')
     await id('opener-sheet').waitFor({ state: 'hidden' })
 
-    await id('button-arrange-home').click()
+    assert.equal(await page.getByRole('button', { name: 'Arrange Home', exact: true }).count(), 1)
+    await id('button-arrange-top').click()
     await id('preset-steps').click()
     await id('show-words').click()
     await id('input-home-words').fill('For Mia. She thinks I hung the moon.')
@@ -310,7 +313,7 @@ try {
     assert.equal(await id('button-keytags').count(), 0)
     assert.equal(await id('home-words').count(), 0)
     assert.equal(await id('pinned-action').count(), 0)
-    await id('button-arrange-home').click()
+    await id('button-arrange-top').click()
     await id('preset-simple').click()
     assert.equal(await id('input-home-words').count(), 0)
     await id('button-arrange-done').click()

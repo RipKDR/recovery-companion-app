@@ -45,11 +45,12 @@ const templateRows=()=>{
     ...(mode==='soon'&&offset===1?soonRow:{})
   }))
 }
-async function runContext({geo='grant',onboard=true,path=''}={}){
-  const context=await browser.newContext({viewport:{width:360,height:740},timezoneId:'Australia/Melbourne',reducedMotion:'reduce',isMobile:true,hasTouch:true})
+async function runContext({geo='grant',onboard=true,path='',viewport={width:360,height:740},colorScheme='dark'}={}){
+  const context=await browser.newContext({viewport,colorScheme,timezoneId:'Australia/Melbourne',reducedMotion:'reduce',isMobile:true,hasTouch:true})
   context.setDefaultTimeout(9000)
   await context.addInitScript(({geo})=>{
-    document.addEventListener('click',event=>{if(event.target.closest?.('a[href^="tel:"],a[href^="sms:"]'))event.preventDefault()},true)
+    window.__phoneAttempts=0
+    document.addEventListener('click',event=>{if(event.target.closest?.('a[href^="tel:"],a[href^="sms:"]')){window.__phoneAttempts++;event.preventDefault()}},true)
     window.__geo={calls:0,geo}
     navigator.geolocation.getCurrentPosition=(ok,fail,_opts)=>{
       window.__geo.calls++
@@ -96,6 +97,133 @@ async function runContext({geo='grant',onboard=true,path=''}={}){
     assert.fail(what)
   }
   return {context,page,id,pageErrors,state,until}
+}
+// Exercise the file a member actually downloads, not a store fixture with stars in the wrong collection.
+async function checkTransfer(from, home, other){
+  await from.id(`button-reminder-${home}`).tap()
+  await from.until(async()=> (await from.state()).meetingCache.meetings.some(m=>m.id===home&&m.reminderEnabled),'source has a reminder')
+  const source=await from.state()
+  assert.equal(source.meetings.length,0,'these stars live only in the finder')
+  const suffix=source.bmltApiRoot ? `@${source.bmltApiRoot}` : ''
+  await from.page.goto(base+'settings')
+  await from.id('button-backup').tap()
+  await from.id('input-passphrase').fill('synthetic-passphrase')
+  await from.id('input-confirm-passphrase').fill('synthetic-passphrase')
+  const [file]=await Promise.all([from.page.waitForEvent('download'),from.id('button-create-backup').tap()])
+  const chunks=[]
+  for await(const part of await file.createReadStream()) chunks.push(part)
+  const to=await runContext({geo:'denied'})
+  await to.page.waitForFunction(()=>!!navigator.serviceWorker.controller)
+  await to.context.setOffline(true)
+  const restore=async(expected)=>{
+    await to.page.goto(base+'settings')
+    await to.id('button-import').tap()
+    await to.id('input-file').setInputFiles({name:'synthetic.enc',mimeType:'application/octet-stream',buffer:Buffer.concat(chunks)})
+    await to.id('input-import-passphrase').fill('synthetic-passphrase')
+    await to.id('button-import-confirm').tap()
+    await to.id('button-import-confirm').waitFor({state:'hidden'})
+    await to.page.goto(base+'meetings')
+    await to.id('meetings-find').waitFor()
+    const rows=to.page.locator('[data-testid^="saved-meeting-"]')
+    assert.equal(await rows.count(),2,'both finder stars must survive encrypted transfer offline')
+    assert.equal(await rows.first().getAttribute('data-testid'),`saved-meeting-${expected}${suffix}`)
+    assert.equal(await rows.getByText('Home group',{exact:true}).count(),1)
+    assert.match(await rows.first().innerText(),/Home group/)
+    assert.equal(await rows.locator('[aria-pressed="true"]').count(),0)
+    const s=await to.state()
+    assert.equal(s.bmltApiRoot,undefined);assert.equal(s.bmltApiKey,undefined)
+    assert.equal(s.meetingCache?.location,undefined)
+    assert.equal(s.settings.meetingPlace,undefined)
+    assert.equal(s.settings.meetingPlan,undefined)
+    assert.deepEqual(s.meetingSearchFilters,{})
+    assert.equal(await to.page.evaluate(()=>window.__geo.calls),0)
+    const kept=[...s.meetings,...(s.meetingCache?.meetings??[])]
+    assert.equal(kept.length,2,'no duplicate or unstarred search results')
+    assert.ok(kept.every(m=>m.isFavorite&&!m.reminderEnabled&&m.distanceKm===undefined))
+    assert.deepEqual(kept.filter(m=>m.isHomeGroup).map(m=>m.id),[expected+suffix])
+  }
+  await restore(home)
+  await restore(home)
+  await to.id(`button-open-saved-${other}${suffix}`).tap()
+  await to.page.getByRole('button',{name:/Make this my home group/}).tap()
+  await to.until(async()=>{
+    const s=await to.state()
+    return [...s.meetings,...(s.meetingCache?.meetings??[])].some(m=>m.isHomeGroup&&m.id===other+suffix)
+  },'local choice saved')
+  await restore(other)
+  assert.deepEqual(to.pageErrors,[])
+  await to.context.setOffline(false);await to.context.close()
+  console.log('PASS offline encrypted transfer: two stars, one home, repeat restore, local choice wins, no reminder or search data')
+}
+// The visible viewport ends at the navigation bar, not at innerHeight. Playwright tap alone scrolls into view.
+async function checkToday(width,height,colorScheme){
+  const phone=await runContext({viewport:{width,height},colorScheme})
+  const {context,page,id,until,state}=phone
+  await page.waitForFunction(()=>!!navigator.serviceWorker.controller)
+  await page.clock.setFixedTime(new Date('2026-12-23T18:45:00+11:00'))
+  await page.goto(base+'privacy.html')
+  await page.evaluate(()=>new Promise((resolve,reject)=>{
+    const request=indexedDB.open('keyval-store')
+    request.onerror=reject
+    request.onsuccess=()=>{
+      const db=request.result,tx=db.transaction('keyval','readwrite'),table=tx.objectStore('keyval'),key='recovery-companion-storage',read=table.get(key)
+      read.onsuccess=()=>{
+        const record=JSON.parse(read.result),s=record.state,stamp='2026-12-20T09:00:00Z'
+        s.profile.cleanDate='2026-05-23T00:00:00+10:00'
+        s.fellowshipContacts={sam:{id:'sam',name:'Sam Example',phone:'0491570006',relationshipType:'sponsor',createdAtISO:stamp,updatedAtISO:stamp}}
+        for(let i=1;i<=40;i++)s.stepAnswers[`1:q${i}`]={stepNumber:1,questionId:`q${i}`,answer:`Synthetic line ${i}`,updatedAtISO:stamp}
+        table.put(JSON.stringify(record),key)
+      }
+      tx.oncomplete=()=>{db.close();resolve()};tx.onerror=reject
+    }
+  }))
+  await page.goto(base)
+  const row=id('home-meeting-bmlt_5400'), go=id('home-going')
+  await row.waitFor()
+  await page.evaluate(()=>document.fonts.ready)
+  assert.match(await page.locator('#sobriety-heading').innerText(),/7 months/)
+  assert.match((await row.innerText()).replace(/\s+/g,' '),/7:00 PM.*Back Room Brunswick/)
+  assert.equal(await id('one-to-call-phone').getAttribute('href'),'tel:0491570006')
+  for(const el of [id('one-to-call-phone'),row,go,id('nav-emergency')]){
+    const hit=await el.evaluate(node=>{
+      const {left,top,bottom,width,height}=node.getBoundingClientRect()
+      const edge=node.closest('nav')?innerHeight:document.querySelector('nav[aria-label="Main navigation"]').getBoundingClientRect().top
+      return scrollY===0&&width>=44&&height>=44&&top>=0&&bottom<=edge&&node.contains(document.elementFromPoint(left+width/2,top+height/2))
+    })
+    assert.ok(hit,`${width}: ${await el.getAttribute('data-testid')} must be tappable without scrolling`)
+  }
+  await context.setOffline(true)
+  await go.tap()
+  await until(async()=> (await state()).settings.meetingPlan?.id==='bmlt_5400','one local plan saved')
+  assert.equal(await page.evaluate(()=>scrollY),0)
+  assert.deepEqual((await state()).meetings,[],'a plan is not an attendance')
+  assert.equal((await state()).meetingCache?.meetings.some(m=>m.isFavorite||m.reminderEnabled)??false,false)
+  assert.equal(await page.evaluate(()=>window.__phoneAttempts),0)
+  await page.reload();await row.waitFor()
+  assert.equal(await go.getAttribute('aria-pressed'),'true')
+  await id('home-going-1').tap()
+  await until(async()=> (await state()).settings.meetingPlan?.id==='bmlt_5401','replaced, not duplicated')
+  assert.equal(await go.getAttribute('aria-pressed'),'false')
+  await id('home-going-1').press('Enter')
+  await until(async()=> !(await state()).settings.meetingPlan,'keyboard undo saved')
+  await go.tap()
+  await until(async()=> (await state()).settings.meetingPlan?.id==='bmlt_5400','plan saved before changing modes')
+  await page.goto(base+'settings');await id('switch-discreet-mode').tap()
+  await until(async()=> (await state()).settings.discreetMode,'discreet on')
+  await page.goto(base);await row.waitFor()
+  assert.equal(await page.locator('[data-testid^="home-going"],main a[href^="tel:"]').count(),0)
+  assert.doesNotMatch(await page.locator('main').innerText(),/Sam|Brunswick|Victoria|Back Room|days clean|Synthetic line|Tap Going/)
+  await id('nav-emergency').tap();await page.locator('[data-talk-heading]').waitFor()
+  assert.equal(await page.evaluate(()=>window.__phoneAttempts),0)
+  await page.keyboard.press('Escape')
+  await page.goto(base+'settings');await id('switch-discreet-mode').tap()
+  await until(async()=> !(await state()).settings.discreetMode,'discreet off')
+  await page.clock.setFixedTime(new Date('2026-12-30T18:45:00+11:00'))
+  await page.goto(base);await row.waitFor()
+  assert.equal(await go.getAttribute('aria-pressed'),'false','last week is not this week')
+  assert.deepEqual(phone.pageErrors,[])
+  await context.setOffline(false);await context.close()
+  console.log(`PASS ${width}x${height}: seven months, 40 answers, no-scroll call and meeting, private plan offline, undo, discreet, no weekly repeat`)
 }
 async function finishSetup(page,id){
   await id('input-name').fill('Test')
@@ -239,6 +367,8 @@ try {
   assert.equal(await saved.count(),2)
   assert.equal(await saved.first().getAttribute('data-testid'),`saved-meeting-${first}`)
   await changeHome(later)
+  await checkTransfer(a,later,first)
+  await page.goto(base+'meetings')
   await id(`button-star-${later}`).click()
   await a.until(async()=>!(await homeIds()).length,'removing a star clears the home group')
   assert.equal(requests.length,calls)
@@ -374,6 +504,16 @@ try {
   assert.equal(await sid('onboarding').count(),0,'onboarding route must redirect a member')
   assert.equal((await setup.state()).profile.id,profileBefore.id,'replayed onboarding must not overwrite profile')
   console.log('PASS guest setup preserves destination, Back and old onboarding route cannot overwrite the profile')
+  await sp.goto(base+'meetings')
+  await sid('input-meeting-search').fill('Brunswick')
+  const stars=sp.locator('[data-testid^="button-star-bmlt_5"]')
+  await stars.nth(1).waitFor()
+  const [one,two]=await stars.evaluateAll(buttons=>buttons.slice(0,2).map(button=>button.dataset.testid.slice('button-star-'.length)))
+  for(const meeting of [one,two]) await sid(`button-star-${meeting}`).tap()
+  await sid(`button-open-saved-${two}`).tap()
+  await sp.getByRole('button',{name:/Make this my home group/}).tap()
+  await sp.keyboard.press('Escape');await sid('meeting-sheet').waitFor({state:'hidden'})
+  await checkTransfer(setup,two,one)
   assert.deepEqual(setup.pageErrors,[])
   await setup.context.close()
 
@@ -389,6 +529,8 @@ try {
     await c.context.close()
   }
   console.log('PASS onboarding keeps safe member deep links and rejects settings, sponsor sharing and Writing Helper')
+  await checkToday(360,640,'dark')
+  await checkToday(390,844,'light')
   assert.deepEqual(external,[])
-  console.log('PASS no external requests; synthetic clean-time, drafts and privacy tests untouched')
+  console.log('PASS no external requests, calls or texts')
 } finally {await browser.close();await server.close()}

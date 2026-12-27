@@ -54,8 +54,8 @@ const GRAVITY = 0.55
 const DAMP = 0.988
 const TAIL_GAP = 24
 const HOLE_GAP = 6
-const HEIGHT = 292
-const RING_Y = 76
+const HEIGHT = 252
+const RING_Y = 62
 /** Pause between Home appearing and a new tag dropping, so the member sees the ring first. */
 const DROP_DELAY = 700
 

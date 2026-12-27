@@ -367,6 +367,8 @@ export interface Settings {
   avatarOnHome?: boolean
   /** Where to look for meetings: { state }, { area } or { near }, a point rounded to about a kilometre. Read through meetingPlace. */
   meetingPlace?: unknown
+  /** One local intention for an exact start, never a recurring reminder or attendance. */
+  meetingPlan?: { id: string; start: number }
 }
 
 /** One part of Home and whether it shows. The order of the list is the order on the screen. */

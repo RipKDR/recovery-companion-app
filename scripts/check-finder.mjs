@@ -109,6 +109,14 @@ try{
     assert.equal(client.applyFilters([late],{dayOfWeek:[3]},now).length,0)
     assert.equal(client.applyFilters([late],{timeRange:{start:'00:00',end:'11:59'}},now).length,1)
   })
+  await rule('the same two-hour window crosses midnight and excludes starts a millisecond outside it',()=>{
+    const now=at('2026-12-23T23:30:00+11:00')
+    const rows=['23:29','23:30','00:31','01:30','01:31'].map((time,i)=>perth({id:String(i),time,dayOfWeek:i<2?3:4,timeZone:'Australia/Melbourne'}))
+    assert.deepEqual(client.applyFilters(rows,{startsSoon:true},now).map(m=>m.id),['1','2','3'])
+    assert.deepEqual(homeMeetings.getMeetingsStartingSoon({meetings:rows},[],now).map(m=>m.id),['1','2','3'])
+    assert.equal(utils.startsSoon(new Date(now.getTime()+7200001),now),false)
+    assert.equal(utils.startsSoon(at('2026-10-04T04:15:00+11:00'),at('2026-10-04T01:15:00+10:00')),true,'two elapsed hours through spring forward')
+  })
   await rule('clock changes in either zone are followed',()=>{
     // Melbourne moves to +11 on 4 October 2026; Perth never moves.
     assert.equal(utils.nextOccurrence(perth(),at('2026-09-29T12:00:00+10:00')).toISOString(),'2026-09-30T12:00:00.000Z')

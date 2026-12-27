@@ -129,7 +129,7 @@ export function TodayRhythm({ dailyCard, today, requested, onRequestDone, dateLa
     midday: middaySummary(dailyCard),
     evening: eveningSummary(dailyCard),
   }
-  const doneCount = PARTS.filter((part) => summaries[part.key] !== undefined).length
+  const middayReminder = useRecoveryStore((s) => s.settings.notifications?.middayPulseCheck?.enabled === true)
   const active = PARTS.find((part) => part.key === open)
   const finish = (part: Part) => {
     if (summaries[part] === undefined) setSettled(part)
@@ -140,24 +140,7 @@ export function TodayRhythm({ dailyCard, today, requested, onRequestDone, dateLa
     <Section
       id="today-heading"
       label="Today"
-      meta={
-        <span className="flex flex-wrap items-center justify-end gap-x-2.5 gap-y-1">
-          {dateLabel && <span>{dateLabel}</span>}
-          <span aria-hidden="true" className="flex gap-1">
-            {PARTS.map((part) => (
-              <span
-                key={part.key}
-                className="relative h-1.5 w-3.5 overflow-hidden rounded-full bg-foreground/15"
-              >
-                {summaries[part.key] !== undefined && (
-                  <span className={cn('absolute inset-0 rounded-full bg-foreground', settled === part.key && 'motion-fill [--motion-delay:260ms]')} />
-                )}
-              </span>
-            ))}
-          </span>
-          <span>{doneCount} of 3</span>
-        </span>
-      }
+      meta={dateLabel}
       testId="today-rhythm"
     >
       <ol className="relative">
@@ -165,7 +148,8 @@ export function TodayRhythm({ dailyCard, today, requested, onRequestDone, dateLa
         <span aria-hidden="true" className="absolute bottom-7 left-[13px] top-7 w-0.5 bg-border" />
         {PARTS.map((part) => {
           const summary = summaries[part.key]
-          const state: MarkState = summary !== undefined ? 'done' : part.key === now ? 'now' : 'later'
+          const optional = part.key === 'midday' && !middayReminder
+          const state: MarkState = summary !== undefined ? 'done' : part.key === now && !optional ? 'now' : 'later'
           // The part of the day it is now, still to do, stands out as a card: the one thing Home asks for.
           const featured = state === 'now'
           return (
@@ -200,7 +184,7 @@ export function TodayRhythm({ dailyCard, today, requested, onRequestDone, dateLa
                       {part.title}
                     </span>
                     <span className="text-[0.75rem] font-medium text-muted-foreground">
-                      {state === 'now' ? `${part.when}, now` : part.when}
+                      {optional ? 'Midday, optional' : state === 'now' ? `${part.when}, now` : part.when}
                     </span>
                   </span>
                   <span
@@ -218,7 +202,7 @@ export function TodayRhythm({ dailyCard, today, requested, onRequestDone, dateLa
                   </span>
                 )}
                 {/* Discreet mode already shows "Done" as the visible line; don't say it twice. */}
-                {!(discreet && summary !== undefined) && (
+                {!optional && !(discreet && summary !== undefined) && (
                   <span className="sr-only">{state === 'done' ? 'Done.' : 'Not done yet.'}</span>
                 )}
               </button>

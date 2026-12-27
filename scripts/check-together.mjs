@@ -5,7 +5,7 @@ import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { preview } from 'vite'
-import { NA_MEETINGS, serveNaList } from './na-list.mjs'
+import { NA_MEETINGS, naRow, serveNaList } from './na-list.mjs'
 
 const require = createRequire(import.meta.url)
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core')
@@ -21,7 +21,7 @@ const wide = []
 // Wednesday 23 December 2026, 6:45 PM in Melbourne.
 const EVENING = '2026-12-23T18:45:00+11:00'
 
-async function open({ width = 390, height = 844, at = EVENING, clean = '2026-02-10', colorScheme = 'dark', mode = { is: 'ok' }, zone = 'Australia/Melbourne', setup = true } = {}) {
+async function open({ width = 390, height = 844, at = EVENING, clean = '2026-02-10', colorScheme = 'dark', mode = { is: 'ok' }, zone = 'Australia/Melbourne', setup = true, rows = NA_MEETINGS } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, colorScheme, reducedMotion: 'reduce', timezoneId: zone, locale: 'en-AU', serviceWorkers: 'block' })
   ctx.setDefaultTimeout(8000)
   await ctx.addInitScript({ path: axePath })
@@ -31,7 +31,10 @@ async function open({ width = 390, height = 844, at = EVENING, clean = '2026-02-
     outside.push(target)
     return route.abort()
   })
-  const asked = await serveNaList(ctx, NA_MEETINGS, mode)
+  await ctx.addInitScript(() => document.addEventListener('click', (event) => {
+    if (event.target.closest?.('a[href^="tel:"],a[href^="sms:"]')) event.preventDefault()
+  }, true))
+  const asked = await serveNaList(ctx, rows, mode)
   const page = await ctx.newPage()
   page.on('pageerror', (error) => problems.push(error.message))
   await page.clock.install({ time: new Date(at) })
@@ -81,6 +84,30 @@ async function open({ width = 390, height = 844, at = EVENING, clean = '2026-02-
 const names = (page, prefix) => page.locator(`[data-testid^="${prefix}"]`).evaluateAll((rows) => rows.map((row) => row.innerText.replace(/\s+/g, ' ')))
 
 const CASES = {
+  async 'next two hours searches past midnight on a guest phone, locally and nearest first'() {
+    const rows = [naRow(901, 'Before midnight', 4, '23:50:00'), naRow(902, 'After midnight', 5, '00:40:00', { latitude: '-37.92' }),
+      naRow(903, 'Last start', 5, '01:30:00'), naRow(904, 'Too late', 5, '01:31:00')]
+    const { ctx, page, id, asked } = await open({ at: '2026-12-23T23:30:00+11:00', setup: false, rows })
+    await ctx.grantPermissions(['geolocation'])
+    await ctx.setGeolocation({ latitude: -37.77, longitude: 144.96 })
+    await page.goto(url + 'meetings')
+    await id('meeting-result-bmlt_901').waitFor()
+    await id('button-use-location').click()
+    await page.locator('[data-testid=button-use-location][aria-pressed=true]').waitFor()
+    await id('filter-starts-soon').click()
+    await id('meeting-result-bmlt_903').waitFor()
+    const shown = await names(page, 'meeting-result-')
+    assert.equal(shown.length, 3)
+    assert.match(shown[0], /Before midnight/)
+    assert.match(shown[1], /Last start/)
+    assert.match(shown[2], /After midnight/)
+    assert.equal(await id('meeting-result-bmlt_904').count(), 0)
+    await id('meeting-day-1').click()
+    await id('meeting-result-bmlt_904').waitFor()
+    assert.equal(await id('filter-starts-soon').getAttribute('aria-pressed'), 'false')
+    assert.equal(asked.length, 1, 'one directory request; filtering never sends the location')
+    await ctx.close()
+  },
   async 'meetings are there without being asked for, on Home and in the finder, and stay there offline'() {
     const mode = { is: 'ok' }
     const { ctx, page, id, look, asked } = await open({ mode })
@@ -270,7 +297,7 @@ async function large(page, name) {
   const over = await page.evaluate(async () => {
     document.documentElement.style.fontSize = '200%'
     await new Promise((done) => setTimeout(done, 200))
-    const wide = [...document.querySelectorAll('body *')].filter((el) => el.getBoundingClientRect().right > innerWidth + 1 && !el.closest('svg, [aria-label="Kind of meeting"], .sr-only')).map((el) => `${el.tagName} ${el.dataset.testid ?? ''} ${el.textContent.slice(0, 30)}`)
+    const wide = [...document.querySelectorAll('body *')].filter((el) => el.getBoundingClientRect().right > innerWidth + 1 && !el.closest('svg, [aria-label="Meeting filters"], .sr-only')).map((el) => `${el.tagName} ${el.dataset.testid ?? ''} ${el.textContent.slice(0, 30)}`)
     const by = document.documentElement.scrollWidth - innerWidth
     document.documentElement.style.fontSize = ''
     return by > 0 ? { by, wide } : null

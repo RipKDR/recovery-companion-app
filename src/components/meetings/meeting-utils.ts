@@ -62,6 +62,11 @@ export function weeklyMinutes(dayOfWeek: number, time: string, now: Date = new D
   return next ? Math.floor((next.getTime() - now.getTime()) / 60_000) : null
 }
 
+/** Elapsed time, not two wall-clock hours: the window can cross midnight or a clock change. */
+export function startsSoon(start: Date | null, now: Date): boolean {
+  return start !== null && start >= now && start.getTime() - now.getTime() <= 2 * 3_600_000
+}
+
 /** The weekday and time on the member's own clock, for the next start. */
 export function localStart(
   { dayOfWeek, time, timeZone }: Pick<MeetingRecord, 'dayOfWeek' | 'time' | 'timeZone'>,
@@ -194,6 +199,14 @@ export const UKNA_MEETINGS = {
 
 /** NA Australia's own meeting list, the one behind that map, and the list the app uses unless another is set in Settings. */
 export const NA_AUSTRALIA_LIST = 'https://www.na.org.au/main_server'
+
+/** A listing number belongs to its directory. Only the active directory uses bare numbers. */
+export function meetingIdOnList(id: string, from = NA_AUSTRALIA_LIST, active = NA_AUSTRALIA_LIST): string {
+  const at = id.indexOf('@')
+  const number = at < 0 ? id : id.slice(0, at)
+  const list = (at < 0 ? from : id.slice(at + 1)) || NA_AUSTRALIA_LIST
+  return list === active ? number : `${number}@${list}`
+}
 
 /** The host, for showing which list is in use without the whole URL. */
 export function hostOf(url: string): string {

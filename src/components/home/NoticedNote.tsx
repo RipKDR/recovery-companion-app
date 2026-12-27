@@ -16,7 +16,7 @@ interface NoticedNoteProps {
 
 /**
  * A pattern from the member's own check-ins, said plainly in the flow of Home: what was noticed, what might help,
- * and whether it did. A rule down the side instead of an alarm box; red only when it is serious, and said in words.
+ * and whether it did. A quiet rule down the side, not an alarm about someone's own words.
  * In discreet mode it stays closed and neutral until the member taps Show.
  */
 export function NoticedNote({ signal, onDismiss, onAction, discreet = false }: NoticedNoteProps) {
@@ -30,7 +30,6 @@ export function NoticedNote({ signal, onDismiss, onAction, discreet = false }: N
   }, [revealed])
   const recordInterventionFeedback = useRecoveryStore((state) => state.recordInterventionFeedback)
   const actOnRiskSignal = useRecoveryStore((state) => state.actOnRiskSignal)
-  const serious = signal.severity >= 70 && !hidden
   const headingId = `noticed-${signal.id}`
 
   const act = (action: InterventionActionType) => {
@@ -46,17 +45,10 @@ export function NoticedNote({ signal, onDismiss, onAction, discreet = false }: N
   return (
     <article
       aria-labelledby={headingId}
-      className={cn('relative border-l-2 py-1 pl-4 pr-10', serious ? 'border-destructive' : 'border-foreground/25')}
+      className="relative border-l-2 border-foreground/25 py-1 pl-4 pr-10"
       data-testid="noticed-note"
     >
-      <p
-        className={cn(
-          'text-[0.8125rem] font-semibold',
-          serious ? 'text-destructive-text' : 'text-muted-foreground',
-        )}
-      >
-        {serious ? 'Noticed, and it matters' : 'Noticed'}
-      </p>
+      <p className="text-[0.8125rem] font-semibold text-muted-foreground">From your check-ins</p>
       <h3 id={headingId} ref={headingRef} tabIndex={-1} className="mt-1.5 text-base font-semibold leading-snug text-foreground focus:outline-none">
         {hidden ? 'Something from your check-ins' : getRiskSignalExplanation(signal.type, signal.inputs)}
       </h3>

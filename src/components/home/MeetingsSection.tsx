@@ -1,13 +1,14 @@
 import { useMemo } from 'react'
 import { Bell, Coffee, MapPin } from 'lucide-react'
 import { Section, RowGlyph, RowLink } from '@/components/ui/section'
-import { dayLabel, localStart, meetingWarnings } from '@/components/meetings/meeting-utils'
+import { dayLabel, localStart, meetingIdOnList, meetingWarnings, venueClosedNote } from '@/components/meetings/meeting-utils'
 import { useMeetingPlace, useNaList, useOnlineList, usesNaList } from '@/components/meetings/na-list'
 import { formatDistance, listsOf, needsState, placeName } from '@/components/meetings/places'
 import { StartTime } from '@/components/meetings/StartTime'
 import { inPlace, isOn, onlineFrom, sittingOf, sittings, startsIn, type Sitting } from '@/components/meetings/tonight'
 import { useFavoriteMeetings } from '@/components/meetings/use-favorite-meetings'
-import { useRecoveryStore } from '@/store'
+import { useRecoveryStore, useStorageStatus } from '@/store'
+import { WritingStatus } from '@/components/WritingStatus'
 import { untilReminder, type MeetingView } from './meetings'
 
 const SHOWN = 3
@@ -15,7 +16,7 @@ const GLYPH = 'h-[1.125rem] w-[1.125rem]'
 const SOON = 12 * 3_600_000
 
 interface MeetingsSectionProps {
-  /** From another region's list, when the member set one: what starts within the hour. */
+  /** From another region's list, when the member set one: what starts within two hours. */
   soon: MeetingView[]
   nextReminder: { meeting: MeetingView; minutesUntil: number } | null
   now: Date
@@ -46,26 +47,55 @@ function useNext(soon: MeetingView[], now: Date) {
 export function MeetingsSection({ soon, nextReminder, now, cacheNote, discreet = false }: MeetingsSectionProps) {
   const { next, loading, where, word } = useNext(soon, now)
   const inRoom = useRecoveryStore((state) => state.room !== undefined)
+  const plan = useRecoveryStore((state) => state.settings.meetingPlan)
+  const source = useRecoveryStore((state) => state.bmltApiRoot)
+  const updateSettings = useRecoveryStore((state) => state.updateSettings)
+  const failed = useStorageStatus((status) => status === 'failed')
+  const shown = next.slice(0, SHOWN)
+  const planned = !discreet && plan ? shown.find(({ meeting, start }) =>
+    plan.start === start.getTime() && plan.id === meetingIdOnList(meeting.id, source) && !venueClosedNote(meeting),
+  ) : undefined
   const when = (sitting: Sitting) =>
     sitting.start.getTime() - now.getTime() < SOON ? startsIn(sitting, now) : dayLabel(sitting.start, now)
 
   return (
-    <Section id="meetings-heading" label={discreet ? 'Coming up' : 'Next meetings'} meta={next.length > 0 && where ? where : undefined} testId="home-meetings">
-      {next.slice(0, SHOWN).map((sitting) => {
-        const { meeting } = sitting
+    <Section id="meetings-heading" label={discreet ? 'Coming up' : 'Next meetings'} meta={!discreet && next.length > 0 && where ? where : undefined} className="pt-2" testId="home-meetings">
+      {shown.map((sitting, index) => {
+        const { meeting, start } = sitting
         const town = meeting.format === 'online' ? 'Online' : typeof meeting.location === 'object' ? meeting.location.city || meeting.location.state : meeting.location
         const place = meeting.distanceKm ? [town, formatDistance(meeting.distanceKm)].filter(Boolean).join(', ') : town
+        const going = sitting === planned
+        const canPlan = !discreet && dayLabel(start, now) === 'Today' && !venueClosedNote(meeting) && (going || start > now)
         return (
-          <RowLink
-            key={meeting.id}
-            href={`/meetings?meeting=${encodeURIComponent(meeting.id)}`}
-            leading={<StartTime time={localStart(meeting, now).time} />}
-            title={discreet ? when(sitting) : meeting.name || 'Meeting'}
-            detail={[...(discreet ? [place] : [when(sitting), place]), ...meetingWarnings(meeting, now)].filter(Boolean).join(' · ') || undefined}
-            testId={`home-meeting-${meeting.id}`}
-          />
+          <div key={meeting.id} className="flex flex-wrap items-center gap-x-3">
+            <div className="min-w-0 flex-1 basis-40">
+              <RowLink
+                href={`/meetings?meeting=${encodeURIComponent(meeting.id)}`}
+                leading={<StartTime time={localStart(meeting, now).time} />}
+                trailing={canPlan ? false : undefined}
+                title={discreet ? when(sitting) : meeting.name || 'Meeting'}
+                detail={discreet ? 'Check details' : [when(sitting), place, ...meetingWarnings(meeting, now)].filter(Boolean).join(' · ')}
+                testId={`home-meeting-${meeting.id}`}
+              />
+            </div>
+            {canPlan && (
+              <button
+                type="button"
+                aria-pressed={going}
+                aria-label={`${going ? 'Going, undo' : 'I’m going'}: ${meeting.name}. Only on this phone.`}
+                onClick={() => updateSettings({ meetingPlan: going ? undefined : { id: meetingIdOnList(meeting.id, source), start: start.getTime() } })}
+                className="min-h-11 rounded-full border border-border px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-ring aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background"
+                data-testid={index === 0 ? 'home-going' : `home-going-${index}`}
+              >
+                {going ? 'Going ✓' : 'I’m going'}
+              </button>
+            )}
+          </div>
         )
       })}
+      {!discreet && (failed || planned) && (
+        <div className="py-2 text-sm text-muted-foreground"><WritingStatus />{!failed && '. Tap Going to undo.'}</div>
+      )}
 
       {loading && (
         <div aria-hidden="true">
@@ -93,7 +123,7 @@ export function MeetingsSection({ soon, nextReminder, now, cacheNote, discreet =
           href="/meetings?tab=reminders"
           leading={<RowGlyph><Bell className={GLYPH} strokeWidth={1.75} aria-hidden="true" /></RowGlyph>}
           title={discreet ? 'Your next reminder' : nextReminder.meeting.name || 'Meeting'}
-          detail={[untilReminder(nextReminder.minutesUntil), ...meetingWarnings(nextReminder.meeting.record, now)].join(' · ')}
+          detail={discreet ? untilReminder(nextReminder.minutesUntil) : [untilReminder(nextReminder.minutesUntil), ...meetingWarnings(nextReminder.meeting.record, now)].join(' · ')}
           testId="home-next-reminder"
         />
       )}
