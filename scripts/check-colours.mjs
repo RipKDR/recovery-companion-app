@@ -194,7 +194,9 @@ const CASES = {
     await id('colour-sheet').waitFor({ state: 'hidden' })
     await id('nav-home').click()
     await id('clean-days').waitFor()
-    const { vars } = palette('9m', 'soft', 'light', false)
+    // A background is behind Home, so the words are inked for it; the fill stays the same yellow.
+    await page.getByTestId('backdrop').waitFor({ state: 'attached' })
+    const { vars } = palette('9m', 'soft', 'light', false, true)
     const paint = (triple) => page.evaluate((value) => {
       const probe = document.body.appendChild(document.createElement('i'))
       probe.style.color = `hsl(${value})`

@@ -60,6 +60,7 @@ export function KeyringHero({ cleanDate, now, timezone, figure }: KeyringHeroPro
   const celebrateMilestone = useRecoveryStore((state) => state.celebrateMilestone)
   // The tag picked up during this visit. Kept after the store records it, so the caption stays while Home is open.
   const [pickup, setPickup] = useState<KeytagSpec | null>(null)
+  const [turnedUp, setTurnedUp] = useState<{ tag: KeytagSpec; stage: boolean } | null>(null)
 
   const clean = parseCleanDate(cleanDate, now.getTime())
   // A clean date the app can't read (in the future, or malformed) gets a way to fix it, not an empty hero.
@@ -98,9 +99,18 @@ export function KeyringHero({ cleanDate, now, timezone, figure }: KeyringHeroPro
         .sort((a, b) => b.receivedAtISO.localeCompare(a.receivedAtISO))[0]
   const arrivedOn = arrived && keytagsFromIds(arrived.tagId)[0]
   const toPickUp = discreet ? null : keytagToPickUp(clean, now, pickedUp || {})
-  // A tag earned since moments began swings onto the ring on the unlock stage instead of dropping here.
-  const staged = toPickUp !== null && baselined(pickedUp ?? {}, cleanDate) && !pickedUp?.[seenKey({ kind: 'keytag', id: toPickUp.id })]
-  const arriving = staged ? null : toPickUp
+  // A tag earned since moments began swings onto the ring on the unlock stage instead of dropping here. Decided once,
+  // as the tag turns up: with a sheet open there is no stage, and it drops behind the sheet as it always has.
+  if (toPickUp && turnedUp?.tag.id !== toPickUp.id) {
+    const stage =
+      baselined(pickedUp ?? {}, cleanDate) &&
+      !pickedUp?.[seenKey({ kind: 'keytag', id: toPickUp.id })] &&
+      !document.querySelector('[role="dialog"], [role="alertdialog"]')
+    setTurnedUp({ tag: toPickUp, stage })
+  }
+  const arriving = toPickUp && turnedUp?.tag.id === toPickUp.id && turnedUp.stage ? null : toPickUp
+  // The tag to say so about: dropped here, or put on the ring by the stage.
+  const onRing = pickup ?? (turnedUp?.stage && pickedUp?.[pickupId(turnedUp.tag)] ? turnedUp.tag : null)
 
   const days = getCleanDays(cleanDate, now.getTime()) ?? 0
   const next = nextKeytag(clean, now)
@@ -198,13 +208,13 @@ export function KeyringHero({ cleanDate, now, timezone, figure }: KeyringHeroPro
             data-testid="button-keytags"
           >
             <span aria-live="polite" data-testid="keytag-pickup">
-              {pickup ? `Your ${pickup.name} keytag is on the ring.` : next && (
+              {onRing ? `Your ${onRing.name} keytag is on the ring.` : next && (
                 <span data-testid="next-keytag">
                   {next.daysLeft} {next.daysLeft === 1 ? 'day' : 'days'} to your {next.tag.unit === 'YEARS' ? `${next.tag.figure}-year` : next.tag.name} keytag
                 </span>
               )}
             </span>
-            <span className="font-semibold text-foreground underline decoration-foreground/25 underline-offset-4">{pickup ? 'Write on it' : <>Turn over<span className="sr-only"> your keytags</span></>}</span>
+            <span className="font-semibold text-foreground underline decoration-foreground/25 underline-offset-4">{onRing ? 'Write on it' : <>Turn over<span className="sr-only"> your keytags</span></>}</span>
           </button>
           <div aria-live="polite" className="mt-4 empty:hidden" data-testid="voice-arrived">
             {arrived && arrivedOn && <Arrived text={`${arrived.from} left you their voice. Tap your ${keytagLabel(arrivedOn)} keytag.`} onOpen={() => openSheet(arrived.tagId)} />}
