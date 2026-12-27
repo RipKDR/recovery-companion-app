@@ -90,6 +90,11 @@ export function step(b: Ball, course: BoardSpec, input: Point) {
 
 export function tilt(beta: number, gamma: number, centre: Point, angle: number): Point {
   const axis = (degrees: number) => Math.sign(degrees) * clamp((Math.abs(degrees) - 2.5) / 22.5, 0, 1)
+  // Around vertical the same hold has a second Euler representation, with beta shifted half a turn.
+  if (Math.abs(gamma - centre.x) > 90) {
+    gamma = Math.sign(centre.x) * 180 + gamma
+    beta += 180
+  }
   const x = axis(gamma - centre.x)
   const y = axis((beta - centre.y + 540) % 360 - 180)
   const radians = angle * Math.PI / 180

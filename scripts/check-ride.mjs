@@ -52,7 +52,8 @@ try {
   const cdp = await ctx.newCDPSession(page)
   const ready = () => page.waitForFunction(() => !!document.querySelector('.ride-pearl')?.style.transform)
   await ready()
-  const start = await marble.boundingBox()
+  await page.waitForFunction(() => document.querySelector('.ride-pearl').getBoundingClientRect().y > 400)
+  const start = await marble.evaluate(el => el.getBoundingClientRect().toJSON())
   const touch = (type, x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x ? [{ x, y: 255 }] : [] })
   await touch('touchStart', 100)
   await touch('touchMove', 164)
@@ -87,11 +88,15 @@ try {
   await button('Done').tap()
   // Resume by the ring. Complete the board with a tilt, with zero as a real rating.
   await set({ ...paused, x: 104, y: 50 })
-  await page.evaluate(() => { window.grant = true })
+  await page.evaluate(() => {
+    window.grant = true
+    DeviceOrientationEvent.requestPermission = () => new Promise(resolve => setTimeout(() => resolve('granted'), 1800))
+  })
   await id('nav-ride').tap()
   await button('Recentre').waitFor()
   const tilt = gamma => page.evaluate(gamma => window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { beta: 20, gamma })), gamma)
   await ready()
+  await page.evaluate(() => { DeviceOrientationEvent.requestPermission = async () => 'granted' })
   await tilt(10)
   await tilt(-15)
   await page.getByText('First crossing').waitFor()
@@ -150,6 +155,11 @@ try {
     requestAnimationFrame(draw)
   }))
   console.log('Ride at 4x CPU:', fps.toFixed(1), 'fps')
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+  await id('ride-talk').tap()
+  await page.locator('#support-dialog a[href="/meetings"]').tap()
+  await marble.waitFor({ state: 'detached' })
+  assert.equal(new URL(page.url()).pathname, '/meetings')
   assert.deepEqual(errors, [])
   console.log('PASS offline drag, Talk pause, Back, resume, tilt, optional zero, deletion and arrival')
 } finally {

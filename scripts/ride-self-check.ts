@@ -4,6 +4,8 @@ import { board, clear, launch, step, tilt } from '../src/components/ride/course.
 assert.deepEqual(tilt(2, 1, { x: 0, y: 0 }, 0), { x: 0, y: 0 })
 assert.equal(tilt(25, 0, { x: 0, y: 0 }, 90).x, 1)
 assert.equal(tilt(0, 25, { x: 0, y: 0 }, 0).x, 1)
+const upright = tilt(180, 85, { x: -80, y: 0 }, 90)
+assert.ok(Math.abs(upright.x) < .01 && upright.y > .5 && upright.y < .6)
 let count = 0
 for (const time of [0, 179, 180, 200, 400, 599]) {
   for (let i = 0; i < 12; i++) {

@@ -16,7 +16,7 @@ export function resume() {
         Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
       const trip = begin(saved.number, saved.startTime, saved.firstId)
       if (clear(trip.course, saved)) {
-        Object.assign(trip.ball, { x: saved.x, y: saved.y, age: saved.age, vx: 0, opening: saved.open ? 1 : 0 })
+        Object.assign(trip.ball, { x: saved.x, y: saved.y, age: saved.age, vx: 0, opening: saved.open ? 1 : 0, falls: [1, 2].includes(saved.falls) ? saved.falls : 0 })
         return trip
       }
     }
@@ -28,8 +28,8 @@ export function save(trip: Journey | null) {
   try {
     if (!trip) localStorage.removeItem('rc-ride')
     else {
-      const { number, startTime, firstId, ball: { x, y, age, opening } } = trip
-      localStorage.setItem('rc-ride', JSON.stringify({ number, startTime, firstId, age, x, y, open: opening >= .85 }))
+      const { number, startTime, firstId, ball: { x, y, age, opening, falls } } = trip
+      localStorage.setItem('rc-ride', JSON.stringify({ number, startTime, firstId, age, x, y, falls, open: opening >= .85 }))
     }
     return true
   } catch { return false }

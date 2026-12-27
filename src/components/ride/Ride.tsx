@@ -20,7 +20,7 @@ export default function Ride({ permission, close }: { permission: Promise<boolea
   const [unwell, setUnwell] = useState(false)
   const [hidden, setHidden] = useState(document.hidden)
   const [usingTilt, setTilt] = useState(true)
-  const [attempt, setAttempt] = useState(permission)
+  const [attempt, setAttempt] = useState<Promise<boolean> | null>(permission)
   const [centre, setCentre] = useState(0)
   const [unavailable, setUnavailable] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -46,9 +46,12 @@ export default function Ride({ permission, close }: { permission: Promise<boolea
   useBackCloses(true, back)
 
   useEffect(() => {
+    if (!attempt) return
     let live = true
     void attempt.then(allowed => {
-      if (live && !allowed) {
+      if (!live) return
+      setAttempt(null)
+      if (!allowed) {
         setUnavailable(true)
         setTilt(false)
       }
@@ -63,7 +66,7 @@ export default function Ride({ permission, close }: { permission: Promise<boolea
   }, [])
 
   useEffect(() => {
-    if (!active || !marble) return
+    if (!active || !marble || attempt) return
     let arrived = false
     const stop = play(trip, marble, gate.current, pit.current, usingTilt, () => {
       setUnavailable(true)
@@ -86,7 +89,7 @@ export default function Ride({ permission, close }: { permission: Promise<boolea
       stop()
       if (!arrived && !save(trip)) setFailed(true)
     }
-  }, [active, trip, usingTilt, centre, marble])
+  }, [active, trip, usingTilt, centre, marble, attempt])
 
   function rate(value?: number) {
     if (value !== undefined) {
@@ -140,7 +143,7 @@ export default function Ride({ permission, close }: { permission: Promise<boolea
                 </div>
                 <div className="ride-bar">
                   <div className="ride-switch">
-                    <button aria-pressed={!usingTilt} onClick={() => setTilt(false)}>Drag</button>
+                    <button aria-pressed={!usingTilt} onClick={() => { setAttempt(null); setTilt(false) }}>Drag</button>
                     <button aria-pressed={usingTilt} onClick={() => {
                       setAttempt(motionAllowed())
                       setUnavailable(false)

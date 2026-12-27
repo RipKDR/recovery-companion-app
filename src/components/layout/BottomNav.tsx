@@ -86,7 +86,7 @@ export function BottomNav() {
                   </Link>
                 )
               })}
-              <RideButton tab />
+              <RideButton key={location} tab />
               <HumanSupport look="tab" />
             </div>
             </div>
