@@ -16,6 +16,7 @@ import { METALS, STRAPS, metalFor, strapFor } from './keyring-style'
 import { keytagLabel, keytagsFromIds, type KeytagSpec } from './keytags'
 
 const AskVoiceSheet = lazy(() => import('@/components/voices/AskVoiceSheet'))
+const ShareDays = lazy(() => import('./ShareDays'))
 
 /** What fits on the back of the tag and can still be read. */
 const NOTE_MAX = 90
@@ -186,6 +187,7 @@ export default function KeytagSheet({ tagIds, initialTagId, open, onOpenChange }
   // null until first asked, so that code loads only when it is wanted.
   const [asking, setAsking] = useState<boolean | null>(null)
   const [asked, setAsked] = useState(0)
+  const [sharing, setSharing] = useState<boolean | null>(null)
   const sheet = useRef<HTMLDivElement>(null)
   const reduce = useReduceMotion()
   useBackCloses(open, () => onOpenChange(false))
@@ -261,7 +263,7 @@ export default function KeytagSheet({ tagIds, initialTagId, open, onOpenChange }
               {sounding ? voice.from : `Tap the tag to hear ${voice.from}`}
             </p>
           )}
-          <div className="relative z-10 flex justify-center">
+          <div className="relative z-10 flex flex-wrap justify-center">
             <button
               type="button"
               onClick={() => {
@@ -272,6 +274,18 @@ export default function KeytagSheet({ tagIds, initialTagId, open, onOpenChange }
               data-testid="button-turn-tag"
             >
               Turn it over
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                haptics.light()
+                stop()
+                setSharing(true)
+              }}
+              className="min-h-11 rounded-full px-4 text-sm font-semibold text-foreground underline decoration-foreground/25 underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              data-testid="button-share-from-tag"
+            >
+              Share your days
             </button>
           </div>
 
@@ -375,6 +389,11 @@ export default function KeytagSheet({ tagIds, initialTagId, open, onOpenChange }
         {asking !== null && (
           <Suspense fallback={null}>
             <AskVoiceSheet key={asked} open={asking} onOpenChange={setAsking} tagId={current.id} />
+          </Suspense>
+        )}
+        {sharing !== null && (
+          <Suspense fallback={null}>
+            <ShareDays nested open={sharing} onOpenChange={setSharing} />
           </Suspense>
         )}
       </DrawerContent>
