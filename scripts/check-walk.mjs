@@ -100,6 +100,20 @@ try {
    assert.ok(await id('button-create-sponsor-link').isDisabled()); await shot(`${name}-${width}`)
   }
  }
+ // Writing Helper: every fact is on the page without a tap and before the choice, and both choices show at once on an ordinary phone.
+ for (const [width, height] of [[320, 680], [360, 640], [390, 844]]) {
+  await p.setViewportSize({ width, height }); await p.goto(base + 'ai-sponsor'); await id('button-ai-consent-accept').waitFor(); await p.evaluate(() => document.fonts.ready)
+  const seen = await p.evaluate(() => {
+   const at = key => document.querySelector(`[data-testid=${key}]`), yes = at('button-ai-consent-accept'), no = at('button-ai-consent-decline'), page = yes.closest('div.mx-auto')
+   const said = [...page.querySelectorAll('h1,h2,p,li')].filter(el => el.checkVisibility() && el.getClientRects().length && [yes, no].every(b => el.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING))
+   const clear = el => { const r = el.getBoundingClientRect(); return [r.top + 2, r.bottom - 2].every(y => el.contains(document.elementFromPoint(r.x + r.width / 2, y))) }
+   return { said: said.map(el => el.innerText).join('\n'), tall: [yes, no].map(el => el.getBoundingClientRect().height), clear: [yes, no].every(clear), hidden: page.querySelectorAll('details,[aria-expanded]').length }
+  })
+  for (const fact of [/over the internet, through our server, to OpenCode, an outside AI service with its own terms/, /Leave out names and addresses/, /Nothing is sent until you agree/, /only the message you send/, /Earlier messages and your journal are not added/, /does not remember/, /summary or patterns: parts of your journal, step answers and check-ins/, /the words you type and a short request for help/, /exact text first for a summary, patterns or share. It goes only if you press Send/, /internet address/, /Not a person, not your sponsor and not a counsellor/, /can be wrong/, /emergency call local emergency services/, /stop at any time/, /works without it/]) assert.match(seen.said, fact, `${width}: said before the choice`)
+  assert.equal(seen.hidden, 0); assert.ok(seen.tall.every(tall => tall >= 44))
+  if (width === 390) assert.ok(seen.clear, 'both choices are on the first screen')
+  await shot(`helper-consent-${width}`)
+ }
  await sponsorPage('link-write-answer', 'sponsor-empty')
  assert.equal(await id('button-choose-answers').count(), 0)
  await id('link-write-answer').click(); await p.waitForURL(url => url.pathname === '/steps')

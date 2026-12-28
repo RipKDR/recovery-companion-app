@@ -1,15 +1,23 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'wouter'
+import { FactList, type Fact } from '@/components/ui/fact-list'
 import { grantAIConsent, hasAIConsent } from './consent'
 
 // The app keeps recovery data on the phone, but the Writing helper sends text to a third-party model. App Store 5.1.2 and
 // Play's Data Safety need explicit consent first, so this asks once before any request leaves the device. The list
 // below must match what postChat and the views send.
-const SENT = [
-  'In the chat: only the message you send. Earlier messages and your journal are not added, so it does not remember them',
-  'For a weekly summary or patterns: parts of your journal, step answers and check-ins. You see the exact text first, and it goes only if you press Send',
-  'For help with a share: the words you type and a short request for help. You see the exact text first',
-  'Like any website, our server also sees your internet address',
+const FACTS: Fact[] = [
+  {
+    lead: 'Chat:',
+    rest: 'only the message you send. Earlier messages and your journal are not added, so it does not remember them.',
+  },
+  { lead: 'Weekly summary or patterns:', rest: 'parts of your journal, step answers and check-ins.' },
+  { lead: 'Help with a share:', rest: 'the words you type and a short request for help.' },
+  {
+    lead: 'You see the exact text first',
+    rest: 'for a summary, patterns or share. It goes only if you press Send.',
+  },
+  { lead: 'Our server', rest: 'also sees your internet address, like any website.' },
 ]
 
 export function AIConsentGate({ children }: { children: ReactNode }) {
@@ -29,37 +37,23 @@ export function AIConsentGate({ children }: { children: ReactNode }) {
         Writing Helper
       </h1>
       <p className="mt-3 font-serif text-[1.875rem] font-medium leading-[1.1] tracking-[-0.02em] [font-optical-sizing:auto]">This one leaves your phone</p>
-      <p className="mt-2 text-base text-muted-foreground">
-        To answer, the Writing Helper sends text over the internet, through our server, to OpenCode, an outside AI
-        service. OpenCode handles it under its own terms. Leave out names and addresses.
+      <p className="mt-2 text-[0.9375rem] leading-snug text-foreground">
+        To answer, it sends text over the internet, through our server, to OpenCode, an outside AI service with its own
+        terms. Leave out names and addresses. <strong className="font-semibold">Nothing is sent until you agree.</strong>
       </p>
 
-      <section aria-labelledby="ai-consent-sent" className="mt-8 border-t border-border/80 pt-4">
-        <h2 id="ai-consent-sent" className="text-[0.8125rem] font-semibold text-muted-foreground">
-          What gets sent
-        </h2>
-        <ul className="mt-3 space-y-2.5">
-          {SENT.map((item) => (
-            <li key={item} className="flex gap-3 text-[0.9375rem] leading-snug text-foreground">
-              <span aria-hidden="true" className="mt-[0.55rem] h-1 w-1 shrink-0 rounded-full bg-foreground/60" />
-              <span>{item}</span>
-            </li>
-          ))}
-        </ul>
-        <p className="mt-4 text-sm text-muted-foreground">
-          Nothing is sent until you agree. You can stop at any time, and the rest of the app works without it.
-        </p>
-      </section>
+      <h2 id="ai-consent-sent" className="mb-2 mt-4 text-[0.9375rem] font-semibold text-foreground">
+        What gets sent
+      </h2>
+      <FactList facts={FACTS} labelledBy="ai-consent-sent" testId="ai-consent-facts" />
 
-      <section aria-labelledby="ai-consent-not" className="mt-7 border-t border-border/80 pt-4">
-        <h2 id="ai-consent-not" className="text-[0.8125rem] font-semibold text-muted-foreground">
-          What it is not
-        </h2>
-        <p className="mt-3 text-[0.9375rem] leading-snug text-foreground">
-          Not a person, not your sponsor and not a counsellor. It can be wrong. In an emergency call local emergency
-          services.
-        </p>
-      </section>
+      <p className="mt-4 text-[0.9375rem] leading-snug text-foreground" data-testid="ai-consent-not">
+        <strong className="font-semibold">Not a person, not your sponsor and not a counsellor.</strong> It can be wrong.
+        In an emergency call local emergency services.
+      </p>
+      <p className="mt-2 text-[0.9375rem] leading-snug text-foreground">
+        You can stop at any time, and the rest of the app works without it.
+      </p>
 
       {saveFailed && (
         <p role="alert" className="mt-6 text-sm text-foreground" data-testid="ai-consent-failed">
@@ -67,22 +61,23 @@ export function AIConsentGate({ children }: { children: ReactNode }) {
         </p>
       )}
 
-      <div className="mt-8 space-y-2">
-        <button
-          type="button"
-          onClick={accept}
-          className="flex min-h-12 w-full items-center justify-center rounded-full bg-foreground text-[0.9375rem] font-semibold text-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-          data-testid="button-ai-consent-accept"
-        >
-          I understand, continue
-        </button>
+      {/* Side by side while the words fit, one above the other when text is large. */}
+      <div className="mt-4 flex flex-wrap gap-2">
         <Link
           href="/more"
-          className="flex min-h-12 w-full items-center justify-center rounded-full bg-foreground/[0.07] text-[0.9375rem] font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex min-h-12 flex-1 basis-32 items-center justify-center rounded-full border border-foreground/40 bg-card px-4 text-[0.9375rem] font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           data-testid="button-ai-consent-decline"
         >
           Not now
         </Link>
+        <button
+          type="button"
+          onClick={accept}
+          className="flex min-h-12 flex-1 basis-32 items-center justify-center rounded-full bg-foreground px-4 text-[0.9375rem] font-semibold text-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          data-testid="button-ai-consent-accept"
+        >
+          I agree
+        </button>
       </div>
     </div>
   )

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { formatDistanceToNow } from 'date-fns'
 import { QRCodeSVG } from 'qrcode.react'
-import { ArrowDown, ArrowRight, Lock, QrCode, Unlink } from 'lucide-react'
+import { ArrowDown, ArrowRight, QrCode, Unlink } from 'lucide-react'
 import { Link } from 'wouter'
 import { useRecoveryStore } from '@/store'
 import { stepAnswerKey } from '@/store/step-answer-key'
@@ -20,6 +20,7 @@ import {
 } from '@/lib/sponsor-link/publisher'
 import { isStepData } from '@/components/steps/types'
 import { ConfirmSheet } from '@/components/ui/confirm-sheet'
+import { FactList, type Fact } from '@/components/ui/fact-list'
 import { RowButton, RowGlyph, Section } from '@/components/ui/section'
 import { Submit } from '@/components/home/check-in-kit'
 import { SendSponsorLink } from '@/components/sponsor-link/SendSponsorLink'
@@ -103,12 +104,25 @@ function statusText(link: SponsorLink, upToDate: boolean, waiting: boolean): str
 
 const STOP_FAILED = "Couldn't confirm that sharing stopped. The old link may still work. Check your connection and phone storage, then try again."
 
-const PROMISES = [
-  'Choose any step answers, including unfinished ones. Nothing is sent until you preview the exact answers and confirm.',
-  'Every send needs its own confirmation. New links do not upload in the background, retry on their own, or send when you reconnect.',
-  'Anyone with the link can read the answers you send, which questions they belong to and when they were edited and sent.',
-  'Your answers are encrypted on this phone before upload. Your profile name, clean date, journal and contacts are not included.',
-  'Stopping the link cannot erase copies someone already saw or saved.',
+// Who else can read it comes first: it is the one thing the page title does not say.
+const PROMISES: Fact[] = [
+  {
+    lead: 'Anyone with the link can read',
+    rest: 'the answers you send, their questions, and when they were edited and sent.',
+  },
+  {
+    lead: 'Nothing is sent until you preview',
+    rest: 'the exact answers and confirm. Choose any, even unfinished ones.',
+  },
+  { lead: 'Stopping the link cannot erase copies', rest: 'someone already saw or saved.' },
+  {
+    lead: 'Every send needs its own confirmation.',
+    rest: 'New links never upload in the background, retry on their own or send when you reconnect.',
+  },
+  {
+    lead: 'Your answers are encrypted on this phone',
+    rest: 'before upload. Your profile name, clean date, journal and contacts are not included.',
+  },
 ]
 
 function SheetAnswerPreview({ answers, prompts }: { answers: readonly ReviewAnswer[]; prompts: Record<string, string> }) {
@@ -323,18 +337,20 @@ export default function SponsorConnection() {
         </ul>
       )}
 
-      <div data-testid="preview-selected">
-        <p className="text-[0.9375rem] font-semibold text-foreground">
-          {selectedAnswers.length ? `Your sponsor will see only these answers (${selectedAnswers.length})` : 'Nothing selected'}
-        </p>
-        {selectedAnswers.length ? (
-          <div className="mt-3">
-            <AnswerPreview answers={selectedAnswers} prompts={prompts} />
-          </div>
-        ) : (
-          <p className="mt-1 text-sm text-muted-foreground">Choose at least one answer above. Nothing is sent yet.</p>
-        )}
-      </div>
+      {answerList.length > 0 && (
+        <div data-testid="preview-selected">
+          <p className="text-[0.9375rem] font-semibold text-foreground">
+            {selectedAnswers.length ? `Your sponsor will see only these answers (${selectedAnswers.length})` : 'Nothing selected'}
+          </p>
+          {selectedAnswers.length ? (
+            <div className="mt-3">
+              <AnswerPreview answers={selectedAnswers} prompts={prompts} />
+            </div>
+          ) : (
+            <p className="mt-1 text-sm text-muted-foreground">Choose at least one answer above. Nothing is sent yet.</p>
+          )}
+        </div>
+      )}
 
       <Submit
         onPress={openSendSheet}
@@ -373,7 +389,7 @@ export default function SponsorConnection() {
         </h1>
         {!sponsorLink && (
           <>
-            <p className="mt-1 text-base text-muted-foreground">Show them a code in person, or send them the link.</p>
+            <p className="mt-1.5 text-[0.9375rem] leading-snug text-foreground">Show a code in person, or send the link.</p>
             {answerList.length ? (
               <button type="button" onClick={goToChoices} className={NEXT_STEP} data-testid="button-choose-answers">
                 Choose what to share
@@ -404,14 +420,7 @@ export default function SponsorConnection() {
 
       {!sponsorLink ? (
         <div className="space-y-7">
-          <ul className="space-y-3" data-testid="sponsor-promises">
-            {PROMISES.map((promise) => (
-              <li key={promise} className="flex items-start gap-3 text-[0.9375rem] leading-snug text-foreground">
-                <Lock className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
-                {promise}
-              </li>
-            ))}
-          </ul>
+          <FactList facts={PROMISES} testId="sponsor-promises" />
           <Section id="sponsor-choose" label="Choose what to share" testId="sponsor-choose" headingRef={chooseRef}>
             {selector}
           </Section>
