@@ -137,7 +137,7 @@ function readOnlineDetails(value: unknown): OnlineDetails | undefined {
 export function toMeetingRecord(meeting: Meeting): MeetingRecord {
   return {
     ...meeting,
-    name: meeting.name ?? '',
+    name: readString(meeting.name) ?? '',
     date: readString(meeting.date) ?? '',
     dayOfWeek: readNumber(meeting.dayOfWeek) ?? 0,
     time: withoutSeconds(readString(meeting.time) ?? '00:00'),

@@ -27,6 +27,12 @@ export function sittingOf(meeting: MeetingRecord, now: Date): Sitting | null {
   return start && { meeting, start, end: new Date(start.getTime() + length) }
 }
 
+/** The start to talk about: the day it was picked for until that has finished, then whatever is on now or next. */
+export function startNow(meeting: MeetingRecord, picked: Date | undefined, now: Date): Date | undefined {
+  if (picked && picked.getTime() + lengthOf(meeting) * MINUTE > now.getTime()) return picked
+  return sittingOf(meeting, now)?.start
+}
+
 export const isOn = ({ start, end }: Sitting, now: Date): boolean => start <= now && end > now
 
 /** The meetings someone could walk into from here, with how far each one is. */

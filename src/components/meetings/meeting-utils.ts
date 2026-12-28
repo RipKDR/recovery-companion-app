@@ -189,12 +189,13 @@ export function askIfOn(
   const date = `still on for ${DAY_NAMES[start.getDay()]} ${start.toLocaleDateString('en-AU', { day: 'numeric', month: 'long' })}`
   const zone = zoneNote(meeting, start)
   const time = `${formatTime(localStart(meeting, start).time)}${zone.endsWith(' time') ? ` (${zone})` : ''}`
-  const when = start < now ? 'on right now' : `${day ? `on ${day}` : date} at ${time}`
+  const when = start < now ? 'on right now' : `${day ? `on ${day}` : date}${discreet ? '' : ` at ${time}`}`
   const venue = hasOpenVenue(meeting) && typeof meeting.location !== 'string' ? meeting.location?.name.trim() : ''
-  const what = !discreet ? `${meeting.name.trim() || 'the meeting'} is ${when}` : `it’s ${when}${venue ? `, ${venue}` : ''}`
+  const where = venue ? `at ${venue}` : meeting.format === 'in-person' ? 'one' : 'online one'
+  const what = discreet ? `the ${time} ${where}` : meeting.name.trim() || 'the meeting'
   return {
     title: start < now ? 'Is it on now?' : day ? `Is it on ${day}?` : 'Is it still on?',
-    text: `Hi${from ? `, it’s ${from}` : ''}. Do you know if ${what}?`,
+    text: `Hi${from ? `, it’s ${from}` : ''}. Do you know if ${what} is ${when}?`,
   }
 }
 
