@@ -55,15 +55,15 @@ export function BottomNav() {
           paddingRight: 'max(min(0.75rem, 3vw), env(safe-area-inset-right))',
         }}
       >
-        <div className="flex items-stretch gap-[clamp(0.3125rem,calc(10vw_-_1.6875rem),0.75rem)] max-w-2xl mx-auto">
+        <div className="flex items-stretch gap-[clamp(5px,calc(10vw_-_27px),12px)] max-w-2xl mx-auto">
           <div className="min-w-0 flex-[4] rounded-2xl border border-card-border bg-card shadow-sm">
             <div className="p-[min(0.25rem,1.2vw)] sm:p-2 [@media(max-height:500px)]:!p-1">
-            <div className="relative flex items-center justify-around gap-0.5">
-              {/* Four equal places, three gaps of 0.125rem between them. */}
+            <div className="relative flex items-center justify-around gap-[2px]">
+              {/* Four equal places, three gaps of 2px between them. In px, so larger text does not squeeze a tab under 44px. */}
               <span
                 aria-hidden="true"
-                className={`absolute inset-y-0 left-0 w-[calc((100%-0.375rem)/4)] rounded-xl bg-primary glow-primary ${mark.glide ? 'nav-mark-glide' : 'nav-mark'}`}
-                style={{ transform: `translateX(calc(${mark.at * 100}% + ${mark.at * 0.125}rem))`, opacity: mark.shown ? 1 : 0 }}
+                className={`absolute inset-y-0 left-0 w-[calc((100%-6px)/4)] rounded-xl bg-primary glow-primary ${mark.glide ? 'nav-mark-glide' : 'nav-mark'}`}
+                style={{ transform: `translateX(calc(${mark.at * 100}% + ${mark.at * 2}px))`, opacity: mark.shown ? 1 : 0 }}
                 data-testid="nav-mark"
               />
               {NAV_ITEMS.map(({ path, icon: Icon, label: name, testId }) => {
@@ -97,7 +97,7 @@ export function BottomNav() {
             </div>
           </div>
           <div data-testid="nav-actions" className="min-w-0 flex-[2] rounded-2xl border border-card-border">
-            <div className="flex h-full items-center gap-0.5 p-[min(0.25rem,1.2vw)] sm:p-2 [@media(max-height:500px)]:!p-1">
+            <div className="flex h-full items-center gap-[2px] p-[min(0.25rem,1.2vw)] sm:p-2 [@media(max-height:500px)]:!p-1">
               <RideButton key={location} tab />
               <HumanSupport look="tab" />
             </div>
