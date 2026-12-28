@@ -166,6 +166,123 @@ const CASES = {
       await ctx.close()
     }
   },
+  async 'after the last meeting of the day the next ones are already there, for members and visitors, offline too'() {
+    const LATE = '2026-12-23T23:30:00+11:00' // Wednesday, and Victoria’s last meeting has finished
+    for (const [height, width] of [[640, 360], [844, 390]]) for (const setup of [true, false]) {
+      const mode = { is: 'ok' }
+      const { ctx, page, id, look, asked } = await open({ width, height, setup, mode, at: LATE, colorScheme: setup ? 'dark' : 'light' })
+      const headings = () => page.locator('[data-testid=meetings-find] h3').allInnerTexts()
+      if (setup) await id('home-meetings').getByText('Side Door Preston').waitFor()
+      const home = setup ? (await names(page, 'home-meeting-'))[0] : ''
+      await page.goto(url + 'meetings')
+      const first = page.locator('[data-testid^="meeting-result-"]').first()
+      await first.waitFor()
+      const check = async () => {
+        assert.equal(await id('meetings-sentence').innerText(), 'Nothing left tonight.')
+        assert.deepEqual(await headings(), ['Tomorrow, Thursday 24'])
+        assert.equal((await names(page, 'meeting-result-')).length, 5, 'all of tomorrow, and only this state')
+        assert.equal(await id('finder-empty').count(), 0)
+        assert.equal(await id('finder-status').innerText(), 'Nothing left tonight. Tomorrow, Thursday 24: 5 meetings.')
+      }
+      await check()
+      if (setup) assert.ok(home.includes('Side Door Preston') && (await first.innerText()).includes('Side Door Preston'), 'Home names the same one')
+      const whole = await page.evaluate(() => {
+        const bar = document.querySelector('nav[aria-label="Main navigation"]')?.getBoundingClientRect().top ?? innerHeight
+        return [...document.querySelectorAll('[data-testid=meetings-find] li:has([data-testid^="meeting-result-"])')].filter((row) => row.getBoundingClientRect().bottom <= bar).length
+      })
+      assert.ok(whole >= 2, `${whole} whole meetings at ${width}, ${setup ? 'member' : 'guest'}`)
+      await look(`nothing-left-${setup ? 'member' : 'guest'}`)
+      const tapped = await id('button-online-now').boundingBox()
+      assert.ok(tapped.height >= 44 && tapped.width >= width - 60, 'one wide button for someone who cannot wait')
+      assert.equal(asked.elsewhere.length, 0, 'the online list is asked for only when the member asks')
+      if (setup) {
+        // Days away: the heading names the day, and a week from today never reads as today.
+        await id('button-filters').click()
+        await id('kind-basic-text').click()
+        assert.equal(await id('meetings-sentence').innerText(), 'No matches left today.')
+        assert.deepEqual(await headings(), ['Tomorrow, Thursday 24'])
+        await id('kind-basic-text').click()
+        await id('button-filters').click()
+      }
+      const ringed = () => page.locator('[data-testid^="meeting-day-"]').evaluateAll((all) => all.flatMap((el, index) => (getComputedStyle(el).boxShadow.includes('inset') && !/ 0px 0px 0px 0px inset$/.test(getComputedStyle(el).boxShadow) ? [index] : [])))
+      assert.deepEqual(await ringed(), [1], 'the day being shown is marked')
+      mode.is = 'down'
+      await page.reload()
+      await first.waitFor()
+      await check()
+      // With no connection there is no online meeting to offer, so it offers a person.
+      await ctx.setOffline(true)
+      await id('meetings-talk').waitFor()
+      assert.equal(await id('button-online-now').count(), 0)
+      await id('meetings-talk').click()
+      await page.getByRole('dialog', { name: 'Talk to someone' }).waitFor()
+      await page.keyboard.press('Escape')
+      await page.getByRole('dialog').waitFor({ state: 'hidden' })
+      await ctx.setOffline(false)
+
+      // The online list is slow, then fails, then answers. Until it has, the screen never says there is nothing.
+      let answer
+      const slow = new Promise((done) => { answer = done })
+      const online = (target) => target.href.startsWith('https://bmlt.virtual-na.org/')
+      await ctx.route(online, async (route) => { await slow; await route.abort('connectionreset') })
+      await id('button-online-now').click()
+      await page.locator('[data-testid=button-online][aria-pressed=true]').waitFor()
+      assert.equal(await id('meetings-sentence').evaluate((el) => el === document.activeElement), true, 'focus is not lost with the button')
+      assert.equal(await id('meetings-sentence').innerText(), 'Getting what’s on online.')
+      assert.equal(await id('finder-empty').count(), 0)
+      assert.deepEqual(await ringed(), [], 'no day is marked before the list is here')
+      answer()
+      await id('button-retry-online').waitFor()
+      assert.match(await id('finder-status').innerText(), /Some online meetings didn’t load\.$/)
+      assert.match((await names(page, 'meeting-result-')).join(), /Anywhere Online/, 'NA Australia’s own online meetings stay')
+      await ctx.unroute(online)
+      mode.is = 'ok'
+      await id('button-retry-online').click()
+      await page.getByText('Round the Clock').first().waitFor()
+      assert.equal(await id('button-retry-online').count(), 0)
+      assert.equal(await id('meetings-sentence').evaluate((el) => el === document.activeElement), true, 'focus is not lost with Try again')
+      // Nothing online tonight either: someone to ring, not a dead end.
+      assert.equal(await id('meetings-sentence').innerText(), 'Nothing left tonight.')
+      await id('meetings-talk').waitFor()
+      await look(`nothing-online-${setup ? 'member' : 'guest'}`)
+      await ctx.close()
+    }
+    // One meeting a week, and it finished four hours ago.
+    const { ctx, page, id } = await open({ at: LATE, setup: false, rows: [naRow(905, 'Once a Week', 4, '18:00:00'), naRow(906, 'Sunday Only', 1, '18:00:00', { location_province: 'QLD' })] })
+    await page.goto(url + 'meetings')
+    await id('meeting-result-bmlt_905').waitFor()
+    assert.deepEqual(await page.locator('[data-testid=meetings-find] h3').allInnerTexts(), ['Wednesday 30'])
+    await id('meeting-day-2').click()
+    assert.equal(await id('meetings-sentence').innerText(), 'Nothing on Friday.')
+    assert.deepEqual(await page.locator('[data-testid=meetings-find] h3').allInnerTexts(), ['Wednesday 30'])
+    // Past this week's one, the next is the week after.
+    await id('select-state').selectOption('QLD')
+    assert.deepEqual(await page.locator('[data-testid=meetings-find] h3').allInnerTexts(), ['Sunday 27'])
+    await id('meeting-day-5').click()
+    assert.deepEqual(await page.locator('[data-testid=meetings-find] h3').allInnerTexts(), ['Sunday 3'])
+    await id('select-state').selectOption('NSW')
+    await id('finder-empty').filter({ hasText: 'No meetings this week. Try another place or online.' }).waitFor()
+    // A room but nothing online, and the online list down: that is a failure to say, not an empty week.
+    await id('select-state').selectOption('VIC')
+    await id('meeting-day-0').click()
+    await ctx.route((target) => target.href.startsWith('https://bmlt.virtual-na.org/'), (route) => route.abort('connectionreset'))
+    await id('button-online-now').click()
+    await id('finder-failed').waitFor()
+    assert.equal(await id('meetings-sentence').innerText(), 'The meeting list didn’t load.')
+    assert.equal(await id('finder-empty').count(), 0)
+    await id('button-retry-list').click()
+    assert.equal(await id('meetings-sentence').evaluate((el) => el === document.activeElement), true, 'focus is not lost with Try again')
+    // Ten past midnight, with last night's still going: it is on now, and on again next Sunday.
+    await page.clock.setFixedTime(new Date('2026-12-28T00:10:00+11:00'))
+    await serveNaList(ctx, [naRow(907, 'Past Midnight', 1, '23:30:00')])
+    await page.evaluate(() => new Promise((done) => { const gone = indexedDB.deleteDatabase('keyval-store'); gone.onsuccess = gone.onerror = gone.onblocked = done }))
+    await page.goto(url + 'meetings')
+    await id('meeting-result-bmlt_907').waitFor()
+    assert.equal(await id('meetings-sentence').innerText(), 'One on now.')
+    await id('meeting-day-6').click()
+    assert.equal(await id('meetings-sentence').innerText(), 'One on Sunday.')
+    await ctx.close()
+  },
   async 'meetings are there without being asked for, on Home and in the finder, and stay there offline'() {
     const mode = { is: 'ok' }
     const { ctx, page, id, look, asked } = await open({ mode })
