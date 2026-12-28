@@ -1,14 +1,16 @@
 import type { LucideIcon } from 'lucide-react'
-import { Bot, CalendarDays, ChartColumn, Coffee, FileText, Library, Mic, Puzzle, NotebookPen, Phone, Settings, Timer, Trophy, UserCheck, UserRound } from 'lucide-react'
+import { Bot, CalendarDays, ChartColumn, Coffee, FileText, Library, Mic, Puzzle, NotebookPen, Phone, Settings, Share2, Timer, Trophy, UserCheck, UserRound } from 'lucide-react'
 import { lazy, Suspense, useState } from 'react'
 import { Link } from 'wouter'
 import { UpdateRow } from '@/components/layout/UpdateRow'
 import { useStepProgress } from '@/components/steps/use-step-progress'
 import { useRecoveryStore } from '@/store'
 import { RowButton, RowGlyph, RowGroup, RowLink } from '@/components/ui/section'
+import { parseCleanDate } from '@/lib/time'
 
 const PuzzleGame = lazy(() => import('@/components/puzzle/Puzzle'))
 const AskVoiceSheet = lazy(() => import('@/components/voices/AskVoiceSheet'))
+const ShareDays = lazy(() => import('@/components/home/ShareDays'))
 
 interface MoreItem {
   title: string
@@ -34,6 +36,7 @@ export default function More() {
   const worksheetCount = useRecoveryStore((s) => Object.keys(s.worksheetResponses).length)
   const entryCount = useRecoveryStore((s) => Object.keys(s.journalEntries).length)
   const discreet = useRecoveryStore((s) => s.settings.discreetMode)
+  const counting = useRecoveryStore((s) => parseCleanDate(s.profile?.cleanDate) !== null)
   const { current } = useStepProgress()
   // Only once they have looked in the drawer: before that, everything in it is new.
   const newKeepsake = useRecoveryStore((s) => {
@@ -43,6 +46,7 @@ export default function More() {
   const sponsorLinked = useRecoveryStore((s) => s.sponsorLink !== undefined)
   // null until first asked for, so its code only loads when it is wanted. A new number starts the sheet afresh.
   const [puzzle, setPuzzle] = useState(false)
+  const [sharing, setSharing] = useState<boolean | null>(null)
   const [voice, setVoice] = useState<{ n: number; open: boolean } | null>(null)
 
   // People first: the reason most members open this screen is to reach someone. Progress sits low, by design.
@@ -199,6 +203,13 @@ export default function More() {
                     title="Piece by piece" detail="Fit shapes to colour Australian scenes" />
                 </li>
               )}
+              {group.id === 'more-looking-back' && !discreet && counting && (
+                <li>
+                  <RowButton testId="more-share-days" onClick={() => setSharing(true)}
+                    leading={<RowGlyph><Share2 className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" /></RowGlyph>}
+                    title="Share your days" detail="A plain picture of your clean time, to send to someone" />
+                </li>
+              )}
               {group.id === 'more-people' && !discreet && (
                 <li>
                   <RowButton
@@ -219,6 +230,7 @@ export default function More() {
         ))}
       </div>
       {puzzle && <Suspense fallback={null}><PuzzleGame close={() => setPuzzle(false)} /></Suspense>}
+      {sharing !== null && <Suspense fallback={null}><ShareDays open={sharing} onOpenChange={setSharing} /></Suspense>}
       {voice && (
         <Suspense fallback={null}>
           <AskVoiceSheet key={voice.n} open={voice.open} onOpenChange={(open) => setVoice((was) => was && { ...was, open })} />
