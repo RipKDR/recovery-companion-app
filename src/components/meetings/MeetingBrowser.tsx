@@ -229,7 +229,7 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
   return (
     <Section id="meetings-find" label="Find a meeting" className="scroll-mt-6 border-t-0 pt-0 over-scene [&>div:first-child]:sr-only" testId="meetings-find">
       <p className="font-serif text-[min(1.5rem,6.8vw)] font-medium leading-[1.15] tracking-[-0.015em] text-foreground [font-optical-sizing:auto] [text-wrap:balance]" data-testid="meetings-sentence">
-        {loading ? (online ? 'Getting what’s on online.' : 'Getting tonight’s meetings.') : failed ? 'The meeting list didn’t load.' : soon ? `${count(found.length)} in the next two hours.` : words ? `${count(all.length)} ${all.length === 1 ? 'meeting' : 'meetings'} for “${words}”.` : daySentence(day, label, now, kinds.length > 0)}
+        {loading ? (online ? 'Getting what’s on online.' : 'Getting tonight’s meetings.') : failed ? 'The meeting list didn’t load.' : soon ? `${found.length === 0 ? 'Nothing' : count(found.length)} in the next two hours.` : words ? `${count(all.length)} ${all.length === 1 ? 'meeting' : 'meetings'} for “${words}”.` : daySentence(day, label, now, kinds.length > 0)}
       </p>
 
       <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Where">

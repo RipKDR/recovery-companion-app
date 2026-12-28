@@ -153,6 +153,9 @@ const CASES = {
           assert.ok(box.x >= 0 && box.x + box.width <= 320, `${key} is on and off screen`)
         }
         await look('meetings-filters-on')
+        await id('select-state').selectOption('NSW')
+        assert.equal(await id('meetings-sentence').innerText(), 'Nothing in the next two hours.')
+        await id('select-state').selectOption('VIC')
         await id('filter-starts-soon').click()
         assert.equal(await id('meeting-day-0').getAttribute('aria-pressed'), 'true', 'back to today')
         // The place is still a real list from a keyboard, and shows where it is.
