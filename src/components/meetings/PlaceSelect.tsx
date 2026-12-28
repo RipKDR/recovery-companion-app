@@ -1,5 +1,6 @@
+import { ChevronDown } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { AREAS, ELSEWHERE, STATES, STATE_CODES, countryName, needsState, placeFromZone, type MeetingPlace, type StateCode } from './places'
+import { AREAS, ELSEWHERE, STATES, STATE_CODES, countryName, needsState, placeFromZone, placeName, type MeetingPlace, type StateCode } from './places'
 
 /** South Australia is SA and so is Saudi Arabia, so a place outside Australia is marked as one. */
 const ABROAD = 'world:'
@@ -38,8 +39,10 @@ export function PlaceSelect({ id, place, chosen, zone, onChoose }: PlaceSelectPr
   const states = groups.map(({ label, options }) => (
     <optgroup key={label} label={label}>{options.map(([code, name]) => <option key={code} value={code}>{name}</option>)}</optgroup>
   ))
+  // Australians write NSW on an envelope, and it leaves room for Near me and Online beside it on a small phone.
+  const shown = value ? ('state' in place ? place.state : placeName(place)) : (word ?? (home in GROUPS ? 'state' : 'place')).replace(/^./, (letter) => letter.toUpperCase())
   return (
-    <>
+    <span className="relative inline-flex max-w-full">
       <label htmlFor={id} className="sr-only">State or country</label>
       <select
         id={id}
@@ -48,16 +51,23 @@ export function PlaceSelect({ id, place, chosen, zone, onChoose }: PlaceSelectPr
           const next = event.target.value
           onChoose(next.startsWith(ABROAD) ? { area: next.slice(ABROAD.length) } : { state: next as StateCode })
         }}
-        className={cn(
-          'min-h-11 max-w-full [field-sizing:content] rounded-full border-0 px-4 text-base font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-          chosen ? 'bg-foreground text-background' : 'bg-foreground/[0.06] text-foreground hover:bg-foreground/[0.1]',
-        )}
+        className="peer absolute inset-0 h-full w-full cursor-pointer appearance-none bg-background text-base text-foreground opacity-0"
         data-testid="select-state"
       >
         {!value && <option value="" disabled>{`Pick a ${word ?? 'place'}`}</option>}
         {!known && <option value={value}>{countryName(value.slice(ABROAD.length))}</option>}
         {home in GROUPS ? [...states, countries] : [countries, ...states]}
       </select>
-    </>
+      <span
+        aria-hidden="true"
+        className={cn(
+          'pointer-events-none flex min-h-11 min-w-0 items-center gap-1 rounded-full pl-4 pr-3 text-sm font-medium transition-colors peer-focus-visible:outline-2 peer-focus-visible:[outline-style:solid] peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring',
+          chosen ? 'bg-foreground text-background' : 'bg-foreground/[0.06] text-foreground',
+        )}
+      >
+        <span className="min-w-0">{shown}</span>
+        <ChevronDown className="size-4 shrink-0" />
+      </span>
+    </span>
   )
 }

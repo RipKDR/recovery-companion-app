@@ -6,7 +6,7 @@ import { haptics } from '@/lib/haptics'
 import { locateForSearch, type Coordinates } from '@/lib/location'
 import { cn } from '@/lib/utils'
 import { RowAnchor, RowButton, RowGlyph, RowLink, Section } from '@/components/ui/section'
-import { Choice, Question } from '@/components/home/check-in-kit'
+import { Choice } from '@/components/home/check-in-kit'
 import { FIELD } from '@/components/ui/field-styles'
 import { applyFilters, createMeetingCache, latestMeetingCache, matchesWords, meetingCacheAge, searchMeetings, withSavedChoices, type MeetingSearch } from './bmlt-client'
 import { AA_FINDER_URL, DAY_NAMES, KIND_LABELS, NA_AUSTRALIA_MEETINGS, dayLabel, formatLabel, hostOf, kindsOf, nextOccurrence, startsSoon } from './meeting-utils'
@@ -21,7 +21,7 @@ const SHOWN = 12
 const GLYPH = 'h-[1.125rem] w-[1.125rem]'
 /** The two ways in that need no words. */
 const ROUTE =
-  'flex min-h-12 min-w-0 flex-1 basis-32 items-center justify-center gap-2 rounded-2xl bg-foreground/[0.06] px-4 text-[0.9375rem] font-semibold text-foreground transition-[background-color,transform,opacity] duration-150 hover:bg-foreground/[0.1] active:scale-[0.98] aria-disabled:opacity-50'
+  'flex min-h-12 min-w-0 flex-1 basis-20 items-center justify-center gap-2 rounded-2xl bg-foreground/[0.06] px-3 text-[0.9375rem] font-semibold text-foreground transition-[background-color,transform,opacity] duration-150 hover:bg-foreground/[0.1] active:scale-[0.98] aria-disabled:opacity-50'
 const TIMES = [
   { label: 'Morning', start: '00:00', end: '11:59' },
   { label: 'Afternoon', start: '12:00', end: '16:59' },
@@ -396,9 +396,9 @@ export function MeetingFinder({ onOpen, savedCount = 0, today = false }: Meeting
   )
 
   return (
-    <Section id="meetings-find" label="Find a meeting" meta={meta} className="scroll-mt-6" testId="meetings-find">
-      <form onSubmit={searchWords} role="search" className="space-y-2.5 pt-1.5">
-            <Question htmlFor={fieldId}>Name, suburb or postcode</Question>
+    <Section id="meetings-find" label="Find a meeting" meta={meta} className="scroll-mt-6 border-t-0 pt-0 over-scene" testId="meetings-find">
+      <form onSubmit={searchWords} role="search">
+            <label htmlFor={fieldId} className="sr-only">Name, suburb or postcode</label>
             <div className="flex flex-wrap gap-2">
               <div className="relative min-w-0 flex-1 basis-36">
                 <input
@@ -409,8 +409,9 @@ export function MeetingFinder({ onOpen, savedCount = 0, today = false }: Meeting
                   autoComplete="off"
                   maxLength={80}
                   value={query}
+                  placeholder="Suburb or name"
                   onChange={(event) => changeQuery(event.target.value)}
-                  className={cn(FIELD, 'pr-12 [&::-webkit-search-cancel-button]:hidden')}
+                  className={cn(FIELD, query ? 'pr-12' : 'pr-2', '[&::-webkit-search-cancel-button]:hidden')}
                   data-testid="input-meeting-search"
                 />
                 {query && (
@@ -456,30 +457,29 @@ export function MeetingFinder({ onOpen, savedCount = 0, today = false }: Meeting
               <Video className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               Online
             </button>
-          </div>
-          <p className="mt-2.5 text-[0.8125rem] leading-snug text-muted-foreground" data-testid="text-search-goes-to">
-            Near me asks for your location when you tap it. Searches go to {hostOf(apiRoot ?? '')}.
-          </p>
-
-          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
-            <Choice shape="chip" pressed={!!filters.startsSoon} onPress={() => setFilters({ startsSoon: !filters.startsSoon })} testId="filter-starts-soon">
-              Starting soon
-            </Choice>
             <button
               type="button"
               onClick={() => setFiltersOpen((open) => !open)}
               aria-expanded={filtersOpen}
               aria-controls={panelId}
-              className="flex min-h-11 items-center gap-1.5 text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex min-h-12 items-center gap-1.5 px-1 text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               data-testid="button-filters"
             >
               Filters
               <ChevronDown aria-hidden="true" className={cn('h-4 w-4 text-muted-foreground transition-transform duration-200', filtersOpen && 'rotate-180')} />
             </button>
           </div>
+          <p className="mt-2 text-[0.8125rem] leading-snug text-muted-foreground" data-testid="text-search-goes-to">
+            Near me asks for your location when you tap it. Searches go to {hostOf(apiRoot ?? '')}.
+          </p>
 
           {filtersOpen && (
             <div id={panelId} className="mt-3 space-y-5 border-b border-border/70 pb-5" data-testid="finder-filters">
+              <div className="flex">
+                <Choice shape="chip" pressed={!!filters.startsSoon} onPress={() => setFilters({ startsSoon: !filters.startsSoon })} testId="filter-starts-soon">
+                  Starting soon
+                </Choice>
+              </div>
               {chips(
                 'Day',
                 <>
@@ -593,7 +593,7 @@ export function MeetingFinder({ onOpen, savedCount = 0, today = false }: Meeting
       )}
 
       {results.length > 0 && cacheAge && (
-        <p className="mt-3 text-[0.8125rem] leading-snug text-muted-foreground" data-testid="meeting-cache-age">
+        <p className="mt-2 text-[0.8125rem] leading-snug text-muted-foreground" data-testid="meeting-cache-age">
           {isOffline ? 'Offline. ' : ''}{cacheAge}. Check times before you travel.{cache?.more && ` ${MISSING}`}
         </p>
       )}
