@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react'
-import { Bot, ChartColumn, Coffee, FileText, Library, Mic, Puzzle, NotebookPen, Phone, Settings, Timer, Trophy, UserCheck, UserRound } from 'lucide-react'
+import { Bot, CalendarDays, ChartColumn, Coffee, FileText, Library, Mic, Puzzle, NotebookPen, Phone, Settings, Timer, Trophy, UserCheck, UserRound } from 'lucide-react'
 import { lazy, Suspense, useState } from 'react'
 import { Link } from 'wouter'
 import { UpdateRow } from '@/components/layout/UpdateRow'
@@ -167,6 +167,13 @@ export default function More() {
               {group.label}
             </h2>
             <RowGroup>
+              {group.id === 'more-people' && !discreet && (
+                <li>
+                  <RowLink href="/plans" testId="more-plans"
+                    leading={<RowGlyph><CalendarDays className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" /></RowGlyph>}
+                    title="Plan for a hard day" detail="Pick a date, a person and a meeting" />
+                </li>
+              )}
               {group.items.map((item) => {
                 const Icon = item.icon
                 return (

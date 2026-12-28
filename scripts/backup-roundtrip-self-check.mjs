@@ -84,6 +84,7 @@ console.log('PASS new-day draft encrypted backup and restore')
   }
   restored().clearAllData()
   assert.deepEqual(restored().hardDayPlans, [])
+  console.log('PASS hard-day plans: encrypted and JSON restore, distinct edits retained, invalid data rejected, clear')
 }
 
 const noStars = profile()

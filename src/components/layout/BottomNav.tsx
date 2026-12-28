@@ -17,7 +17,7 @@ const NAV_ITEMS = [
 // Pages opened from More (Steps and Journal lead it) keep its mark lit, so a member can see where they are.
 const UNDER_MORE = new Set([
   '/steps', '/journal', '/today-reflection', '/worksheets', '/resources', '/analytics', '/usage-insights',
-  '/contacts', '/achievements', '/avatar', '/ai-sponsor', '/sponsor-connection', '/settings', '/room',
+  '/contacts', '/achievements', '/avatar', '/ai-sponsor', '/sponsor-connection', '/settings', '/room', '/plans',
 ])
 
 // The chosen label turns dark only once the mark is under it, and the one left behind turns back at once, so neither is
