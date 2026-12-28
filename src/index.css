@@ -61,11 +61,17 @@
 @layer components {
   /* A solid card, so nothing behind it runs through its words. With rows: a list on it, a hairline where the words start. */
   .plate { border: 1px solid hsl(var(--border) / .8); border-radius: 1.5rem; background: hsl(var(--card)); }
-  .rows { padding: .25rem min(.75rem, 3.75vw); }
+  .rows { container-type: inline-size; padding: .25rem min(.75rem, 3.75vw); }
   .rows > * + * { position: relative; }
   .rows > * + *::before { content: ""; position: absolute; top: 0; right: 0; left: 3.875rem; height: 1px; background: hsl(var(--border) / .7); }
   /* A row that reaches into the padding, for its highlight, starts that much further left. */
   .rows > [class*='-mx-']::before { right: min(.75rem, 3.75vw); left: calc(3.875rem + min(.75rem, 3.75vw)); }
+  /* Very large text on a small phone: the mark goes above the words, so they get the whole line and do not break up. */
+  @container (max-width: 11rem) {
+    .rows .group { flex-wrap: wrap; justify-content: space-between; }
+    .rows .group > .flex-1 { order: 1; flex-basis: 100%; }
+    .rows > * + *::before { left: 0; }
+  }
 }
 
 @layer utilities {

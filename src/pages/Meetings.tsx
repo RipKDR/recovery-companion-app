@@ -306,7 +306,7 @@ export default function Meetings() {
                       const date = attendedDate(meeting)
                       const detail = [meeting.program, describeLocation(meeting.location)].filter(Boolean).join(' · ')
                       return (
-                        <li key={meeting.id} data-flip={meeting.id} className="flex items-start gap-3.5 py-2.5" data-testid={`meeting-${meeting.id}`}>
+                        <li key={meeting.id} data-flip={meeting.id} className="flex flex-wrap items-start gap-3.5 py-2.5" data-testid={`meeting-${meeting.id}`}>
                           <span className="flex w-12 shrink-0 flex-col items-start pt-0.5 leading-none" aria-hidden="true">
                             <span className="font-serif text-[1.5rem] font-medium leading-none tracking-[-0.02em] text-foreground [font-optical-sizing:auto]">
                               {date ? format(date, 'd') : '–'}
@@ -315,7 +315,7 @@ export default function Meetings() {
                               {date ? format(date, 'EEE') : ''}
                             </span>
                           </span>
-                          <div className="min-w-0 flex-1">
+                          <div className="min-w-0 flex-1 basis-32">
                             <p className="text-[0.9375rem] font-semibold leading-snug text-foreground">
                               {meeting.name || 'Meeting'}
                               {date && <span className="sr-only">, {format(date, 'EEEE d MMMM yyyy')}</span>}
@@ -332,7 +332,7 @@ export default function Meetings() {
                             type="button"
                             onClick={() => removal.remove(meeting.id)}
                             aria-label={`Remove ${meeting.name || 'this meeting'} from your log`}
-                            className="-mr-2 -mt-1.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="-mr-2 -mt-1.5 ml-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             data-testid={`button-delete-${meeting.id}`}
                           >
                             <Trash2 className="h-4 w-4" aria-hidden="true" />

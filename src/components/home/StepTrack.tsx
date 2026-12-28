@@ -34,8 +34,8 @@ export function StepTrack({ currentStep, done, answered, questions }: StepTrackP
         className="group -mx-[min(0.75rem,3.75vw)] block rounded-2xl px-[min(0.75rem,3.75vw)] py-3 transition-colors duration-150 hover:bg-foreground/[0.04] active:bg-foreground/[0.07] focus-visible:outline-2 focus-visible:outline-offset-[-2px]"
         data-testid="home-step-link"
       >
-        <span className="flex items-end justify-between gap-4">
-          <span className="min-w-0">
+        <span className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+          <span className="min-w-0 flex-1 basis-32">
             <span className="block font-serif text-[2.125rem] font-medium leading-none tracking-[-0.025em] text-foreground tabular-nums [font-optical-sizing:auto]">
               {allDone ? 'Twelve steps' : `Step ${currentStep}`}
             </span>
