@@ -95,6 +95,7 @@ const CASES = {
     await id('meeting-result-bmlt_901').waitFor()
     await id('button-use-location').click()
     await page.locator('[data-testid=button-use-location][aria-pressed=true]').waitFor()
+    await id('button-filters').click()
     await id('filter-starts-soon').click()
     await id('meeting-result-bmlt_903').waitFor()
     const shown = await names(page, 'meeting-result-')
@@ -108,6 +109,62 @@ const CASES = {
     assert.equal(await id('filter-starts-soon').getAttribute('aria-pressed'), 'false')
     assert.equal(asked.length, 1, 'one directory request; filtering never sends the location')
     await ctx.close()
+  },
+  async 'a small phone opens on meetings, not on controls, and a filter that is on is never out of sight'() {
+    for (const [height, width, least] of [[640, 360, 2], [844, 390, 4]]) for (const setup of [true, false]) {
+      const { ctx, page, id, look } = await open({ width, height, setup, colorScheme: setup ? 'light' : 'dark' })
+      await page.goto(url + 'meetings')
+      await page.locator('[data-testid^="meeting-result-"]').first().waitFor()
+      const whole = () => page.evaluate(() => {
+        const bar = document.querySelector('nav[aria-label="Main navigation"]')?.getBoundingClientRect().top ?? innerHeight
+        return [...document.querySelectorAll('[data-testid=meetings-find] li:has([data-testid^="meeting-result-"])')].filter((row) => row.getBoundingClientRect().bottom <= bar).length
+      })
+      const lines = () => id('button-online').evaluate((el) => new Set([...el.parentElement.children].map((item) => Math.round(item.getBoundingClientRect().top))).size)
+      assert.equal(await page.evaluate(() => scrollY), 0)
+      assert.ok(await whole() >= least, `${await whole()} whole meetings at ${width}, ${setup ? 'member' : 'guest'}`)
+      for (const place of ['NSW', 'WA', 'ACT', 'VIC']) {
+        await id('select-state').selectOption(place)
+        assert.equal(await lines(), 1, `${place} pushes the meetings down at ${width}`)
+      }
+      if (setup) {
+        await id('button-filters').click()
+        await id('kind-women').click()
+        await look('meetings-filters')
+        await id('button-filters').click()
+        assert.equal(await page.getByRole('button', { name: 'Filters, 1 on', exact: true }).getAttribute('aria-expanded'), 'false')
+        assert.equal(await id('filter-starts-soon').count(), 0)
+        assert.equal(await id('meetings-sentence').innerText(), 'One match left today.')
+        await id('select-state').selectOption('NSW')
+        assert.equal(await id('meetings-sentence').innerText(), 'No matches left today.')
+        await id('select-state').selectOption('VIC')
+        assert.equal((await names(page, 'meeting-result-')).length, 1)
+        // One tap takes it off, and focus is not lost with the button it was on.
+        await id('kind-women').click()
+        assert.equal(await id('kind-women').count(), 0)
+        assert.equal(await id('button-filters').evaluate((el) => el === document.activeElement), true)
+        assert.equal((await names(page, 'meeting-result-')).length, 4)
+        // Several at once wrap, so none waits off the side of the narrowest phone.
+        await page.setViewportSize({ width: 320, height: 640 })
+        await id('button-filters').click()
+        for (const key of ['filter-starts-soon', 'kind-women', 'kind-open-meeting', 'kind-steps']) await id(key).click()
+        await id('button-filters').click()
+        for (const key of ['filter-starts-soon', 'kind-women', 'kind-open-meeting', 'kind-steps']) {
+          const box = await id(key).boundingBox()
+          assert.ok(box.x >= 0 && box.x + box.width <= 320, `${key} is on and off screen`)
+        }
+        await look('meetings-filters-on')
+        await id('select-state').selectOption('NSW')
+        assert.equal(await id('meetings-sentence').innerText(), 'Nothing in the next two hours.')
+        await id('select-state').selectOption('VIC')
+        await id('filter-starts-soon').click()
+        assert.equal(await id('meeting-day-0').getAttribute('aria-pressed'), 'true', 'back to today')
+        // The place is still a real list from a keyboard, and shows where it is.
+        await id('button-online').focus()
+        await page.keyboard.press('Shift+Tab')
+        assert.deepEqual(await id('select-state').evaluate((el) => [el === document.activeElement, getComputedStyle(el.nextElementSibling).outlineStyle]), [true, 'solid'])
+      }
+      await ctx.close()
+    }
   },
   async 'meetings are there without being asked for, on Home and in the finder, and stay there offline'() {
     const mode = { is: 'ok' }

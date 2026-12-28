@@ -19,6 +19,14 @@ const addCallTrap = () => {
 }
 const rowTop = async id => Math.round((await id('help-lines-row').boundingBox()).y)
 const positions = dialog => dialog.locator('a[href^="tel:"]').evaluateAll(nodes => nodes.map(a => ({ href: a.getAttribute('href'), y: a.getBoundingClientRect().y })))
+/** Set-up reaches the phone, then the app is left: a fixture written while it is open can be replaced by its own late save. */
+async function leaveOnceSaved(page) {
+ await page.waitForFunction(() => new Promise((resolve, reject) => {
+  const r = indexedDB.open('keyval-store'); r.onerror = reject
+  r.onsuccess = () => { const q = r.result.transaction('keyval').objectStore('keyval').get('recovery-companion-storage'); q.onsuccess = () => { r.result.close(); resolve(q.result ? JSON.parse(q.result).state.onboardingComplete : false) } }
+ }))
+ await page.goto(base + 'privacy.html')
+}
 async function finishSetup(page, id, name='River') {
  await page.goto(base); await id('input-name').fill(name); await id('input-clean-date').fill('2026-12-24')
  for (const n of ['button-continue-step-1','button-continue-step-2','button-finish-onboarding']) await id(n).click()
@@ -84,6 +92,7 @@ try {
    })
    const page = await ctx.newPage(), id = n => page.getByTestId(n), dialog = page.getByRole('dialog'); page.on('pageerror', () => errors.push(true))
    await finishSetup(page, id)
+   await leaveOnceSaved(page)
    await page.evaluate(async () => {
     const db = await new Promise((resolve,reject)=>{const r=indexedDB.open('keyval-store');r.onsuccess=()=>resolve(r.result);r.onerror=reject})
     const record = await new Promise((resolve,reject)=>{const q=db.transaction('keyval').objectStore('keyval').get('recovery-companion-storage');q.onsuccess=()=>resolve(q.result);q.onerror=reject})
@@ -93,7 +102,7 @@ try {
     await new Promise((resolve,reject)=>{const tx=db.transaction('keyval','readwrite');tx.objectStore('keyval').put(JSON.stringify(data),'recovery-companion-storage');tx.oncomplete=resolve;tx.onerror=reject}); db.close()
     sessionStorage.setItem('arm','1')
    })
-   await page.reload({ waitUntil:'domcontentloaded' }); await id('nav-emergency').waitFor(); await id('nav-emergency').click(); await dialog.waitFor()
+   await page.goto(base, { waitUntil:'domcontentloaded' }); await id('nav-emergency').waitFor(); await id('nav-emergency').click(); await dialog.waitFor()
    assert.equal(await id('talk-first').count(), 0)
    if (linesOpen) await id('help-lines-row').click()
    await page.waitForTimeout(220)
@@ -130,13 +139,14 @@ try {
    })
    const page = await ctx.newPage(), id = n => page.getByTestId(n), dialog = page.getByRole('dialog'); page.on('pageerror', () => errors.push(true))
    await finishSetup(page, id)
+   await leaveOnceSaved(page)
    const saved = await page.evaluate(async () => {
     const db = await new Promise((resolve,reject)=>{const r=indexedDB.open('keyval-store');r.onsuccess=()=>resolve(r.result);r.onerror=reject})
     const get = () => new Promise((resolve,reject)=>{const q=db.transaction('keyval').objectStore('keyval').get('recovery-companion-storage');q.onsuccess=()=>resolve(q.result);q.onerror=reject})
     const before = await get()
     await new Promise((resolve,reject)=>{const tx=db.transaction('keyval','readwrite');tx.objectStore('keyval').put('{damaged','recovery-companion-storage');tx.oncomplete=resolve;tx.onerror=reject}); db.close(); sessionStorage.setItem('arm','1'); return before
    })
-   await page.reload({waitUntil:'domcontentloaded'}); await id('nav-emergency').waitFor(); await id('nav-emergency').click(); await dialog.waitFor()
+   await page.goto(base, {waitUntil:'domcontentloaded'}); await id('nav-emergency').waitFor(); await id('nav-emergency').click(); await dialog.waitFor()
    assert.equal(await dialog.locator('a[href^="tel:"]').count(),0); await id('help-lines-row').waitFor()
    await page.evaluate(() => window.releaseRead()); await page.getByText('Your saved data didn’t open').waitFor({timeout:5000})
    assert.ok(await dialog.isVisible()); assert.equal(await dialog.locator('a[href^="tel:"]').count(),7)

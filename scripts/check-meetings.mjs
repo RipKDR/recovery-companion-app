@@ -412,6 +412,7 @@ try {
   assert.ok(requests.every(r=>!r.url.includes(key)&&r.headers.authorization===`Bearer ${key}`))
   console.log('PASS one tap makes one location request; HTTPS header carries key, URL never does')
   const beforeFilter=requests.length
+  await id('button-filters').click()
   await id('filter-starts-soon').click()
   await id('finder-empty').waitFor()
   assert.match(await id('finder-empty').innerText(),/starting soon/)

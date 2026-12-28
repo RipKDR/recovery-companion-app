@@ -135,3 +135,9 @@ html.light .scene { --reach: var(--scene-reach, 22%); }
   --s3: color-mix(in srgb, hsl(var(--primary)) calc(var(--reach) * 0.72), hsl(var(--background)));
   --s4: color-mix(in srgb, hsl(var(--primary)) var(--reach), hsl(var(--background)));
 }
+/*
+ * The quiet fill of chips and fields is see-through, for cards and sheets. In a part of a screen with nothing between
+ * it and the picture, it is solid, so no hill runs through a word.
+ */
+.over-scene [class*=' bg-foreground/[0.0'] { background-color: color-mix(in srgb, hsl(var(--foreground)) 10%, hsl(var(--background))); }
+.over-scene [class*=' bg-foreground/[0.0'][class*='hover:bg-']:hover { background-color: color-mix(in srgb, hsl(var(--foreground)) 15%, hsl(var(--background))); }
