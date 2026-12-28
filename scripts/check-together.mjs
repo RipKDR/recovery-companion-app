@@ -204,27 +204,69 @@ const CASES = {
         await id('kind-basic-text').click()
         await id('button-filters').click()
       }
+      const ringed = () => page.locator('[data-testid^="meeting-day-"]').evaluateAll((all) => all.flatMap((el, index) => (getComputedStyle(el).boxShadow.includes('inset') && !/ 0px 0px 0px 0px inset$/.test(getComputedStyle(el).boxShadow) ? [index] : [])))
+      assert.deepEqual(await ringed(), [1], 'the day being shown is marked')
       mode.is = 'down'
       await page.reload()
       await first.waitFor()
       await check()
-      mode.is = 'ok'
+      // With no connection there is no online meeting to offer, so it offers a person.
+      await ctx.setOffline(true)
+      await id('meetings-talk').waitFor()
+      assert.equal(await id('button-online-now').count(), 0)
+      await id('meetings-talk').click()
+      await page.getByRole('dialog', { name: 'Talk to someone' }).waitFor()
+      await page.keyboard.press('Escape')
+      await page.getByRole('dialog').waitFor({ state: 'hidden' })
+      await ctx.setOffline(false)
+
+      // The online list is slow, then fails, then answers. Until it has, the screen never says there is nothing.
+      let answer
+      const slow = new Promise((done) => { answer = done })
+      const online = (target) => target.href.startsWith('https://bmlt.virtual-na.org/')
+      await ctx.route(online, async (route) => { await slow; await route.abort('connectionreset') })
       await id('button-online-now').click()
       await page.locator('[data-testid=button-online][aria-pressed=true]').waitFor()
-      assert.equal(await id('button-online-now').count(), 0)
-      assert.equal(await id('meetings-sentence').evaluate((el) => el === document.activeElement), true, 'focus is not lost with the row')
+      assert.equal(await id('meetings-sentence').evaluate((el) => el === document.activeElement), true, 'focus is not lost with the button')
+      assert.equal(await id('meetings-sentence').innerText(), 'Getting what’s on online.')
+      assert.equal(await id('finder-empty').count(), 0)
+      answer()
+      await id('button-retry-online').waitFor()
+      assert.match((await names(page, 'meeting-result-')).join(), /Anywhere Online/, 'NA Australia’s own online meetings stay')
+      await ctx.unroute(online)
+      mode.is = 'ok'
+      await id('button-retry-online').click()
+      await page.getByText('Round the Clock').first().waitFor()
+      assert.equal(await id('button-retry-online').count(), 0)
+      // Nothing online tonight either: someone to ring, not a dead end.
+      assert.equal(await id('meetings-sentence').innerText(), 'Nothing left tonight.')
+      await id('meetings-talk').waitFor()
+      await look(`nothing-online-${setup ? 'member' : 'guest'}`)
       await ctx.close()
     }
     // One meeting a week, and it finished four hours ago.
-    const { ctx, page, id } = await open({ at: LATE, setup: false, rows: [naRow(905, 'Once a Week', 4, '18:00:00')] })
+    const { ctx, page, id } = await open({ at: LATE, setup: false, rows: [naRow(905, 'Once a Week', 4, '18:00:00'), naRow(906, 'Sunday Only', 1, '18:00:00', { location_province: 'QLD' })] })
     await page.goto(url + 'meetings')
     await id('meeting-result-bmlt_905').waitFor()
     assert.deepEqual(await page.locator('[data-testid=meetings-find] h3').allInnerTexts(), ['Wednesday 30'])
     await id('meeting-day-2').click()
     assert.equal(await id('meetings-sentence').innerText(), 'Nothing on Friday.')
     assert.deepEqual(await page.locator('[data-testid=meetings-find] h3').allInnerTexts(), ['Wednesday 30'])
+    // Past this week's one, the next is the week after.
+    await id('select-state').selectOption('QLD')
+    assert.deepEqual(await page.locator('[data-testid=meetings-find] h3').allInnerTexts(), ['Sunday 27'])
+    await id('meeting-day-5').click()
+    assert.deepEqual(await page.locator('[data-testid=meetings-find] h3').allInnerTexts(), ['Sunday 3'])
     await id('select-state').selectOption('NSW')
     await id('finder-empty').filter({ hasText: 'No meetings this week. Try another place or online.' }).waitFor()
+    // A room but nothing online, and the online list down: that is a failure to say, not an empty week.
+    await id('select-state').selectOption('VIC')
+    await id('meeting-day-0').click()
+    await ctx.route((target) => target.href.startsWith('https://bmlt.virtual-na.org/'), (route) => route.abort('connectionreset'))
+    await id('button-online-now').click()
+    await id('finder-failed').waitFor()
+    assert.equal(await id('meetings-sentence').innerText(), 'The meeting list didn’t load.')
+    assert.equal(await id('finder-empty').count(), 0)
     await ctx.close()
   },
   async 'meetings are there without being asked for, on Home and in the finder, and stay there offline'() {
