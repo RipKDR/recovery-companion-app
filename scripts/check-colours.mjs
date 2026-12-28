@@ -34,6 +34,8 @@ const MOTION = process.env.RC_MOTION || 'reduce'
 async function open({ width = 390, height = 844, at = EVENING, clean = LONG, theme = 'dark', motion = MOTION, transitions = true, touch = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, colorScheme: theme === 'light' ? 'light' : 'dark', reducedMotion: motion, timezoneId: 'Australia/Melbourne', locale: 'en-AU', serviceWorkers: 'block', hasTouch: touch, isMobile: touch })
   ctx.setDefaultTimeout(8000)
+  // Parallel page loads can outlast the action timeout on CI.
+  ctx.setDefaultNavigationTimeout(15_000)
   await ctx.addInitScript({ path: axePath })
   if (!transitions) await ctx.addInitScript(() => { document.startViewTransition = undefined })
   await ctx.addInitScript((first) => {
