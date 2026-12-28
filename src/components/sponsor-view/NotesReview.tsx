@@ -23,10 +23,10 @@ function notesAsText(step: SponsorStep, notes: SponsorNotes, count: number, answ
   const stepNote = notes[stepNoteKey(step.number)]
   if (stepNote) lines.push('', 'Whole step:', stepNote.text)
   questionNoteEntries(step, notes).forEach(({ question, index, key, round }) => {
-    const prompt = answers.get(key)?.questionText ?? question.prompt
+    const prompt = notes[key]?.questionText ?? answers.get(key)?.questionText ?? question.prompt
     lines.push('', `Q${index + 1}. ${prompt}${round > 1 ? ` (Round ${round})` : ''}`, notes[key]?.text ?? '')
   })
-  for (const key of unknownKeys(step, Object.keys(notes))) lines.push('', `${key}`, notes[key]?.text ?? '')
+  for (const key of unknownKeys(step, Object.keys(notes))) lines.push('', notes[key]?.questionText ?? key, notes[key]?.text ?? '')
   return lines.join('\n')
 }
 
@@ -350,7 +350,7 @@ export function NotesReview({
                   {round > 1 ? ` · Round ${round}` : ''}
                   {question.section ? ` · ${question.section}` : ''}
                 </p>
-                <p className="text-[0.9375rem] font-semibold leading-snug text-foreground [overflow-wrap:anywhere]">{answers.get(key)?.questionText ?? question.prompt}</p>
+                <p className="text-[0.9375rem] font-semibold leading-snug text-foreground [overflow-wrap:anywhere]">{notes[key]?.questionText ?? answers.get(key)?.questionText ?? question.prompt}</p>
                 {answersShown && <Answer text={answers.get(key)?.answer} />}
                 <NoteField label="Your note" noteKey={key} notes={notes} setNote={setNote} />
               </li>
@@ -362,6 +362,7 @@ export function NotesReview({
               <ul>
                 {others.map((key) => (
                   <li key={key} className="space-y-2 py-4">
+                    {notes[key]?.questionText && <p className="font-semibold [overflow-wrap:anywhere]">{notes[key].questionText}</p>}
                     {answersShown && <Answer text={answers.get(key)?.answer} />}
                     <NoteField label={`Note on ${key}`} noteKey={key} notes={notes} setNote={setNote} />
                   </li>

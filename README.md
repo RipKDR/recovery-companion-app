@@ -49,7 +49,7 @@ In Settings, open **Help**, then **Something’s broken** to see the app version
 
 Calls, texts, maps, web links and backup files the member shares open other apps, which have their own policies.
 
-Every send on a new sponsor link needs its own confirmation: no background upload, retry or send on reconnect. Older links, labelled in the app, still send new answers automatically until sharing is stopped.
+Every send on a new sponsor link needs its own confirmation. There is no background upload, retry or send on reconnect. Older links, labelled in the app, still send new answers automatically until sharing is stopped. A sponsor's private note keeps its round's question wording when supplied, even if a later send omits that answer.
 
 The full policy is in [`public/privacy.html`](public/privacy.html). Update it whenever what leaves the phone changes.
 

@@ -324,6 +324,17 @@ try {
     })
     await sv.id('button-sponsor-copy-notes').click()
     assert.match(await sv.page.evaluate(() => window.copied), /Old wording the member answered again \(Round 2\)/)
+    const remaining = { ...snap, answers: [firstRound], publishedAtISO: new Date().toISOString() }
+    records.set(link.id, Buffer.from(await seal(base64UrlToBytes(link.key), link.id, remaining)))
+    await sv.page.reload()
+    await sv.id('text-sponsor-title').waitFor()
+    await sv.id('button-sponsor-step-1').click()
+    await sv.page.getByText('Round one answer', { exact: true }).waitFor()
+    await sv.page.getByText('Round two answer', { exact: true }).waitFor({ state: 'detached' })
+    await sv.id('tab-sponsor-notes').click()
+    const retained = await sv.id('sponsor-notes').innerText()
+    assert.ok(retained.includes(OLD_WORDING + ' again'), 'private notes keep their question when the round is no longer shared')
+    assert.ok(!retained.includes('Round two answer'))
     await sv.ctx.close()
 
     // An older link: answers with no round and no wording still open, using the sponsor page's own question copy.

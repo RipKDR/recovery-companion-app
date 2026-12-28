@@ -155,6 +155,7 @@ export function isSnapshotV1(value: unknown): value is SnapshotV1 {
 export interface SponsorNote {
   text: string
   updatedAtISO: string
+  questionText?: string
 }
 export type SponsorNotes = Record<string, SponsorNote>
 
@@ -169,7 +170,8 @@ export function isSponsorNotes(value: unknown): value is SponsorNotes {
   return (
     isRecord(value) &&
     Object.values(value).every(
-      (note) => isRecord(note) && typeof note.text === 'string' && typeof note.updatedAtISO === 'string',
+      (note) => isRecord(note) && typeof note.text === 'string' && typeof note.updatedAtISO === 'string' &&
+        (note.questionText === undefined || typeof note.questionText === 'string'),
     )
   )
 }
