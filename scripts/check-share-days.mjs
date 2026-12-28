@@ -20,7 +20,8 @@ async function phone(width, height, scheme, { sharing = true, worker = false } =
     reducedMotion: 'reduce', timezoneId: 'Australia/Melbourne', locale: 'en-AU', serviceWorkers: worker ? 'allow' : 'block',
   })
   await ctx.route('**/*', (route) => (route.request().url().startsWith(url) && !route.request().url().startsWith(`${url}api/`) ? route.continue() : route.abort()))
-  await ctx.addInitScript((sharing) => {
+  await ctx.addInitScript(({ sharing, scheme }) => {
+    localStorage.setItem('theme', scheme)
     window.sent = []
     window.pictures = new Map()
     const make = URL.createObjectURL.bind(URL)
@@ -36,7 +37,7 @@ async function phone(width, height, scheme, { sharing = true, worker = false } =
       if (window.refuse) throw new DOMException('Synthetic', window.refuse)
     } : undefined)
     if (!sharing) { delete Navigator.prototype.canShare; delete Navigator.prototype.share; delete navigator.canShare; delete navigator.share }
-  }, sharing)
+  }, { sharing, scheme })
   const page = await ctx.newPage()
   page.setDefaultTimeout(15_000)
   const problems = []
@@ -71,9 +72,10 @@ async function phone(width, height, scheme, { sharing = true, worker = false } =
   }))
   /** Reopens More with this clean date, and whatever else is changed. */
   const more = async (cleanDate, extra = '') => {
-    await change(`state.profile.cleanDate = ${JSON.stringify(cleanDate)}; state.settings.theme = '${scheme}'; ${extra}`)
+    await change(`state.profile.cleanDate = ${JSON.stringify(cleanDate)}; ${extra}`)
     await page.goto(`${url}more`)
     await id('more-achievements').waitFor()
+    assert.equal(await page.evaluate(() => document.documentElement.classList.contains('light')), scheme === 'light')
   }
   const says = async (words) => {
     await page.getByRole('img', { name: `The picture. It says: ${words}`, exact: true }).waitFor()
