@@ -106,7 +106,7 @@ export function LogMeetingDialog({ open, onOpenChange, form, onFormChange, onSav
             </div>
           </div>
         </div>
-        <div className="grid shrink-0 grid-cols-[auto_1fr] gap-4 border-t px-6 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+        <div className="flex shrink-0 flex-wrap gap-x-4 gap-y-2 border-t px-6 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
           <button
             type="button"
             onClick={() => onOpenChange(false)}
@@ -115,9 +115,11 @@ export function LogMeetingDialog({ open, onOpenChange, form, onFormChange, onSav
           >
             Cancel
           </button>
-          <Submit onPress={onSave} disabled={!canSave} testId="button-save-meeting">
-            Log it
-          </Submit>
+          <div className="min-w-0 flex-1 basis-36">
+            <Submit onPress={onSave} disabled={!canSave} testId="button-save-meeting">
+              Log it
+            </Submit>
+          </div>
         </div>
       </DrawerContent>
     </Drawer>
