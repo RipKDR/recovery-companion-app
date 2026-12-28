@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { ExternalLink, Globe, Map as MapIcon, MessageCircle, Navigation, Search, Settings2, SlidersHorizontal, X } from 'lucide-react'
 import { useLocalClock } from '@/hooks/use-local-clock'
 import { haptics } from '@/lib/haptics'
@@ -6,6 +6,8 @@ import { locateForSearch, type Coordinates } from '@/lib/location'
 import { cn } from '@/lib/utils'
 import { useRecoveryStore } from '@/store'
 import { Choice } from '@/components/home/check-in-kit'
+import { HumanSupport } from '@/components/emergency/HumanSupport'
+import { Button } from '@/components/ui/button'
 import { FlipList } from '@/components/ui/flip-list'
 import { FIELD } from '@/components/ui/field-styles'
 import { RowAnchor, RowButton, RowGlyph, RowLink, Section } from '@/components/ui/section'
@@ -50,6 +52,10 @@ function groupBy(all: readonly Sitting[], labelOf: (sitting: Sitting) => string)
   return groups
 }
 
+/** Named in full where today is still the day chosen: "Tomorrow, Thursday 24". A week from today is not today either. */
+const dayAndDate = ({ start }: Sitting, now: Date) =>
+  `${dayLabel(start, now) === 'Tomorrow' ? 'Tomorrow, ' : ''}${DAY_NAMES[start.getDay()]} ${start.getDate()}`
+
 const NUMBERS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten']
 const count = (n: number) => NUMBERS[n] ?? String(n)
 
@@ -64,6 +70,15 @@ function daySentence(day: readonly Sitting[], label: string, now: Date, filtered
   if (day.length === 0) return `Nothing left ${evening}.`
   if (on === 0) return `${count(coming)} still to come ${evening}.`
   return `${count(on)} on now.${coming > 0 ? ` ${count(coming)} to come.` : ''}`
+}
+
+function onConnection(changed: () => void) {
+  window.addEventListener('online', changed)
+  window.addEventListener('offline', changed)
+  return () => {
+    window.removeEventListener('online', changed)
+    window.removeEventListener('offline', changed)
+  }
 }
 
 interface MeetingBrowserProps {
@@ -109,9 +124,11 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
   const online = wantsOnline || unlisted
   const anywhere = useOnlineList(online)
   const home = inAustralia(place)
+  const connected = useSyncExternalStore(onConnection, () => navigator.onLine)
   const [kinds, setKinds] = useState<string[]>([])
   const [choosing, setChoosing] = useState(false)
   const filters = useRef<HTMLButtonElement>(null)
+  const sentence = useRef<HTMLParagraphElement>(null)
   const [query, setQuery] = useState('')
   const [showAll, setShowAll] = useState(false)
   const [locating, setLocating] = useState(false)
@@ -138,26 +155,36 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
     const present = new Set(nearby.flatMap(kindsOf))
     return KIND_LABELS.filter((kind) => present.has(kind) || kinds.includes(kind))
   }, [nearby, kinds])
-  const all = useMemo(() => {
+  const matching = useMemo(() => {
     const from = words ? searchable.filter((meeting) => matchesWords(meeting, words)) : nearby
-    return sittings(kinds.length > 0 ? from.filter((meeting) => kindsOf(meeting).some((kind) => kinds.includes(kind))) : from, now)
-  }, [words, searchable, nearby, kinds, now])
+    return kinds.length > 0 ? from.filter((meeting) => kindsOf(meeting).some((kind) => kinds.includes(kind))) : from
+  }, [words, searchable, nearby, kinds])
+  const all = useMemo(() => sittings(matching, now), [matching, now])
   const label = dayLabel(days[dayIndex], now)
   // Today also holds one that began before midnight and is still going.
   const day = useMemo(() => {
-    const listed = onDay(all, days[dayIndex])
-    return dayIndex === 0 ? [...all.filter((sitting) => sitting.start < days[0] && isOn(sitting, now)), ...listed] : listed
-  }, [all, days, dayIndex, now])
+    // A later day is counted from its own midnight: one still going now is next on a week from when it began.
+    if (dayIndex > 0) return onDay(sittings(matching, days[dayIndex]), days[dayIndex])
+    return [...all.filter((sitting) => sitting.start < days[0] && isOn(sitting, now)), ...onDay(all, days[0])]
+  }, [all, matching, days, dayIndex, now])
+  // Nothing left on that day: the next day that has any, so the screen never ends at "nothing left tonight".
+  // Counted from the end of that day, because `all` holds each weekly meeting once, on its next date from now.
+  const later = useMemo(() => {
+    if (day.length > 0) return []
+    const next = sittings(matching, dayFrom(days[dayIndex], 1))
+    return next.length > 0 ? onDay(next, dayFrom(next[0].start, 0)) : []
+  }, [day, matching, days, dayIndex])
   // Search the whole local directory, not just the rows shown for one calendar day.
   const found = useMemo(() => {
-    if (!soon) return words ? all : day
+    if (!soon) return words ? all : day.length > 0 ? day : later
     return all.filter(({ start }) => startsSoon(start, now))
       .sort((a, b) => (a.meeting.distanceKm ?? Infinity) - (b.meeting.distanceKm ?? Infinity))
-  }, [soon, words, all, day, now])
+  }, [soon, words, all, day, later, now])
+  const skipped = !soon && !words && later.length > 0
   const groups = useMemo(() => {
     const shown = showAll ? found : found.slice(0, SHOWN)
-    return words || soon ? groupBy(shown, (sitting) => dayLabel(sitting.start, now)) : groupDay(shown, now)
-  }, [found, showAll, words, soon, now])
+    return words || soon || skipped ? groupBy(shown, (sitting) => (skipped ? dayAndDate(sitting, now) : dayLabel(sitting.start, now))) : groupDay(shown, now)
+  }, [found, showAll, words, soon, skipped, now])
 
   const change = (update: () => void) => {
     update()
@@ -206,9 +233,14 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
   const site = home ? NA_AUSTRALIA_MEETINGS : NA_WORLD_MEETINGS
   // Online, whichever answers first is worth showing.
   const from = online && anywhere.meetings.length > 0 ? anywhere : online && rooms.meetings.length === 0 ? anywhere : rooms
-  const ready = nearby.length > 0 || rooms.meetings.length > 0
-  const loading = !ready && (rooms.status === 'loading' || (online && anywhere.status === 'loading'))
-  const failed = !ready && !loading && (from.status === 'failed' || rooms.status === 'failed')
+  // Until Virtual NA's list is here, an empty day online means nothing yet, not nothing on.
+  const missing = online && anywhere.meetings.length === 0 && anywhere.status !== 'ready'
+  const waiting = missing && anywhere.status !== 'failed'
+  const ready = words
+    ? nearby.length > 0 || rooms.meetings.length > 0
+    : missing ? nearby.length > 0 && !(waiting && (soon ? found : day).length === 0) : nearby.length > 0 || rooms.meetings.length > 0
+  const loading = !ready && (rooms.status === 'loading' || waiting)
+  const failed = !ready && !loading && (from.status === 'failed' || rooms.status === 'failed' || missing)
   // Only a list the member waited for fades in. One already on the phone is simply there.
   const [waited, setWaited] = useState(false)
   if (loading && !waited) setWaited(true)
@@ -220,15 +252,19 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
   const here = placeFromZone(zone)
   const wider = listsOf(here) && !unlisted ? here : null
   const townWord = home ? 'Suburb' : 'Town'
+  const partial = ready && missing && !waiting && !words
+  // For a button that goes with its own tap: focus moves to the line that says what is showing instead.
+  const toSentence = () => sentence.current?.focus({ preventScroll: true })
+  // An empty day shows the next one that has any, so with none to show there is nothing on any day.
   const emptyText = soon ? 'Nothing starting in the next two hours. Pick a day or try online.' : words
     ? `Nothing matches “${words}”. Try a ${townWord.toLowerCase()}, a postcode or part of the name.`
     : near && !online
-      ? `No meetings within ${formatDistance(NEAR_KM)} ${label === 'Today' ? 'for the rest of today' : `on ${label}`}. Try another day, somewhere wider, or online.`
-      : `No meetings${kinds.length > 0 ? ' like that' : ''} ${label === 'Today' ? 'for the rest of today' : `on ${label}`}. Try another day${online ? '' : ' or online'}.`
+      ? `No meetings${kinds.length > 0 ? ' like that' : ''} within ${formatDistance(NEAR_KM)} this week. Try somewhere wider or online.`
+      : `No meetings${kinds.length > 0 ? ' like that' : ''} ${partial ? 'in what loaded' : 'this week'}. Try ${online ? 'another place' : 'another place or online'}.`
 
   return (
     <Section id="meetings-find" label="Find a meeting" className="scroll-mt-6 border-t-0 pt-0 over-scene [&>div:first-child]:sr-only" testId="meetings-find">
-      <p className="font-serif text-[min(1.5rem,6.8vw)] font-medium leading-[1.15] tracking-[-0.015em] text-foreground [font-optical-sizing:auto] [text-wrap:balance]" data-testid="meetings-sentence">
+      <p ref={sentence} tabIndex={-1} className="font-serif text-[min(1.5rem,6.8vw)] font-medium leading-[1.15] tracking-[-0.015em] text-foreground outline-none [font-optical-sizing:auto] [text-wrap:balance]" data-testid="meetings-sentence">
         {loading ? (online ? 'Getting what’s on online.' : 'Getting tonight’s meetings.') : failed ? 'The meeting list didn’t load.' : soon ? `${found.length === 0 ? 'Nothing' : count(found.length)} in the next two hours.` : words ? `${count(all.length)} ${all.length === 1 ? 'meeting' : 'meetings'} for “${words}”.` : daySentence(day, label, now, kinds.length > 0)}
       </p>
 
@@ -329,6 +365,7 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
                 className={cn(
                   'flex min-h-12 min-w-0 flex-col items-center justify-center rounded-2xl transition-[background-color,transform] duration-150 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring',
                   chosen ? 'bg-foreground text-background' : 'text-foreground',
+                  ready && skipped && dayFrom(later[0].start, 0).getTime() === date.getTime() && 'ring-1 ring-inset ring-foreground/60',
                 )}
                 data-testid={`meeting-day-${index}`}
               >
@@ -342,7 +379,7 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
       )}
 
       <p className="sr-only" role="status" data-testid="finder-status">
-        {loading ? 'Getting the meeting list.' : failed ? '' : `${found.length} ${found.length === 1 ? 'meeting' : 'meetings'}.`}
+        {loading ? 'Getting the meeting list.' : failed ? '' : `${skipped ? `${daySentence(day, label, now, kinds.length > 0)} ${dayAndDate(later[0], now)}: ` : ''}${found.length} ${found.length === 1 ? 'meeting' : 'meetings'}.${partial ? ' Some online meetings didn’t load.' : ''}`}
       </p>
 
       {loading && (
@@ -366,15 +403,34 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
       {failed && (
         <div className="mt-3" data-testid="finder-failed">
           <p className="text-[0.9375rem] leading-snug text-muted-foreground" role="alert">
-            {!navigator.onLine ? 'You’re offline.' : home && !online ? 'NA Australia’s list isn’t answering.' : 'The list isn’t answering.'}{home ? ' Text for meetings below works with no internet.' : ''}
+            {!connected ? 'You’re offline.' : home && !online ? 'NA Australia’s list isn’t answering.' : 'The list isn’t answering.'}{home ? ' Text for meetings below works with no internet.' : ''}
           </p>
-          <RowButton onClick={() => { void retryNaList(); if (online) void retryOnlineList() }} title="Try again" testId="button-retry-list" />
+          <RowButton onClick={() => { void retryNaList(); if (online) void retryOnlineList(); toSentence() }} title="Try again" testId="button-retry-list" />
         </div>
+      )}
+
+      {/* Tonight there is still somewhere to turn: online, or a person. */}
+      {ready && !soon && !words && dayIndex === 0 && day.length === 0 && (
+        <div className="mt-2.5">
+          {online || !connected ? <HumanSupport look="strong" testId="meetings-talk" /> : (
+            <Button
+              onClick={() => { change(() => setOnline(true)); toSentence() }}
+              className="w-full rounded-full text-[0.9375rem] font-semibold"
+              data-testid="button-online-now"
+            >
+              Need one now? Look online
+            </Button>
+          )}
+        </div>
+      )}
+
+      {partial && (
+        <RowButton onClick={() => { void retryOnlineList(); toSentence() }} title="Some online meetings didn’t load" detail="Try again" className="mt-2" testId="button-retry-online" />
       )}
 
       {ready && (
         <FlipList
-          className={cn('mt-3 space-y-4', waited && 'motion-fade')}
+          className={cn('space-y-4', skipped ? 'mt-2' : 'mt-3', waited && 'motion-fade')}
           signature={groups.map((group) => `${group.label}:${group.sittings.map((sitting) => sitting.meeting.id).join()}`).join('|')}
           still={words !== ''}
         >
