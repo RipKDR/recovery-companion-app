@@ -6,8 +6,9 @@
 - `version` is also a state field. `migrateState` (`store/migrations.ts`) runs every migration after it. A malformed or newer record is refused and left untouched.
 - A change counts as saved only when the storage transaction completes. `saveOrRevert` in `store/index.ts` waits for it and puts the change back if it fails.
 - Files: types in `store/types.ts`; every field, default and action signature in `store/state.ts`; actions in `store/slices/*`. Those files are the list. None is kept here, because the last one went stale.
-- Some saved fields have no screen left (`safetyPlan`, `recoveryScenes`, `copingToolUsage`, `recoveryPoints` and others). They stay so older records and backups still open.
-- A few things live outside the store and outside backups: the two games, the light or dark choice, Writing Helper consent, NA's downloaded meeting lists and voice-link recovery.
+- Some saved fields have no screen left (`safetyPlan`, `recoveryScenes`, `recoveryPoints` and others). They stay so older records and backups still open.
+- A sponsor's saved link, the answers they received and their private notes are in `lib/sponsor-link/sponsor-storage.ts`, outside the store and outside member backups. The notes exist nowhere else unless the sponsor exports them, so never drop them in a change.
+- A few more things live outside the store and outside backups: the two games, the light or dark choice, Writing Helper consent, NA's downloaded meeting lists and voice-link recovery.
 
 ## UI (`@/components/ui/*`)
 accordion, alert, alert-dialog, badge, button (`buttonVariants`; every click vibrates), card, checkbox, collapsible, command (cmdk), dialog, drawer (vaul), dropdown-menu, input, label, progress, radio-group, scroll-area, select, separator, sheet, skeleton (`variant`), slider, switch, tabs, textarea, toast, toaster, tooltip. Made for this app: close-on-back, confirm-sheet, field-styles, flip-list, form-sheet, outcome-question, section (the grouped rows on More and Settings), undo-bar.

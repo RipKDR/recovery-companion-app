@@ -18,7 +18,7 @@
 ## Validation
 
 - Run `pnpm check:fast` for application changes: types, lint, self-checks and a build. It has no browser coverage.
-- Then run the browser suites the change affects, for example `node scripts/run-browser.mjs plans rounds`. `pnpm check:full` runs everything. `README.md` lists which suites cover what.
+- Then run the browser suites the change affects, for example `node scripts/run-browser.mjs plans rounds`. `pnpm check:full` runs everything. `README.md` gives examples; the whole list is `defaults` in `scripts/run-browser.mjs`.
 - There is no `test` script. Say which checks ran and which did not.
 - For native behavior, verify both platform-specific implications and the web fallback when practical.
 

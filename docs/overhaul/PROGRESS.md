@@ -1,13 +1,13 @@
 # Progress
 
-This table says what is live on `master`, checked against the code on 28 December 2026. The owner now sets the order of work, so the slices are no longer done in number order.
+This table says what is live on `master`, checked against the code on 28 December 2026. The owner now sets the order of work, so the slices are no longer done in number order. A blank row has not been checked.
 
 ## Slices
 
 | | Slice | State | Pull request |
 |---|---|---|---|
 | 01 | People first | live | [16](https://github.com/RipKDR/recovery-companion-app/pull/16) |
-| 02 | Upkeep net | live: runbook, fast and full gate, weekly upkeep check, older-record tests, private problem report, dependency updates. Still open: a support address, automated security fixes on GitHub, `CLAUDE.md` | [25](https://github.com/RipKDR/recovery-companion-app/pull/25) |
+| 02 | Upkeep net | live: runbook, fast and full gate, weekly upkeep check, older-record tests, private problem report, dependency updates. Still open: a failed upkeep run opening an issue (it only turns the run red), a support address, automated security fixes on GitHub, `CLAUDE.md` | [25](https://github.com/RipKDR/recovery-companion-app/pull/25) |
 | 03 | Tonight's meeting | live: NA's lists load by themselves, home group, a link to correct a moved meeting, a real two-hour "starting soon". The server-address boxes are still in Settings | [17](https://github.com/RipKDR/recovery-companion-app/pull/17), [33](https://github.com/RipKDR/recovery-companion-app/pull/33), [34](https://github.com/RipKDR/recovery-companion-app/pull/34) |
 | 04 | The look | part live: the newest keytag's colour drives the theme. The owner has not picked a direction | [25](https://github.com/RipKDR/recovery-companion-app/pull/25) |
 | 05 | Five tabs, shorter app | new bar live, since joined by Ride. The clean-up is still to do: none of the five screens named for removal has gone | [17](https://github.com/RipKDR/recovery-companion-app/pull/17), [38](https://github.com/RipKDR/recovery-companion-app/pull/38) |
@@ -19,7 +19,7 @@ This table says what is live on `master`, checked against the code on 28 Decembe
 | 10 | Your sponsor answers | | |
 | 11 | A door and a spare key | not started. Encrypted backup is manual, and nothing locks the app | |
 | 12 | Coming back | live, as a page after a later clean date or an evening check-in that says they used | [41](https://github.com/RipKDR/recovery-companion-app/pull/41) |
-| 13 | People with a memory | | |
+| 13 | People with a memory | part live: Swap numbers shows a code to scan, then asks for theirs by hand | [7](https://github.com/RipKDR/recovery-companion-app/pull/7) |
 | 14 | Your story | | |
 | 15 | In the room | first version: lines, your share, bingo, logged on the way out | |
 | 16 | New here? | | |
