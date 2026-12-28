@@ -28,7 +28,6 @@ import { useFavoriteMeetings } from '@/components/meetings/use-favorite-meetings
 // Only for a member who set another region's list in Settings.
 const MeetingFinder = lazy(() => import('@/components/meetings/MeetingFinder').then((module) => ({ default: module.MeetingFinder })))
 
-const FELLOWSHIPS = new Set(['NA', 'AA', 'CA', 'SMART', 'Other'])
 /** Log entries shown before "Show all". */
 const LOG_SHOWN = 10
 const DAY_MS = 86_400_000
@@ -46,11 +45,6 @@ const TAB_TARGETS: Record<string, string[]> = {
 /** The attended day, falling back to when the entry was made. */
 function attendedDate(meeting: MeetingRecord): Date | null {
   return parseMeetingDate(meeting.date) ?? parseMeetingDate(meeting.createdAtISO)
-}
-
-/** Older entries kept the fellowship in "type"; newer ones in "program", with "type" for open, closed and so on. */
-function fellowshipOf(meeting: MeetingRecord): string {
-  return meeting.type && FELLOWSHIPS.has(meeting.type) ? meeting.type : meeting.program
 }
 
 interface MonthGroup {
@@ -144,7 +138,7 @@ export default function Meetings() {
         ? {
             ...emptyLogMeetingForm(),
             name: prefill.name,
-            type: FELLOWSHIPS.has(prefill.program) ? prefill.program : 'NA',
+            type: prefill.program,
             location: describeLocation(prefill.location),
             time: prefill.time,
           }
@@ -308,7 +302,7 @@ export default function Meetings() {
                   <ul>
                     {month.meetings.map((meeting) => {
                       const date = attendedDate(meeting)
-                      const detail = [fellowshipOf(meeting), describeLocation(meeting.location)].filter(Boolean).join(' · ')
+                      const detail = [meeting.program, describeLocation(meeting.location)].filter(Boolean).join(' · ')
                       return (
                         <li key={meeting.id} data-flip={meeting.id} className="flex items-start gap-3.5 py-2.5" data-testid={`meeting-${meeting.id}`}>
                           <span className="flex w-12 shrink-0 flex-col items-start pt-0.5 leading-none" aria-hidden="true">

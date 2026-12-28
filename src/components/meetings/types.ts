@@ -2,6 +2,8 @@ import type { Meeting, MeetingCache, MeetingSearchFilters } from '@/store/types'
 import type { Coordinates } from '@/lib/location'
 import { withoutSeconds } from './meeting-utils'
 
+export const FELLOWSHIPS = ['NA', 'AA', 'CA', 'SMART', 'Other']
+
 export interface MeetingLocation {
   name: string
   address: string
@@ -136,6 +138,8 @@ function readOnlineDetails(value: unknown): OnlineDetails | undefined {
 /** Reads a loosely typed store meeting into the shape the screens render. */
 export function toMeetingRecord(meeting: Meeting): MeetingRecord {
   const day = readNumber(meeting.dayOfWeek) ?? -1
+  // Older logs kept the fellowship in type. Newer meetings use type for open, closed and similar labels.
+  const type = readString(meeting.type)
   return {
     ...meeting,
     name: readString(meeting.name) ?? '',
@@ -143,8 +147,8 @@ export function toMeetingRecord(meeting: Meeting): MeetingRecord {
     dayOfWeek: Number.isInteger(day) && day >= 0 && day <= 6 ? day : -1,
     time: withoutSeconds(readString(meeting.time) ?? ''),
     format: readString(meeting.format) ?? 'in-person',
-    type: readString(meeting.type),
-    program: readString(meeting.program) ?? 'NA',
+    type,
+    program: type && FELLOWSHIPS.includes(type) ? type : readString(meeting.program)?.trim() ?? '',
     source: readString(meeting.source),
     sourceId: readString(meeting.sourceId),
     isFavorite: meeting.isFavorite ?? false,

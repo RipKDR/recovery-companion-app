@@ -112,7 +112,7 @@ export function RiskSuggestionsSheet({ signals, open, onOpenChange }: RiskSugges
                                       <RowButton
                                         onClick={() => goTo('/meetings?tab=finder')}
                                         title={meeting.name}
-                                        detail={[`${meeting.program} · ${formatMeetingTime(meeting, now)} · ${minutes === 0 ? 'starting now' : `in ${minutes} min`}${distance}`, ...meetingWarnings(meeting.record, now)].join(' · ')}
+                                        detail={[meeting.program, formatMeetingTime(meeting, now), `${minutes === 0 ? 'starting now' : `in ${minutes} min`}${distance}`, ...meetingWarnings(meeting.record, now)].filter(Boolean).join(' · ')}
                                       />
                                     </li>
                                   )

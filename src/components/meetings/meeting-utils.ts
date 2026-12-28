@@ -329,7 +329,7 @@ export function meetingToICS(meeting: MeetingRecord, now: Date = new Date()): st
     location = escapeICS(meeting.onlineDetails.link)
   }
 
-  const lines: string[] = [`${meeting.program} Meeting`, `Format: ${meeting.format}`, ...meetingWarnings(meeting, now)]
+  const lines: string[] = [meeting.program ? `${meeting.program} Meeting` : 'Meeting', `Format: ${meeting.format}`, ...meetingWarnings(meeting, now)]
   const kinds = kindsOf(meeting).join(', ')
   if (kinds) lines.push(`Type: ${kinds}`)
   if (meeting.onlineDetails) {

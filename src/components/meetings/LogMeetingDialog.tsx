@@ -3,8 +3,7 @@ import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/compone
 import { Choice, Question, Submit } from '@/components/home/check-in-kit'
 import type { LogMeetingForm } from './meeting-log-form'
 import { todayISODate } from './meeting-utils'
-
-const FELLOWSHIPS = ['NA', 'AA', 'CA', 'SMART', 'Other']
+import { FELLOWSHIPS } from './types'
 
 const FIELD =
   'h-12 w-full rounded-2xl border-0 bg-foreground/[0.06] px-4 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring'
@@ -25,16 +24,17 @@ export function LogMeetingDialog({ open, onOpenChange, form, onFormChange, onSav
   const dateId = useId()
   const notesId = useId()
   const canSave = !!form.name.trim() && !!form.date
+  const fellowships = form.type && !FELLOWSHIPS.includes(form.type) ? [...FELLOWSHIPS, form.type] : FELLOWSHIPS
 
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
       <DrawerContent className="max-h-[94dvh] rounded-t-[1.75rem] border-border/80 bg-background">
-        <div className="overflow-y-auto px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5">
+        <div className="overflow-y-auto px-6 py-4">
           <p className="text-[0.8125rem] font-semibold text-muted-foreground">Log a meeting</p>
           <DrawerTitle className="mt-1 font-serif text-[1.875rem] font-medium leading-[1.1] tracking-[-0.02em] [font-optical-sizing:auto] text-foreground">Where did you go?</DrawerTitle>
           <DrawerDescription className="mt-1 text-base text-muted-foreground">A name and a day are enough.</DrawerDescription>
 
-          <div className="mt-6 space-y-6">
+          <div className="mt-4 space-y-4">
             <div className="space-y-2.5">
               <Question htmlFor={nameId}>Meeting</Question>
               <input
@@ -49,23 +49,6 @@ export function LogMeetingDialog({ open, onOpenChange, form, onFormChange, onSav
             </div>
 
             <div className="space-y-2.5">
-              <Question id={fellowshipId}>Fellowship</Question>
-              <div className="flex flex-wrap gap-2" role="group" aria-labelledby={fellowshipId} data-testid="select-meeting-type">
-                {FELLOWSHIPS.map((fellowship) => (
-                  <Choice
-                    key={fellowship}
-                    shape="chip"
-                    pressed={form.type === fellowship}
-                    onPress={() => onFormChange({ ...form, type: fellowship })}
-                    testId={`meeting-type-${fellowship}`}
-                  >
-                    {fellowship}
-                  </Choice>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-2.5">
               <Question htmlFor={dateId}>When</Question>
               <input
                 id={dateId}
@@ -76,6 +59,23 @@ export function LogMeetingDialog({ open, onOpenChange, form, onFormChange, onSav
                 className={FIELD}
                 data-testid="input-meeting-date"
               />
+            </div>
+
+            <div className="space-y-2.5">
+              <Question id={fellowshipId}>Fellowship (optional)</Question>
+              <div className="flex flex-wrap gap-1.5 [&>button]:min-w-11 [&>button]:max-w-full [&>button]:justify-center [&>button]:px-3 [&>button]:[overflow-wrap:anywhere]" role="group" aria-labelledby={fellowshipId} data-testid="select-meeting-type">
+                {fellowships.map((fellowship) => (
+                  <Choice
+                    key={fellowship}
+                    shape="chip"
+                    pressed={form.type === fellowship}
+                    onPress={() => onFormChange({ ...form, type: form.type === fellowship ? '' : fellowship })}
+                    testId={`meeting-type-${fellowship}`}
+                  >
+                    {fellowship}
+                  </Choice>
+                ))}
+              </div>
             </div>
 
             <div className="space-y-2.5">
@@ -103,21 +103,20 @@ export function LogMeetingDialog({ open, onOpenChange, form, onFormChange, onSav
                 data-testid="textarea-meeting-notes"
               />
             </div>
-
-            <div className="space-y-2 pt-1">
-              <Submit onPress={onSave} disabled={!canSave} testId="button-save-meeting">
-                Log it
-              </Submit>
-              <button
-                type="button"
-                onClick={() => onOpenChange(false)}
-                className="flex min-h-11 w-full items-center justify-center rounded-full text-[0.9375rem] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                data-testid="button-cancel-meeting"
-              >
-                Cancel
-              </button>
-            </div>
           </div>
+        </div>
+        <div className="grid shrink-0 grid-cols-[auto_1fr] gap-4 border-t px-6 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+          <button
+            type="button"
+            onClick={() => onOpenChange(false)}
+            className="min-h-11 rounded-full px-2 text-[0.9375rem] font-medium text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            data-testid="button-cancel-meeting"
+          >
+            Cancel
+          </button>
+          <Submit onPress={onSave} disabled={!canSave} testId="button-save-meeting">
+            Log it
+          </Submit>
         </div>
       </DrawerContent>
     </Drawer>
