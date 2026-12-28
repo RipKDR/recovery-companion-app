@@ -1,5 +1,5 @@
 import type { Meeting, MeetingCache } from '@/store/types'
-import { formatTime, localStart, nextWeeklyStart, startsSoon, withoutSeconds } from '@/components/meetings/meeting-utils'
+import { formatTime, localStart, nextWeeklyStart, startsSoon } from '@/components/meetings/meeting-utils'
 import { toMeetingRecord, type MeetingRecord } from '@/components/meetings/types'
 
 /** The store's Meeting type only declares id/date; these fields come from the BMLT cache and favourites. */
@@ -21,14 +21,15 @@ export interface MeetingView {
 export function toMeetingView(meeting: Meeting): MeetingView {
   const text = (value: unknown) => (typeof value === 'string' ? value : undefined)
   const number = (value: unknown) => (typeof value === 'number' ? value : undefined)
+  const record = toMeetingRecord(meeting)
   return {
     id: meeting.id,
-    name: meeting.name ?? '',
+    name: record.name,
     program: text(meeting.program) ?? '',
-    dayOfWeek: number(meeting.dayOfWeek) ?? -1,
-    time: withoutSeconds(text(meeting.time) ?? ''),
-    timeZone: text(meeting.timeZone),
-    record: toMeetingRecord(meeting),
+    dayOfWeek: record.dayOfWeek,
+    time: record.time,
+    timeZone: record.timeZone,
+    record,
     location: text(meeting.location),
     distanceKm: number(meeting.distanceKm),
     reminderEnabled: meeting.reminderEnabled ?? false,
