@@ -6,7 +6,6 @@ import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
-import { join } from 'node:path'
 import { preview } from 'vite'
 import { serveNaList } from './na-list.mjs'
 import { openStep } from './open-step.mjs'
@@ -180,6 +179,19 @@ try {
     await id('button-write-again-q1').click()
     assert.equal(await field().inputValue(), '', 'a fresh round starts blank')
     assert.match(await page.locator('body').innerText(), /Round 2\. Your earlier answer stays\./)
+    // Emptied again, a new round is not begun: the way back stays, here and after a reload.
+    await field().fill('S')
+    await until(async () => (await state()).stepAnswers['1:q1:r2']?.answer === 'S', 'first letter saved')
+    await field().fill('')
+    await until(async () => (await state()).stepAnswers['1:q1:r2']?.answer === '', 'emptied round saved')
+    assert.equal(await field().inputValue(), '')
+    await id('button-cancel-new-round-q1').click()
+    assert.equal(await field().inputValue(), 'Earlier words', 'the last answer comes back')
+    await page.reload()
+    await id('question-q1').waitFor()
+    assert.equal(await field().inputValue(), 'Earlier words', 'an emptied round does not hide the last answer')
+    assert.match(await page.locator('body').innerText(), /1 answered/)
+    await id('button-write-again-q1').click()
     await field().fill('Second time words')
     await until(async () => (await state()).stepAnswers['1:q1:r2']?.answer === 'Second time words', 'round two saved')
     const after = await state()

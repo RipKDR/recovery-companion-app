@@ -32,7 +32,11 @@ export function questionAnswerEntries(answers: Record<string, StepAnswer>, stepN
       entries.push({ key, round: answerRound(key, answer), answer })
       index.set(base, entries)
     }
-    for (const entries of index.values()) entries.sort((a, b) => a.round - b.round)
+    for (const entries of index.values()) {
+      entries.sort((a, b) => a.round - b.round)
+      // A later round with its words deleted is not begun: the answer before it is still the member's latest.
+      while (entries.length > 1 && !entries.at(-1)!.answer.answer.trim()) entries.pop()
+    }
     roundsByBook.set(answers, index)
   }
   return index.get(stepAnswerKey(stepNumber, questionId)) ?? []

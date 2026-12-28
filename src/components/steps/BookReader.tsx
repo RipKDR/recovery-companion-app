@@ -68,7 +68,7 @@ export function BookReader({ book, isOpen, sharedWithSponsor, visible, step, onS
     return () => {
       cancelled = true
     }
-  }, [step, attempt, visible])
+  }, [step, attempt, visible, book.id, recordQuestionTexts])
 
   // Focus goes to the contents heading on the way in, and back to the step's own row on the way out of a step.
   useEffect(() => {

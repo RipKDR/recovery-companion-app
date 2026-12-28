@@ -82,7 +82,6 @@ export function StepWriter({
   // Questions the member has asked to write again. Cleared as soon as the new answer has its first words.
   const [fresh, setFresh] = useState<Record<string, true>>({})
   const freshRef = useRef(fresh)
-  freshRef.current = fresh
   const startDraft = (questionId: string) => {
     freshRef.current = { ...freshRef.current, [questionId]: true }
     setFresh(freshRef.current)
@@ -130,12 +129,9 @@ export function StepWriter({
     const drafting = Boolean(freshRef.current[questionId])
     const latest = currentAnswer(current, step, questionId)
     const round = drafting ? nextRoundNumber(current, step, questionId) : latest ? answerRound('', latest) : 1
-    if (drafting) {
-      const next = { ...freshRef.current }
-      delete next[questionId]
-      freshRef.current = next
-      setFresh(next)
-    }
+    // Emptied again, a later round goes back to being a fresh page rather than jumping to the answer before it.
+    const empty = round > 1 && !value.trim()
+    if (drafting !== empty) (empty ? startDraft : cancelDraft)(questionId)
     const questionText = (!drafting && latest?.questionText) || currentQuestions.find((question) => question.id === questionId)?.prompt
     write(questionId, value, round, questionText)
   }, [])
