@@ -180,23 +180,30 @@ export function dayLabel(date: Date, now: Date = new Date()): string {
  */
 export function askIfOn(
   meeting: MeetingRecord,
-  { now = new Date(), start = nextOccurrence(meeting, now), from = '', discreet = false }: { now?: Date; start?: Date; from?: string; discreet?: boolean } = {},
+  { now = new Date(), start, from = '', discreet = false }: { now?: Date; start?: Date; from?: string; discreet?: boolean } = {},
 ): { title: string; text: string } {
-  const label = dayLabel(start, now)
-  const hour = start.getHours()
-  const near = hour >= 4 && (label === 'Today' || label === 'Tomorrow')
-  const day = near ? (label === 'Today' && hour >= 17 ? 'tonight' : label.toLowerCase()) : ''
-  const date = `still on for ${DAY_NAMES[start.getDay()]} ${start.toLocaleDateString('en-AU', { day: 'numeric', month: 'long' })}`
-  const zone = zoneNote(meeting, start)
-  const time = `${formatTime(localStart(meeting, start).time)}${zone.endsWith(' time') ? ` (${zone})` : ''}`
-  const when = start < now ? 'on right now' : `${day ? `on ${day}` : date}${discreet ? '' : ` at ${time}`}`
-  const venue = hasOpenVenue(meeting) && typeof meeting.location !== 'string' ? meeting.location?.name.trim() : ''
-  const where = venue ? `at ${venue}` : meeting.format === 'in-person' ? 'one' : 'online one'
-  const what = discreet ? `the ${time} ${where}` : meeting.name.trim() || 'the meeting'
-  return {
-    title: start < now ? 'Is it on now?' : day ? `Is it on ${day}?` : 'Is it still on?',
-    text: `Hi${from ? `, it’s ${from}` : ''}. Do you know if ${what} is ${when}?`,
+  const { location, format } = meeting
+  const room = hasOpenVenue(meeting)
+  const venue = !room ? '' : (typeof location === 'string' ? location : location?.name.trim() || location?.address || '').trim()
+  const name = meeting.name.trim() || 'the meeting'
+  const kind = room || format === 'in-person' ? 'one' : 'online one'
+  const say = (time: string, when: string) => {
+    const what = discreet ? `the ${time || 'one'} ${venue ? `at ${venue}` : time ? kind : ''}`.trim() : name
+    return `Hi${from ? `, it’s ${from}` : ''}. Do you know if ${what} is ${when}?`
   }
+  const at = start ?? nextWeeklyStart(meeting.dayOfWeek, meeting.time, now, meeting.timeZone)
+  // An old record without a real day and time: ask without making one up.
+  if (!at) return { title: 'Is it still on?', text: say('', 'still on') }
+
+  const zone = zoneNote(meeting, at)
+  const time = `${formatTime(localStart(meeting, at).time)}${zone.endsWith(' time') ? ` (${zone})` : ''}`
+  if (at < now) return { title: 'Is it on now?', text: say(time, 'on right now') }
+  const label = dayLabel(at, now)
+  const hour = at.getHours()
+  const near = hour >= 4 && (label === 'Today' || label === 'Tomorrow')
+  const day = !near ? '' : label === 'Today' && hour >= 17 ? 'tonight' : label.toLowerCase()
+  const when = day ? `on ${day}` : `still on for ${DAY_NAMES[at.getDay()]} ${at.toLocaleDateString('en-AU', { day: 'numeric', month: 'long' })}`
+  return { title: day ? `Is it on ${day}?` : 'Is it still on?', text: say(time, discreet ? when : `${when} at ${time}`) }
 }
 
 /** An explicit link. Never infer a country, launch an app automatically, or replace the current page. */

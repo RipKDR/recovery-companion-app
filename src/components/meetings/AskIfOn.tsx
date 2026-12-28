@@ -14,9 +14,11 @@ import type { MeetingRecord } from './types'
 const SHOWN = 4
 const GLYPH = 'h-[1.125rem] w-[1.125rem]'
 
-/** Opened low on a short phone, the names would be under the edge. */
-const showWhole = (panel: HTMLDivElement | null) =>
-  panel?.scrollIntoView({ block: 'nearest', behavior: isStill() ? 'auto' : 'smooth' })
+/** Opened low on a short phone, the names would be under the edge: bring the question to the top, names and all. */
+const showWhole = (panel: HTMLDivElement | null) => {
+  if (!panel || panel.getBoundingClientRect().bottom <= window.innerHeight) return
+  panel.parentElement?.scrollIntoView({ block: 'start', behavior: isStill() ? 'auto' : 'smooth' })
+}
 
 /** Ask someone who would know. The words are shown first, each name opens them as a text, and the member presses send. */
 export function AskIfOn({ meeting, start, now }: { meeting: MeetingRecord; start?: Date; now: Date }) {
@@ -29,8 +31,10 @@ export function AskIfOn({ meeting, start, now }: { meeting: MeetingRecord; start
   const { title, text } = askIfOn(meeting, { start, now, from: firstName(myName ?? ''), discreet })
   const message = <MessageCircle className={cn(GLYPH, 'shrink-0')} strokeWidth={1.75} aria-hidden="true" />
 
+  const send = <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-foreground/[0.08] text-foreground">{message}</span>
+
   return (
-    <>
+    <div>
       <RowButton
         onClick={() => {
           haptics.light()
@@ -50,7 +54,7 @@ export function AskIfOn({ meeting, start, now }: { meeting: MeetingRecord; start
         testId="button-ask-if-on"
       />
       {open && (
-        <div id={id} ref={showWhole} className="mb-2 mt-1 scroll-mb-4 rounded-3xl border border-border/80 bg-card px-4 pb-2 pt-4" data-testid="ask-if-on">
+        <div id={id} ref={showWhole} className="mb-2 mt-1 rounded-3xl border border-border/80 bg-card px-4 pb-2 pt-4" data-testid="ask-if-on">
           <p
             className="rounded-3xl rounded-br-md bg-foreground/[0.07] px-4 py-3 text-base leading-snug text-foreground [overflow-wrap:anywhere]"
             data-testid="ask-if-on-text"
@@ -66,14 +70,14 @@ export function AskIfOn({ meeting, start, now }: { meeting: MeetingRecord; start
                   <RowAnchor
                     href={smsHref(person.phone, text)}
                     title={`Text ${name}`}
-                    trailing={<span className="text-muted-foreground">{message}</span>}
+                    trailing={send}
                     testId="ask-if-on-person"
                   />
                 </div>
                 <a
                   href={`tel:${dial(person.phone)}`}
                   aria-label={`Call ${name}`}
-                  className="flex size-11 shrink-0 items-center justify-center rounded-full bg-foreground/[0.07] text-foreground active:bg-foreground/[0.11] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground active:bg-foreground/[0.07] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   data-testid="ask-if-on-call"
                 >
                   <Phone className={GLYPH} strokeWidth={1.75} aria-hidden="true" />
@@ -82,13 +86,16 @@ export function AskIfOn({ meeting, start, now }: { meeting: MeetingRecord; start
             )
           })}
           {people.length > 0 ? (
-            <RowAnchor
-              href={smsHref('', text)}
-              title="Someone else"
-              detail="Pick them in your messages"
-              trailing={<span className="text-muted-foreground">{message}</span>}
-              testId="ask-if-on-other"
-            />
+            // As wide as the rows above it, so its icon sits under theirs and not under the phones.
+            <div className="pr-[3.75rem]">
+              <RowAnchor
+                href={smsHref('', text)}
+                title="Someone else"
+                detail="Pick them in your messages"
+                trailing={send}
+                testId="ask-if-on-other"
+              />
+            </div>
           ) : (
             <a
               href={smsHref('', text)}
@@ -101,6 +108,6 @@ export function AskIfOn({ meeting, start, now }: { meeting: MeetingRecord; start
           )}
         </div>
       )}
-    </>
+    </div>
   )
 }
