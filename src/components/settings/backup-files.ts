@@ -166,7 +166,10 @@ function validBooksAndVoices(data: Record<string, unknown>): boolean {
 function validMeeting(value: unknown, cached = false): boolean {
   if (!record(value)) return false
   if (cached && value.isFavorite !== true) return value.isFavorite === undefined || value.isFavorite === false
-  return typeof value.id === 'string' && value.id.length > 0 && value.id.length < (cached ? 2048 : 180)
+  // A finder star with a partial schedule travels in the saved list with its full list-qualified ID.
+  const partialStar = value.keptAfterSearch === true && value.isFavorite === true && value.date === ''
+    && typeof value.name === 'string' && (value.dayOfWeek === undefined || value.time === undefined)
+  return typeof value.id === 'string' && value.id.length > 0 && value.id.length < (cached || partialStar ? 2048 : 180)
     && optionalText(value, ['name', 'notes', 'time', 'date'])
     && ['isFavorite', 'isHomeGroup', 'reminderEnabled'].every((key) => value[key] === undefined || typeof value[key] === 'boolean')
     && (value.dayOfWeek === undefined || (Number.isInteger(value.dayOfWeek) && numeric(value.dayOfWeek, 0, 6)))

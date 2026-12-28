@@ -323,7 +323,7 @@ export function MeetingDetailDialog({ meeting: passed, start: picked, homeGroupI
                 <div className="mt-6 space-y-2.5">
                   <Question id={reminderLabelId}>Reminder</Question>
                   <p className="-mt-1 text-sm text-muted-foreground" role="status" data-testid="text-reminder-note">
-                    {start ? notifyNote : 'Paused until a meeting time is available.'}
+                    {start ? notifyNote : 'Your reminder will resume if a meeting time becomes available.'}
                   </p>
                   <div className="flex flex-wrap gap-2" role="group" aria-labelledby={reminderLabelId}>
                     {REMINDERS.map((option) => (start || option.minutes === 0) && (
@@ -334,7 +334,7 @@ export function MeetingDetailDialog({ meeting: passed, start: picked, homeGroupI
                         onPress={() => void chooseReminder(option.minutes)}
                         testId={option.minutes === 0 ? 'reminder-off' : `reminder-${option.minutes}`}
                       >
-                        {start ? option.label : 'Turn off reminder'}
+                        {start ? option.label : 'Cancel reminder'}
                       </Choice>
                     ))}
                   </div>

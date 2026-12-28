@@ -59,7 +59,7 @@ export function SavedMeetings({ meetings, homeGroupId, onOpen }: SavedMeetingsPr
       className="scroll-mt-6"
       testId="meetings-mine"
     >
-      <FlipList as="ul" signature={sorted.map(({ meeting }) => meeting.id).join()}>
+      <FlipList as="ul" className="space-y-2" signature={sorted.map(({ meeting }) => meeting.id).join()}>
         {sorted.map(({ meeting, start: scheduled }) => {
           const reminder = scheduled && meeting.reminderEnabled ? `Reminder ${meeting.reminderMinutesBefore} min before` : ''
           const local = localStart(meeting, now)
