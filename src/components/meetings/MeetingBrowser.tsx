@@ -56,7 +56,7 @@ const count = (n: number) => NUMBERS[n] ?? String(n)
 /** The day in a sentence, short enough for one line on a small phone: "Three on now. Nine to come." */
 function daySentence(day: readonly Sitting[], label: string, now: Date, filtered: boolean): string {
   // With a filter on, "one still to come" would read as one meeting in the whole state.
-  if (filtered && day.length > 0) return `${count(day.length)} ${day.length === 1 ? 'match' : 'matches'} ${label === 'Today' ? 'left today' : label === 'Tomorrow' ? 'tomorrow' : `on ${label}`}.`
+  if (filtered) return `${count(day.length)} ${day.length === 1 ? 'match' : 'matches'} ${label === 'Today' ? 'left today' : label === 'Tomorrow' ? 'tomorrow' : `on ${label}`}.`
   const on = day.filter((sitting) => isOn(sitting, now)).length
   const coming = day.length - on
   if (label !== 'Today') return day.length === 0 ? `Nothing on ${label.toLowerCase() === 'tomorrow' ? 'tomorrow' : label}.` : `${count(day.length)} on ${label === 'Tomorrow' ? 'tomorrow' : label}.`

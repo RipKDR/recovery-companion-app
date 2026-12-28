@@ -134,6 +134,9 @@ const CASES = {
         assert.equal(await page.getByRole('button', { name: 'Filters, 1 on', exact: true }).getAttribute('aria-expanded'), 'false')
         assert.equal(await id('filter-starts-soon').count(), 0)
         assert.equal(await id('meetings-sentence').innerText(), 'One match left today.')
+        await id('select-state').selectOption('NSW')
+        assert.equal(await id('meetings-sentence').innerText(), 'No matches left today.')
+        await id('select-state').selectOption('VIC')
         assert.equal((await names(page, 'meeting-result-')).length, 1)
         // One tap takes it off, and focus is not lost with the button it was on.
         await id('kind-women').click()
