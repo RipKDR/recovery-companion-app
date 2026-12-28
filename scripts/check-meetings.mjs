@@ -3,7 +3,7 @@ import { NA_MEETINGS, serveNaList } from './na-list.mjs'
 import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
 import {preview} from 'vite'
-import {nextWeeklyStart, nextOccurrence, weeklyMinutes, dayLabel, AA_FINDER_URL, NA_AUSTRALIA_MEETINGS} from '../src/components/meetings/meeting-utils.ts'
+import {askIfOn, nextWeeklyStart, nextOccurrence, weeklyMinutes, dayLabel, AA_FINDER_URL, NA_AUSTRALIA_MEETINGS} from '../src/components/meetings/meeting-utils.ts'
 
 const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE || 'playwright-core')
 const outNow=new Date(2026,11,23,23,30,0,0) // Wednesday 23:30 local
@@ -19,6 +19,22 @@ assert.equal(dstNext?.getDate(),11) // nonexistent 02:30 is skipped, not shifted
 assert.equal(dstNext?.getHours(),2)
 assert.equal(weeklyMinutes(999,'19:30',outNow),null)
 console.log('PASS local weekly clock crosses midnight and skips the spring gap')
+{
+  const hall={name:'Sample Hall'}
+  const ask=(day,time,now,more={},options={})=>askIfOn({id:'x',dayOfWeek:day,time,name:'Side Door',program:'NA',format:'in-person',location:hall,...more},{now,...options})
+  const evening=new Date(2026,11,23,18,45) // Wednesday
+  assert.deepEqual(ask(3,'19:00',evening,{},{from:'Test'}),{title:'Is it on tonight?',text:'Hi, it’s Test. Do you know if Side Door is on tonight at 7:00 PM?'})
+  assert.equal(ask(3,'12:30',new Date(2026,11,23,9)).title,'Is it on today?')
+  assert.match(ask(4,'19:00',evening).text,/on tomorrow at 7:00 PM\?$/)
+  assert.deepEqual(ask(5,'10:00',evening),{title:'Is it still on?',text:'Hi. Do you know if Side Door is still on for Friday 25 December at 10:00 AM?'})
+  assert.match(ask(4,'00:15',evening).text,/is still on for Thursday 24 December at 12:15 AM/,'just after midnight is never "tonight" or "tomorrow"')
+  assert.match(ask(3,'18:30',evening,{},{start:new Date(2026,11,23,18,30)}).text,/is on right now\?$/)
+  assert.match(ask(3,'19:00',evening,{timeZone:'Australia/Perth'}).text,/tonight at 10:00 PM \(7:00 PM Perth time\)\?$/)
+  assert.equal(ask(3,'19:00',evening,{},{discreet:true}).text,'Hi. Do you know if it’s on tonight at 7:00 PM, Sample Hall?')
+  assert.equal(ask(3,'19:00',evening,{format:'online'},{discreet:true}).text,'Hi. Do you know if it’s on tonight at 7:00 PM?')
+  assert.match(ask(3,'19:00',evening,{name:''}).text,/if the meeting is on tonight/)
+  console.log('PASS the question names the right day, time, zone and place')
+}
 
 const browser=await chromium.launch({channel:process.env.RC_BROWSER||'chrome',args:['--disable-background-networking']})
 const server=await preview({preview:{host:'127.0.0.1',port:0}})
@@ -261,6 +277,75 @@ async function finishSetup(page,id){
   await id('input-clean-date').fill('2024-01-01')
   for(const k of ['button-continue-step-1','button-continue-step-2','button-finish-onboarding']) await id(k).click()
 }
+// Contacts are seeded in the phone's own storage; the click guard in runContext stops any text from opening.
+async function checkAsk(width,height,colorScheme){
+  const {context,page,id,until,state,pageErrors}=await runContext({viewport:{width,height},colorScheme})
+  await context.addInitScript((theme)=>localStorage.setItem('theme',theme),colorScheme)
+  const shot=(name)=>process.env.RC_SCREENSHOTS&&page.screenshot({path:`${process.env.RC_SCREENSHOTS}/ask-${name}-${width}-${colorScheme}.png`})
+  await page.clock.setFixedTime(new Date('2026-12-23T18:45:00+11:00'))
+  const open=async()=>{
+    await page.goto(base+'meetings?meeting=bmlt_5400')
+    await id('button-ask-if-on').waitFor()
+    await page.waitForTimeout(600) // the sheet slides up
+  }
+  const words='Hi, it’s Test. Do you know if Back Room Brunswick is on tonight at 7:00 PM?'
+  await open()
+  assert.match(await id('button-ask-if-on').innerText(),/Is it on tonight\?\s+Holiday times can differ/)
+  await shot('closed')
+  await id('button-ask-if-on').tap()
+  assert.equal(await id('ask-if-on-person').count(),0,'nobody saved yet')
+  assert.equal(await id('ask-if-on-text').innerText(),words)
+  assert.equal(await id('ask-if-on-other').getAttribute('href'),`sms:?body=${encodeURIComponent(words)}`)
+  await id('ask-if-on-other').scrollIntoViewIfNeeded()
+  await shot('nobody')
+  await page.goto(base+'privacy.html')
+  await page.evaluate(()=>new Promise((resolve,reject)=>{
+    const request=indexedDB.open('keyval-store')
+    request.onerror=reject
+    request.onsuccess=()=>{
+      const db=request.result,tx=db.transaction('keyval','readwrite'),table=tx.objectStore('keyval'),key='recovery-companion-storage',read=table.get(key)
+      read.onsuccess=()=>{
+        const record=JSON.parse(read.result),stamp='2026-12-20T09:00:00Z'
+        const person=(key,name,phone,relationshipType='friend')=>[key,{id:key,name,phone,relationshipType,isEmergencyContact:false,createdAtISO:stamp,updatedAtISO:stamp}]
+        record.state.fellowshipContacts=Object.fromEntries([
+          person('a','Dani Example','0491570156'),person('b','Sam Example','0491 570 006','sponsor'),person('c','Dani Sample','0491570157'),
+          person('d','Robin','0491570158'),person('e','Wilhelmina-Alexandra Longname','0491570159'),person('f','No Number',''),
+        ])
+        table.put(JSON.stringify(record),key)
+      }
+      tx.oncomplete=()=>{db.close();resolve()};tx.onerror=reject
+    }
+  }))
+  await context.setOffline(true)
+  await open()
+  await id('button-ask-if-on').tap()
+  const people=id('ask-if-on-person')
+  assert.equal(await people.count(),4,'the first four who can be texted')
+  assert.equal((await people.first().innerText()).trim(),'Text Sam')
+  assert.ok(await id('ask-if-on').evaluate(node=>{const {top,bottom}=node.getBoundingClientRect();return top>=0&&bottom<=innerHeight+1}),'every choice is on screen after one tap')
+  await shot('people')
+  assert.ok((await people.allInnerTexts()).some(text=>text.trim()==='Text Dani E.'),'two Danis are told apart')
+  assert.equal(await people.first().getAttribute('href'),`sms:0491570006?body=${encodeURIComponent(words)}`)
+  await people.first().tap()
+  assert.equal(await page.evaluate(()=>window.__phoneAttempts),1,'one tap opens one text')
+  for(const row of [id('button-ask-if-on'),...await people.all(),id('ask-if-on-other')]){
+    const box=await row.boundingBox()
+    assert.ok(box.height>=44&&box.x>=0&&box.x+box.width<=width,'a full-size target inside the screen')
+  }
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
+  // Closing the sheet folds the names away again.
+  await page.keyboard.press('Escape');await id('meeting-sheet').waitFor({state:'hidden'})
+  await page.goto(base+'settings');await id('switch-discreet-mode').tap()
+  await until(async()=> (await state()).settings.discreetMode,'discreet on')
+  await open()
+  assert.equal(await id('meeting-sheet').getByText(/Text Sam|Robin|Dani/).count(),0,'no name before the tap')
+  await id('button-ask-if-on').tap()
+  assert.equal(await id('ask-if-on-text').innerText(),'Hi, it’s Test. Do you know if it’s on tonight at 7:00 PM, Sample Hall?')
+  await shot('discreet')
+  assert.deepEqual(pageErrors,[])
+  await context.setOffline(false);await context.close()
+  console.log(`PASS ${width}x${height}: ask if a meeting is on, exact words shown, offline, nobody saved, discreet, never sent by the app`)
+}
 try {
   const a=await runContext({geo:'grant'})
   const {page,id,context}=a
@@ -490,6 +575,8 @@ try {
   assert.equal(await correction.getAttribute('target'),'_blank')
   assert.match(await correction.getAttribute('rel'),/noreferrer/)
   assert.equal(await gid('button-home-group').count(),0)
+  assert.match(await gid('meeting-holiday-note').innerText(),/Holiday times can differ/)
+  assert.equal(await gid('button-ask-if-on').count(),0,'nobody to ask before setup')
   await gp.keyboard.press('Escape');await gid('meeting-sheet').waitFor({state:'hidden'})
   console.log('PASS the correction route is a plain link to NA Australia, without a report or referrer')
   await gid('button-sms-lookup-toggle').click()
@@ -562,6 +649,8 @@ try {
   console.log('PASS onboarding keeps safe member deep links and rejects settings, sponsor sharing and Writing Helper')
   await checkToday(360,640,'dark')
   await checkToday(390,844,'light')
+  await checkAsk(360,640,'dark')
+  await checkAsk(390,844,'light')
   assert.deepEqual(external,[])
   console.log('PASS no external requests, calls or texts')
 } finally {await browser.close();await server.close()}

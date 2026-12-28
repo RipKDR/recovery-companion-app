@@ -173,6 +173,31 @@ export function dayLabel(date: Date, now: Date = new Date()): string {
   return DAY_NAMES[date.getDay()]
 }
 
+/**
+ * The question a member asks someone who would know, and the text that asks it. Names the day so that it reads the same
+ * later: "tonight" only for an evening today, and a full date for anything further off or just after midnight. In
+ * discreet mode the text says where, never the group's name.
+ */
+export function askIfOn(
+  meeting: MeetingRecord,
+  { now = new Date(), start = nextOccurrence(meeting, now), from = '', discreet = false }: { now?: Date; start?: Date; from?: string; discreet?: boolean } = {},
+): { title: string; text: string } {
+  const label = dayLabel(start, now)
+  const hour = start.getHours()
+  const near = hour >= 4 && (label === 'Today' || label === 'Tomorrow')
+  const day = near ? (label === 'Today' && hour >= 17 ? 'tonight' : label.toLowerCase()) : ''
+  const date = `still on for ${DAY_NAMES[start.getDay()]} ${start.toLocaleDateString('en-AU', { day: 'numeric', month: 'long' })}`
+  const zone = zoneNote(meeting, start)
+  const time = `${formatTime(localStart(meeting, start).time)}${zone.endsWith(' time') ? ` (${zone})` : ''}`
+  const when = start < now ? 'on right now' : `${day ? `on ${day}` : date} at ${time}`
+  const venue = hasOpenVenue(meeting) && typeof meeting.location !== 'string' ? meeting.location?.name.trim() : ''
+  const what = !discreet ? `${meeting.name.trim() || 'the meeting'} is ${when}` : `it’s ${when}${venue ? `, ${venue}` : ''}`
+  return {
+    title: start < now ? 'Is it on now?' : day ? `Is it on ${day}?` : 'Is it still on?',
+    text: `Hi${from ? `, it’s ${from}` : ''}. Do you know if ${what}?`,
+  }
+}
+
 /** An explicit link. Never infer a country, launch an app automatically, or replace the current page. */
 export const AA_FINDER_URL = 'https://www.aa.org/find-aa'
 

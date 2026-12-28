@@ -26,6 +26,7 @@ import {
   NA_AUSTRALIA_LIST,
   NA_WORLD_MEETINGS,
 } from './meeting-utils'
+import { AskIfOn } from './AskIfOn'
 import { reflectOn } from './reflect-on'
 import type { MeetingRecord } from './types'
 import { useLiveMeeting } from './use-favorite-meetings'
@@ -281,7 +282,14 @@ export function MeetingDetailDialog({ meeting: passed, start, homeGroupId, open,
                 testId="meeting-dial-in"
               />
             )}
+            {!guest && <AskIfOn key={meeting.id} meeting={meeting} start={start} />}
           </div>
+
+          {guest && (
+            <p className="mt-3 text-sm leading-snug text-muted-foreground" data-testid="meeting-holiday-note">
+              Holiday times can differ. Check before you go.
+            </p>
+          )}
 
           {meeting.notes && (
             <p className="mt-4 whitespace-pre-wrap rounded-2xl bg-foreground/[0.04] px-4 py-3 text-[0.9375rem] leading-relaxed text-foreground">
