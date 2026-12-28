@@ -166,6 +166,65 @@ const CASES = {
       await ctx.close()
     }
   },
+  async 'after the last meeting of the day the next ones are already there, for members and visitors, offline too'() {
+    const LATE = '2026-12-23T23:30:00+11:00' // Wednesday, and Victoria’s last meeting has finished
+    for (const [height, width] of [[640, 360], [844, 390]]) for (const setup of [true, false]) {
+      const mode = { is: 'ok' }
+      const { ctx, page, id, look, asked } = await open({ width, height, setup, mode, at: LATE, colorScheme: setup ? 'dark' : 'light' })
+      const headings = () => page.locator('[data-testid=meetings-find] h3').allInnerTexts()
+      if (setup) await id('home-meetings').getByText('Side Door Preston').waitFor()
+      const home = setup ? (await names(page, 'home-meeting-'))[0] : ''
+      await page.goto(url + 'meetings')
+      const first = page.locator('[data-testid^="meeting-result-"]').first()
+      await first.waitFor()
+      const check = async () => {
+        assert.equal(await id('meetings-sentence').innerText(), 'Nothing left tonight.')
+        assert.deepEqual(await headings(), ['Tomorrow'])
+        assert.equal((await names(page, 'meeting-result-')).length, 5, 'all of tomorrow, and only this state')
+        assert.equal(await id('finder-empty').count(), 0)
+        assert.equal(await id('finder-status').innerText(), 'Nothing left tonight. Tomorrow: 5 meetings.')
+      }
+      await check()
+      if (setup) assert.ok(home.includes('Side Door Preston') && (await first.innerText()).includes('Side Door Preston'), 'Home names the same one')
+      const whole = await page.evaluate(() => {
+        const bar = document.querySelector('nav[aria-label="Main navigation"]')?.getBoundingClientRect().top ?? innerHeight
+        return [...document.querySelectorAll('[data-testid=meetings-find] li:has([data-testid^="meeting-result-"])')].filter((row) => row.getBoundingClientRect().bottom <= bar).length
+      })
+      assert.ok(whole >= 2, `${whole} whole meetings at ${width}, ${setup ? 'member' : 'guest'}`)
+      await look(`nothing-left-${setup ? 'member' : 'guest'}`)
+      assert.equal(asked.elsewhere.length, 0, 'the online list is asked for only when the member asks')
+      if (setup) {
+        // Days away: the heading names the day, and a week from today never reads as today.
+        await id('button-filters').click()
+        await id('kind-basic-text').click()
+        assert.equal(await id('meetings-sentence').innerText(), 'No matches left today.')
+        assert.deepEqual(await headings(), ['Tomorrow'])
+        await id('kind-basic-text').click()
+        await id('button-filters').click()
+      }
+      mode.is = 'down'
+      await page.reload()
+      await first.waitFor()
+      await check()
+      mode.is = 'ok'
+      await id('button-online-now').click()
+      await page.locator('[data-testid=button-online][aria-pressed=true]').waitFor()
+      assert.equal(await id('button-online-now').count(), 0)
+      assert.equal(await id('meetings-sentence').evaluate((el) => el === document.activeElement), true, 'focus is not lost with the row')
+      await ctx.close()
+    }
+    // One meeting a week, and it finished four hours ago.
+    const { ctx, page, id } = await open({ at: LATE, setup: false, rows: [naRow(905, 'Once a Week', 4, '18:00:00')] })
+    await page.goto(url + 'meetings')
+    await id('meeting-result-bmlt_905').waitFor()
+    assert.deepEqual(await page.locator('[data-testid=meetings-find] h3').allInnerTexts(), ['Next Wednesday'])
+    await id('meeting-day-2').click()
+    assert.equal(await id('meetings-sentence').innerText(), 'Nothing on Friday.')
+    assert.deepEqual(await page.locator('[data-testid=meetings-find] h3').allInnerTexts(), ['Next Wednesday'])
+    await id('select-state').selectOption('NSW')
+    await id('finder-empty').filter({ hasText: 'No meetings this week. Try another place or online.' }).waitFor()
+    await ctx.close()
+  },
   async 'meetings are there without being asked for, on Home and in the finder, and stay there offline'() {
     const mode = { is: 'ok' }
     const { ctx, page, id, look, asked } = await open({ mode })

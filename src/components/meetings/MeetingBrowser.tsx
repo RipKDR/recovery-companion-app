@@ -50,6 +50,9 @@ function groupBy(all: readonly Sitting[], labelOf: (sitting: Sitting) => string)
   return groups
 }
 
+/** A week from today is not today, though it has the same name. */
+const headingFor = ({ start }: Sitting, now: Date) => `${start >= dayFrom(now, 7) ? 'Next ' : ''}${dayLabel(start, now)}`
+
 const NUMBERS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten']
 const count = (n: number) => NUMBERS[n] ?? String(n)
 
@@ -112,6 +115,7 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
   const [kinds, setKinds] = useState<string[]>([])
   const [choosing, setChoosing] = useState(false)
   const filters = useRef<HTMLButtonElement>(null)
+  const sentence = useRef<HTMLParagraphElement>(null)
   const [query, setQuery] = useState('')
   const [showAll, setShowAll] = useState(false)
   const [locating, setLocating] = useState(false)
@@ -148,16 +152,23 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
     const listed = onDay(all, days[dayIndex])
     return dayIndex === 0 ? [...all.filter((sitting) => sitting.start < days[0] && isOn(sitting, now)), ...listed] : listed
   }, [all, days, dayIndex, now])
+  // Nothing left on that day: the next day that has any, so the screen never ends at "nothing left tonight".
+  const later = useMemo(() => {
+    if (day.length > 0) return []
+    const next = all.find(({ start }) => start >= days[dayIndex])
+    return next ? onDay(all, dayFrom(next.start, 0)) : []
+  }, [day, all, days, dayIndex])
   // Search the whole local directory, not just the rows shown for one calendar day.
   const found = useMemo(() => {
-    if (!soon) return words ? all : day
+    if (!soon) return words ? all : day.length > 0 ? day : later
     return all.filter(({ start }) => startsSoon(start, now))
       .sort((a, b) => (a.meeting.distanceKm ?? Infinity) - (b.meeting.distanceKm ?? Infinity))
-  }, [soon, words, all, day, now])
+  }, [soon, words, all, day, later, now])
+  const skipped = !soon && !words && later.length > 0
   const groups = useMemo(() => {
     const shown = showAll ? found : found.slice(0, SHOWN)
-    return words || soon ? groupBy(shown, (sitting) => dayLabel(sitting.start, now)) : groupDay(shown, now)
-  }, [found, showAll, words, soon, now])
+    return words || soon || skipped ? groupBy(shown, (sitting) => headingFor(sitting, now)) : groupDay(shown, now)
+  }, [found, showAll, words, soon, skipped, now])
 
   const change = (update: () => void) => {
     update()
@@ -220,15 +231,17 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
   const here = placeFromZone(zone)
   const wider = listsOf(here) && !unlisted ? here : null
   const townWord = home ? 'Suburb' : 'Town'
+  // With nothing on any day, another day is no help.
+  const when = all.length === 0 ? 'this week' : label === 'Today' ? 'for the rest of today' : `on ${label}`
   const emptyText = soon ? 'Nothing starting in the next two hours. Pick a day or try online.' : words
     ? `Nothing matches “${words}”. Try a ${townWord.toLowerCase()}, a postcode or part of the name.`
     : near && !online
-      ? `No meetings within ${formatDistance(NEAR_KM)} ${label === 'Today' ? 'for the rest of today' : `on ${label}`}. Try another day, somewhere wider, or online.`
-      : `No meetings${kinds.length > 0 ? ' like that' : ''} ${label === 'Today' ? 'for the rest of today' : `on ${label}`}. Try another day${online ? '' : ' or online'}.`
+      ? `No meetings within ${formatDistance(NEAR_KM)} ${when}. Try ${all.length > 0 ? 'another day, ' : ''}somewhere wider${all.length > 0 ? ',' : ''} or online.`
+      : `No meetings${kinds.length > 0 ? ' like that' : ''} ${when}. Try another ${all.length > 0 ? 'day' : 'place'}${online ? '' : ' or online'}.`
 
   return (
     <Section id="meetings-find" label="Find a meeting" className="scroll-mt-6 border-t-0 pt-0 over-scene [&>div:first-child]:sr-only" testId="meetings-find">
-      <p className="font-serif text-[min(1.5rem,6.8vw)] font-medium leading-[1.15] tracking-[-0.015em] text-foreground [font-optical-sizing:auto] [text-wrap:balance]" data-testid="meetings-sentence">
+      <p ref={sentence} tabIndex={-1} className="font-serif text-[min(1.5rem,6.8vw)] font-medium leading-[1.15] tracking-[-0.015em] text-foreground outline-none [font-optical-sizing:auto] [text-wrap:balance]" data-testid="meetings-sentence">
         {loading ? (online ? 'Getting what’s on online.' : 'Getting tonight’s meetings.') : failed ? 'The meeting list didn’t load.' : soon ? `${found.length === 0 ? 'Nothing' : count(found.length)} in the next two hours.` : words ? `${count(all.length)} ${all.length === 1 ? 'meeting' : 'meetings'} for “${words}”.` : daySentence(day, label, now, kinds.length > 0)}
       </p>
 
@@ -342,7 +355,7 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
       )}
 
       <p className="sr-only" role="status" data-testid="finder-status">
-        {loading ? 'Getting the meeting list.' : failed ? '' : `${found.length} ${found.length === 1 ? 'meeting' : 'meetings'}.`}
+        {loading ? 'Getting the meeting list.' : failed ? '' : `${skipped ? `${daySentence(day, label, now, kinds.length > 0)} ${headingFor(later[0], now)}: ` : ''}${found.length} ${found.length === 1 ? 'meeting' : 'meetings'}.`}
       </p>
 
       {loading && (
@@ -380,7 +393,20 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
         >
           {groups.map((group) => (
             <div key={group.label} data-flip={group.label}>
-              <h3 className="pb-0.5 pt-1 text-[0.9375rem] font-semibold text-foreground">{group.label}</h3>
+              <div className="flex flex-wrap items-center justify-between gap-x-3">
+                <h3 className="pb-0.5 pt-1 text-[0.9375rem] font-semibold text-foreground">{group.label}</h3>
+                {skipped && dayIndex === 0 && !online && navigator.onLine && (
+                  <button
+                    type="button"
+                    // It goes with the tap, so focus moves to the line that says what is showing instead.
+                    onClick={() => { haptics.light(); change(() => setOnline(true)); sentence.current?.focus({ preventScroll: true }) }}
+                    className="-mr-1 min-h-11 rounded-full px-1 text-[0.9375rem] font-semibold text-foreground underline decoration-foreground/40 underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+                    data-testid="button-online-now"
+                  >
+                    Need one now? Look online
+                  </button>
+                )}
+              </div>
               <ul>
                 {group.sittings.map((sitting) => (
                   <MeetingRow
