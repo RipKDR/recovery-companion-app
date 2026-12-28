@@ -80,22 +80,26 @@ function QuestionBlock({
   const latestRound = rounds.at(-1)?.round ?? 1
   return (
     <li className="border-b border-border/60 py-4 last:border-b-0">
-      <p className="text-[0.9375rem] font-semibold leading-snug text-foreground">{prompt}</p>
       {rounds.length > 0 ? (
         [...rounds]
           .reverse()
           .map(({ key, round, answer }) => (
-            <RoundAnswer
-              key={key}
-              answerKey={key}
-              label={rounds.length > 1 ? (round === latestRound ? `Round ${round}` : `Earlier · Round ${round}`) : undefined}
-              answer={answer}
-              notes={notes}
-              setNote={setNote}
-            />
+            <div key={key} className="mt-4 first:mt-0">
+              <p className="text-[0.9375rem] font-semibold leading-snug text-foreground [overflow-wrap:anywhere]">{answer.questionText ?? prompt}</p>
+              <RoundAnswer
+                answerKey={key}
+                label={round < latestRound ? `Earlier · Round ${round}` : round > 1 ? `Round ${round}` : undefined}
+                answer={answer}
+                notes={notes}
+                setNote={setNote}
+              />
+            </div>
           ))
       ) : (
-        <p className="mt-1.5 text-sm text-muted-foreground">Not answered yet</p>
+        <>
+          <p className="text-[0.9375rem] font-semibold leading-snug text-foreground">{prompt}</p>
+          <p className="mt-1.5 text-sm text-muted-foreground">Not answered yet</p>
+        </>
       )}
     </li>
   )
@@ -126,8 +130,6 @@ function StepBody({
           const heading =
             question.section && question.section !== step.questions[index - 1]?.section ? question.section : undefined
           const rounds = questionRounds(answers, step.number, question.id)
-          // The wording the member answered travels with the answer; this page's own copy is the fallback.
-          const prompt = rounds.at(-1)?.answer.questionText ?? question.prompt
           return (
             <Fragment key={question.id}>
               {heading && (
@@ -136,7 +138,7 @@ function StepBody({
                 </li>
               )}
               <QuestionBlock
-                prompt={prompt}
+                prompt={question.prompt}
                 rounds={rounds}
                 notes={notes}
                 setNote={setNote}
@@ -156,8 +158,8 @@ function StepBody({
               return (
                 <QuestionBlock
                   key={key}
-                  prompt={answer.questionText ?? key}
-                  rounds={[{ key, round: 1, answer }]}
+                  prompt={key}
+                  rounds={[{ key, round: answer.round ?? 1, answer }]}
                   notes={notes}
                   setNote={setNote}
                 />

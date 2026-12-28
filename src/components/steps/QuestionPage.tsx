@@ -82,7 +82,7 @@ export const QuestionPage = memo(function QuestionPage({
     >
       <article
         aria-labelledby={`question-title-${question.id}`}
-        className="rc-page-front flex min-w-0 flex-1 flex-col px-5 pb-3 pt-6 sm:px-8"
+        className="rc-page-front flex min-w-0 flex-1 flex-col px-5 pb-3 pt-4 sm:px-8"
         data-testid={current ? `question-${question.id}` : undefined}
       >
         {question.section && (
@@ -111,7 +111,7 @@ export const QuestionPage = memo(function QuestionPage({
           placeholder="Write what's true for you"
           rows={5}
           tabIndex={current ? 0 : -1}
-          className="rc-ruled mt-5 block min-h-[9.5rem] w-full shrink-0 grow resize-none rounded-none border-0 p-0 font-serif text-[1.1875rem] text-foreground [field-sizing:content] [font-optical-sizing:auto] placeholder:text-muted-foreground focus:outline-none focus-visible:outline-none"
+          className="rc-ruled mt-3 block min-h-[clamp(4rem,calc(50dvh-16rem),9.5rem)] w-full shrink-0 grow resize-none rounded-none border-0 p-0 font-serif text-[1.1875rem] text-foreground [field-sizing:content] [font-optical-sizing:auto] placeholder:text-muted-foreground focus:outline-none focus-visible:outline-none"
           aria-describedby={question.help ? `question-help-${question.id}` : undefined}
           aria-label={`Your answer to question ${number} of ${total}: ${question.prompt}`}
           data-testid={current ? `answer-${question.id}` : undefined}
@@ -126,7 +126,7 @@ export const QuestionPage = memo(function QuestionPage({
               className="inline-flex min-h-11 items-center font-semibold text-foreground underline decoration-foreground/30 underline-offset-4"
               data-testid={current ? `button-cancel-new-round-${question.id}` : undefined}
             >
-              Keep my last answer
+              Go back to my last answer
             </button>
           </p>
         ) : (

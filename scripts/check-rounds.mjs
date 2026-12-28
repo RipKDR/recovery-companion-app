@@ -224,6 +224,22 @@ try {
     await id('step-signoff-sheet').waitFor({ state: 'hidden' })
     await id('button-mark-through').waitFor()
     await until(async () => !(await state()).stepBooks['book-1']?.signoffs, 'signoff removed')
+    await seed({
+      stepAnswers: { '1:q1': { questionId: 'q1', stepNumber: 1, answer: 'First pass', updatedAtISO: AT, questionText: OLD_WORDING } },
+    })
+    await page.goto(`${url}steps`)
+    await openStep(page)
+    if (!(await id('question-q1').isVisible())) await id('button-previous').click()
+    await id('question-q1').waitFor()
+    assert.ok((await id('question-q1').innerText()).includes(OLD_WORDING))
+    await field().fill('Corrected first pass')
+    await until(async () => (await state()).stepAnswers['1:q1'].answer === 'Corrected first pass', 'edit saved')
+    assert.equal((await state()).stepAnswers['1:q1'].questionText, OLD_WORDING)
+    await id('button-write-again-q1').click()
+    assert.ok((await id('question-q1').innerText()).includes(q1Prompt))
+    await field().fill('New pass')
+    await id('button-earlier-answers-q1').click()
+    assert.ok((await id('earlier-answers').innerText()).includes(OLD_WORDING))
     assert.deepEqual(problems, [])
     await ctx.close()
     console.log('PASS a second answer keeps the first, wording fills in after load, and through-with-sponsor is the finish mark')
@@ -238,7 +254,9 @@ try {
     await seed({
       stepAnswers: {
         '1:q1': { questionId: 'q1', stepNumber: 1, answer: 'Round one answer', updatedAtISO: '2026-12-01T00:00:00.000Z', questionText: OLD_WORDING },
-        '1:q1:r2': { questionId: 'q1', stepNumber: 1, answer: 'Round two answer', updatedAtISO: '2026-12-02T00:00:00.000Z', round: 2, questionText: OLD_WORDING },
+        '1:q1:r2': { questionId: 'q1', stepNumber: 1, answer: 'Round two answer', updatedAtISO: '2026-12-02T00:00:00.000Z', round: 2, questionText: OLD_WORDING + ' again' },
+        '1:q3': { questionId: 'q3', stepNumber: 1, answer: 'Private earlier answer', updatedAtISO: AT },
+        '1:q3:r2': { questionId: 'q3', stepNumber: 1, answer: 'Only this round', updatedAtISO: AT, round: 2, questionText: 'Separate choice' },
         '1:q2': { questionId: 'q2', stepNumber: 1, answer: 'Second question answer', updatedAtISO: '2026-12-02T00:00:00.000Z' },
       },
     })
@@ -252,6 +270,7 @@ try {
     await id('checkbox-share-1:q1').click()
     await id('checkbox-share-1:q1:r2').click()
     await id('checkbox-share-1:q2').click()
+    await id('checkbox-share-1:q3:r2').click()
     await id('button-create-sponsor-link').click()
     await id('sheet-send-answers').waitFor()
     const preview = (await id('sheet-send-answers').innerText()).replace(/\s+/g, ' ')
@@ -266,13 +285,14 @@ try {
     const roundTwo = snap.answers.find((answer) => answer.stepNumber === 1 && answer.questionId === 'q1' && answer.round === 2)
     assert.ok(roundTwo, 'the second round travels')
     assert.equal(roundTwo.answer, 'Round two answer')
-    assert.equal(roundTwo.questionText, OLD_WORDING)
+    assert.equal(roundTwo.questionText, OLD_WORDING + ' again')
     const second = snap.answers.find((answer) => answer.questionId === 'q2')
     assert.equal('round' in second, false, 'a first-round answer keeps the old shape')
     assert.equal('questionText' in second, false, 'no wording is invented where none was stored')
     const firstRound = snap.answers.find((answer) => answer.stepNumber === 1 && answer.questionId === 'q1' && !answer.round)
     assert.equal(firstRound.answer, 'Round one answer', 'the earlier round travels when chosen')
-    assert.equal(snap.answers.length, 3, 'each chosen answer travels once')
+    assert.equal(snap.answers.length, 4, 'each chosen answer travels once')
+    assert.deepEqual(snap.answers.filter((a) => a.questionId === 'q3').map((a) => a.round), [2])
     await ctx.close()
 
 
@@ -285,6 +305,8 @@ try {
     assert.ok(work.includes('Round two answer') && work.includes('Round one answer'), 'both rounds are shown')
     assert.ok(work.includes(OLD_WORDING), 'the wording the member answered is shown')
     assert.ok(!work.includes(q1Prompt), 'the page does not swap in its own newer wording')
+    assert.match(work, /Old wording the member answered (?:Earlier · Round 1 )?Round one answer/)
+    assert.match(work, /Separate choice Round 2 Only this round/)
     await sv.id('button-sponsor-add-note-1:q1:r2').click()
     await sv.id('input-sponsor-note-1:q1:r2').fill('Sponsor note on the second pass')
     await new Promise((done) => setTimeout(done, 400))
@@ -293,6 +315,13 @@ try {
     await sv.id('button-sponsor-step-1').click()
     await sv.id('input-sponsor-note-1:q1:r2').waitFor()
     assert.equal(await sv.id('input-sponsor-note-1:q1:r2').inputValue(), 'Sponsor note on the second pass', 'the note on the second round is kept')
+    await sv.id('tab-sponsor-notes').click()
+    assert.ok((await sv.id('sponsor-notes').innerText()).includes(OLD_WORDING + ' again'))
+    await sv.page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: (text) => { window.copied = text } } })
+    })
+    await sv.id('button-sponsor-copy-notes').click()
+    assert.match(await sv.page.evaluate(() => window.copied), /Old wording the member answered again \(Round 2\)/)
     await sv.ctx.close()
 
     // An older link: answers with no round and no wording still open, using the sponsor page's own question copy.

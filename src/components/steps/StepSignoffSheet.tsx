@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
+import { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
 import type { StepSignoff } from '@/store/types'
 import { hasSignoff, todayLocalISO } from './signoff'
 
@@ -29,13 +29,14 @@ export function StepSignoffSheet({ open, onOpenChange, stepNumber, signoff, onSa
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
       <DrawerContent className="max-h-[88dvh] rounded-t-[1.75rem] border-border/80 bg-background" data-testid="step-signoff-sheet">
-        <div className="px-6 pt-5">
-          <p className="text-[0.8125rem] font-semibold text-muted-foreground">Step {stepNumber}</p>
+        <div className="px-6 pt-2">
+          <DrawerClose className="float-right min-h-11 px-2 text-sm font-semibold">Close</DrawerClose>
+          <p className="pt-3 text-[0.8125rem] font-semibold text-muted-foreground">Step {stepNumber}</p>
           <DrawerTitle className="mt-1 font-serif text-[1.75rem] font-medium leading-[1.15] tracking-[-0.02em] [font-optical-sizing:auto] text-foreground">
-            Gone through it with your sponsor
+            Through with your sponsor
           </DrawerTitle>
           <DrawerDescription className="mt-1 text-base leading-relaxed text-muted-foreground">
-            A step is finished when you have been through it together. Their first name and the day stay on this phone.
+            Mark this step finished after you go through it together. These details stay out of sponsor links.
           </DrawerDescription>
         </div>
         <form
@@ -61,7 +62,7 @@ export function StepSignoffSheet({ open, onOpenChange, stepNumber, signoff, onSa
             />
           </label>
           <label className="block">
-            <span className="text-[0.8125rem] font-semibold text-muted-foreground">Day</span>
+            <span className="text-[0.8125rem] font-semibold text-muted-foreground">Date you went through it</span>
             <input
               type="date"
               value={dateISO}

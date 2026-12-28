@@ -18,12 +18,13 @@ import {
 const SELECT =
   'h-11 rounded-full border-0 bg-foreground/[0.06] pl-4 pr-9 text-sm font-medium text-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring'
 
-function notesAsText(step: SponsorStep, notes: SponsorNotes, count: number): string {
+function notesAsText(step: SponsorStep, notes: SponsorNotes, count: number, answers: AnswerMap): string {
   const lines = [`Sponsor notes, Step ${step.number} (${count} ${count === 1 ? 'note' : 'notes'})`]
   const stepNote = notes[stepNoteKey(step.number)]
   if (stepNote) lines.push('', 'Whole step:', stepNote.text)
   questionNoteEntries(step, notes).forEach(({ question, index, key, round }) => {
-    lines.push('', `Q${index + 1}. ${question.prompt}${round > 1 ? ` (Round ${round})` : ''}`, notes[key]?.text ?? '')
+    const prompt = answers.get(key)?.questionText ?? question.prompt
+    lines.push('', `Q${index + 1}. ${prompt}${round > 1 ? ` (Round ${round})` : ''}`, notes[key]?.text ?? '')
   })
   for (const key of unknownKeys(step, Object.keys(notes))) lines.push('', `${key}`, notes[key]?.text ?? '')
   return lines.join('\n')
@@ -180,7 +181,7 @@ export function NotesReview({
   const copy = async () => {
     if (!step) return
     try {
-      await navigator.clipboard.writeText(notesAsText(step, notes, count))
+      await navigator.clipboard.writeText(notesAsText(step, notes, count, answers))
       setCopyStatus(`Step ${step.number} notes copied.`)
     } catch {
       setCopyStatus("Couldn't copy the notes. Select and copy them by hand.")
@@ -349,7 +350,7 @@ export function NotesReview({
                   {round > 1 ? ` · Round ${round}` : ''}
                   {question.section ? ` · ${question.section}` : ''}
                 </p>
-                <p className="text-[0.9375rem] font-semibold leading-snug text-foreground">{question.prompt}</p>
+                <p className="text-[0.9375rem] font-semibold leading-snug text-foreground [overflow-wrap:anywhere]">{answers.get(key)?.questionText ?? question.prompt}</p>
                 {answersShown && <Answer text={answers.get(key)?.answer} />}
                 <NoteField label="Your note" noteKey={key} notes={notes} setNote={setNote} />
               </li>

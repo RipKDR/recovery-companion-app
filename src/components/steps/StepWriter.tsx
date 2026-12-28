@@ -136,7 +136,7 @@ export function StepWriter({
       freshRef.current = next
       setFresh(next)
     }
-    const questionText = currentQuestions.find((question) => question.id === questionId)?.prompt
+    const questionText = (!drafting && latest?.questionText) || currentQuestions.find((question) => question.id === questionId)?.prompt
     write(questionId, value, round, questionText)
   }, [])
   const talk = useCallback((question: StepQuestion, index: number) => writeRef.current.onTalkItThrough(question, index), [])
@@ -201,7 +201,7 @@ export function StepWriter({
                   style={leafStyle(0, total, coverColour)}
                 >
                   <div
-                    className="rc-page-front flex min-w-0 flex-1 flex-col items-center justify-center px-6 py-10 text-center [overflow-wrap:anywhere]"
+                    className="rc-page-front flex min-w-0 flex-1 flex-col items-center justify-center px-6 py-5 text-center [overflow-wrap:anywhere]"
                     data-testid={page === 0 ? 'step-title-page' : undefined}
                   >
                     <h2 className="font-serif text-[2rem] font-medium leading-[1.1] tracking-[-0.022em] text-foreground [font-optical-sizing:auto]">
@@ -256,7 +256,9 @@ export function StepWriter({
             return (
               <QuestionPage
                 key={question.id}
-                question={question}
+                question={!drafting && latest?.questionText && latest.questionText !== question.prompt
+                  ? { ...question, prompt: latest.questionText }
+                  : question}
                 number={number}
                 total={total}
                 coverColour={coverColour}
