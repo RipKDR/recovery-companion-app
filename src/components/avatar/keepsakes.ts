@@ -19,13 +19,13 @@ export interface KeepsakeSpec {
  * app is opened, or anything from a hard day.
  */
 export const KEEPSAKES: readonly KeepsakeSpec[] = [
-  { id: 'pin', label: 'Enamel pin', from: 'From your first day', slot: 'lapel', view: '97 122 28 26' },
-  { id: 'tote', label: 'Canvas tote', from: 'From the first meeting you logged', slot: 'hand', view: '8 114 68 76' },
-  { id: 'notebook', label: 'Notebook', from: 'From your first step answer', slot: 'hand', view: '88 142 46 46' },
-  { id: 'sprig', label: 'Sprig of wattle', from: 'From the first person you saved', slot: 'lapel', view: '96 118 34 34' },
-  { id: 'scarf', label: 'Wool scarf', from: 'From 30 days', slot: 'neck', view: '46 98 68 78' },
-  { id: 'beanie', label: 'Beanie', from: 'From 90 days', slot: 'head', view: '46 12 68 60' },
-  { id: 'jacket', label: 'Work jacket', from: 'From one year', slot: 'over', view: '16 108 128 82' },
+  { id: 'pin', label: 'Enamel pin', from: 'From your first day', slot: 'lapel', view: '146 346 52 52' },
+  { id: 'tote', label: 'Canvas tote', from: 'From the first meeting you logged', slot: 'hand', view: '76 430 116 140' },
+  { id: 'notebook', label: 'Notebook', from: 'From your first step answer', slot: 'hand', view: '100 412 92 116' },
+  { id: 'sprig', label: 'Sprig of wattle', from: 'From the first person you saved', slot: 'lapel', view: '142 330 66 76' },
+  { id: 'scarf', label: 'Wool scarf', from: 'From 30 days', slot: 'neck', view: '146 254 146 214' },
+  { id: 'beanie', label: 'Beanie', from: 'From 90 days', slot: 'head', view: '116 6 200 142' },
+  { id: 'jacket', label: 'Work jacket', from: 'From one year', slot: 'over', view: '76 246 284 306' },
 ]
 
 type KeepsakeSources = Pick<RecoveryData, 'profile' | 'meetings' | 'fellowshipContacts' | 'stepAnswers' | 'stepBooks'>

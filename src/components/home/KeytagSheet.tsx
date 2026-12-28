@@ -3,6 +3,8 @@ import * as RadioGroupPrimitive from '@radix-ui/react-radio-group'
 import { AudioLines, Mic } from 'lucide-react'
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
 import { WritingStatus } from '@/components/WritingStatus'
+import { LazyPerson } from '@/components/avatar/lazy'
+import { useFriends } from '@/components/avatar/useFriends'
 import { KeytagVoices } from '@/components/voices/KeytagVoices'
 import { TagVoice } from '@/components/voices/TagVoice'
 import { useBackCloses } from '@/components/voices/useBackCloses'
@@ -190,6 +192,8 @@ export default function KeytagSheet({ tagIds, initialTagId, open, onOpenChange }
   // null until first asked, so that code loads only when it is wanted.
   const [asking, setAsking] = useState<boolean | null>(null)
   const [asked, setAsked] = useState(0)
+  // The voice last started from the tag itself. Whoever left it comes and stands beside the tag.
+  const [fromTag, setFromTag] = useState<string | null>(null)
   const [sharing, setSharing] = useState<boolean | null>(null)
   const sheet = useRef<HTMLDivElement>(null)
   const reduce = useReduceMotion()
@@ -227,6 +231,9 @@ export default function KeytagSheet({ tagIds, initialTagId, open, onOpenChange }
 
   const inHand = player.playing || player.time > 0 ? player.activeId : null
   const voice = voiceToPlay(here.filter((note) => recordings.get(note.mediaId) !== 'missing'), inHand)
+  const { friendOf } = useFriends()
+  const speaker = here.find((note) => note.id === player.activeId && note.id === fromTag)
+  const beside = !flipped && speaker ? friendOf(speaker)?.look : undefined
   const sounding = player.playing && here.some((note) => note.id === player.activeId)
 
   if (!current) return null
@@ -243,7 +250,8 @@ export default function KeytagSheet({ tagIds, initialTagId, open, onOpenChange }
           </DrawerDescription>
 
           {/* Stays in view while the member writes on it. */}
-          <div className={cn('-mx-6 mt-3 flex flex-col items-center pb-3', flipped && 'sticky -top-5 z-10 bg-background')}>
+          <div className={cn('relative -mx-6 mt-3 pb-3', flipped && 'sticky -top-5 z-10 bg-background')}>
+            <div className={cn('flex flex-col items-center transition-transform duration-300 ease-out motion-reduce:transition-none', beside && '-translate-x-[min(24%,7rem)]')}>
             <span aria-hidden="true" className="h-8 w-5 rounded-b-md" style={{ background: strapFor(strap).colour }} />
             <span
               aria-hidden="true"
@@ -256,14 +264,31 @@ export default function KeytagSheet({ tagIds, initialTagId, open, onOpenChange }
                 tag={current}
                 note={writing ?? notes[current.id]?.text ?? ''}
                 flipped={flipped}
-                onPress={() => (voice ? player.toggle(voice) : setFlipped((value) => !value))}
+                onPress={() => {
+                  if (!voice) return setFlipped((value) => !value)
+                  if (player.activeId !== voice.id) setFromTag(voice.id)
+                  player.toggle(voice)
+                }}
                 voiceLabel={voice && `${sounding ? 'Pause' : 'Play'} the voice on your ${keytagLabel(current)} keytag, from ${voice.from}`}
               />
             </TagVoice>
+            </div>
+            {beside && (
+              <div className="person-wall absolute bottom-3 right-6 h-56 w-[min(44%,13rem)] overflow-hidden rounded-3xl motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-right-6 motion-safe:duration-300">
+                <LazyPerson
+                  look={beside}
+                  view="52 -40 326 430"
+                  moves={!reduce}
+                  playing={sounding}
+                  loudness={player.loudness}
+                  className="h-full w-full"
+                />
+              </div>
+            )}
           </div>
 
           {voice && (
-            <p aria-hidden="true" className="relative z-10 text-center font-serif text-lg leading-snug text-foreground [overflow-wrap:anywhere]" data-testid="voice-caption">
+            <p aria-hidden="true" className={cn('relative z-10 text-center font-serif text-lg leading-snug text-foreground [overflow-wrap:anywhere]', beside && 'pl-[50%]')} data-testid="voice-caption">
               {sounding ? voice.from : `Tap the tag to hear ${voice.from}`}
             </p>
           )}
@@ -332,7 +357,7 @@ export default function KeytagSheet({ tagIds, initialTagId, open, onOpenChange }
           )}
 
           <div className="mt-6 space-y-6">
-            <KeytagVoices id="keytag-voices" title={`Voices on ${keytagLabel(current)}`} groups={[{ key: current.id, notes: here }]} player={player} recordings={recordings} tags={tags}>
+            <KeytagVoices id="keytag-voices" title={`Voices on ${keytagLabel(current)}`} groups={[{ key: current.id, notes: here }]} player={player} recordings={recordings} tags={tags} stageId={beside && speaker?.id}>
               <button
                 type="button"
                 onClick={() => {

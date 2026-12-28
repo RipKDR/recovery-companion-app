@@ -6,7 +6,7 @@ import { Link, useLocation, useSearch } from 'wouter'
 import type { StayedCleanAnswer, StayedConnected } from '@/components/home/check-in-data'
 import { comingBack, newlyUsed } from '@/components/coming-back/coming-back'
 import { DEFAULT_AVATAR } from '@/components/avatar/catalogue'
-import { Figure } from '@/components/avatar/Figure'
+import { LazyStillPerson } from '@/components/avatar/lazy'
 import { PlanDetails } from '@/components/home/PlanDetails'
 import { GardenCard } from '@/components/home/GardenCard'
 import { JftCard } from '@/components/home/JftCard'
@@ -143,7 +143,7 @@ export default function Home() {
       className="grid min-h-14 w-16 shrink-0 place-items-center rounded-2xl transition-transform duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       data-testid="home-avatar"
     >
-      <Figure avatar={avatar} className="w-full" />
+      <LazyStillPerson look={avatar} wearing={avatar.wearing} view="50 -30 332 332" className="face-disc aspect-square w-full rounded-full" instead={<span className="face-disc block aspect-square w-full rounded-full" />} />
     </Link>
   )
   const layout = homeLayout(homeSections)

@@ -85,6 +85,10 @@ export interface VoiceNote {
   source: 'link' | 'here' | 'file'
   /** Its name in the mailbox, so a note collected once is never collected twice. */
   remoteName?: string
+  /** How they chose to look. It came sealed inside the note, and goes when the note does. */
+  look?: Look
+  /** Set when the member picked this look over others from the same person. The latest one counts. */
+  lookKeptAtISO?: ISODateString
   receivedAtISO: ISODateString
   heardAtISO?: ISODateString
   updatedAtISO: ISODateString
@@ -241,8 +245,8 @@ export interface RoomSession {
   marked: number[]
 }
 
-/** The member's figure. Every part is an id from the avatar catalogue; an unknown id falls back to the first option. */
-export interface Avatar {
+/** What someone looks like. Every part is an id from the avatar catalogue; an unknown id is drawn plain. */
+export interface Look {
   skin: string
   hair: string
   hairColour: string
@@ -251,6 +255,31 @@ export interface Avatar {
   glasses: string
   clothing: string
   clothingColour: string
+  age?: string
+  shape?: string
+  build?: string
+  chest?: string
+  wrap?: string
+  eyes?: string
+  iris?: string
+  brows?: string
+  nose?: string
+  lips?: string
+  lipstick?: string
+  frames?: string
+  earring?: string
+  freckles?: string
+  lashes?: string
+  nosering?: string
+  browcut?: string
+  neck?: string
+  tattoo?: string
+  holding?: string
+  pattern?: string
+}
+
+/** The member's own figure. */
+export interface Avatar extends Look {
   /** Keepsakes worn or carried, by id. */
   wearing: string[]
 }

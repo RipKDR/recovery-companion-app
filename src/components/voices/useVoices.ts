@@ -22,11 +22,14 @@ export function voiceToPlay(notes: readonly VoiceNote[], inHandId: string | null
   return notes.find((note) => note.id === inHandId) ?? notes.find((note) => !note.heardAtISO) ?? notes[0]
 }
 
-/** The recordings for the notes on screen, as blob: URLs that are revoked as soon as they are not. */
-export function useRecordings(mediaIds: string[]): ReadonlyMap<string, Recording> {
+/**
+ * The recordings for the notes on screen, as blob: URLs that are revoked as soon as they are not. What is wanted can
+ * depend on what has loaded, so another can be asked for once one turns out to be missing.
+ */
+export function useRecordings(mediaIds: string[] | ((loaded: ReadonlyMap<string, Recording>) => string[])): ReadonlyMap<string, Recording> {
   const [loaded, setLoaded] = useState<ReadonlyMap<string, Recording>>(new Map())
   const held = useRef(new Map<string, Recording>())
-  const wanted = mediaIds.join(',')
+  const wanted = (typeof mediaIds === 'function' ? mediaIds(loaded) : mediaIds).join(',')
 
   useEffect(() => {
     let live = true
@@ -74,6 +77,8 @@ export interface VoicePlayer {
   stop: () => void
   /** How loud the sound is right now, 0 to 1. Read each frame, so it is not state. */
   level: () => number
+  /** The same, but silent when it could not be measured: a mouth that moves by itself would not be theirs. */
+  loudness: () => number
 }
 
 /** One sound at a time. It stops when the screen is put away, and nothing here starts without a tap. */
@@ -172,6 +177,7 @@ export function useVoicePlayer(recordings: ReadonlyMap<string, Recording>): Voic
     if (!sound || sound.paused) return 0
     return levels.current ? levels.current[Math.floor(sound.currentTime * LEVELS_PER_SECOND)] ?? 0 : 0.3
   }, [])
+  const loudness = useCallback(() => (levels.current ? level() : 0), [level])
 
   useEffect(() => {
     const away = () => {
@@ -188,7 +194,7 @@ export function useVoicePlayer(recordings: ReadonlyMap<string, Recording>): Voic
   }, [stop])
 
   return useMemo(
-    () => ({ activeId, playing, time, failedId, toggle, seek, stop, level }),
-    [activeId, playing, time, failedId, toggle, seek, stop, level],
+    () => ({ activeId, playing, time, failedId, toggle, seek, stop, level, loudness }),
+    [activeId, playing, time, failedId, toggle, seek, stop, level, loudness],
   )
 }

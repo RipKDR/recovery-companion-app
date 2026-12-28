@@ -43,7 +43,10 @@
   /* First run pins its button bar instead, which runs taller than the nav once its hint wraps. */
   html:has([data-testid="onboarding"]) { scroll-padding-bottom: calc(9rem + env(safe-area-inset-bottom)); }
   /* The same at the top, below the figure that stays in view on the avatar page: its height, its padding and a little air. */
-  @media (min-height: 600px) { html:has([data-sticky-figure]) { scroll-padding-top: calc(clamp(140px, 28vh, 208px) + 2rem); } }
+  /* Behind a small face, light enough that dark hair and skin stand out from it. */
+  .face-disc { background: #5b6675; }
+  .light .face-disc { background: #cdd4db; }
+  @media (min-height: 600px) { html:has([data-sticky-figure]) { scroll-padding-top: calc(clamp(176px, 36dvh, 340px) + 1rem); } }
   body {
     @apply bg-background font-sans text-foreground antialiased;
     overscroll-behavior-y: none;

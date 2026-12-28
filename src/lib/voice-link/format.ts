@@ -15,7 +15,7 @@ const PAD = 16_384
 /** Format byte, IV and authentication tag. */
 const OVERHEAD = 1 + 12 + 16
 /** The biggest recording that still fits under MAX_NOTE_BYTES once framed, padded and sealed. */
-export const MAX_AUDIO_BYTES = Math.floor((MAX_NOTE_BYTES - OVERHEAD) / PAD) * PAD - 512
+export const MAX_AUDIO_BYTES = Math.floor((MAX_NOTE_BYTES - OVERHEAD) / PAD) * PAD - 1024
 export const MIN_NOTE_BYTES = OVERHEAD + PAD
 
 export interface PlainNote {
@@ -23,6 +23,19 @@ export interface PlainNote {
   type: string
   /** Seconds. */
   duration: number
+  /** Names of the parts they picked to look like themselves. Written by someone else: only known names may be used. */
+  look?: Record<string, string>
+}
+
+/** What a header may take of the room MAX_AUDIO_BYTES leaves for it. */
+const MAX_HEADER = 1000
+const LOOK_WORD = /^[a-zA-Z]{1,16}$/
+
+/** Short plain words only, and not many. Which of them mean anything is for the phone that draws it. */
+function lookWords(value: unknown): Record<string, string> | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined
+  const words = Object.entries(value).filter((entry): entry is [string, string] => LOOK_WORD.test(entry[0]) && typeof entry[1] === 'string' && LOOK_WORD.test(entry[1]))
+  return words.length > 0 ? Object.fromEntries(words.slice(0, 40)) : undefined
 }
 
 export function boxPath(id: string): string {
@@ -71,7 +84,11 @@ async function aesKey(key: Uint8Array, use: 'encrypt' | 'decrypt') {
 
 /** [format][iv][AES-GCM of: header length, header JSON, audio, zero padding]. The mailbox id is authenticated too. */
 export async function sealNote(key: Uint8Array, id: string, note: PlainNote): Promise<Uint8Array<ArrayBuffer>> {
-  const header = new TextEncoder().encode(JSON.stringify({ type: note.type, duration: note.duration, size: note.audio.length }))
+  const about = { type: note.type, duration: note.duration, size: note.audio.length }
+  const encode = (value: object) => new TextEncoder().encode(JSON.stringify(value))
+  // Older apps read the first three and pass over the look. The voice matters more, so a look that will not fit is left out.
+  const withLook = encode({ ...about, look: note.look })
+  const header = withLook.length <= MAX_HEADER ? withLook : encode(about)
   const plain = new Uint8Array(Math.ceil((2 + header.length + note.audio.length) / PAD) * PAD)
   new DataView(plain.buffer).setUint16(0, header.length)
   plain.set(header, 2)
@@ -101,11 +118,12 @@ export async function openNote(key: Uint8Array, id: string, bytes: Uint8Array): 
     const headerLength = new DataView(plain.buffer).getUint16(0)
     const header: unknown = JSON.parse(new TextDecoder().decode(plain.subarray(2, 2 + headerLength)))
     if (typeof header !== 'object' || header === null) return null
-    const { type, duration, size } = header as Record<string, unknown>
+    const { type, duration, size, look: sent } = header as Record<string, unknown>
     if (!isAudioType(type)) return null
     if (typeof duration !== 'number' || !(duration > 0 && duration <= MAX_SECONDS)) return null
     if (typeof size !== 'number' || !Number.isInteger(size) || size <= 0 || 2 + headerLength + size > plain.length) return null
-    return { audio: plain.slice(2 + headerLength, 2 + headerLength + size), type, duration }
+    const look = lookWords(sent)
+    return { audio: plain.slice(2 + headerLength, 2 + headerLength + size), type, duration, ...(look && { look }) }
   } catch {
     return null
   }

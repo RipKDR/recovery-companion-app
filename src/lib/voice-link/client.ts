@@ -2,7 +2,7 @@
 import { API_BASE, WEB_ORIGIN } from '@/lib/api-base'
 import { base64UrlToBytes, bytesToBase64Url, deriveLinkId } from '@/lib/sponsor-link/format'
 import type { VoiceLink } from '@/store/types'
-import { MAX_AUDIO_BYTES, MAX_NOTE_BYTES, buildLeaveUrl, deriveWriteToken, hashToken, sealNote } from './format'
+import { MAX_AUDIO_BYTES, MAX_NOTE_BYTES, buildLeaveUrl, deriveWriteToken, hashToken, sealNote, type PlainNote } from './format'
 
 export type SendResult = 'sent' | 'gone' | 'full' | 'too-big' | 'busy' | 'offline' | 'server'
 
@@ -101,13 +101,13 @@ export async function deleteNote(link: Mailbox, name: string): Promise<boolean> 
 }
 
 /** From the link page: seals the recording to the key in the link and leaves it. */
-export async function sendNote(target: { id: string; key: string }, recording: Blob, duration: number): Promise<SendResult> {
+export async function sendNote(target: { id: string; key: string }, recording: Blob, duration: number, look?: PlainNote['look']): Promise<SendResult> {
   if (recording.size > MAX_AUDIO_BYTES) return 'too-big'
   const key = base64UrlToBytes(target.key)
   if (!key || key.length !== 32) return 'gone'
   try {
     const audio = new Uint8Array(await recording.arrayBuffer())
-    const sealed = await sealNote(key, target.id, { audio, type: recording.type, duration })
+    const sealed = await sealNote(key, target.id, { audio, type: recording.type, duration, look })
     const res = await call(target.id, await deriveWriteToken(key), 'PUT', undefined, sealed)
     if (res.status === 204) return 'sent'
     if (res.status === 401 || res.status === 403 || res.status === 404) return 'gone'

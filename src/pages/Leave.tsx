@@ -1,15 +1,18 @@
 // The page behind a private voice link. Its visitor is not the member: it reads no app data, names no one and says
 // nothing about what the app is for.
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type ComponentType } from 'react'
 import { Check } from 'lucide-react'
 import { Recorder } from '@/components/voices/Recorder'
 import { PRIMARY, QUIET, microphoneAvailable } from '@/components/voices/shared'
 import { prepareAudioFile, type Prepared } from '@/components/voices/audio'
 import { TakePlayer } from '@/components/voices/TakePlayer'
+import { useBackCloses } from '@/components/voices/useBackCloses'
+import type LookScreen from '@/components/avatar/LookScreen'
 import { isInAppBrowser } from '@/lib/sponsor-link/format'
 import { haptics } from '@/lib/haptics'
 import { formatDuration } from '@/lib/voice'
 import { sendNote, type SendResult } from '@/lib/voice-link/client'
+import type { Look } from '@/store/types'
 import { LINK_PAGE_SECONDS, MAX_AUDIO_BYTES, buildLeaveUrl, parseLeaveFragment } from '@/lib/voice-link/format'
 
 const KEPT = 'rc-leave'
@@ -86,6 +89,8 @@ function FileFallback({ busy, sendLabel, onSend, onReady }: { busy: boolean; sen
   )
 }
 
+type LookPage = ComponentType<Parameters<typeof LookScreen>[0]>
+
 export default function Leave() {
   const [link] = useState(takeLink)
   const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'gone'>('idle')
@@ -95,6 +100,11 @@ export default function Leave() {
   const [stay, setStay] = useState(false)
   const [fileReady, setFileReady] = useState(false)
   const [copied, setCopied] = useState('')
+  // Fetched while they talk. Without it the voice is sent as it always was: a look is never worth a lost message.
+  const [lookPage, setLookPage] = useState<{ Page: LookPage } | null>(null)
+  const [look, setLook] = useState<Look>()
+  const [take, setTake] = useState<{ recording: Blob; seconds: number } | null>(null)
+  const [undressed, setUndressed] = useState(0)
   const heading = useRef<HTMLHeadingElement>(null)
   const inApp = isInAppBrowser(navigator.userAgent)
 
@@ -110,11 +120,30 @@ export default function Leave() {
     if (state === 'sent' || state === 'gone' || round > 0) heading.current?.focus()
   }, [state, round])
 
-  const send = async (recording: Blob, seconds: number) => {
+  const fetchLookPage = useCallback((wanted: boolean) => {
+    if (wanted) void import('@/components/avatar/LookScreen').then(({ default: Page }) => setLookPage({ Page }), () => {})
+  }, [])
+  const dressing = lookPage !== null && take !== null && (state === 'idle' || state === 'sending')
+  // One step back is their recording, still in hand. While it is on its way there is nothing to go back to.
+  const undress = () => {
+    setTake(null)
+    setProblem('')
+    setUndressed((n) => n + 1)
+  }
+  useBackCloses(dressing, () => {
+    if (state === 'sending') return true
+    undress()
+  })
+  // The recording page is in view again by the time this runs, so it can take the focus.
+  useEffect(() => {
+    if (undressed > 0) heading.current?.focus()
+  }, [undressed])
+
+  const send = async (recording: Blob, seconds: number, look?: Look) => {
     if (!link) return
     setState('sending')
     setProblem('')
-    const result = await sendNote(link, recording, seconds)
+    const result = await sendNote(link, recording, seconds, look && { ...look })
     if (result === 'sent') {
       haptics.success()
       setState('sent')
@@ -126,10 +155,32 @@ export default function Leave() {
     }
   }
   const unavailable = useCallback(() => setRefused(true), [])
-  const sendLabel = state === 'sending' ? 'Sending…' : problem ? 'Try again' : 'Send it'
+  const fileChosen = useCallback((ready: boolean) => {
+    setFileReady(ready)
+    fetchLookPage(ready)
+  }, [fetchLookPage])
+  const sendLabel = state === 'sending' ? 'Sending…' : problem ? 'Try again' : lookPage ? 'Next' : 'Send it'
+  const finish = (recording: Blob, seconds: number) => {
+    // Try again means send, even if the look page has arrived since.
+    if (!lookPage || problem) return void send(recording, seconds)
+    heading.current?.closest('main')?.querySelector('audio')?.pause()
+    setTake({ recording, seconds })
+  }
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-6 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-[calc(3.5rem+env(safe-area-inset-top))]" data-testid="leave-page">
+    <>
+    {dressing && (
+      <lookPage.Page
+        look={look}
+        onLook={setLook}
+        onBack={undress}
+        onSend={(chosen) => void send(take.recording, take.seconds, chosen)}
+        sending={state === 'sending'}
+        problem={problem}
+      />
+    )}
+    {/* Hidden, not gone: the recording is in here. */}
+    <main className={`mx-auto min-h-dvh w-full max-w-md ${dressing ? 'hidden' : 'flex'} flex-col px-6 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-[calc(3.5rem+env(safe-area-inset-top))]`} data-testid="leave-page">
       {!link || state === 'gone' ? (
         <div className="flex flex-1 flex-col justify-center text-center">
           <h1 ref={heading} tabIndex={-1} className={TITLE}>
@@ -154,6 +205,7 @@ export default function Leave() {
             type="button"
             onClick={() => {
               setState('idle')
+              setTake(null)
               setRound((n) => n + 1)
             }}
             className={`${QUIET} mt-10`}
@@ -201,15 +253,17 @@ export default function Leave() {
                 maxSeconds={LINK_PAGE_SECONDS}
                 doneLabel={sendLabel}
                 busy={state === 'sending'}
-                onDone={(recording, seconds) => void send(recording, seconds)}
+                onDone={finish}
                 onUnavailable={unavailable}
+                onHolding={fetchLookPage}
                 />
               </div>
-              {refused && <FileFallback key={`file-${round}`} busy={state === 'sending'} sendLabel={sendLabel} onReady={setFileReady} onSend={(recording, seconds) => void send(recording, seconds)} />}
+              {refused && <FileFallback key={`file-${round}`} busy={state === 'sending'} sendLabel={sendLabel} onReady={fileChosen} onSend={finish} />}
             </div>
           )}
         </>
       )}
     </main>
+    </>
   )
 }

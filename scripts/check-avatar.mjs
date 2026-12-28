@@ -15,7 +15,7 @@ const SHOTS = process.env.RC_SCREENSHOTS
 const dev = await createServer({ server: { middlewareMode: true, watch: null }, appType: 'custom', logLevel: 'error' })
 try {
   const { keepsakesReached, toggleWearing, KEEPSAKES } = await dev.ssrLoadModule('/src/components/avatar/keepsakes.ts')
-  const { pick, HAIRS, DEFAULT_AVATAR } = await dev.ssrLoadModule('/src/components/avatar/catalogue.ts')
+  const { PARTS, DEFAULT_AVATAR, resolve, readLook } = await dev.ssrLoadModule('/src/components/avatar/catalogue.ts')
   const clean = '2026-01-01T00:00:00.000Z'
   const none = { profile: { cleanDate: clean }, meetings: [], fellowshipContacts: {}, stepAnswers: {}, stepBooks: {} }
   const at = (days, extra = {}) => keepsakesReached({ ...none, ...extra }, new Date(Date.parse(clean) + days * 86_400_000))
@@ -37,11 +37,52 @@ try {
   assert.deepEqual(toggleWearing(['tote', 'scarf'], 'notebook'), ['scarf', 'notebook'], 'one thing in the hand')
   assert.deepEqual(toggleWearing(['tote', 'scarf'], 'tote'), ['scarf'])
   assert.deepEqual(toggleWearing(['from-a-later-version'], 'pin'), ['from-a-later-version', 'pin'])
-  assert.equal(pick(HAIRS, 'from-a-later-version').id, HAIRS[0].id)
+  // Everything that could be chosen before is still a choice, under the same name.
+  const BEFORE = {
+    skin: 'umber walnut chestnut honey olive sand rose chalk', hair: 'crop curls none long chin headscarf round braids tied turban',
+    hairColour: 'black brown copper straw grey white plum teal', face: 'calm smile level resting aside', glasses: 'none round square',
+    facialHair: 'none stubble moustache beard', clothing: 'hoodie tee shirt knit', clothingColour: 'graphite oxblood forest navy tan plum oat',
+  }
+  for (const [part, ids] of Object.entries(BEFORE)) for (const id of ids.split(' ')) assert.equal(resolve({ [part]: id })[part], id, `${part} ${id} is still there`)
+  for (const [part, options] of Object.entries(PARTS)) {
+    assert.equal(new Set(options.map(({ id }) => id)).size, options.length, part)
+    assert.ok(options.some(({ id }) => id === resolve({ [part]: 'from-a-later-version' })[part]), `${part}: an unknown one falls back`)
+  }
+  const { drawPerson, drawStill } = await dev.ssrLoadModule('/src/components/avatar/art.ts')
+  for (const [part, options] of Object.entries(PARTS)) {
+    // Dressed so that each part can be seen.
+    const base = resolve({ hair: part === 'wrap' ? 'headscarf' : part === 'neck' ? 'crop' : 'chin', clothing: 'tee', glasses: part === 'frames' ? 'round' : 'none', hairColour: 'black' })
+    const drawn = options.map(({ id }) => drawStill({ ...base, [part]: id }, { id: 'x' }))
+    assert.equal(new Set(drawn).size, options.length, `every ${part} is drawn differently`)
+  }
+  // What a stranger's note says about how they look is only ever a name from the lists.
+  assert.equal(readLook({ hair: '"><script>' })?.hair === '"><script>', false)
+  assert.doesNotMatch(JSON.stringify(drawPerson({ ...DEFAULT_AVATAR, hair: '<b>', clothing: '<b>', skin: '<b>' }, { id: 'x', patches: [{ initials: '<b>' }] })), /<b>/)
+  for (const junk of [undefined, null, 5, 'crop', [], {}]) assert.equal(readLook(junk), undefined)
+
+  const { friendsFrom } = await dev.ssrLoadModule('/src/components/avatar/friends.ts')
+  const voice = (id, day, extra) => ({ [id]: { id, from: 'Sam', contactId: 'c', receivedAtISO: `2026-01-0${day}T00:00:00.000Z`, ...extra } })
+  const first = { ...resolve({ hair: 'curls' }) }
+  const second = { ...resolve({ hair: 'long' }) }
+  const both = { ...voice('b', 2, { look: second }), ...voice('a', 1, { look: first }), ...voice('n', 3), ...voice('k', 1, { contactId: undefined, from: 'Kim' }) }
+  const [sam, kim] = friendsFrom(both)
+  assert.deepEqual([sam.look, sam.looks.length, sam.notes.map(({ id }) => id).join(), kim.look, kim.name], [first, 2, 'n,b,a', undefined, 'Kim'], 'one patch each; a later look does not replace the first by itself')
+  assert.equal(friendsFrom({ ...both, ...voice('b', 2, { look: second, lookKeptAtISO: '2026-02-01T00:00:00.000Z' }) })[0].look, second, 'the member chose the newer one')
+  assert.equal(friendsFrom(voice('b', 2, { look: second }))[0].look, second, 'with the first voice gone, so is its look')
+  const third = { ...both, ...voice('b', 2, { look: second, lookKeptAtISO: '2026-02-01' }), ...voice('a', 1, { look: first, lookKeptAtISO: '2026-02-02' }), ...voice('d', 4, { look: first, lookKeptAtISO: '2026-02-02' }) }
+  delete third.a
+  assert.deepEqual(friendsFrom(third).find(({ key }) => key === 'c').look, first, 'the chosen look stays while any voice still has it')
+  assert.equal(friendsFrom({}).length, 0)
+
+  const { beltTags } = await dev.ssrLoadModule('/src/components/avatar/belt.ts')
+  const belt = (cleanDate, seeds = {}) => beltTags(cleanDate, seeds, new Date('2026-06-15T00:00:00.000Z')).map(({ id }) => id).join()
+  assert.equal(belt('2026-06-14T00:00:00.000Z', { welcome: 'x', '30d': 'x', '1y': 'x', '18m': 'x', '2y': 'x' }), 'welcome,30d,1y,18m,2y', 'a new clean date takes none off')
+  assert.equal(belt('2016-01-01T00:00:00.000Z', { junk: 'x' }), 'welcome,30d,60d,90d,6m,9m,1y,18m,8y,9y,10y')
+  assert.equal(belt(undefined), '')
   assert.equal(DEFAULT_AVATAR.wearing.length, 0)
   const said = JSON.stringify(KEEPSAKES).toLowerCase()
   assert.doesNotMatch(said, /streak|points|level|unlock|crisis|craving|relapse|reward/)
-  console.log('PASS what is found and when; one thing in each place; unknown parts fall back')
+  console.log('PASS what is found and when; one thing in each place; unknown parts fall back; friends and the belt')
 } finally {
   await dev.close()
 }
@@ -127,33 +168,43 @@ try {
     assert.equal(await id('home-avatar').count(), 0, 'not on Home until asked')
     await id('nav-more').click()
     await id('more-avatar').filter({ hasText: 'and a drawer of keepsakes' }).click()
-    await id('avatar-hair').waitFor()
+    await id('avatar-skin').waitFor()
     assert.doesNotMatch(await id('avatar-drawer').innerText(), /New here/, 'on a first visit nothing is marked new')
     await until((s) => s.avatar === undefined, 'nothing is saved by looking')
 
     // Radio groups work from the keyboard, and each choice shows on the figure and saves.
+    await id('avatar-tab-hair').click()
     await id('avatar-hair-crop').focus()
     // Held as long as a real key press: Radix chooses on focus while the arrow is still down.
     await page.keyboard.press('ArrowRight', { delay: 80 })
-    await until((s) => s.avatar?.hair === 'curls', 'arrow key chooses the next hair')
+    await until((s) => s.avatar?.hair === 'fade', 'arrow key chooses the next hair')
     await id('avatar-hair-braids').click()
+    // The colours sit under fourteen pictures, so a button jumps to them.
+    await id('button-hair-colours').click()
+    await page.waitForFunction(() => document.activeElement?.closest('[data-testid="avatar-hairColour"]'))
+    await page.waitForFunction(() => document.activeElement.getBoundingClientRect().bottom < innerHeight)
     await id('avatar-hairColour-copper').click()
     await page.getByRole('tab', { name: 'Hair' }).focus()
     await page.keyboard.press('ArrowRight')
     await id('avatar-face-smile').click()
-    await id('avatar-glasses-round').click()
     await id('avatar-facialHair-stubble').click()
-    await id('avatar-tab-skin').click()
+    await id('avatar-tab-extras').click()
+    await id('avatar-glasses-round').click()
+    await id('avatar-freckles').click()
+    await id('avatar-lashes').click()
+    await id('avatar-lashes').click()
+    await id('avatar-tab-body').click()
     await id('avatar-skin-umber').click()
+    await id('avatar-build-broad').click()
     await id('avatar-tab-clothes').click()
     await id('avatar-clothing-shirt').click()
     await id('avatar-clothingColour-oat').click()
     await id('keepsake-scarf').click()
     await id('keepsake-pin').click()
     assert.equal(await id('keepsake-pin').getAttribute('aria-pressed'), 'true')
-    const chosen = { hair: 'braids', hairColour: 'copper', face: 'smile', glasses: 'round', facialHair: 'stubble', skin: 'umber', clothing: 'shirt', clothingColour: 'oat', wearing: ['scarf', 'pin'] }
+    const chosen = { hair: 'braids', hairColour: 'copper', face: 'smile', glasses: 'round', facialHair: 'stubble', freckles: 'freckles', lashes: 'none', skin: 'umber', build: 'broad', clothing: 'shirt', clothingColour: 'oat', wearing: ['scarf', 'pin'] }
     await until((s) => Object.entries(chosen).every(([key, value]) => JSON.stringify(s.avatar[key]) === JSON.stringify(value)), 'every choice saved')
-    assert.ok(await page.getByRole('img', { name: 'Your avatar: braids in copper, stubble, round glasses, shirt in oat, enamel pin, wool scarf' }).isVisible())
+    assert.ok(await page.getByRole('img', { name: 'Your avatar: braids in copper, stubble, round glasses, shirt in oat, enamel pin, wool scarf. On your belt: Welcome, 30 days, 60 days, 90 days, 6 months, 9 months, 1 year, 18 months, 2 years' }).isVisible())
 
     // One thing at a time in the hand, and it says what went back.
     await page.goto(`${url}meetings`)
@@ -179,9 +230,10 @@ try {
     await until((s) => s.avatar.wearing.join() === 'scarf,pin,notebook', 'the notebook takes the place of the tote')
     // A wrap leaves no room for the beanie, and says so.
     await id('keepsake-beanie').click()
+    await id('avatar-tab-hair').click()
     await id('avatar-hair-headscarf').click()
     await id('keepsake-beanie').filter({ hasText: 'Waiting while you wear a wrap' }).waitFor()
-    assert.ok(await page.getByRole('img', { name: /^Your avatar: headscarf in copper(?!.*beanie)/ }).isVisible())
+    assert.ok(await page.getByRole('img', { name: /^Your avatar: headscarf in forest(?!.*beanie)/ }).isVisible())
     await id('avatar-hair-round').click()
 
     // Home, only when asked for.
@@ -220,19 +272,25 @@ try {
     assert.equal(await id('keepsake-sprig').count(), 0)
     assert.doesNotMatch(await page.locator('body').innerText(), /streak|unlock|lost|reset|to go|%/i)
     await until((s) => s.avatar.wearing.includes('scarf'), 'still wearing the scarf')
+    assert.ok(await page.getByRole('img', { name: /On your belt: Welcome, 30 days, .*2 years/ }).isVisible(), 'every keytag is still on the belt')
 
     // Offline it all still opens.
     await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller), null, { timeout: 12000 })
     await context.setOffline(true)
     await page.reload()
+    await id('avatar-tab-hair').click()
     await id('avatar-hair-tied').click()
     await until((s) => s.avatar.hair === 'tied', 'saves offline')
     await context.setOffline(false)
 
-    // Discreet mode: gone from Home and quiet in More.
+    // Discreet mode: gone from Home, quiet in More, and nothing on the belt.
     await page.goto(`${url}settings`)
     await id('switch-discreet-mode').click()
     await until((s) => s.settings.discreetMode, 'discreet saved')
+    await page.goto(`${url}avatar`)
+    await id('person').waitFor()
+    assert.equal(await page.getByRole('img', { name: /belt/ }).count(), 0)
+    assert.equal(await id('avatar-friends').count(), 0)
     await id('nav-home').click()
     await id('keyring').waitFor()
     assert.equal(await id('home-avatar').count(), 0)
@@ -290,9 +348,9 @@ try {
     const { context, page, id, until, audit } = await open({ width, height, theme })
     await until((s) => s.keepsakes.jacket, 'drawer filled')
     await page.goto(`${url}avatar`)
-    await id('avatar-hair').waitFor()
-    await audit(`avatar-hair-${width}-${theme}`)
-    for (const tab of ['face', 'skin', 'clothes']) {
+    await id('avatar-skin').waitFor()
+    await audit(`avatar-body-${width}-${theme}`)
+    for (const tab of ['hair', 'face', 'extras', 'clothes']) {
       await id(`avatar-tab-${tab}`).click()
       await audit(`avatar-${tab}-${width}-${theme}`)
     }

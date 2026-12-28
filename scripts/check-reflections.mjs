@@ -481,8 +481,9 @@ try {
       await page.goto(`${url}meetings`)
       await page.getByRole('button', { name: /Synthetic Listed Group/ }).first().click()
       await id('link-reflect-meeting').waitFor()
-      const [submit, row] = [await id('button-log-attendance').boundingBox(), await id('link-reflect-meeting').boundingBox()]
-      assert.ok(row.y >= submit.y + submit.height && row.y - submit.y - submit.height < 20 && row.height >= 44, 'the row sits directly under Log that I went')
+      // Read both in one go: the pop-up is centred, so anything that resizes it between two reads shifts only one of them.
+      const [submit, row] = await page.evaluate(() => ['button-log-attendance', 'link-reflect-meeting'].map((t) => document.querySelector(`[data-testid="${t}"]`).getBoundingClientRect().toJSON()))
+      assert.ok(row.y >= submit.y + submit.height && row.y - submit.y - submit.height < 20 && row.height >= 44, `the row sits directly under Log that I went (gap ${row.y - submit.y - submit.height}, row ${row.height})`)
       await id('link-reflect-meeting').click()
       await id('input-reflection-spoke').waitFor()
       await page.waitForFunction(() => location.pathname === '/journal' && !location.search)
