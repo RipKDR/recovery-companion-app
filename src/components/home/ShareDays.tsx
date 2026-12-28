@@ -41,6 +41,7 @@ function Picture() {
         if (cancelled) return
         url = URL.createObjectURL(file)
         setCard({ days, file, url })
+        setProblem('')
       },
       () => !cancelled && setProblem('The picture couldn’t be made. Close this and try again.'),
     )
@@ -65,11 +66,10 @@ function Picture() {
       else await navigator.share({ files: [ready.file] })
     } catch (error) {
       const { name, message } = error instanceof Error ? error : { name: '', message: '' }
-      // Closing the share sheet, or tapping twice, is not a failure.
-      if (name === 'AbortError' || name === 'InvalidStateError' || /cancell?ed/i.test(message)) return
-      if (save || native) return setProblem('That didn’t work. Try again in a moment.')
-      setSaveInstead(true)
-      setProblem('This phone couldn’t share it. You can save the picture instead.')
+      // Closing the share sheet, or tapping twice, is not a failure. The second pair is what the native plugin says.
+      if (name === 'AbortError' || name === 'InvalidStateError' || /cancell?ed|in progress/i.test(message)) return
+      if (save || native) setProblem('That didn’t work. Try again in a moment.')
+      else setSaveInstead(true)
     }
   }
 
@@ -78,7 +78,9 @@ function Picture() {
       <div className="mx-auto mt-5 aspect-square w-[min(100%,48dvh)] overflow-hidden rounded-2xl" style={{ background: CARD_COLOUR }}>
         {ready && <img src={ready.url} alt={`The picture. It says: ${cardWords(ready.days).join(' ')}`} className="h-full w-full" data-testid="share-days-picture" />}
       </div>
-      <p role="status" className="mt-3 text-center text-sm text-foreground empty:mt-0" data-testid="share-days-problem">{problem}</p>
+      <p role="status" className="mt-3 text-center text-sm text-foreground empty:mt-0" data-testid="share-days-problem">
+        {problem || (save && 'This phone can’t share it from here. Save it, then send it from your photos or files.')}
+      </p>
       <button type="button" onClick={() => void send()} disabled={!ready} className={`${PRIMARY} mt-5`} data-testid="button-share-days">
         {save ? 'Save the picture' : 'Share'}
       </button>
