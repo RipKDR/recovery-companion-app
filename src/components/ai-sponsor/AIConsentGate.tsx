@@ -38,20 +38,26 @@ export function AIConsentGate({ children }: { children: ReactNode }) {
       </h1>
       <p className="mt-3 font-serif text-[1.875rem] font-medium leading-[1.1] tracking-[-0.02em] [font-optical-sizing:auto]">This one leaves your phone</p>
       <p className="mt-2 text-[0.9375rem] leading-snug text-foreground">
-        Your text goes over the internet, through our server, to OpenCode, an outside AI service that handles
+        To answer, your text goes over the internet, through our server, to OpenCode, an outside AI service that handles
         it under its own terms. Leave out names and addresses. <strong className="font-semibold">Nothing is sent until you agree.</strong>
       </p>
 
-      <h2 id="ai-consent-sent" className="mb-2 mt-4 text-[0.9375rem] font-semibold text-foreground">
-        What gets sent
-      </h2>
-      <FactList facts={FACTS} labelledBy="ai-consent-sent" testId="ai-consent-facts" />
+      <section aria-labelledby="ai-consent-sent" className="mt-4">
+        <h2 id="ai-consent-sent" className="mb-2 text-[0.9375rem] font-semibold text-foreground">
+          What gets sent
+        </h2>
+        <FactList facts={FACTS} testId="ai-consent-facts" />
+      </section>
 
-      <h2 className="sr-only">What it is not</h2>
-      <p className="mt-4 text-[0.9375rem] leading-snug text-foreground">
-        <strong className="font-semibold">Not a person, not your sponsor and not a counsellor.</strong> It can be wrong.
-        In an emergency call local emergency services.
-      </p>
+      <section aria-labelledby="ai-consent-not" className="mt-4">
+        <h2 id="ai-consent-not" className="sr-only">
+          What it is not
+        </h2>
+        <p className="text-[0.9375rem] leading-snug text-foreground">
+          <strong className="font-semibold">Not a person, not your sponsor and not a counsellor.</strong> It can be
+          wrong. In an emergency call local emergency services.
+        </p>
+      </section>
       <p className="mt-2 text-[0.9375rem] leading-snug text-foreground">
         You can stop at any time, and the rest of the app works without it.
       </p>
