@@ -63,6 +63,29 @@ assert.ok(Number.isFinite(Date.parse(destination().getDailyCard(date).updatedAtI
 console.log('PASS new-day draft encrypted backup and restore')
 
 // A member who has never starred a meeting still gets an export a phone can import as it stands.
+{
+  const plans = profile()
+  const plan = { date: '2028-02-29', name: 'Anniversary', person: 'Sam', meeting: 'Town hall, 6 pm' }
+  assert.deepEqual(plans().hardDayPlans, [])
+  plans().saveHardDayPlan(plan)
+  const file = plans().exportData()
+  const restored = profile()
+  const localPlan = { ...plan, meeting: 'Library, 5 pm' }
+  restored().saveHardDayPlan(localPlan)
+  for (const data of [await encryptedRoundTrip(file), await readJSONBackup(new File([JSON.stringify(file)], 'plans.json'))]) {
+    assert.ok(isImportableBackup(data))
+    restored().importData(data)
+    assert.deepEqual(restored().hardDayPlans, [localPlan, plan])
+  }
+  restored().importData({ settings: {} })
+  assert.deepEqual(restored().hardDayPlans, [localPlan, plan])
+  for (const bad of [null, {}, [null], ...[{ date: '2027-02-29' }, { date: '2026-13-01' }, { name: ' ' }, { person: 5 }, { meeting: {} }].map(change => [{ ...plan, ...change }])]) {
+    assert.equal(isImportableBackup({ ...file, hardDayPlans: bad }), false)
+  }
+  restored().clearAllData()
+  assert.deepEqual(restored().hardDayPlans, [])
+}
+
 const noStars = profile()
 assert.equal(isImportableBackup(noStars().exportData()), true, 'an export with no starred meetings is importable as-is')
 
