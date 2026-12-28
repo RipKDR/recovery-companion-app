@@ -61,6 +61,7 @@ export function ringKeytags(current: KeytagSpec[], records: Record<string, unkno
   const years = Object.keys(records)
     .map((key) => /^kept-keytag-([1-9]\d{0,2})y$/.exec(key))
     .flatMap((match) => match && Number(match[1]) >= 2 ? [Number(match[1])] : [])
+    .filter((year) => !current.some((tag) => tag.id === `${year}y`))
     .sort((a, b) => a - b)
   const older = [...prior, ...years.slice(-3).map(multiYear)]
   return [...older.filter((tag) => !current.some((now) => now.id === tag.id)), ...current]

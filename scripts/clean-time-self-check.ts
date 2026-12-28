@@ -59,6 +59,9 @@ const kept = Object.fromEntries(earnedKeytags(threeYears, now).map(tag => [`kept
 const restarted = ringKeytags(earnedKeytags(thirtyDays, now), { ...kept, 'kept-keytag-NaNy': {}, 'keytag-10y': {} })
 assert.deepEqual(restarted.map(tag => tag.id), ['60d', '90d', '6m', '9m', '1y', '18m', '2y', '3y', 'welcome', '30d'])
 assert.equal(keytagToPickUp(thirtyDays, now, kept)?.id, '30d')
+const many = Object.fromEntries([2, 3, 4, 5, 6, 7].map(year => [`kept-keytag-${year}y`, {}]))
+const seven = earnedKeytags(new Date('2019-12-01T00:00:00Z'), now)
+assert.deepEqual(ringKeytags(seven, many).slice(0, 3).map(tag => tag.id), ['2y', '3y', '4y'])
 
 // Input builder rejects future calendar days, non-4-digit years, and rollover dates.
 assert.equal(buildCleanDateISO('2928-07-23', '00:00', 'Australia/Melbourne', now), null)

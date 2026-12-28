@@ -139,6 +139,30 @@ async function look({ page }, name) {
 }
 
 try {
+  // A failed correction can reach new scenes and seeds before the storage error returns.
+  const retry = await open()
+  await changeDate(retry, '2026-12-22')
+  await retry.id('coming-back').waitFor()
+  const original = await retry.saved()
+  await retry.page.goto(url + 'settings')
+  await retry.id('button-edit-profile').tap()
+  await retry.id('input-profile-clean-date').fill('2016-01-01')
+  await retry.page.evaluate(denyWrites)
+  await retry.id('button-save-profile').tap()
+  await retry.page.getByText('Not saved. Check free space').waitFor()
+  await retry.page.evaluate(() => window.freeSpace())
+  await retry.id('button-cancel-profile').tap()
+  await retry.id('button-edit-profile').tap()
+  await retry.id('input-profile-name').fill('Retry')
+  await retry.id('button-save-profile').tap()
+  await retry.until((state) => state.profile.name === 'Retry', 'the next profile save failed')
+  const recovered = await retry.saved()
+  assert.equal(recovered.profile.cleanDate, original.profile.cleanDate)
+  assert.deepEqual(recovered.celebratedMilestones['keytag-period'], original.celebratedMilestones['keytag-period'])
+  assert.ok(recovered.celebratedMilestones['kept-keytag-9m'])
+  assert.deepEqual(recovered.garden.standing, original.garden.standing)
+  await retry.ctx.close()
+
   const app = await open()
   const { page, id, saved, until } = app
   await furnish(app)

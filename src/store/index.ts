@@ -55,12 +55,30 @@ export async function saveOrRevert(change: () => void): Promise<boolean> {
   const after = useRecoveryStore.getState()
   if (await waitForSave()) return true
   // A part that changed again in the meantime holds newer words, and stays.
-  useRecoveryStore.setState((now) =>
-    Object.fromEntries(Object.entries(before).filter(([key, value]) => {
+  useRecoveryStore.setState((now) => {
+    const reverted: Partial<RecoveryStore> = Object.fromEntries(Object.entries(before).filter(([key, value]) => {
       const part = key as keyof RecoveryStore
       return after[part] !== value && now[part] === after[part]
-    })),
-  )
+    }))
+    // A date change can trigger other scene and seed writes before storage reports a failure.
+    if (before.profile !== after.profile && now.profile === after.profile) {
+      if (now.garden.standing === after.garden.standing && before.garden.standing !== after.garden.standing) {
+        reverted.garden = { ...now.garden, standing: before.garden.standing }
+      }
+      const prior = before.celebratedMilestones
+      const changed = after.celebratedMilestones
+      if (prior !== changed && now.celebratedMilestones !== changed) {
+        const records = { ...now.celebratedMilestones }
+        for (const id of new Set([...Object.keys(prior), ...Object.keys(changed)])) {
+          if (prior[id] === changed[id] || records[id] !== changed[id]) continue
+          if (prior[id]) records[id] = prior[id]
+          else delete records[id]
+        }
+        reverted.celebratedMilestones = records
+      }
+    }
+    return reverted
+  })
   return false
 }
 

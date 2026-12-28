@@ -116,7 +116,7 @@ export function KeyringHero({ cleanDate, now, timezone, figure }: KeyringHeroPro
   // The tag to say so about: dropped here, or put on the ring by the stage.
   const onRing = pickup ?? (turnedUp && pickedUp?.[pickupId(turnedUp)] ? turnedUp : null)
 
-  const pickupLine = onRing && (tags.length > current.length
+  const pickupLine = onRing && (onRing.id === 'welcome' && tags.length > current.length
     ? 'Your earlier tags are still here.'
     : `Your ${onRing.name} keytag is on the ring.`)
 
