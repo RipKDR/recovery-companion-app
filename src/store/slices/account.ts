@@ -9,7 +9,17 @@ import { initialRecoveryData, longIdSuffix } from '../state'
 import { mergeBooks } from '../step-books'
 import { backupMeetings, restoreMeetings } from '../meeting-backup'
 import type { Slice } from '../slice-types'
-import type { DailyCard, DailyNote, FoundKeepsake, Garden, RecoveryPoints, Reflection, ReflectionDraft, RoomSession, StreakType, Streaks } from '../types'
+import type { DailyCard, DailyNote, FoundKeepsake, Garden, HardDayPlan, RecoveryPoints, Reflection, ReflectionDraft, RoomSession, StreakType, Streaks } from '../types'
+
+// A restored edit keeps both versions, but importing the same file twice adds nothing.
+function mergePlans(plans: HardDayPlan[]) {
+  const unique = new Map<string, HardDayPlan>()
+  for (const plan of plans) {
+    const key = JSON.stringify([plan.date, plan.name, plan.person, plan.meeting])
+    if (!unique.has(key)) unique.set(key, plan)
+  }
+  return [...unique.values()]
+}
 
 interface Timestamped {
   updatedAtISO?: string
@@ -185,6 +195,7 @@ function streakUpdater(type: StreakType) {
 
 export const createAccountSlice: Slice<
   | 'updateEmergencyAction'
+  | 'saveHardDayPlan'
   | 'addContact'
   | 'updateContact'
   | 'deleteContact'
@@ -218,6 +229,12 @@ export const createAccountSlice: Slice<
     set((state) => ({
       emergencyActions: state.emergencyActions.map((action) => (action.id === id ? { ...action, ...updates } : action)),
     })),
+
+  saveHardDayPlan: (plan, previous) =>
+    set((state) => {
+      const remaining = state.hardDayPlans.filter((item) => item !== previous)
+      return { hardDayPlans: plan ? mergePlans([...remaining, plan]) : remaining }
+    }),
 
   addContact: (contact) =>
     set((state) => {
@@ -328,6 +345,7 @@ export const createAccountSlice: Slice<
       worksheetResponses: data.worksheetResponses
         ? mergeByUpdatedAt(state.worksheetResponses, data.worksheetResponses)
         : state.worksheetResponses,
+      hardDayPlans: mergePlans([...state.hardDayPlans, ...(data.hardDayPlans ?? [])]),
       fellowshipContacts: data.fellowshipContacts
         ? mergeByUpdatedAt(state.fellowshipContacts, data.fellowshipContacts)
         : state.fellowshipContacts,
