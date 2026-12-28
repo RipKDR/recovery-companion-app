@@ -1,6 +1,6 @@
 /* The parts of a drawn person. The colours come with each drawing. */
 .person { overflow: hidden; }
-.person .ol { stroke: #1b1512; stroke-width: 3.8; stroke-linejoin: round; stroke-linecap: round; }
+.person .ol { stroke: #1b1512; stroke-width: 3.2; stroke-linejoin: round; stroke-linecap: round; }
 .person .ln, .person .limb { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .person .ln { stroke: #1b1512; }
 .person .fd { fill: #1b1512; opacity: .62; }

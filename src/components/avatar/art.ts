@@ -9,6 +9,7 @@ type Extra = Record<string, string | number>
 type Limb = readonly [path: string, width: number]
 type Fold = readonly [number, number, number, number, number, number, number]
 type Blob = readonly [number, number, number]
+type Fold4 = readonly [number, number, number, number]
 
 const INK = '#1b1512'
 const CX = 218
@@ -26,9 +27,18 @@ const r1 = (value: number) => Math.round(value * 10) / 10
 function p(d: string, cls = '', extra: Extra = {}) {
   return `<path${cls && ` class="${cls}"`}${all(Object.entries(extra), ([name, value]) => ` ${name}="${value}"`)} d="${d}"/>`
 }
+/** Light from the top left. The shade starts on a fairly firm edge, so a flat shape reads as round without looking waxed. */
+const volume = () =>
+  `<defs><linearGradient id="${scope}-v" x1=".08" y1=".1" x2=".92" y2=".78"><stop offset="0" stop-color="#ffe9c9" stop-opacity=".2"/><stop offset=".3" stop-color="#ffe9c9" stop-opacity="0"/><stop offset=".56" stop-color="#1c0c1c" stop-opacity="0"/><stop offset=".66" stop-color="#1c0c1c" stop-opacity=".3"/><stop offset="1" stop-color="#1c0c1c" stop-opacity=".52"/></linearGradient>` +
+  `<radialGradient id="${scope}-d"><stop offset="0" stop-color="#3a1018" stop-opacity=".46"/><stop offset=".6" stop-color="#3a1018" stop-opacity=".22"/><stop offset="1" stop-color="#3a1018" stop-opacity="0"/></radialGradient>` +
+  `<radialGradient id="${scope}-k"><stop offset="0" stop-color="#ffb98a" stop-opacity=".26"/><stop offset="1" stop-color="#ffe9cc" stop-opacity="0"/></radialGradient></defs>`
+const lit = () => `url(#${scope}-v)`
+/** A shaded shape with no line round it, for beards, which have their own edge. */
+const solid = (d: string, colour: string) => `<path fill="${colour}" d="${d}"/><path fill="${lit()}" d="${d}"/>`
 const fill = (d: string, colour: string, opacity = 1) => p(d, '', opacity < 1 ? { fill: colour, opacity } : { fill: colour })
 /** Outlined. */
-const ol = (d: string, colour: string, width?: number) => p(d, 'ol', width ? { fill: colour, style: `stroke-width:${width}` } : { fill: colour })
+// The shading goes under the line, not over it, or it washes the line out.
+const ol = (d: string, colour: string, width?: number) => p(d, '', { fill: colour }) + p(d, 'ol', width ? { fill: lit(), style: `stroke-width:${width}` } : { fill: lit() })
 const ln = (d: string, width = 3, opacity = 1) => p(d, 'ln', opacity < 1 ? { 'stroke-width': width, opacity } : { 'stroke-width': width })
 /** A crease: a line that swells in the middle. */
 function crease([x0, y0, cx, cy, x1, y1, w]: Fold) {
@@ -44,10 +54,12 @@ function clip(d: string, body: string, rule = '') {
 }
 /** Several limbs joined into one outlined shape. */
 const tubes = (limbs: readonly Limb[], colour: string) =>
-  all(limbs, ([d, w]) => ln(d, w + 7.6)) + all(limbs, ([d, w]) => p(d, 'limb', { stroke: colour, 'stroke-width': w }))
+  all(limbs, ([d, w]) => ln(d, w + 6)) + all(limbs, ([d, w]) => p(d, 'limb', { stroke: colour, 'stroke-width': w })) +
+  // A stroke has no area to shade, so a limb gets a dark side and a lit side instead.
+  all(limbs, ([d, w]) => p(d, 'limb', { stroke: '#160a18', 'stroke-width': r1(w * 0.3), opacity: 0.2, transform: `translate(${r1(w * 0.24)} ${r1(w * 0.06)})` }) + p(d, 'limb', { stroke: '#fff3dc', 'stroke-width': r1(w * 0.24), opacity: 0.18, transform: `translate(${r1(-w * 0.2)} ${r1(-w * 0.08)})` }))
 const blobs = (points: readonly Blob[], colour: string) =>
   all(points, ([x, y, r]) => `<circle class="ol" cx="${x}" cy="${y}" r="${r}" fill="${colour}"/>`) +
-  all(points, ([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r - 1}" fill="${colour}"/>`)
+  all(points, ([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r - 1}" fill="${colour}"/><circle cx="${x}" cy="${y}" r="${r - 1}" fill="${lit()}"/>`)
 
 // ---- colour
 
@@ -99,8 +111,13 @@ const JAW: Record<string, string> = {
 }
 const skull = (L: Parts) => SKULL + (JAW[L.shape] ?? '')
 
+/** Where a face turns away from the light or towards it: [x, y, half width, half height]. Sockets, nose, lip, jaw. */
+const HOLLOWS: readonly Fold4[] = [[205, 156, 32, 17], [269, 154, 23, 16], [247, 184, 11, 27], [238, 250, 18, 7], [288, 212, 30, 66]]
+const RAISED: readonly Fold4[] = [[196, 96, 42, 26], [188, 187, 30, 14], [262, 180, 13, 9], [236, 256, 17, 9]]
+const pools = (spots: readonly Fold4[], id: string) => all(spots, ([x, y, rx, ry]) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="url(#${scope}-${id})"/>`)
+
 function headSkin(L: Parts, over: string) {
-  let inner = p('M300 60L300 290H226C262 256 276 212 270 176C276 166 279 156 279 142C280 110 270 80 250 40Z', 'ssh')
+  let inner = p('M300 60L300 290H226C262 256 276 212 270 176C276 166 279 156 279 142C280 110 270 80 250 40Z', 'ssh') + pools(HOLLOWS, 'd') + pools(RAISED, 'k')
   if (over) inner += `<g transform="translate(3 10)" style="filter:brightness(0);opacity:.2">${over}</g>`
   else if (L.hair === 'none') inner += fill('M164 84C172 62 190 50 210 48C196 58 184 70 178 88C172 100 164 98 164 84Z', 'var(--sl)', 0.75)
   inner += fill('M166 180C176 187 198 190 214 185C212 195 200 200 188 199C176 198 168 191 166 180Z', 'var(--sl)', 0.55)
@@ -139,7 +156,7 @@ function eyes(L: Parts) {
   const k = L.eyes
   const [near, far] = eyeShape(L)
   const ball = (d: string, x: number, y: number, r: number) =>
-    fill(d, '#f6f0e5') + clip(d, `<circle cx="${x}" cy="${y}" r="${r}" fill="var(--iris)"/><circle cx="${x}" cy="${y}" r="${r1(r * 0.54)}" fill="#120e0c"/>`) + `<circle cx="${x - 3}" cy="${y - 3}" r="2.300" fill="#fff"/>`
+    fill(d, '#e9e1d5') + clip(d, `<circle cx="${x}" cy="${y}" r="${r}" fill="var(--iris)"/><circle cx="${x}" cy="${y}" r="${r1(r * 0.54)}" fill="#120e0c"/><ellipse cx="${x}" cy="${r1(y - r * 1.2)}" rx="${r1(r * 2.4)}" ry="${r}" fill="#2a1a20" opacity=".3"/>`) + `<circle cx="${x - 3}" cy="${y - 3}" r="2.300" fill="#fff"/>`
   const r = k === 'round' ? 8.6 : 7.8
   let out = ball(near, 206 + dx, 163, r) + ball(far, 266 + dx * 0.8, 162, r - 0.8)
   if (k === 'narrow') out += fill('M183 168C192 154 213 151 227 161C214 158 197 159 188 167ZM250 164C256 153 272 151 283 161C272 158 260 159 253 164Z', INK)
@@ -169,14 +186,14 @@ function brows(L: Parts) {
 }
 
 const MOUTH: Record<string, string> = {
-  smile: 'M206 216C222 229 250 228 268 211',
+  smile: 'M209 218C224 226 247 225 264 215',
   calm: 'M210 220C226 226 248 225 263 217',
   level: 'M211 222C228 223 248 222 262 220',
   aside: 'M212 221C228 226 246 225 260 216',
   resting: 'M208 218C224 227 248 226 264 215',
 }
 function mouth(L: Parts) {
-  if (L.face === 'grin') return fill('M208 216C220 212 246 212 266 212C260 236 248 243 236 243C224 243 213 232 208 216Z', 'var(--lip)') + fill('M214 219C230 222 248 221 261 215C255 229 246 234 236 234C227 234 219 228 214 219Z', '#f8f2e6') + ln('M207 216C226 223 250 222 268 210', 3.4)
+  if (L.face === 'grin') return fill('M212 217C224 214 246 214 262 213C256 231 247 237 237 237C227 237 217 229 212 217Z', 'var(--lip)') + fill('M218 219C231 221 246 220 257 216C252 225 245 228 236 228C229 228 222 225 218 219Z', '#eee6da') + ln('M211 217C228 222 248 221 264 212', 3)
   if (L.lips === 'full') {
     const flat = L.face === 'level'
     const up = flat ? 'M212 222C222 213 231 213 237 216C245 212 254 213 262 220C250 222 230 223 212 222Z' : 'M210 218C222 211 231 211 237 214C245 210 254 210 264 215C250 225 230 226 210 218Z'
@@ -190,7 +207,7 @@ function mouth(L: Parts) {
 }
 
 /** An open mouth while they talk: [left, right, top, bottom of the lips]. */
-const TALK = [[214, 259, 215, 234], [212, 262, 213, 243], [212, 262, 211, 251]] as const
+const TALK = [[219, 254, 217, 231], [216, 257, 216, 238], [215, 258, 214, 245]] as const
 function talking(L: Parts, size: number) {
   const [x0, x1, top, bottom] = TALK[size] ?? TALK[0]
   const lip = L.lips === 'full' ? 5.5 : L.lipstick === 'none' ? 3 : 4
@@ -201,7 +218,7 @@ function talking(L: Parts, size: number) {
   }
   const inside = shape(0)
   return ol(shape(lip), 'var(--lip)', 2.4) + fill(inside, '#35110f') +
-    clip(inside, (size > 0 ? `<ellipse cx="${middle}" cy="${bottom + 3}" rx="17" ry="${size * 5 + 3}" fill="#b4585a"/>` : '') + fill(`M${x0 - 2} 208H${x1 + 2}V${top + 5 + size}C${middle + 10} ${top + 9 + size} ${middle - 10} ${top + 9 + size} ${x0 - 2} ${top + 6 + size}Z`, '#f8f2e6'))
+    clip(inside, (size > 0 ? `<ellipse cx="${middle}" cy="${bottom + 3}" rx="12" ry="${size * 3 + 3}" fill="#a04c50"/>` : '') + (size > 0 ? fill(`M${x0 - 2} 208H${x1 + 2}V${top + 5}C${middle + 8} ${top + 7} ${middle - 8} ${top + 7} ${x0 - 2} ${top + 6}Z`, '#e8e0d3') : ''))
 }
 
 function lines(L: Parts) {
@@ -225,11 +242,11 @@ function beard(L: Parts) {
   }
   if (L.facialHair === 'moustache') return ol('M243 205C234 197 220 199 208 209C202 215 198 222 200 228C212 226 222 218 240 217C254 217 262 221 272 222C274 214 270 207 264 203C256 198 249 199 243 205Z', 'var(--h)') + p('M212 214C220 208 228 206 236 208M250 208C257 206 262 208 266 212', 'hl')
   if (L.facialHair === 'beard') return ln('M145 152C142 164 141 176 142 190C144 220 156 247 181 263C204 276 234 280 255 267C280 247 290 214 289 186', 7.5) +
-    fill('M144 148L161 148C160 172 166 188 178 197C190 203 203 203 214 201C224 194 236 198 243 203C250 198 262 200 270 204C278 203 285 196 289 184C290 214 280 247 255 267C234 280 204 276 181 263C156 247 144 220 142 190C141 174 142 160 144 148Z', 'var(--h)') +
+    solid('M144 148L161 148C160 172 166 188 178 197C190 203 203 203 214 201C224 194 236 198 243 203C250 198 262 200 270 204C278 203 285 196 289 184C290 214 280 247 255 267C234 280 204 276 181 263C156 247 144 220 142 190C141 174 142 160 144 148Z', 'var(--h)') +
     fill('M150 178C152 208 166 234 190 250C168 244 148 218 148 190Z', 'var(--hl)', 0.45) + p('M170 206C172 218 178 228 186 236M182 212C184 222 190 232 198 240M160 196C162 210 168 224 176 232M204 248C210 254 218 257 226 258M264 238C270 230 274 222 276 214', 'hl')
   if (L.facialHair !== 'fullbeard') return ''
   return ln('M138 150C136 160 137 170 137 180C134 206 138 238 152 262C168 290 200 306 228 308C246 304 264 292 274 274C290 248 296 214 292 184', 8) +
-    fill('M141 146L161 148C160 170 166 187 178 196C190 202 203 202 214 200C224 193 236 197 243 202C250 197 262 199 271 203C281 201 288 194 292 184C296 214 290 248 274 274C264 292 246 304 228 308C200 306 168 290 152 262C138 238 134 206 137 180C137 166 138 156 141 146Z', 'var(--h)') +
+    solid('M141 146L161 148C160 170 166 187 178 196C190 202 203 202 214 200C224 193 236 197 243 202C250 197 262 199 271 203C281 201 288 194 292 184C296 214 290 248 274 274C264 292 246 304 228 308C200 306 168 290 152 262C138 238 134 206 137 180C137 166 138 156 141 146Z', 'var(--h)') +
     fill('M146 180C146 214 160 250 188 274C164 262 142 226 142 190Z', 'var(--hd)', 0.35) +
     p('M158 200C160 224 172 246 190 262M172 208C174 228 186 246 202 262M188 214C190 232 200 246 212 258M208 252C212 270 220 284 228 296M250 248C250 266 244 282 236 294M272 214C270 236 264 254 254 270M284 204C284 222 278 244 268 260M200 270C206 282 214 292 222 298', 'hl') +
     fill('M243 204C232 197 216 199 204 208C194 216 186 226 184 236C198 236 210 226 220 219C232 214 246 213 256 216C264 220 272 226 281 226C282 216 276 208 266 202C257 198 249 199 243 204Z', 'var(--hl)') +
@@ -242,8 +259,8 @@ function glasses(L: Parts) {
   const rims = L.glasses === 'round'
     ? '<circle cx="204" cy="165" r="25"/><ellipse cx="267" cy="164" rx="20" ry="24"/>'
     : '<path d="M178 148C194 143 216 143 230 147C231 162 229 178 224 186C210 191 194 191 183 187C178 176 177 160 178 148Z"/><path d="M248 147C262 143 278 143 288 147C290 162 288 176 284 185C274 190 260 190 252 186C248 176 247 160 248 147Z"/>'
-  return `<g fill="#dff0ff" fill-opacity=".14" stroke="${INK}" stroke-width="7">${rims}</g><g fill="none" stroke="${colour}" stroke-width="4">${rims}</g>` +
-    p('M229 160C235 154 241 154 247 160M179 160L146 166', 'limb', { stroke: colour, 'stroke-width': 4.5 }) + p('M190 176L202 152M256 175L266 153', 'limb', { stroke: '#fff', 'stroke-width': 3, opacity: 0.35 })
+  return `<g fill="#dff0ff" fill-opacity=".08" stroke="${INK}" stroke-width="7">${rims}</g><g fill="none" stroke="${colour}" stroke-width="4">${rims}</g>` +
+    p('M229 160C235 154 241 154 247 160M179 160L146 166', 'limb', { stroke: colour, 'stroke-width': 4.5 }) + p('M190 176L202 152M256 175L266 153', 'limb', { stroke: '#fff', 'stroke-width': 2.4, opacity: 0.22 })
 }
 
 // ---- hair, in two pieces: behind the head and over it
@@ -305,7 +322,7 @@ function hair(L: Parts, capped: boolean): { back: string; front: string } {
       const cloth = 'M214 22C158 20 124 64 126 130C128 178 132 214 128 244C112 262 96 282 92 306C104 334 150 356 204 362C258 362 316 346 342 312C338 290 322 270 304 254C298 218 306 180 305 134C303 66 268 22 214 22ZM164 128C172 92 202 80 230 81C262 83 284 98 288 124C292 152 291 186 281 212C268 244 244 259 224 258C194 254 166 226 159 190C154 166 158 146 164 128Z'
       return {
         back: '',
-        front: `<path class="ol" fill="var(--w)" fill-rule="evenodd" d="${cloth}"/>` +
+        front: `<path fill="var(--w)" fill-rule="evenodd" d="${cloth}"/><path class="ol" fill="${lit()}" fill-rule="evenodd" d="${cloth}"/>` +
           clip(cloth, p('M288 40C330 100 296 200 316 262C330 300 326 330 300 344C290 300 282 260 284 220C296 190 300 100 262 50Z', 'sh') + fill('M146 90C154 60 178 38 206 34C180 50 164 74 158 104C152 130 144 120 146 90Z', 'var(--wl)', 0.6) + fill('M150 250C160 290 200 306 250 300C220 316 160 310 138 270Z', 'var(--wl)', 0.4), 'evenodd') +
           ln('M156 132C164 86 200 70 232 72C266 74 292 92 296 122', 2.6, 0.55) + folds([294, 180, 294, 256, 220, 284, 6], [220, 284, 170, 290, 134, 246, 5], [304, 254, 284, 312, 190, 322, 6], [190, 322, 140, 322, 104, 300, 4], [128, 246, 146, 300, 216, 340, 4], [134, 150, 140, 200, 156, 232, 4], [222, 24, 178, 36, 150, 78, 3], [310, 296, 280, 334, 230, 342, 4]),
       }
@@ -558,7 +575,7 @@ export function drawPerson(look: Look, { id, wearing = [], tags = [], patches = 
   const L = resolve(look)
   const b = BUILD[L.build] ?? AVERAGE
   const style = colours(L)
-  const wrap = (drawing: string) => `<g style="${style}">${drawing}</g>`
+  const wrap = (drawing: string) => `<g style="${style}">${volume()}${drawing}</g>`
   const turned = (drawing: string) => `<g transform="rotate(${TILT} 215 270)">${drawing}</g>`
 
   const jacketOn = wearing.includes('jacket')
@@ -615,14 +632,14 @@ export function drawHead(look: Look, id: string): string {
   count = 0
   const L = resolve(look)
   const { back, front } = head(L, false)
-  return `<g style="${colours(L)}">${back}${neck(L, AVERAGE)}${front}</g>`
+  return `<g style="${colours(L)}">${volume()}${back}${neck(L, AVERAGE)}${front}</g>`
 }
 
 /** A patch by itself, drawn about 0,0 with a radius of 50. */
 export function drawPatch(face: PatchFace, id: string, rim: string): string {
   scope = id
   count = 0
-  return patchAt(face, 0, 0, 48, rim)
+  return volume() + patchAt(face, 0, 0, 48, rim)
 }
 
 /** A keepsake by itself. */
@@ -632,5 +649,5 @@ export function drawKeepsake(item: string): string {
   const cloth: Cloth = ['var(--o)', 'var(--od)', 'var(--ol)']
   const sleeve = longSleeve(AVERAGE, cloth)
   const piece = item === 'jacket' ? jacket(AVERAGE) + sleeve + flip(sleeve) : item === 'beanie' ? beanie() : keepsake(item, AVERAGE)
-  return `<g style="${colours(resolve({}))}">${piece}</g>`
+  return `<g style="${colours(resolve({}))}">${volume()}${piece}</g>`
 }

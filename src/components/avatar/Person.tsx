@@ -10,9 +10,10 @@ const markup = (html: string) => ({ __html: html })
 const GRAIN =
   '<feTurbulence type="fractalNoise" baseFrequency=".5" numOctaves="2" seed="5" result="n"/><feColorMatrix in="n" values=".8 0 0 0 .1 .8 0 0 0 .1 .8 0 0 0 .1 0 0 0 0 1" result="g"/>' +
   '<feComposite in="SourceGraphic" in2="g" operator="arithmetic" k1=".2" k2=".9" result="t"/><feComposite in="t" in2="SourceAlpha" operator="in" result="tex"/>'
-/** The same, with a dark line around the whole shape. Not for a mouth or an eyelid, which would look drawn twice. */
+/** The same, with a fine line around the whole shape, a soft shadow on whatever is behind it and a cool light catching
+ *  the far edge. Not for a mouth or an eyelid, which would look drawn twice. */
 const PRINT =
-  `${GRAIN}<feMorphology in="SourceAlpha" operator="dilate" radius="1.1" result="o"/><feFlood flood-color="#120e0d"/><feComposite in2="o" operator="in" result="line"/><feMerge><feMergeNode in="line"/><feMergeNode in="tex"/></feMerge>`
+  `${GRAIN}<feMorphology in="SourceAlpha" operator="dilate" radius="1" result="o"/><feFlood flood-color="#120e0d"/><feComposite in2="o" operator="in" result="line"/><feGaussianBlur in="SourceAlpha" stdDeviation="2" result="b"/><feOffset in="b" dx="4" dy="7" result="away"/><feFlood flood-color="#0d0710" flood-opacity=".34"/><feComposite in2="away" operator="in" result="cast"/><feOffset in="SourceAlpha" dx="-4" dy="1.5" result="shift"/><feComposite in="SourceAlpha" in2="shift" operator="out" result="side"/><feFlood flood-color="#a9cdf0" flood-opacity=".34"/><feComposite in2="side" operator="in" result="rim"/><feMerge><feMergeNode in="cast"/><feMergeNode in="line"/><feMergeNode in="tex"/><feMergeNode in="rim"/></feMerge>`
 const filter = (id: string, steps: string) => `<filter id="${id}" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">${steps}</filter>`
 
 /** Above each of these the mouth opens one size wider. */
