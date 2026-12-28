@@ -32,9 +32,11 @@ const q2Prompt = stepOne.questions.find((question) => question.id === 'q2').prom
 const OLD_WORDING = 'Old wording the member answered'
 const AT = '2026-12-02T08:00:00.000Z'
 
-async function open({ width = 390, height = 844 } = {}) {
+async function open({ width = 390, height = 844, touch = false } = {}) {
   const ctx = await browser.newContext({
     viewport: { width, height },
+    hasTouch: touch,
+    isMobile: touch,
     colorScheme: 'dark',
     reducedMotion: 'reduce',
     timezoneId: 'Australia/Melbourne',
@@ -158,6 +160,42 @@ async function sponsorOpen(link) {
 
 let stage = 'startup'
 try {
+  stage = 'signoff at 200% text'
+  {
+    const { ctx, page, id, state, until } = await open({ width: 320, height: 568, touch: true })
+    await page.goto(`${url}steps`)
+    await openStep(page)
+    await id('button-previous').tap()
+    await page.evaluate(() => { document.documentElement.style.fontSize = '200%' })
+    await id('button-mark-through').tap()
+    await id('step-signoff-sheet').waitFor()
+    const save = id('button-save-signoff')
+    // Check touch reach before fill or tap can auto-scroll a clipped field into view.
+    const cdp = await ctx.newCDPSession(page)
+    const reachable = () => save.evaluate(el => {
+      const r = el.getBoundingClientRect()
+      return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))
+    })
+    const touch = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: y ? [{ x: 160, y }] : [] })
+    for (let n = 0; n < 4 && !(await reachable()); n++) {
+      await touch('touchStart', 500)
+      for (let y = 460; y >= 140; y -= 40) await touch('touchMove', y)
+      await touch('touchEnd')
+    }
+    assert.ok(await reachable(), 'swiping the sheet reaches Save at 200% text')
+    await id('signoff-name').fill('Sam')
+    const date = id('signoff-date')
+    await date.fill('2026-12-14')
+    assert.ok(await date.evaluate(el => el.scrollWidth <= el.clientWidth), 'the date fits at 200% text')
+    if (out) await page.screenshot({ path: `${out}/signoff-200.png` })
+    await save.tap()
+    await id('step-signoff-sheet').waitFor({ state: 'hidden' })
+    assert.match(await id('text-step-signoff').innerText(), /Through with Sam, 14 Dec 2026/)
+    await until(async () => (await state()).stepBooks['book-1']?.signoffs?.['1']?.name === 'Sam', 'signoff saved at 200% text')
+    await ctx.close()
+    console.log('PASS signoff saved by touch at 320x568 with 200% text')
+  }
+
   // A: a second answer keeps the first; old answers get their wording once the questions load; signoff finishes a step.
   stage = 'rounds and signoff'
   {
