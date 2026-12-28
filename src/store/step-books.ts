@@ -33,13 +33,28 @@ export function everyStepAnswer(state: Pick<Books, 'stepAnswers' | 'stepBooks'>)
   return [state.stepAnswers, ...Object.values(state.stepBooks).map((book) => book.answers)].flatMap((answers) => Object.values(answers))
 }
 
-function mergeAnswers(local: Record<string, StepAnswer>, incoming: Record<string, StepAnswer>): Record<string, StepAnswer> {
+function mergeAnswers(local: StepBook['answers'], incoming: StepBook['answers'], conflicts: StepBook['answers']): StepBook['answers'] {
   const merged = { ...rekeyStepAnswers(local) }
   for (const [key, answer] of Object.entries(rekeyStepAnswers(incoming))) {
     const mine = merged[key]
-    if (!mine || Date.parse(answer.updatedAtISO) > Date.parse(mine.updatedAtISO)) merged[key] = answer
+    const incomingWins = !mine || Date.parse(answer.updatedAtISO) > Date.parse(mine.updatedAtISO)
+    // Legacy answers have no round history and retain the existing newer-edit-wins restore rule.
+    if (mine && (answer.round || (answer.questionText && mine.questionText)) && mine.answer !== answer.answer) {
+      const other = incomingWins ? mine : answer
+      if (other.answer.trim()) conflicts[key] = other
+    }
+    if (incomingWins) merged[key] = answer
   }
   return merged
+}
+
+function mergeSignoffs(
+  mine: StepBook['signoffs'],
+  theirs: StepBook['signoffs'],
+): StepBook['signoffs'] {
+  // This phone's own mark for a step wins; a restore only fills steps not yet marked here.
+  const merged = { ...theirs, ...mine }
+  return Object.keys(merged).length > 0 ? merged : undefined
 }
 
 /** Book by book, so an old backup's answers go back to the book they were written in, never into a newer one. */
@@ -60,6 +75,7 @@ export function mergeBooks(local: Books, data: Partial<RecoveryData>): Books {
   const openBookId = untouched ? incomingOpen : local.openBookId
 
   const merged: Record<string, StepBook> = Object.fromEntries(allBooks(local).map((book) => [book.id, book]))
+  const conflicts = new Map<string, StepBook['answers']>()
   if (untouched && openBookId !== local.openBookId) delete merged[local.openBookId]
   for (const book of Object.values(incoming)) {
     const mine = merged[book.id]
@@ -68,17 +84,35 @@ export function mergeBooks(local: Books, data: Partial<RecoveryData>): Books {
       continue
     }
     const newer = book.updatedAtISO > mine.updatedAtISO ? book : mine
+    const otherAnswers: StepBook['answers'] = {}
     merged[book.id] = {
       ...newer,
       startedAtISO: mine.startedAtISO || book.startedAtISO,
-      answers: mergeAnswers(mine.answers, book.answers),
+      answers: mergeAnswers(mine.answers, book.answers, otherAnswers),
       lastStepQuestion: { ...book.lastStepQuestion, ...mine.lastStepQuestion },
+      signoffs: mergeSignoffs(mine.signoffs, book.signoffs),
+    }
+    if (Object.keys(otherAnswers).length) conflicts.set(book.id, otherAnswers)
+  }
+  // A different answer at the same key must not become a new round on an automatic sponsor link.
+  for (const [bookId, answers] of conflicts) {
+    for (const [key, answer] of Object.entries(answers)) {
+      for (let n = 1; ; n++) {
+        const id = `${bookId}:restored:${n}`
+        if (id === openBookId) continue
+        const saved = merged[id]?.answers[key]
+        if (saved && saved.answer === answer.answer && saved.updatedAtISO === answer.updatedAtISO) break
+        if (saved) continue
+        const book = merged[id] ?? blankBook(id, { ...DEFAULT_COVER, title: 'Restored answers' })
+        merged[id] = { ...book, answers: { ...book.answers, [key]: answer } }
+        break
+      }
     }
   }
   const open = merged[openBookId] ?? blankBook(openBookId)
   const stepBooks = { ...merged }
   // A first book nobody has dressed or added to stays implicit, as it was before.
-  if (Object.keys(stepBooks).length === 1 && !open.updatedAtISO) delete stepBooks[openBookId]
+  if (Object.keys(stepBooks).length === 1 && !open.updatedAtISO && !open.signoffs) delete stepBooks[openBookId]
   else stepBooks[openBookId] = { ...open, answers: {}, lastStepQuestion: {} }
   return { stepAnswers: open.answers, lastStepQuestion: open.lastStepQuestion, stepBooks, openBookId }
 }

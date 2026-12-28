@@ -508,3 +508,61 @@ console.log('PASS reflections, daily notes, figure and keepsakes: save, edit, mi
   assert.deepEqual(Object.keys(merged).sort(), ['lastStepQuestion', 'openBookId', 'stepAnswers', 'stepBooks'])
   console.log('PASS mergeBooks returns only the four books fields')
 }
+
+// Rounds keep their own key through a restore; wording and signoff travel with a book; local signoff wins.
+{
+  const { rekeyStepAnswers, stepAnswerKey, currentAnswer, questionAnswers } = await import('../src/store/step-answer-key.ts')
+  const first = { questionId: 'q1', stepNumber: 1, answer: 'First round', updatedAtISO: '2026-12-01T00:00:00.000Z', questionText: 'The question' }
+  const second = { questionId: 'q1', stepNumber: 1, answer: 'Second round', round: 2, updatedAtISO: '2026-12-02T00:00:00.000Z', questionText: 'The question' }
+  const rekeyed = rekeyStepAnswers({ [stepAnswerKey(1, 'q1')]: first, [stepAnswerKey(1, 'q1', 2)]: second })
+  assert.deepEqual(Object.keys(rekeyed).sort(), ['1:q1', '1:q1:r2'])
+  assert.deepEqual(questionAnswers(rekeyed, 1, 'q1').map((answer) => answer.answer), ['First round', 'Second round'])
+  assert.equal(currentAnswer(rekeyed, 1, 'q1').answer, 'Second round')
+
+  const source = profile()
+  source().saveStepAnswer(first)
+  source().saveStepAnswer(second)
+  source().setStepSignoff('book-1', 1, { name: 'Marcus', dateISO: '2026-12-02' })
+  const backup = await readEncryptedBackup(new File([await encryptData(JSON.stringify(source().exportData()), passphrase)], 'backup.enc'), passphrase)
+  assert.ok(isImportableBackup(backup))
+  const target = profile()
+  target().importData(backup)
+  assert.equal(target().stepAnswers['1:q1'].answer, 'First round')
+  assert.equal(target().stepAnswers['1:q1:r2'].round, 2)
+  assert.equal(target().stepAnswers['1:q1:r2'].questionText, 'The question')
+  assert.deepEqual(target().stepBooks['book-1'].signoffs[1], { name: 'Marcus', dateISO: '2026-12-02' })
+  // Restoring again changes nothing, and another phone's different signoff does not replace this phone's own.
+  target().importData(backup)
+  assert.equal(Object.keys(target().stepAnswers).length, 2)
+  const other = profile()
+  other().saveStepAnswer(first)
+  other().setStepSignoff('book-1', 1, { name: 'Other', dateISO: '2026-12-03' })
+  other().importData(backup)
+  assert.equal(other().stepBooks['book-1'].signoffs[1].name, 'Other', 'this phone keeps its own signoff')
+  const used = profile()
+  used().saveStepAnswer({ ...second, answer: 'Another second pass', updatedAtISO: '2026-12-03T00:00:00.000Z' })
+  used().importData(backup)
+  used().importData(backup)
+  assert.equal(used().stepAnswers['1:q1:r2'].answer, 'Another second pass')
+  assert.deepEqual(everyStepAnswer(used()).map((a) => a.answer).sort(), ['Another second pass', 'First round', 'Second round'])
+  const saved = allBooks(used()).find((book) => book.id !== used().openBookId)
+  assert.deepEqual(saved.answers['1:q1:r2'], second)
+  const fresh = profile()
+  fresh().importData(used().exportData())
+  assert.deepEqual(fresh().stepBooks[saved.id].answers, saved.answers)
+  const dressed = profile()
+  dressed().setBookCover('book-1', { title: 'My own title', colour: 'graphite' })
+  const marked = profile()
+  marked().setStepSignoff('book-1', 1, { name: 'Sam', dateISO: '2026-12-04' })
+  marked().importData(dressed().exportData())
+  assert.equal(marked().stepBooks['book-1'].cover.title, 'My own title')
+  assert.equal(marked().stepBooks['book-1'].signoffs[1].name, 'Sam')
+  assert.equal(currentAnswer({ ...rekeyed, '1:q1:r3': { ...second, round: 3 } }, 1, 'q1').round, 3)
+  assert.equal(currentAnswer(rekeyed, 1, 'q1').round, 2)
+  console.log('PASS conflicting rounds restore once in a separate book, and a signoff keeps the restored cover')
+  // A malformed round or wording is refused rather than losing the answer.
+  const bad = structuredClone(backup)
+  bad.stepAnswers['1:q1:r2'].round = 0
+  assert.equal(isImportableBackup(bad), false)
+  console.log('PASS rounds, wording and sponsor signoff survive backup and restore; a bad round is refused')
+}

@@ -2,6 +2,7 @@ import { Lure } from '@/components/garden/Lure'
 import { Check } from 'lucide-react'
 import { RowButton, Section } from '@/components/ui/section'
 import { cn } from '@/lib/utils'
+import { formatSignoffDate } from './signoff'
 import type { StepSummary } from './types'
 
 interface StepSelectorProps {
@@ -32,7 +33,7 @@ function StepMark({ step, current }: { step: StepSummary; current: boolean }) {
 }
 
 function stepDetail(step: StepSummary, current: boolean): string {
-  if (step.completed) return `Written, all ${step.total} answered`
+  if (step.completed && step.signoff) return `Through with ${step.signoff.name.trim()}, ${formatSignoffDate(step.signoff.dateISO)}`
   if (step.answered > 0) return `${current ? "You're here, " : ''}${step.answered} of ${step.total} answered`
   if (current) return step.total > 0 ? `Start here, ${step.total} questions` : 'Start here'
   return step.total > 0 ? `${step.total} questions` : 'Not started'
@@ -43,9 +44,14 @@ function stepDetail(step: StepSummary, current: boolean): string {
  * marks where they are rather than locking what comes after.
  */
 export function StepSelector({ steps, onSelect, currentStep }: StepSelectorProps) {
-  const written = steps.filter((step) => step.completed).length
+  const through = steps.filter((step) => step.completed).length
   return (
-    <Section id="all-steps-heading" label="All twelve" meta={`${written} of ${steps.length} written`} testId="step-selector">
+    <Section
+      id="all-steps-heading"
+      label="All twelve"
+      meta={through > 0 ? `${through} through with a sponsor` : undefined}
+      testId="step-selector"
+    >
       <Lure by="steps" className="my-3" />
       {steps.map((step) => {
         const current = step.number === currentStep && !step.completed

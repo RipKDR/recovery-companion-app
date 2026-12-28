@@ -136,9 +136,15 @@ function validGarden(data: Record<string, unknown>): boolean {
       && optionalText(room, ['draft', 'meetingId', 'meetingName'])))
 }
 
+const validAnswerFields = (answer: Record<string, unknown>) =>
+  typeof answer.answer === 'string' &&
+  typeof answer.questionId === 'string' &&
+  Number.isInteger(answer.stepNumber) &&
+  (answer.round === undefined || (typeof answer.round === 'number' && Number.isInteger(answer.round) && answer.round >= 1)) &&
+  (answer.questionText === undefined || typeof answer.questionText === 'string')
+
 const validAnswers = (value: unknown) =>
-  record(value) && Object.values(value).every((answer) =>
-    record(answer) && typeof answer.answer === 'string' && typeof answer.questionId === 'string' && Number.isInteger(answer.stepNumber))
+  record(value) && Object.values(value).every((answer) => record(answer) && validAnswerFields(answer))
 
 /** Step books, voice notes and the media they name. Older backups have none of these. */
 function validBooksAndVoices(data: Record<string, unknown>): boolean {
@@ -146,7 +152,9 @@ function validBooksAndVoices(data: Record<string, unknown>): boolean {
     && everyEntry(data.stepBooks, (book, key) => book.id === key && validAnswers(book.answers) && record(book.lastStepQuestion)
       && typeof book.startedAtISO === 'string' && typeof book.updatedAtISO === 'string'
       && record(book.cover) && typeof book.cover.title === 'string' && typeof book.cover.colour === 'string'
-      && optionalText(book.cover, ['line', 'pattern', 'pictureId']))
+      && optionalText(book.cover, ['line', 'pattern', 'pictureId'])
+      && (book.signoffs === undefined || (record(book.signoffs) && Object.values(book.signoffs).every((signoff) =>
+        record(signoff) && typeof signoff.name === 'string' && typeof signoff.dateISO === 'string'))))
     && everyEntry(data.voiceNotes, (note, key) => note.id === key && ['from', 'tagId', 'mediaId'].every((field) => typeof note[field] === 'string')
       && numeric(note.duration, 0, 86_400) && stamped(note.receivedAtISO) && stamped(note.updatedAtISO)
       && optionalText(note, ['contactId', 'heardAtISO']))
@@ -180,7 +188,7 @@ export function isImportableBackup(data: unknown): data is Backup {
     record(entry) && typeof entry.content === 'string' && typeof entry.date === 'string' && Number.isFinite(Date.parse(entry.date)) &&
     typeof entry.id === 'string' && Array.isArray(entry.tags) && entry.tags.every((tag) => typeof tag === 'string')))) return false
   if ('stepAnswers' in data && (!record(data.stepAnswers) || !Object.values(data.stepAnswers).every((answer) =>
-    record(answer) && typeof answer.answer === 'string' && typeof answer.questionId === 'string' && Number.isInteger(answer.stepNumber)))) return false
+    record(answer) && validAnswerFields(answer)))) return false
   if ('hardDayPlans' in data && (!Array.isArray(data.hardDayPlans) || !data.hardDayPlans.every((plan) =>
     record(plan) && typeof plan.date === 'string' && DAY.test(plan.date) && plan.date >= '0001-01-01'
     && Number.isFinite(Date.parse(plan.date)) && new Date(plan.date).toISOString().startsWith(plan.date)

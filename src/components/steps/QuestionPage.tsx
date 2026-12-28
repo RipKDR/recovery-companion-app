@@ -25,6 +25,15 @@ interface QuestionPageProps {
   value: string
   /** The member has typed in this one, even if they took it all out again. */
   touched: boolean
+  /** The round being edited: 1 for the first pass, later for another. */
+  round: number
+  /** Writing a fresh round; the earlier answers stay. */
+  drafting: boolean
+  /** How many earlier rounds this question has. */
+  earlierCount: number
+  onNewRound: () => void
+  onCancelNewRound: () => void
+  onShowEarlier: () => void
   /** Only the current page takes writing, taps and test ids. Its neighbours wait, drawn and inert. */
   side: Side
   register: (number: number, element: HTMLDivElement | null) => void
@@ -44,6 +53,12 @@ export const QuestionPage = memo(function QuestionPage({
   value,
   touched,
   side,
+  round,
+  drafting,
+  earlierCount,
+  onNewRound,
+  onCancelNewRound,
+  onShowEarlier,
   register,
   onAnswer,
   onTalkItThrough,
@@ -67,7 +82,7 @@ export const QuestionPage = memo(function QuestionPage({
     >
       <article
         aria-labelledby={`question-title-${question.id}`}
-        className="rc-page-front flex min-w-0 flex-1 flex-col px-5 pb-3 pt-6 sm:px-8"
+        className="rc-page-front flex min-w-0 flex-1 flex-col px-5 pb-3 pt-4 sm:px-8"
         data-testid={current ? `question-${question.id}` : undefined}
       >
         {question.section && (
@@ -96,11 +111,51 @@ export const QuestionPage = memo(function QuestionPage({
           placeholder="Write what's true for you"
           rows={5}
           tabIndex={current ? 0 : -1}
-          className="rc-ruled mt-5 block min-h-[9.5rem] w-full shrink-0 grow resize-none rounded-none border-0 p-0 font-serif text-[1.1875rem] text-foreground [field-sizing:content] [font-optical-sizing:auto] placeholder:text-muted-foreground focus:outline-none focus-visible:outline-none"
+          className="rc-ruled mt-3 block min-h-[clamp(4rem,calc(50dvh-16rem),9.5rem)] w-full shrink-0 grow resize-none rounded-none border-0 p-0 font-serif text-[1.1875rem] text-foreground [field-sizing:content] [font-optical-sizing:auto] placeholder:text-muted-foreground focus:outline-none focus-visible:outline-none"
           aria-describedby={question.help ? `question-help-${question.id}` : undefined}
           aria-label={`Your answer to question ${number} of ${total}: ${question.prompt}`}
           data-testid={current ? `answer-${question.id}` : undefined}
         />
+
+        {drafting ? (
+          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+            Round {round}. Your earlier answer stays.{' '}
+            <button
+              type="button"
+              onClick={onCancelNewRound}
+              className="inline-flex min-h-11 items-center font-semibold text-foreground underline decoration-foreground/30 underline-offset-4"
+              data-testid={current ? `button-cancel-new-round-${question.id}` : undefined}
+            >
+              Go back to my last answer
+            </button>
+          </p>
+        ) : (
+          (round > 1 || earlierCount > 0 || value.trim()) && (
+            <div className="mt-2 flex flex-wrap items-center gap-x-5 text-sm">
+              {round > 1 && <span className="text-muted-foreground">Round {round}</span>}
+              {value.trim() !== '' && (
+                <button
+                  type="button"
+                  onClick={onNewRound}
+                  className="inline-flex min-h-11 items-center font-semibold text-foreground underline decoration-foreground/30 underline-offset-4"
+                  data-testid={current ? `button-write-again-${question.id}` : undefined}
+                >
+                  Write it again
+                </button>
+              )}
+              {earlierCount > 0 && (
+                <button
+                  type="button"
+                  onClick={onShowEarlier}
+                  className="inline-flex min-h-11 items-center font-semibold text-foreground underline decoration-foreground/30 underline-offset-4"
+                  data-testid={current ? `button-earlier-answers-${question.id}` : undefined}
+                >
+                  Earlier answers ({earlierCount})
+                </button>
+              )}
+            </div>
+          )
+        )}
 
         <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 text-sm text-muted-foreground">
           {current && touched ? <WritingStatus /> : <span>Saves as you write</span>}

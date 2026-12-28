@@ -30,6 +30,8 @@ function reviewedAnswer(answer: SnapshotAnswer): SnapshotAnswer {
     stepNumber: answer.stepNumber,
     answer: answer.answer,
     updatedAtISO: answer.updatedAtISO,
+    ...(answer.round && answer.round > 1 ? { round: answer.round } : {}),
+    ...(answer.questionText ? { questionText: answer.questionText } : {}),
   }
 }
 
@@ -37,7 +39,7 @@ function validSelection(selection: readonly SnapshotAnswer[]): boolean {
   if (selection.length === 0) return false
   const keys = new Set<string>()
   for (const answer of selection) {
-    const key = stepAnswerKey(answer.stepNumber, answer.questionId)
+    const key = stepAnswerKey(answer.stepNumber, answer.questionId, answer.round ?? 1)
     if (!answer.answer.trim() || keys.has(key)) return false
     keys.add(key)
   }
@@ -49,13 +51,14 @@ function selectionIsCurrent(selection: readonly SnapshotAnswer[]): boolean {
   const current = useRecoveryStore.getState().stepAnswers
   if (!validSelection(selection)) return false
   for (const answer of selection) {
-    const saved = current[stepAnswerKey(answer.stepNumber, answer.questionId)]
+    const saved = current[stepAnswerKey(answer.stepNumber, answer.questionId, answer.round ?? 1)]
     if (
       !saved ||
       saved.questionId !== answer.questionId ||
       saved.stepNumber !== answer.stepNumber ||
       saved.answer !== answer.answer ||
-      saved.updatedAtISO !== answer.updatedAtISO
+      saved.updatedAtISO !== answer.updatedAtISO ||
+      (saved.round ?? 1) !== (answer.round ?? 1)
     ) {
       return false
     }
@@ -136,7 +139,7 @@ function upload(
         publishedAtISO: snapshot.publishedAtISO,
         publishedFingerprint: fingerprint,
         sharedAnswerKeys: selection
-          ? selection.map((answer) => stepAnswerKey(answer.stepNumber, answer.questionId))
+          ? selection.map((answer) => stepAnswerKey(answer.stepNumber, answer.questionId, answer.round ?? 1))
           : link.sharedAnswerKeys,
         tooLargeFingerprint: undefined,
         lastError: undefined,

@@ -43,6 +43,7 @@ import type {
   Settings,
   SponsorLink,
   StepAnswer,
+  StepSignoff,
   Streak,
   StreakType,
   Streaks,
@@ -169,6 +170,10 @@ export interface RecoveryActions {
   saveBookAnswer: (id: string, answer: StepAnswer) => void
   /** Never the open book. */
   deleteBook: (id: string) => void
+  /** Marks a step gone through with a sponsor (first name and date), or clears it with undefined. */
+  setStepSignoff: (bookId: string, stepNumber: number, signoff: StepSignoff | undefined) => void
+  /** Store the question wording with each answer that does not have it yet, once the questions load. */
+  recordQuestionTexts: (bookId: string, stepNumber: number, prompts: Record<string, string>) => void
 
   // Voices on the keytags. Save the recording with putMedia first; remove it with deleteMedia after.
   addVoiceNote: (note: NewVoiceNote) => string

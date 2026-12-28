@@ -7,7 +7,7 @@ import {
   LABEL,
   PILL,
   TEXT_LINK,
-  itemKey,
+  questionNoteEntries,
   stepNoteKey,
   unknownKeys,
   type AnswerMap,
@@ -18,15 +18,15 @@ import {
 const SELECT =
   'h-11 rounded-full border-0 bg-foreground/[0.06] pl-4 pr-9 text-sm font-medium text-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring'
 
-function notesAsText(step: SponsorStep, notes: SponsorNotes, count: number): string {
+function notesAsText(step: SponsorStep, notes: SponsorNotes, count: number, answers: AnswerMap): string {
   const lines = [`Sponsor notes, Step ${step.number} (${count} ${count === 1 ? 'note' : 'notes'})`]
   const stepNote = notes[stepNoteKey(step.number)]
   if (stepNote) lines.push('', 'Whole step:', stepNote.text)
-  step.questions.forEach((question, index) => {
-    const note = notes[itemKey(step.number, question.id)]
-    if (note) lines.push('', `Q${index + 1}. ${question.prompt}`, note.text)
+  questionNoteEntries(step, notes).forEach(({ question, index, key, round }) => {
+    const prompt = notes[key]?.questionText ?? answers.get(key)?.questionText ?? question.prompt
+    lines.push('', `Q${index + 1}. ${prompt}${round > 1 ? ` (Round ${round})` : ''}`, notes[key]?.text ?? '')
   })
-  for (const key of unknownKeys(step, Object.keys(notes))) lines.push('', `${key}`, notes[key]?.text ?? '')
+  for (const key of unknownKeys(step, Object.keys(notes))) lines.push('', notes[key]?.questionText ?? key, notes[key]?.text ?? '')
   return lines.join('\n')
 }
 
@@ -175,17 +175,13 @@ export function NotesReview({
 
   const prefix = step ? `${step.number}:` : ''
   const count = step ? Object.keys(notes).filter((key) => key.startsWith(prefix)).length : 0
-  const noted = step
-    ? step.questions
-        .map((question, index) => ({ question, index, key: itemKey(step.number, question.id) }))
-        .filter((entry) => notes[entry.key])
-    : []
+  const noted = step ? questionNoteEntries(step, notes) : []
   const others = step ? unknownKeys(step, Object.keys(notes)) : []
 
   const copy = async () => {
     if (!step) return
     try {
-      await navigator.clipboard.writeText(notesAsText(step, notes, count))
+      await navigator.clipboard.writeText(notesAsText(step, notes, count, answers))
       setCopyStatus(`Step ${step.number} notes copied.`)
     } catch {
       setCopyStatus("Couldn't copy the notes. Select and copy them by hand.")
@@ -347,13 +343,14 @@ export function NotesReview({
             />
           </div>
           <ul className="mt-2">
-            {noted.map(({ question, index, key }) => (
+            {noted.map(({ question, index, key, round }) => (
               <li key={key} className="space-y-2 border-b border-border/60 py-4 last:border-b-0">
                 <p className="text-[0.8125rem] text-muted-foreground">
                   Q{index + 1}
+                  {round > 1 ? ` · Round ${round}` : ''}
                   {question.section ? ` · ${question.section}` : ''}
                 </p>
-                <p className="text-[0.9375rem] font-semibold leading-snug text-foreground">{question.prompt}</p>
+                <p className="text-[0.9375rem] font-semibold leading-snug text-foreground [overflow-wrap:anywhere]">{notes[key]?.questionText ?? answers.get(key)?.questionText ?? question.prompt}</p>
                 {answersShown && <Answer text={answers.get(key)?.answer} />}
                 <NoteField label="Your note" noteKey={key} notes={notes} setNote={setNote} />
               </li>
@@ -365,6 +362,7 @@ export function NotesReview({
               <ul>
                 {others.map((key) => (
                   <li key={key} className="space-y-2 py-4">
+                    {notes[key]?.questionText && <p className="font-semibold [overflow-wrap:anywhere]">{notes[key].questionText}</p>}
                     {answersShown && <Answer text={answers.get(key)?.answer} />}
                     <NoteField label={`Note on ${key}`} noteKey={key} notes={notes} setNote={setNote} />
                   </li>
