@@ -62,7 +62,7 @@ export const Shelf = memo(
 
     return (
       <div
-        className="mx-auto min-h-dvh max-w-2xl bg-background/70 px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-5"
+        className="mx-auto min-h-dvh max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-5"
         hidden={hidden}
         data-testid="shelf"
       >
@@ -93,7 +93,7 @@ export const Shelf = memo(
                 const book = event.currentTarget.closest('section')?.querySelector<HTMLElement>('[data-book]')
                 if (book) onOpen(current.id, book, step)
               }}
-              className="flex min-h-12 flex-1 basis-40 items-center justify-center rounded-full bg-foreground px-3 text-[0.9375rem] font-semibold text-background transition-[background-color,transform] duration-150 hover:bg-foreground/90 active:scale-[0.98]"
+              className="flex min-h-12 flex-1 basis-32 items-center justify-center rounded-full bg-foreground px-3 text-[0.9375rem] font-semibold text-background transition-[background-color,transform] duration-150 hover:bg-foreground/90 active:scale-[0.98]"
               data-testid="shelf-continue"
             >
               {begun ? `Carry on with step ${step}` : `Start step ${step}`}

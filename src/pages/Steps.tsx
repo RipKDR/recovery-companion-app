@@ -8,6 +8,7 @@ import { Shelf } from '@/components/steps/Shelf'
 import { hasSignoff } from '@/components/steps/signoff'
 import { ConfirmSheet } from '@/components/ui/confirm-sheet'
 import { useReduceMotion } from '@/lib/motion'
+import { cn } from '@/lib/utils'
 import { loadStepContent } from '@/lib/content-loader'
 import { useRecoveryStore } from '@/store'
 import { allBooks, DEFAULT_COVER, FIRST_BOOK } from '@/store/step-books'
@@ -247,7 +248,7 @@ export default function Steps() {
 
   return (
     <>
-      <div className={reduce && reading === null ? 'rc-fade' : undefined}>
+      <div className={cn('bg-background/70', reduce && reading === null && 'rc-fade')}>
         <Shelf
           books={books}
           openBookId={openBookId}
@@ -286,7 +287,7 @@ export default function Steps() {
           onOpenChange={setSheetOpen}
           initial={sheet.book.cover}
           eyebrow="Your book"
-          title="Make it yours"
+          title="Change cover"
           description="What goes on the front."
           submitLabel="Keep this cover"
           onSubmit={async (cover, picture) => {

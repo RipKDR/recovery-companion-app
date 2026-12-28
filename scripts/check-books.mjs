@@ -633,11 +633,14 @@ const CASES = {
   },
 
   async 'a first book needs words or a sponsor mark before offering another book'() {
-    const member = await open()
+    const member = await open({ width: 320, height: 568, touch: true })
     const { ctx, page, id, seed } = member
     await seed({ stepAnswers: { '1:q1': answer('q1', '   ') } })
     await goSteps(member)
     assert.equal(await id('button-start-book').count(), 0)
+    const cover = await id('button-dress').boundingBox()
+    const bar = await page.locator('nav').first().boundingBox()
+    assert.ok(cover && bar && cover.y + cover.height <= bar.y, 'Change cover clears the bar on a small phone')
     await lastPage(member)
     await id('button-export').waitFor()
     assert.equal(await id('button-start-again').count(), 0)
