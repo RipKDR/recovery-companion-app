@@ -17,7 +17,7 @@ interface ShelfProps {
   dropping: string | null
   onOpen: (bookId: string, from: HTMLElement, step?: number) => void
   onDress: (bookId: string) => void
-  onStartNew: () => void
+  onStartNew?: () => void
 }
 
 /** One book you can take down: the object itself is the button. */
@@ -48,9 +48,6 @@ const Pick = memo(function Pick({
   )
 })
 
-const QUIET =
-  'flex min-h-12 items-center justify-center rounded-full bg-foreground/[0.07] px-5 text-[0.9375rem] font-semibold text-foreground transition-[background-color,transform] duration-150 hover:bg-foreground/[0.1] active:scale-[0.98]'
-
 /**
  * Every book, the one being written largest and first, the earlier ones newest first along the shelf. One book stands
  * on its own plank; a dozen make rows.
@@ -65,7 +62,7 @@ export const Shelf = memo(
 
     return (
       <div
-        className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8"
+        className="mx-auto min-h-dvh max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-5"
         hidden={hidden}
         data-testid="shelf"
       >
@@ -80,14 +77,14 @@ export const Shelf = memo(
           {shared && <p className="text-[0.8125rem] text-muted-foreground">Shared with your sponsor</p>}
         </header>
 
-        <section aria-label="The book you’re writing in" className="mt-6">
+        <section aria-label="The book you’re writing in" className={onStartNew ? 'mt-3' : 'mt-[max(2.25rem,calc(30dvh-10rem))]'}>
           <Pick key={current.id} book={current} size="rc-big" drop={dropping === current.id} onOpen={onOpen} />
           <div className="rc-ledge" aria-hidden="true" />
-          <div className="mt-6 text-center">
+          <div className="mt-4 text-center">
             <p className="font-serif text-[1.375rem] font-medium leading-snug text-foreground" data-testid="book-up-to">
-              {upTo(current)}
+              {onStartNew ? upTo(current) : 'Your first book'}
             </p>
-            <p className="mt-1 text-sm text-muted-foreground">{startedOn(current)}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{onStartNew ? startedOn(current) : 'One question at a time.'}</p>
           </div>
           <div className="mt-5 flex flex-wrap justify-center gap-2">
             <button
@@ -96,13 +93,18 @@ export const Shelf = memo(
                 const book = event.currentTarget.closest('section')?.querySelector<HTMLElement>('[data-book]')
                 if (book) onOpen(current.id, book, step)
               }}
-              className="flex min-h-12 flex-1 basis-40 items-center justify-center rounded-full bg-foreground px-3 text-[0.9375rem] font-semibold text-background transition-[background-color,transform] duration-150 hover:bg-foreground/90 active:scale-[0.98]"
+              className="flex min-h-12 flex-1 basis-32 items-center justify-center rounded-full bg-foreground px-3 text-[0.9375rem] font-semibold text-background transition-[background-color,transform] duration-150 hover:bg-foreground/90 active:scale-[0.98]"
               data-testid="shelf-continue"
             >
               {begun ? `Carry on with step ${step}` : `Start step ${step}`}
             </button>
-            <button type="button" onClick={() => onDress(current.id)} className={cn(QUIET, 'px-4')} data-testid="button-dress">
-              Make it yours
+            <button
+              type="button"
+              onClick={() => onDress(current.id)}
+              className="min-h-12 rounded-full border border-muted-foreground bg-card px-4 text-[0.9375rem] font-medium text-foreground transition-[background-color,transform] duration-150 hover:bg-muted active:scale-[0.98]"
+              data-testid="button-dress"
+            >
+              Change cover
             </button>
           </div>
         </section>
@@ -138,18 +140,20 @@ export const Shelf = memo(
           </section>
         )}
 
-        <button
-          type="button"
-          onClick={onStartNew}
-          className="mt-12 flex min-h-16 w-full items-center gap-4 rounded-2xl border border-dashed border-foreground/25 px-4 py-3 text-left transition-[background-color,transform] duration-150 hover:bg-foreground/[0.04] active:scale-[0.99]"
-          data-testid="button-start-book"
-        >
-          <Plus className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-          <span className="min-w-0 [overflow-wrap:anywhere]">
-            <span className="block text-[0.9375rem] font-semibold text-foreground">Start a new book</span>
-            <span className="mt-0.5 block text-sm text-muted-foreground">Go through the steps again. This one stays as it is.</span>
-          </span>
-        </button>
+        {onStartNew && (
+          <button
+            type="button"
+            onClick={onStartNew}
+            className="mt-5 flex min-h-16 w-full items-center gap-4 rounded-2xl border border-dashed border-muted-foreground bg-card px-4 py-3 text-left transition-[background-color,transform] duration-150 hover:bg-muted active:scale-[0.99]"
+            data-testid="button-start-book"
+          >
+            <Plus className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <span className="min-w-0 [overflow-wrap:anywhere]">
+              <span className="block text-[0.9375rem] font-semibold text-foreground">Start a new book</span>
+              <span className="mt-0.5 block text-sm text-muted-foreground">Go through the steps again. This one stays as it is.</span>
+            </span>
+          </button>
+        )}
       </div>
     )
   },
