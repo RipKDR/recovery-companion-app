@@ -31,7 +31,7 @@ const CLEAN = new Date(Date.now() - 100 * 86_400_000).toISOString().slice(0, 10)
 
 /** The mailbox server, as small as it can be while still refusing the wrong token. */
 function mailbox() {
-  const mail = { boxes: new Map(), calls: [], failPut: false, offline: false, putDelay: 0 }
+  const mail = { boxes: new Map(), calls: [], sent: [], failPut: false, offline: false, putDelay: 0 }
   mail.serve = async (route) => {
     const request = route.request()
     if (mail.offline) return route.abort('internetdisconnected')
@@ -61,6 +61,7 @@ function mailbox() {
       if (box.stopped) return done(403, '{}')
       if (createHash('sha256').update(token).digest('base64url') !== box.w) return done(401, '{}')
       if (box.notes.size >= 5) return done(409, '{}')
+      mail.sent.push(request.postDataBuffer())
       box.notes.set(randomBytes(16).toString('base64url'), request.postDataBuffer())
       return done(204)
     }
@@ -193,6 +194,13 @@ async function record(id, wait = 1400) {
   await id('button-use-recording').waitFor()
 }
 
+/** From a finished recording to sent, with how they look or without. */
+async function send(friend, { skip = false } = {}) {
+  await friend.id('button-use-recording').filter({ hasText: 'Next' }).tap()
+  await friend.id('look-page').waitFor()
+  await friend.id(skip ? 'button-look-skip' : 'button-look-done').tap()
+}
+
 /** Home without a reload, then the app is looked at again, which is when it collects. */
 async function goHome({ id }) {
   await id('button-close-ask-voice').tap()
@@ -263,12 +271,29 @@ async function trip(motion) {
   await friend.look('leave-review')
   mail.failPut = true
   mail.putDelay = 600
+  await friend.id('button-use-recording').filter({ hasText: 'Next' }).tap()
+  await friend.id('look-page').waitFor()
+  assert.ok(await friend.page.evaluate(() => document.querySelector('audio').paused), 'their recording stops when the page changes')
+  assert.doesNotMatch(await friend.page.locator('body').innerText(), /recovery|Demo|meeting|clean|keytag|patch|sponsor/i, 'their page never says what this is for')
+  for (const tab of ['body', 'hair', 'face', 'extras', 'clothes']) {
+    await friend.id(`avatar-tab-${tab}`).tap()
+    await friend.look(`look-${tab}`)
+  }
+  await friend.id('avatar-tab-hair').tap()
+  await friend.id('avatar-hair-locs').tap()
+  // Back is their recording, still there, and what they chose is still there after it.
+  await friend.page.goBack()
+  await friend.id('look-page').waitFor({ state: 'detached' })
+  await until(() => friend.page.evaluate(() => document.activeElement?.tagName === 'H1' && document.activeElement.checkVisibility()), 'focus comes back to the recording')
   await friend.id('button-use-recording').tap()
-  await friend.id('button-use-recording').filter({ hasText: 'Sending…' }).waitFor()
+  await friend.page.getByRole('img', { name: /^You: locs/ }).waitFor()
+  await friend.id('button-look-done').tap()
+  await friend.id('button-look-done').filter({ hasText: 'Sending…' }).waitFor()
   await friend.shot('leave-sending')
-  await friend.id('leave-problem').waitFor()
-  assert.equal(await friend.id('button-use-recording').innerText(), 'Try again', 'the recording is still in hand')
-  await friend.id('button-use-recording').tap()
+  await friend.id('look-problem').waitFor()
+  assert.equal(await friend.id('button-look-done').innerText(), 'Try again', 'the recording is still in hand')
+  await friend.look('look-failed')
+  await friend.id('button-look-done').tap()
   await friend.id('leave-sent').waitFor()
   await friend.look('leave-sent')
   const [box] = mail.boxes.values()
@@ -290,9 +315,18 @@ async function trip(motion) {
   assert.equal(note.from, 'Sam')
   assert.equal(note.tagId, '90d')
   assert.equal(note.source, 'link')
+  assert.equal(note.look?.hair, 'locs', 'how they look came with their voice')
+  assert.ok(![...box.notes.values()].concat(mail.sent).some((body) => body.includes('locs')), 'and only inside the seal')
   assert.equal(note.heardAtISO, undefined, 'nothing plays without a tap')
   assert.equal(await home.id('tag-voice').getAttribute('data-playing'), 'false')
   await home.look('sheet-waiting')
+  await home.page.evaluate(() => {
+    window.__mouths = new Set()
+    new MutationObserver(() => {
+      const shown = [...document.querySelectorAll('.person-mouth')].findIndex((mouth) => mouth.dataset.shown === 'true')
+      if (shown >= 0) window.__mouths.add(shown)
+    }).observe(document.body, { subtree: true, childList: true, attributeFilter: ['data-shown'] })
+  })
   await home.id('big-tag-90d').tap()
   await home.page.locator('[data-testid=tag-voice][data-playing=true]').waitFor()
   await until(async () => (await voices(home.page))[0].heardAtISO, 'heard once it really started')
@@ -306,6 +340,13 @@ async function trip(motion) {
       await new Promise((done) => setTimeout(done, 140))
     }
   }
+  // Whoever left it stands beside the tag, and their mouth goes by how loud they are.
+  const person = home.id('keytag-sheet').getByTestId('person').first()
+  await person.waitFor()
+  await until(async () => (await home.id('tag-voice').getAttribute('data-playing')) === 'false', 'played to the end')
+  const mouths = await home.page.evaluate(() => [...window.__mouths])
+  if (motion === 'reduce') assert.deepEqual(mouths, [0], 'still, with reduced motion')
+  else assert.ok(mouths.some((size) => size > 0), `the mouth opens: ${mouths}`)
 
   await home.page.reload()
   await home.id('keyring').waitFor()
@@ -475,7 +516,7 @@ const CASES = {
     const friend = await context(mail, {})
     await friend.page.goto(link)
     await record(friend.id, 900)
-    await friend.id('button-use-recording').tap()
+    await send(friend)
     await friend.page.getByRole('heading', { name: 'This link is off' }).waitFor()
     await friend.look('leave-off')
     await friend.ctx.close()
@@ -526,7 +567,8 @@ const CASES = {
     await deaf.id('record-refused').waitFor()
     await deaf.id('input-leave-file').setInputFiles(wav())
     await deaf.look('leave-refused')
-    await deaf.id('button-send-file').tap()
+    await deaf.id('button-send-file').filter({ hasText: 'Next' }).tap()
+    await deaf.id('button-look-done').tap()
     await deaf.id('leave-sent').waitFor()
     await deaf.ctx.close()
 
@@ -543,6 +585,93 @@ const CASES = {
     await home.ctx.close()
   },
 
+  async 'without the look screen the voice still goes, and a friend can be done in under a minute'() {
+    const mail = mailbox()
+    const home = await member(mail, { motion: 'no-preference' })
+    const link = await makeLink(home)
+    await goHome(home)
+
+    const cut = await context(mail, {})
+    await cut.ctx.route('**/assets/LookScreen-*', (route) => route.abort())
+    await cut.page.goto(link)
+    await record(cut.id, 900)
+    assert.equal(await cut.id('button-use-recording').innerText(), 'Send it')
+    await cut.id('button-use-recording').tap()
+    await cut.id('leave-sent').waitFor()
+    await cut.ctx.close()
+
+    // One choice from every tab, with a second and a half to look before each tap.
+    const friend = await context(mail, { width: 360, height: 640, motion: 'no-preference' })
+    await friend.page.goto(link)
+    const started = Date.now()
+    await record(friend.id, 5000)
+    const tap = async (key) => {
+      await new Promise((done) => setTimeout(done, 1500))
+      await friend.id(key).tap()
+    }
+    for (const key of ['button-use-recording', 'avatar-skin-olive', 'avatar-tab-hair', 'avatar-hair-long', 'avatar-hairColour-brown', 'avatar-tab-face', 'avatar-face-grin', 'avatar-tab-extras', 'avatar-glasses-round', 'avatar-tab-clothes', 'avatar-clothing-tee', 'button-look-done']) await tap(key)
+    await friend.id('leave-sent').waitFor()
+    const seconds = (Date.now() - started) / 1000
+    console.log(`record, choose from five tabs and send: ${seconds.toFixed(0)} seconds by touch`)
+    assert.ok(seconds < 60, 'under a minute')
+    await friend.ctx.close()
+
+    await comeBack(home.page)
+    await until(async () => (await voices(home.page)).length === 2, 'both arrived')
+    assert.deepEqual((await voices(home.page)).map((note) => note.look?.hair).sort(), ['long', undefined])
+
+    // Their patch, their voice from it, and nothing left of either once the voice is removed.
+    await home.page.goto(`${url}avatar`)
+    await home.id('patch-0').waitFor()
+    assert.equal(await home.id('avatar-friends').getByRole('button').count(), 1, 'one patch for one friend')
+    await home.look('avatar-patch')
+    // On the figure itself, where the patch is sewn.
+    const stage = await home.page.locator('.person-wall').first().boundingBox()
+    const scale = Math.min(stage.width / 430, stage.height / 640)
+    await home.page.touchscreen.tap(stage.x + stage.width / 2 + (130 - 215) * scale, stage.y + stage.height - (640 - 26 - 374) * scale)
+    await home.id('friend-sheet').waitFor()
+    await home.id('button-friend-play').filter({ hasText: 'Pause' }).waitFor()
+    await home.id('button-friend-play').tap()
+    await home.look('friend-sheet')
+    await large(home.page, 'friend sheet')
+
+    // The recording that would play next is gone from the phone: the first tap plays another of theirs instead.
+    const next = (await voices(home.page)).find((note) => !note.heardAtISO)
+    await home.page.evaluate((id) => new Promise((resolve, reject) => {
+      const request = indexedDB.open('recovery-companion-media')
+      request.onerror = () => reject(request.error)
+      request.onsuccess = () => {
+        const change = request.result.transaction('media', 'readwrite')
+        change.objectStore('media').delete(id)
+        change.oncomplete = () => { request.result.close(); resolve() }
+      }
+    }), next.mediaId)
+    assert.equal(await mediaCount(home.page), 1)
+    await home.page.reload()
+    await home.id('patch-0').waitFor()
+    await home.page.waitForTimeout(800)
+    await home.id('patch-0').tap()
+    await home.id('button-friend-play').filter({ hasText: 'Pause' }).waitFor()
+    await home.id('button-friend-play').tap()
+
+    for (const left of [1, 0]) {
+      const [note] = await voices(home.page)
+      await home.id(`options-${note.id}`).tap()
+      await home.id(`remove-${note.id}`).tap()
+      await home.id('button-confirm-remove-voice').tap()
+      await until(async () => (await voices(home.page)).length === left, 'removed')
+      await sheetGone(home.page, 'voice-remove-sheet')
+    }
+    await home.id('friend-sheet').getByRole('status').filter({ hasText: 'Removed.' }).waitFor()
+    assert.equal(await home.id('friend-sheet').getByTestId('person').count(), 0)
+    await home.id('button-close-friend').tap()
+    await home.id('patch-0').waitFor({ state: 'detached' })
+    const kept = JSON.stringify(await stored(home.page)) + await home.page.evaluate(() => JSON.stringify({ ...localStorage }))
+    assert.doesNotMatch(kept, /"lipstick"|"nosering"/, 'the look went with the voice')
+    assert.equal(await mediaCount(home.page), 0)
+    await home.ctx.close()
+  },
+
   async 'the link page says when five voices are already waiting'() {
     const mail = mailbox()
     const home = await member(mail, {})
@@ -552,8 +681,8 @@ const CASES = {
     const friend = await context(mail, {})
     await friend.page.goto(link)
     await record(friend.id, 900)
-    await friend.id('button-use-recording').tap()
-    await friend.id('leave-problem').getByText('They have five waiting already. Try again once they’ve collected them.').waitFor()
+    await send(friend)
+    await friend.id('look-problem').getByText('They have five waiting already. Try again once they’ve collected them.').waitFor()
     assert.equal(box.notes.size, 5, 'a sixth was not added')
     await friend.look('leave-full')
     await friend.ctx.close()
@@ -573,7 +702,7 @@ const CASES = {
     const friend = await context(mail, {})
     await friend.page.goto(link)
     await record(friend.id, 900)
-    await friend.id('button-use-recording').tap()
+    await send(friend, { skip: true })
     await friend.id('leave-sent').waitFor()
     const [box] = mail.boxes.values()
     await comeBack(home.page)
@@ -605,7 +734,7 @@ const CASES = {
 
     await friend.id('button-leave-another').tap()
     await record(friend.id, 900)
-    await friend.id('button-use-recording').tap()
+    await send(friend, { skip: true })
     await friend.id('leave-sent').waitFor()
     await home.page.reload()
     await home.id('keyring').waitFor()
@@ -648,7 +777,7 @@ const CASES = {
     const friend = await context(mail, {})
     await friend.page.goto(link)
     await record(friend.id, 900)
-    await friend.id('button-use-recording').tap()
+    await send(friend, { skip: true })
     await friend.id('leave-sent').waitFor()
     assert.equal(box.notes.size, 1, 'the warning is true: the old link can still accept a voice')
     await friend.ctx.close()
@@ -789,6 +918,11 @@ const CASES = {
       await friend.id('button-use-recording').waitFor()
       await friend.look('leave-review')
       await onScreen(friend.page, friend.id('button-use-recording'), `send at ${width}`)
+      await friend.id('button-use-recording').filter({ hasText: 'Next' }).tap()
+      await friend.id('look-page').waitFor()
+      await friend.look('look')
+      if (height > 600) await onScreen(friend.page, friend.id('button-look-done'), `send with a look at ${width}`)
+      else await reachable(friend.page, friend.id('button-look-done'), `send with a look at ${width}`)
       await friend.ctx.close()
       await home.ctx.close()
     }
@@ -956,6 +1090,10 @@ const CASES = {
       await record(friend.id)
       await friend.look('leave-review')
       await large(friend.page, `leave review ${width}`)
+      await friend.id('button-use-recording').filter({ hasText: 'Next' }).tap()
+      await friend.id('look-page').waitFor()
+      await friend.look('look')
+      await large(friend.page, `look ${width}`)
       await friend.ctx.close()
       await home.ctx.close()
     }

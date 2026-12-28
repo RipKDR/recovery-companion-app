@@ -1,6 +1,7 @@
 // Brings waiting voices onto the phone, and retries closing links that could not be closed. Member app only.
 import { deleteMedia, getMedia, putMedia } from '@/lib/media'
 import { base64UrlToBytes, bytesToBuffer } from '@/lib/sponsor-link/format'
+import { readLook } from '@/components/avatar/catalogue'
 import { earnedKeytags } from '@/components/home/keytags'
 import { parseCleanDate } from '@/lib/time'
 import { storageManager } from '@/lib/storage'
@@ -204,7 +205,8 @@ async function collectLink(link: VoiceLink) {
 
     const base = latest ?? existing
     const nowISO = new Date().toISOString()
-    const note: VoiceNote = base ? { ...base, mediaId, updatedAtISO: nowISO } : {
+    const look = readLook(opened.look)
+    const note: VoiceNote = base ? { ...base, look: base.look ?? look, mediaId, updatedAtISO: nowISO } : {
       id: `voice_${crypto.randomUUID()}`,
       from: link.name,
       contactId: link.contactId || undefined,
@@ -213,6 +215,7 @@ async function collectLink(link: VoiceLink) {
       duration: opened.duration,
       source: 'link',
       remoteName: name,
+      look,
       receivedAtISO: nowISO,
       updatedAtISO: nowISO,
     }

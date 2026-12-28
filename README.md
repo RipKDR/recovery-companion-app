@@ -39,7 +39,7 @@ Only these features send member data over the network, and each one starts with 
 | Sponsor link | Only the step answers the member picks, previews and confirms, with their question ids, the wording of each question as it was answered, the round when it is a later pass, and edit and send times. Encrypted on the phone; the key stays in the link and is never sent to our server |
 | Writing Helper (AI) | After consent, the text the member sends or confirms, through `/api/ai-sponsor/chat` to an AI provider |
 | Plan for a hard day | Nothing. The date, plan name, person and meeting stay on the phone and are included in backups. Discreet mode hides plans. |
-| Voice link, one per contact | Nothing the member wrote. The phone opens a mailbox at `/api/voice-link` with a random id and a hash of the write token. Whoever holds the link records at `/leave`; the audio is encrypted in their browser with a key that stays in the link. After collection, a later pass reads the saved note and recording back on the phone before deleting the server copy. A local recovery index protects against stale-tab overwrites |
+| Voice link, one per contact | Nothing the member wrote. The phone opens a mailbox at `/api/voice-link` with a random id and a hash of the write token. Whoever holds the link records at `/leave`; the audio, and how they chose to look if they did, are encrypted in their browser with a key that stays in the link. After collection, a later pass reads the saved note and recording back on the phone before deleting the server copy. A local recovery index protects against stale-tab overwrites |
 
 Meeting reflections and the daily page stay on the phone. The Writing Helper and sponsor link never read them. They are included in backup files. No fellowship reading ships with the app. The daily page links to NA World Services.
 
@@ -114,7 +114,7 @@ pnpm check:browser                              # all browser suites; build firs
 pnpm check:live-headers                         # after deploy: read-only check that production serves those headers
 ```
 
-Run chosen browser suites by name, for example `node scripts/run-browser.mjs walk personal`. The Pocket suite covers the Pocket cover, install and offline use. The avatar suite covers the avatar, its keepsakes and when they are found.
+Run chosen browser suites by name, for example `node scripts/run-browser.mjs walk personal`. The Pocket suite covers the Pocket cover, install and offline use. The avatar suite covers the avatar, its keepsakes and when they are found, the belt and friends' patches. The voices suite covers choosing a look on the link page and hearing it back.
 
 Browser checks use installed Chrome. To use Playwright's headless build, as CI does:
 

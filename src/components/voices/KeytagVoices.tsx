@@ -12,11 +12,12 @@ interface KeytagVoicesProps {
   player: VoicePlayer
   recordings: ReadonlyMap<string, Recording>
   tags: KeytagSpec[]
+  stageId?: string | null
   children?: ReactNode
 }
 
 /** A titled run of voices in the keytag sheet. Holds focus when a row it had is moved or removed. */
-export function KeytagVoices({ id, title, groups, player, recordings, tags, children }: KeytagVoicesProps) {
+export function KeytagVoices({ id, title, groups, player, recordings, tags, stageId, children }: KeytagVoicesProps) {
   const heading = useRef<HTMLHeadingElement>(null)
   const [status, setStatus] = useState('')
   const listed = groups.some((group) => group.notes.length > 0)
@@ -38,7 +39,7 @@ export function KeytagVoices({ id, title, groups, player, recordings, tags, chil
       {groups.map((group) => (
         <div key={group.key}>
           {group.label && group.notes.length > 0 && <p className="mt-2 text-[0.8125rem] font-semibold text-muted-foreground">{group.label}</p>}
-          <VoiceList notes={group.notes} player={player} recordings={recordings} tags={tags} onGone={gone} />
+          <VoiceList notes={group.notes} player={player} recordings={recordings} tags={tags} stageId={stageId} onGone={gone} />
         </div>
       ))}
       {children}
