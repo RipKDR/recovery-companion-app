@@ -5,11 +5,12 @@ import { answerCount, unusedColour, writtenCount } from '@/components/steps/cata
 import { CoverSheet } from '@/components/steps/CoverSheet'
 import { removeBook, saveCover, startBook, type PictureChange } from '@/components/steps/picture'
 import { Shelf } from '@/components/steps/Shelf'
+import { hasSignoff } from '@/components/steps/signoff'
 import { ConfirmSheet } from '@/components/ui/confirm-sheet'
 import { useReduceMotion } from '@/lib/motion'
 import { loadStepContent } from '@/lib/content-loader'
 import { useRecoveryStore } from '@/store'
-import { allBooks, DEFAULT_COVER } from '@/store/step-books'
+import { allBooks, DEFAULT_COVER, FIRST_BOOK } from '@/store/step-books'
 import type { BookCover, StepBook } from '@/store/types'
 
 /** What is being read. Kept in the history entry too, so Back closes the book and a reload comes back to it. */
@@ -199,6 +200,8 @@ export default function Steps() {
     const current = allBooks(state).find((item) => item.id === state.openBookId)
     if (current) show({ kind: 'new', book: current })
   }, [])
+  const firstBlank = books.length === 1 && openBookId === FIRST_BOOK
+    && writtenCount(books[0]) === 0 && !Object.values(books[0].signoffs ?? {}).some(hasSignoff)
 
   /** The new book drops onto the shelf, then opens. */
   const begin = async (cover: BookCover, picture: PictureChange) => {
@@ -253,7 +256,7 @@ export default function Steps() {
           dropping={reduce ? null : dropping}
           onOpen={open}
           onDress={dress}
-          onStartNew={startNew}
+          onStartNew={firstBlank ? undefined : startNew}
         />
       </div>
 
@@ -261,14 +264,13 @@ export default function Steps() {
         <div className={reduce ? 'rc-fade' : undefined} data-testid="book-reader">
           <BookReader
             book={book}
-            isOpen={book.id === openBookId}
             sharedWithSponsor={sharesAll && book.id === openBookId}
             visible={showPages}
             step={reading.step}
             onStep={setStep}
             onClose={close}
             onDress={() => dress(book.id)}
-            onStartNew={startNew}
+            onStartNew={book.id === openBookId && !firstBlank ? startNew : undefined}
           />
         </div>
       )}

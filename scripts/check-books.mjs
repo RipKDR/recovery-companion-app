@@ -184,6 +184,12 @@ const goSteps = async ({ page, id }) => {
   await page.goto(`${url}steps`)
   await id('shelf').waitFor()
 }
+const lastPage = async ({ page, id }) => {
+  await openStep(page, 12)
+  await id('button-questions').click()
+  await page.locator('[data-testid^=question-jump-]').last().click()
+  await id('button-finish').waitFor()
+}
 const field = (page) => page.locator('textarea[data-testid^=answer-]')
 const saved = (id) => id('write-status').filter({ hasText: 'Saved on this phone' }).waitFor()
 const answer = (questionId, words, stepNumber = 1) => ({ questionId, stepNumber, answer: words, updatedAtISO: '2025-03-03T09:00:00.000Z' })
@@ -216,8 +222,11 @@ const CASES = {
     const member = await open()
     const { ctx, page, id, state, until, look } = member
     await goSteps(member)
-    assert.equal(await id('book-up-to').innerText(), 'Nothing written yet')
-    await id('shelf').getByText('Your first book').waitFor()
+    assert.equal(await id('book-up-to').innerText(), 'Your first book')
+    await id('shelf').getByText('One question at a time.').waitFor()
+    assert.equal(await id('shelf-continue').innerText(), 'Start step 1')
+    assert.equal(await id('button-dress').innerText(), 'Change cover')
+    assert.equal(await id('button-start-book').count(), 0)
     await look('shelf-one')
     await id('book-open').click()
     await id('book-contents').waitFor()
@@ -623,6 +632,28 @@ const CASES = {
     await ctx.close()
   },
 
+  async 'a first book needs words or a sponsor mark before offering another book'() {
+    const member = await open()
+    const { ctx, page, id, seed } = member
+    await seed({ stepAnswers: { '1:q1': answer('q1', '   ') } })
+    await goSteps(member)
+    assert.equal(await id('button-start-book').count(), 0)
+    await lastPage(member)
+    await id('button-export').waitFor()
+    assert.equal(await id('button-start-again').count(), 0)
+    await field(page).fill('My first words')
+    await saved(id)
+    await id('button-start-again').waitFor()
+    await seed({
+      stepAnswers: {},
+      stepBooks: { 'book-1': { ...book(1, { title: 'My steps', colour: 'ink' }), id: 'book-1', signoffs: { 1: { name: 'Sam', dateISO: '2026-12-14' } } } },
+    })
+    await goSteps(member)
+    assert.equal(await id('book-up-to').innerText(), '1 through with a sponsor')
+    await id('button-start-book').waitFor()
+    await ctx.close()
+  },
+
   async 'a new book shelves the old one as it was; each keeps its own answers; only an older one can be removed'() {
     const member = await open()
     const { ctx, page, id, state, media, until, look } = member
@@ -649,6 +680,7 @@ const CASES = {
     await id('shelf').waitFor()
     assert.equal(await id('book-up-to').innerText(), 'Nothing written yet')
     await id('earlier-books').getByText('Step 1, 1 answer').waitFor()
+    await id('button-start-book').waitFor()
     await look('shelf-two')
 
     // Writing in the older book stays in the older book.
@@ -661,6 +693,11 @@ const CASES = {
     const after = await state()
     assert.deepEqual(after.stepAnswers, {}, 'the open book is untouched')
     assert.ok(Object.values(after.stepBooks['book-1'].answers).some((item) => item.answer === 'Added to the first book later'))
+    await page.goBack()
+    await id('shelf').waitFor()
+    await id('book-book-1').click()
+    await lastPage(member)
+    assert.equal(await id('button-start-again').count(), 0, 'never from an older book')
     await page.goBack()
     await id('shelf').waitFor()
 
@@ -699,10 +736,7 @@ const CASES = {
     await id('shelf').waitFor()
 
     // Offered again, gently, at the end of Step 12, and not in an older book.
-    await openStep(page, 12)
-    await id('button-questions').click()
-    await page.locator('[data-testid^=question-jump-]').last().click()
-    await id('button-finish').waitFor()
+    await lastPage(member)
     await look('last-page')
     await id('button-start-again').click()
     await id('button-plain-cover').click()

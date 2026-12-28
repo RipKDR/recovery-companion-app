@@ -21,8 +21,6 @@ type Opened =
 
 interface BookReaderProps {
   book: StepBook
-  /** The book being written, the only one a sponsor link sends. */
-  isOpen: boolean
   sharedWithSponsor: boolean
   /** False while the opener still has the shelf underneath: do not scroll that shelf away. */
   visible: boolean
@@ -31,11 +29,11 @@ interface BookReaderProps {
   onStep: (step: number | null) => void
   onClose: () => void
   onDress: () => void
-  onStartNew: () => void
+  onStartNew?: () => void
 }
 
 /** Inside a book: the contents on the first page, then each step. */
-export function BookReader({ book, isOpen, sharedWithSponsor, visible, step, onStep, onClose, onDress, onStartNew }: BookReaderProps) {
+export function BookReader({ book, sharedWithSponsor, visible, step, onStep, onClose, onDress, onStartNew }: BookReaderProps) {
   const [, navigate] = useLocation()
   const saveBookAnswer = useRecoveryStore((s) => s.saveBookAnswer)
   const setStepSignoff = useRecoveryStore((s) => s.setStepSignoff)
@@ -173,7 +171,7 @@ export function BookReader({ book, isOpen, sharedWithSponsor, visible, step, onS
           onAnswer={answerQuestion}
           onExport={() => setExporting(true)}
           onTalkItThrough={talkItThrough}
-          onStartNewBook={isOpen ? onStartNew : undefined}
+          onStartNewBook={onStartNew}
         />
         <EncryptedBackupDialog open={exporting} onOpenChange={setExporting} step={view.step} bookId={book.id} />
       </>
