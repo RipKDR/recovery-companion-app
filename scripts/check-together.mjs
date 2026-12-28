@@ -140,6 +140,22 @@ const CASES = {
         assert.equal(await id('kind-women').count(), 0)
         assert.equal(await id('button-filters').evaluate((el) => el === document.activeElement), true)
         assert.equal((await names(page, 'meeting-result-')).length, 4)
+        // Several at once wrap, so none waits off the side of the narrowest phone.
+        await page.setViewportSize({ width: 320, height: 640 })
+        await id('button-filters').click()
+        for (const key of ['filter-starts-soon', 'kind-women', 'kind-open-meeting', 'kind-steps']) await id(key).click()
+        await id('button-filters').click()
+        for (const key of ['filter-starts-soon', 'kind-women', 'kind-open-meeting', 'kind-steps']) {
+          const box = await id(key).boundingBox()
+          assert.ok(box.x >= 0 && box.x + box.width <= 320, `${key} is on and off screen`)
+        }
+        await look('meetings-filters-on')
+        await id('filter-starts-soon').click()
+        assert.equal(await id('meeting-day-0').getAttribute('aria-pressed'), 'true', 'back to today')
+        // The place is still a real list from a keyboard, and shows where it is.
+        await id('button-online').focus()
+        await page.keyboard.press('Shift+Tab')
+        assert.deepEqual(await id('select-state').evaluate((el) => [el === document.activeElement, getComputedStyle(el.nextElementSibling).outlineStyle]), [true, 'solid'])
       }
       await ctx.close()
     }

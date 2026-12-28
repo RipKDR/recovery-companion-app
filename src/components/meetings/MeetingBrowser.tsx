@@ -292,7 +292,12 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
       </div>
 
       {/* Always in the page, because the button above names it. */}
-      <div id={filtersId} className={cn('-mx-6 flex gap-2 overflow-x-auto pl-6 pr-14 [mask-image:linear-gradient(to_right,black_calc(100%-3.5rem),transparent)] [scrollbar-width:none] [&>button]:shrink-0', (choosing || filtersOn > 0) && 'mt-2')} role="group" aria-label="Meeting filters" data-testid="finder-filters">
+      <div id={filtersId} className={cn(
+          'flex gap-2',
+          choosing
+            ? '-mx-6 -mb-1 mt-1 overflow-x-auto py-1 pl-6 pr-14 [mask-image:linear-gradient(to_right,black_calc(100%-3.5rem),transparent)] [scrollbar-width:none] [&>button]:shrink-0'
+            : filtersOn > 0 && 'mt-2 flex-wrap',
+        )} role="group" aria-label="Meeting filters" data-testid="finder-filters">
         {(choosing || soon) && (
           <Choice shape="chip" pressed={soon} onPress={() => changeFilter(() => setSoon(!soon))} testId="filter-starts-soon">
             Next 2 hours{soon && off}
@@ -323,7 +328,7 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
                 onClick={() => { haptics.light(); change(() => { setSoon(false); setDayIndex(index) }) }}
                 className={cn(
                   'flex min-h-12 min-w-0 flex-col items-center justify-center rounded-2xl transition-[background-color,transform] duration-150 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring',
-                  chosen ? 'bg-foreground text-background' : 'text-foreground hover:bg-foreground/[0.06]',
+                  chosen ? 'bg-foreground text-background' : 'text-foreground',
                 )}
                 data-testid={`meeting-day-${index}`}
               >

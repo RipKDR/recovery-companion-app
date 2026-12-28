@@ -409,7 +409,7 @@ export function MeetingFinder({ onOpen, savedCount = 0, today = false }: Meeting
                   autoComplete="off"
                   maxLength={80}
                   value={query}
-                  placeholder="Suburb or name"
+                  placeholder="Suburb or postcode"
                   onChange={(event) => changeQuery(event.target.value)}
                   className={cn(FIELD, query ? 'pr-12' : 'pr-2', '[&::-webkit-search-cancel-button]:hidden')}
                   data-testid="input-meeting-search"
