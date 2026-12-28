@@ -25,7 +25,7 @@ export function toMeetingView(meeting: Meeting): MeetingView {
   return {
     id: meeting.id,
     name: record.name,
-    program: text(meeting.program) ?? '',
+    program: record.program,
     dayOfWeek: record.dayOfWeek,
     time: record.time,
     timeZone: record.timeZone,
