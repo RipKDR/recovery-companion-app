@@ -130,7 +130,7 @@ async function sharing(width, height, scheme) {
     assert.equal(sent.files, 1)
     assert.equal(sent.type, 'image/png')
     assert.ok(sent.same, 'what went is not the picture on screen')
-    assert.deepEqual(sent.chunks.filter((kind) => /EXt|eXIf|tIME/.test(kind)), [], 'the file carries words or a time inside it')
+    assert.deepEqual(sent.chunks.filter((kind) => /tEXt|zTXt|iTXt|eXIf|tIME/.test(kind)), [], 'the file carries words or a time inside it')
     assert.doesNotMatch(sent.text, /recovery|companion|zebediah/i)
     const { left, right, top, bottom } = sent.box
     assert.ok(left >= 90 && right <= 990 && top >= 150 && bottom <= 930, `the words leave the margins: ${JSON.stringify(sent.box)}`)
