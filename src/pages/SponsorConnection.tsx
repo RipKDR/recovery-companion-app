@@ -108,7 +108,7 @@ const STOP_FAILED = "Couldn't confirm that sharing stopped. The old link may sti
 const PROMISES: Fact[] = [
   {
     lead: 'Anyone with the link can read',
-    rest: 'the answers you send, their questions, and when they were edited and sent.',
+    rest: 'the answers you send, which questions they belong to and when they were edited and sent.',
   },
   {
     lead: 'Nothing is sent until you preview',

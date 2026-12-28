@@ -96,7 +96,7 @@ try {
    }, action)
    assert.ok(seen.tall >= 44 && seen.clear, `${width} ${name}: first action is a full target clear of the nav`)
    assert.equal(seen.promises.length, 5); assert.ok(seen.ordered, 'disclosures come before the choices')
-   for (const said of [/Nothing is sent until you preview/, /Every send needs its own confirmation/, /Anyone with the link can read/, /encrypted on this phone/, /cannot erase copies/]) assert.ok(seen.promises.some(x => said.test(x)), String(said))
+   for (const said of [/Nothing is sent until you preview/, /Every send needs its own confirmation/, /Anyone with the link can read the answers you send, which questions they belong to and when they were edited and sent/, /encrypted on this phone/, /cannot erase copies/]) assert.ok(seen.promises.some(x => said.test(x)), String(said))
    assert.ok(await id('button-create-sponsor-link').isDisabled()); await shot(`${name}-${width}`)
   }
  }
@@ -109,8 +109,8 @@ try {
    const clear = el => { const r = el.getBoundingClientRect(); return [r.top + 2, r.bottom - 2].every(y => el.contains(document.elementFromPoint(r.x + r.width / 2, y))) }
    return { said: said.map(el => el.innerText).join('\n'), tall: [yes, no].map(el => el.getBoundingClientRect().height), clear: [yes, no].every(clear), hidden: page.querySelectorAll('details,[aria-expanded]').length }
   })
-  for (const fact of [/over the internet, through our server, to OpenCode, an outside AI service with its own terms/, /Leave out names and addresses/, /Nothing is sent until you agree/, /only the message you send/, /Earlier messages and your journal are not added/, /does not remember/, /summary or patterns: parts of your journal, step answers and check-ins/, /the words you type and a short request for help/, /exact text first for a summary, patterns or share. It goes only if you press Send/, /internet address/, /Not a person, not your sponsor and not a counsellor/, /can be wrong/, /emergency call local emergency services/, /stop at any time/, /works without it/]) assert.match(seen.said, fact, `${width}: said before the choice`)
-  assert.equal(seen.hidden, 0); assert.ok(seen.tall.every(tall => tall >= 44))
+  for (const fact of [/over the internet, through our server, to OpenCode, an outside AI service that handles it under its own terms/, /Leave out names and addresses/, /Nothing is sent until you agree/, /only the message you send/, /Earlier messages and your journal are not added/, /does not remember/, /summary or patterns: parts of your journal, step answers and check-ins/, /the words you type and a short request for help/, /exact text first for a summary, patterns or share. It goes only if you press Send/, /internet address/, /Not a person, not your sponsor and not a counsellor/, /can be wrong/, /emergency call local emergency services/, /stop at any time/, /works without it/]) assert.match(seen.said, fact, `${width}: said before the choice`)
+  assert.equal(await p.getByRole('heading', { name: 'What it is not' }).count(), 1); assert.equal(seen.hidden, 0); assert.ok(seen.tall.every(tall => tall >= 44))
   if (width === 390) assert.ok(seen.clear, 'both choices are on the first screen')
   await shot(`helper-consent-${width}`)
  }
