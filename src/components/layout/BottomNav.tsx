@@ -25,8 +25,8 @@ const UNDER_MORE = new Set([
 const ACTIVE = 'text-primary-foreground motion-safe:transition-colors motion-safe:duration-100 motion-safe:[transition-delay:60ms]'
 
 /**
- * The four places members open most, and Talk, which opens over the screen rather than leaving it. Steps and Journal
- * lead More. Always visible, except in a meeting. The original hid it on touch devices behind a swipe-up from the bottom edge; removed for the
+ * The four places members open most share the bar. Ride and Talk open over the screen rather than leaving it, so they
+ * sit apart in a dock of their own. Steps and Journal lead More. Always visible, except in a meeting. The original hid it on touch devices behind a swipe-up from the bottom edge; removed for the
  * native app because that edge belongs to the iOS home gesture and Android gesture navigation.
  */
 export function BottomNav() {
@@ -55,14 +55,14 @@ export function BottomNav() {
           paddingRight: 'max(min(0.75rem, 3vw), env(safe-area-inset-right))',
         }}
       >
-        <div className="flex items-center gap-2.5 max-w-2xl mx-auto">
-          <div className="min-w-0 flex-1 rounded-2xl border border-card-border bg-card shadow-sm">
-            <div className="p-[min(0.375rem,1.6vw)] sm:p-2 [@media(max-height:500px)]:!p-1">
+        <div className="flex items-stretch gap-[clamp(0.3125rem,calc(10vw_-_1.6875rem),0.75rem)] max-w-2xl mx-auto">
+          <div className="min-w-0 flex-[4] rounded-2xl border border-card-border bg-card shadow-sm">
+            <div className="p-[min(0.25rem,1.2vw)] sm:p-2 [@media(max-height:500px)]:!p-1">
             <div className="relative flex items-center justify-around gap-0.5">
-              {/* Six equal places, five gaps of 0.125rem between them. */}
+              {/* Four equal places, three gaps of 0.125rem between them. */}
               <span
                 aria-hidden="true"
-                className={`absolute inset-y-0 left-0 w-[calc((100%-0.625rem)/6)] rounded-xl bg-primary glow-primary ${mark.glide ? 'nav-mark-glide' : 'nav-mark'}`}
+                className={`absolute inset-y-0 left-0 w-[calc((100%-0.375rem)/4)] rounded-xl bg-primary glow-primary ${mark.glide ? 'nav-mark-glide' : 'nav-mark'}`}
                 style={{ transform: `translateX(calc(${mark.at * 100}% + ${mark.at * 0.125}rem))`, opacity: mark.shown ? 1 : 0 }}
                 data-testid="nav-mark"
               />
@@ -93,9 +93,13 @@ export function BottomNav() {
                   </Link>
                 )
               })}
+            </div>
+            </div>
+          </div>
+          <div data-testid="nav-actions" className="min-w-0 flex-[2] rounded-2xl border border-card-border">
+            <div className="flex h-full items-center gap-0.5 p-[min(0.25rem,1.2vw)] sm:p-2 [@media(max-height:500px)]:!p-1">
               <RideButton key={location} tab />
               <HumanSupport look="tab" />
-            </div>
             </div>
           </div>
         </div>
