@@ -163,9 +163,10 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
   const label = dayLabel(days[dayIndex], now)
   // Today also holds one that began before midnight and is still going.
   const day = useMemo(() => {
-    const listed = onDay(all, days[dayIndex])
-    return dayIndex === 0 ? [...all.filter((sitting) => sitting.start < days[0] && isOn(sitting, now)), ...listed] : listed
-  }, [all, days, dayIndex, now])
+    // A later day is counted from its own midnight: one still going now is next on a week from when it began.
+    if (dayIndex > 0) return onDay(sittings(matching, days[dayIndex]), days[dayIndex])
+    return [...all.filter((sitting) => sitting.start < days[0] && isOn(sitting, now)), ...onDay(all, days[0])]
+  }, [all, matching, days, dayIndex, now])
   // Nothing left on that day: the next day that has any, so the screen never ends at "nothing left tonight".
   // Counted from the end of that day, because `all` holds each weekly meeting once, on its next date from now.
   const later = useMemo(() => {
@@ -237,7 +238,7 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
   const waiting = missing && anywhere.status !== 'failed'
   const ready = words
     ? nearby.length > 0 || rooms.meetings.length > 0
-    : missing ? nearby.length > 0 && !(waiting && day.length === 0) : nearby.length > 0 || rooms.meetings.length > 0
+    : missing ? nearby.length > 0 && !(waiting && (soon ? found : day).length === 0) : nearby.length > 0 || rooms.meetings.length > 0
   const loading = !ready && (rooms.status === 'loading' || waiting)
   const failed = !ready && !loading && (from.status === 'failed' || rooms.status === 'failed' || missing)
   // Only a list the member waited for fades in. One already on the phone is simply there.
@@ -404,7 +405,7 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
           <p className="text-[0.9375rem] leading-snug text-muted-foreground" role="alert">
             {!connected ? 'You’re offline.' : home && !online ? 'NA Australia’s list isn’t answering.' : 'The list isn’t answering.'}{home ? ' Text for meetings below works with no internet.' : ''}
           </p>
-          <RowButton onClick={() => { void retryNaList(); if (online) void retryOnlineList() }} title="Try again" testId="button-retry-list" />
+          <RowButton onClick={() => { void retryNaList(); if (online) void retryOnlineList(); toSentence() }} title="Try again" testId="button-retry-list" />
         </div>
       )}
 

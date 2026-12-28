@@ -270,6 +270,17 @@ const CASES = {
     await id('finder-failed').waitFor()
     assert.equal(await id('meetings-sentence').innerText(), 'The meeting list didn’t load.')
     assert.equal(await id('finder-empty').count(), 0)
+    await id('button-retry-list').click()
+    assert.equal(await id('meetings-sentence').evaluate((el) => el === document.activeElement), true, 'focus is not lost with Try again')
+    // Ten past midnight, with last night's still going: it is on now, and on again next Sunday.
+    await page.clock.setFixedTime(new Date('2026-12-28T00:10:00+11:00'))
+    await serveNaList(ctx, [naRow(907, 'Past Midnight', 1, '23:30:00')])
+    await page.evaluate(() => new Promise((done) => { const gone = indexedDB.deleteDatabase('keyval-store'); gone.onsuccess = gone.onerror = gone.onblocked = done }))
+    await page.goto(url + 'meetings')
+    await id('meeting-result-bmlt_907').waitFor()
+    assert.equal(await id('meetings-sentence').innerText(), 'One on now.')
+    await id('meeting-day-6').click()
+    assert.equal(await id('meetings-sentence').innerText(), 'One on Sunday.')
     await ctx.close()
   },
   async 'meetings are there without being asked for, on Home and in the finder, and stay there offline'() {
