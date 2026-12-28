@@ -6,7 +6,7 @@ import { todayISODate } from './meeting-utils'
 import { FELLOWSHIPS } from './types'
 
 const FIELD =
-  'h-12 w-full rounded-2xl border-0 bg-foreground/[0.06] px-4 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring'
+  'h-12 w-full rounded-2xl border-0 bg-foreground/[0.06] px-4 dark:ring-1 dark:ring-inset dark:ring-foreground/45 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring'
 
 interface LogMeetingDialogProps {
   open: boolean
@@ -30,15 +30,15 @@ export function LogMeetingDialog({ open, onOpenChange, form, onFormChange, onSav
     <Drawer open={open} onOpenChange={onOpenChange}>
       <DrawerContent className="max-h-[94dvh] rounded-t-[1.75rem] border-border/80 bg-background">
         <div className="overflow-y-auto px-6 py-4">
-          <p className="text-[0.8125rem] font-semibold text-muted-foreground">Log a meeting</p>
-          <DrawerTitle className="mt-1 font-serif text-[1.875rem] font-medium leading-[1.1] tracking-[-0.02em] [font-optical-sizing:auto] text-foreground">Where did you go?</DrawerTitle>
+          <DrawerTitle className="font-serif text-[1.875rem] font-medium leading-[1.1] tracking-[-0.02em] [font-optical-sizing:auto] text-foreground">Log a meeting</DrawerTitle>
           <DrawerDescription className="mt-1 text-base text-muted-foreground">A name and a day are enough.</DrawerDescription>
 
           <div className="mt-4 space-y-4">
             <div className="space-y-2.5">
-              <Question htmlFor={nameId}>Meeting</Question>
+              <Question htmlFor={nameId}>Meeting name</Question>
               <input
                 id={nameId}
+                required
                 value={form.name}
                 onChange={(event) => onFormChange({ ...form, name: event.target.value })}
                 placeholder="Its name, or your home group"
@@ -52,6 +52,7 @@ export function LogMeetingDialog({ open, onOpenChange, form, onFormChange, onSav
               <Question htmlFor={dateId}>When</Question>
               <input
                 id={dateId}
+                required
                 type="date"
                 value={form.date}
                 max={todayISODate()}
@@ -99,7 +100,7 @@ export function LogMeetingDialog({ open, onOpenChange, form, onFormChange, onSav
                 onChange={(event) => onFormChange({ ...form, notes: event.target.value })}
                 placeholder="What you heard, what you shared"
                 rows={2}
-                className="block min-h-20 w-full resize-none rounded-2xl border-0 bg-foreground/[0.06] px-4 py-3 text-base text-foreground [field-sizing:content] placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring"
+                className="block min-h-20 w-full resize-none rounded-2xl border-0 bg-foreground/[0.06] px-4 dark:ring-1 dark:ring-inset dark:ring-foreground/45 py-3 text-base text-foreground [field-sizing:content] placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring"
                 data-testid="textarea-meeting-notes"
               />
             </div>
