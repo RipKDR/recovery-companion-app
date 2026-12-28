@@ -179,10 +179,10 @@ const CASES = {
       await first.waitFor()
       const check = async () => {
         assert.equal(await id('meetings-sentence').innerText(), 'Nothing left tonight.')
-        assert.deepEqual(await headings(), ['Tomorrow'])
+        assert.deepEqual(await headings(), ['Tomorrow, Thursday 24'])
         assert.equal((await names(page, 'meeting-result-')).length, 5, 'all of tomorrow, and only this state')
         assert.equal(await id('finder-empty').count(), 0)
-        assert.equal(await id('finder-status').innerText(), 'Nothing left tonight. Tomorrow: 5 meetings.')
+        assert.equal(await id('finder-status').innerText(), 'Nothing left tonight. Tomorrow, Thursday 24: 5 meetings.')
       }
       await check()
       if (setup) assert.ok(home.includes('Side Door Preston') && (await first.innerText()).includes('Side Door Preston'), 'Home names the same one')
@@ -192,13 +192,15 @@ const CASES = {
       })
       assert.ok(whole >= 2, `${whole} whole meetings at ${width}, ${setup ? 'member' : 'guest'}`)
       await look(`nothing-left-${setup ? 'member' : 'guest'}`)
+      const tapped = await id('button-online-now').boundingBox()
+      assert.ok(tapped.height >= 44 && tapped.width >= width - 60, 'one wide button for someone who cannot wait')
       assert.equal(asked.elsewhere.length, 0, 'the online list is asked for only when the member asks')
       if (setup) {
         // Days away: the heading names the day, and a week from today never reads as today.
         await id('button-filters').click()
         await id('kind-basic-text').click()
         assert.equal(await id('meetings-sentence').innerText(), 'No matches left today.')
-        assert.deepEqual(await headings(), ['Tomorrow'])
+        assert.deepEqual(await headings(), ['Tomorrow, Thursday 24'])
         await id('kind-basic-text').click()
         await id('button-filters').click()
       }
@@ -217,10 +219,10 @@ const CASES = {
     const { ctx, page, id } = await open({ at: LATE, setup: false, rows: [naRow(905, 'Once a Week', 4, '18:00:00')] })
     await page.goto(url + 'meetings')
     await id('meeting-result-bmlt_905').waitFor()
-    assert.deepEqual(await page.locator('[data-testid=meetings-find] h3').allInnerTexts(), ['Next Wednesday'])
+    assert.deepEqual(await page.locator('[data-testid=meetings-find] h3').allInnerTexts(), ['Wednesday 30'])
     await id('meeting-day-2').click()
     assert.equal(await id('meetings-sentence').innerText(), 'Nothing on Friday.')
-    assert.deepEqual(await page.locator('[data-testid=meetings-find] h3').allInnerTexts(), ['Next Wednesday'])
+    assert.deepEqual(await page.locator('[data-testid=meetings-find] h3').allInnerTexts(), ['Wednesday 30'])
     await id('select-state').selectOption('NSW')
     await id('finder-empty').filter({ hasText: 'No meetings this week. Try another place or online.' }).waitFor()
     await ctx.close()

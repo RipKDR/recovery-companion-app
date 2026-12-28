@@ -6,6 +6,7 @@ import { locateForSearch, type Coordinates } from '@/lib/location'
 import { cn } from '@/lib/utils'
 import { useRecoveryStore } from '@/store'
 import { Choice } from '@/components/home/check-in-kit'
+import { Button } from '@/components/ui/button'
 import { FlipList } from '@/components/ui/flip-list'
 import { FIELD } from '@/components/ui/field-styles'
 import { RowAnchor, RowButton, RowGlyph, RowLink, Section } from '@/components/ui/section'
@@ -50,8 +51,9 @@ function groupBy(all: readonly Sitting[], labelOf: (sitting: Sitting) => string)
   return groups
 }
 
-/** A week from today is not today, though it has the same name. */
-const headingFor = ({ start }: Sitting, now: Date) => `${start >= dayFrom(now, 7) ? 'Next ' : ''}${dayLabel(start, now)}`
+/** Named in full where today is still the day chosen: "Tomorrow, Thursday 24". A week from today is not today either. */
+const dayAndDate = ({ start }: Sitting, now: Date) =>
+  `${dayLabel(start, now) === 'Tomorrow' ? 'Tomorrow, ' : ''}${DAY_NAMES[start.getDay()]} ${start.getDate()}`
 
 const NUMBERS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten']
 const count = (n: number) => NUMBERS[n] ?? String(n)
@@ -167,7 +169,7 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
   const skipped = !soon && !words && later.length > 0
   const groups = useMemo(() => {
     const shown = showAll ? found : found.slice(0, SHOWN)
-    return words || soon || skipped ? groupBy(shown, (sitting) => headingFor(sitting, now)) : groupDay(shown, now)
+    return words || soon || skipped ? groupBy(shown, (sitting) => (skipped ? dayAndDate(sitting, now) : dayLabel(sitting.start, now))) : groupDay(shown, now)
   }, [found, showAll, words, soon, skipped, now])
 
   const change = (update: () => void) => {
@@ -342,6 +344,7 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
                 className={cn(
                   'flex min-h-12 min-w-0 flex-col items-center justify-center rounded-2xl transition-[background-color,transform] duration-150 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring',
                   chosen ? 'bg-foreground text-background' : 'text-foreground',
+                  skipped && dayFrom(later[0].start, 0).getTime() === date.getTime() && 'ring-1 ring-inset ring-foreground/60',
                 )}
                 data-testid={`meeting-day-${index}`}
               >
@@ -355,7 +358,7 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
       )}
 
       <p className="sr-only" role="status" data-testid="finder-status">
-        {loading ? 'Getting the meeting list.' : failed ? '' : `${skipped ? `${daySentence(day, label, now, kinds.length > 0)} ${headingFor(later[0], now)}: ` : ''}${found.length} ${found.length === 1 ? 'meeting' : 'meetings'}.`}
+        {loading ? 'Getting the meeting list.' : failed ? '' : `${skipped ? `${daySentence(day, label, now, kinds.length > 0)} ${dayAndDate(later[0], now)}: ` : ''}${found.length} ${found.length === 1 ? 'meeting' : 'meetings'}.`}
       </p>
 
       {loading && (
@@ -385,28 +388,26 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
         </div>
       )}
 
+      {ready && skipped && dayIndex === 0 && !online && navigator.onLine && (
+        <Button
+          // It goes with the tap, so focus moves to the line that says what is showing instead.
+          onClick={() => { change(() => setOnline(true)); sentence.current?.focus({ preventScroll: true }) }}
+          className="mt-2.5 w-full rounded-2xl text-[0.9375rem] font-semibold"
+          data-testid="button-online-now"
+        >
+          Need one now? Look online
+        </Button>
+      )}
+
       {ready && (
         <FlipList
-          className={cn('mt-3 space-y-4', waited && 'motion-fade')}
+          className={cn('space-y-4', skipped ? 'mt-2' : 'mt-3', waited && 'motion-fade')}
           signature={groups.map((group) => `${group.label}:${group.sittings.map((sitting) => sitting.meeting.id).join()}`).join('|')}
           still={words !== ''}
         >
           {groups.map((group) => (
             <div key={group.label} data-flip={group.label}>
-              <div className="flex flex-wrap items-center justify-between gap-x-3">
-                <h3 className="pb-0.5 pt-1 text-[0.9375rem] font-semibold text-foreground">{group.label}</h3>
-                {skipped && dayIndex === 0 && !online && navigator.onLine && (
-                  <button
-                    type="button"
-                    // It goes with the tap, so focus moves to the line that says what is showing instead.
-                    onClick={() => { haptics.light(); change(() => setOnline(true)); sentence.current?.focus({ preventScroll: true }) }}
-                    className="-mr-1 min-h-11 rounded-full px-1 text-[0.9375rem] font-semibold text-foreground underline decoration-foreground/40 underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
-                    data-testid="button-online-now"
-                  >
-                    Need one now? Look online
-                  </button>
-                )}
-              </div>
+              <h3 className="pb-0.5 pt-1 text-[0.9375rem] font-semibold text-foreground">{group.label}</h3>
               <ul>
                 {group.sittings.map((sitting) => (
                   <MeetingRow
