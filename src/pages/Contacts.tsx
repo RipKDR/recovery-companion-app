@@ -119,7 +119,7 @@ export default function Contacts() {
       )}
 
       {/* The empty list's own test id wraps the same row, so both ids keep working. */}
-      <div ref={addRowRef} data-testid={contacts.length === 0 ? 'button-add-first-contact' : undefined}>
+      <div ref={addRowRef} className="plate rows" data-testid={contacts.length === 0 ? 'button-add-first-contact' : undefined}>
         <RowButton
           onClick={() => openForm()}
           testId="button-add-contact"
@@ -134,7 +134,7 @@ export default function Contacts() {
       </div>
       <Lure by="people" className="my-4" />
       {!discreet && (
-        <>
+        <div className="plate rows mt-4">
           <RowButton
             onClick={() => setArrangingTalk(true)}
             testId="button-talk-card"
@@ -142,7 +142,6 @@ export default function Contacts() {
             title="My Talk card"
             detail="Choose who comes first and what to say"
           />
-          <TalkCard contacts={fellowshipContacts} open={arrangingTalk} onOpenChange={setArrangingTalk} />
           <RowButton
             onClick={() => setSwapping(true)}
             testId="button-swap-numbers"
@@ -154,8 +153,9 @@ export default function Contacts() {
             title="Swap numbers"
             detail="Show a code they can scan with their camera"
           />
-        </>
+        </div>
       )}
+      {!discreet && <TalkCard contacts={fellowshipContacts} open={arrangingTalk} onOpenChange={setArrangingTalk} />}
 
       <p className="mt-1 min-h-5 text-sm text-muted-foreground" role="status" data-testid="text-contacts-status">
         {status}
@@ -163,7 +163,7 @@ export default function Contacts() {
 
       {others.length > 0 && (
         <Section id="contacts-everyone" label="Everyone else" meta={others.length} className="mt-5">
-          <ul>
+          <ul className="plate rows">
             {others.map((contact) => (
               <li key={contact.id}>
                 <ContactCard contact={contact} look={lookOfContact(contact.id)} onEdit={openForm} onText={setTexting} />

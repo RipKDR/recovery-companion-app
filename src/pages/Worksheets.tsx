@@ -137,7 +137,7 @@ export default function Worksheets() {
         <div className="space-y-7">
           <Section id="worksheets-list" label="Start one" testId="worksheets-list">
             {worksheets === null ? (
-              <ul aria-busy="true" aria-label="Loading worksheets">
+              <ul className="plate rows" aria-busy="true" aria-label="Loading worksheets">
                 {[0, 1].map((index) => (
                   <li key={index} className="flex min-h-14 items-center gap-3.5 py-2.5">
                     <span className="h-10 w-10 shrink-0 animate-pulse rounded-full bg-foreground/[0.06]" />
@@ -149,7 +149,7 @@ export default function Worksheets() {
                 ))}
               </ul>
             ) : (
-              <ul>
+              <ul className="plate rows">
                 {worksheets.map((worksheet) => {
                   const template = worksheet.template
                   if (!template) {
@@ -204,7 +204,7 @@ export default function Worksheets() {
           {saved.length > 0 && (
             <div data-flip="saved">
             <Section id="worksheets-saved" label="Your responses" meta={saved.length} testId="worksheets-saved">
-              <ul>
+              <ul className="plate rows">
                 {saved.map((response) => {
                   const template = templates.get(response.templateId)
                   return (

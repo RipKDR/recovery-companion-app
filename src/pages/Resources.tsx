@@ -83,7 +83,7 @@ const LEAVES = <ArrowUpRight aria-hidden="true" className="h-4 w-4 shrink-0 text
 
 function LinkList({ links }: { links: ResourceLink[] }) {
   return (
-    <ul>
+    <ul className="plate rows">
       {links.map((link) => (
         <li key={link.testId}>
           <RowAnchor
@@ -118,21 +118,23 @@ export default function Resources() {
 
       <div className="space-y-7">
         <Section id="resources-coming-back" label={discreet ? 'After a break' : 'If you’ve used'} testId="resources-coming-back">
-          <RowLink
-            href="/coming-back"
-            testId="link-coming-back"
-            leading={
-              <RowGlyph>
-                <DoorOpen className={GLYPH} strokeWidth={1.75} aria-hidden="true" />
-              </RowGlyph>
-            }
-            title="Coming back"
-            detail={discreet ? 'Someone to ring, and a group today' : 'Someone to ring, a meeting today, and staying safe'}
-          />
+          <div className="plate rows">
+            <RowLink
+              href="/coming-back"
+              testId="link-coming-back"
+              leading={
+                <RowGlyph>
+                  <DoorOpen className={GLYPH} strokeWidth={1.75} aria-hidden="true" />
+                </RowGlyph>
+              }
+              title="Coming back"
+              detail={discreet ? 'Someone to ring, and a group today' : 'Someone to ring, a meeting today, and staying safe'}
+            />
+          </div>
         </Section>
 
         <Section id="resources-call" label="Call or text" testId="resources-call">
-          <ul>
+          <ul className="plate rows">
             <li>
               <RowAnchor
                 href={telHref(naAustralia)}

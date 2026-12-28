@@ -58,6 +58,22 @@
   :focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
 }
 
+@layer components {
+  /* A solid card, so nothing behind it runs through its words. With rows: a list on it, a hairline where the words start. */
+  .plate { border: 1px solid hsl(var(--border) / .8); border-radius: 1.5rem; background: hsl(var(--card)); }
+  .rows { container-type: inline-size; padding: .25rem min(.75rem, 3.75vw); }
+  .rows > * + * { position: relative; }
+  .rows > * + *::before { content: ""; position: absolute; top: 0; right: 0; left: 3.875rem; height: 1px; background: hsl(var(--border) / .7); }
+  /* A row that reaches into the padding, for its highlight, starts that much further left. */
+  .rows > [class*='-mx-']::before { right: min(.75rem, 3.75vw); left: calc(3.875rem + min(.75rem, 3.75vw)); }
+  /* Very large text on a small phone: the mark goes above the words, so they get the whole line and do not break up. */
+  @container (max-width: 11rem) {
+    .rows .group { flex-wrap: wrap; justify-content: space-between; }
+    .rows .group > .flex-1:not(:first-child) { order: 1; flex-basis: 100%; }
+    .rows > * + *::before { left: 0; }
+  }
+}
+
 @layer utilities {
   .bg-card-gradient, .bg-card-gradient-strong { background: hsl(var(--card)); border: 1px solid hsl(var(--card-border)); }
   .glow-card { box-shadow: 0 1px 0 hsl(0 0% 100% / .03) inset, 0 12px 28px -18px hsl(0 0% 0% / .7); }
@@ -142,5 +158,14 @@ html.light .scene { --reach: var(--scene-reach, 22%); }
  * The quiet fill of chips and fields is see-through, for cards and sheets. In a part of a screen with nothing between
  * it and the picture, it is solid, so no hill runs through a word.
  */
-.over-scene [class*=' bg-foreground/[0.0'] { background-color: color-mix(in srgb, hsl(var(--foreground)) 10%, hsl(var(--background))); }
+.over-scene [class*=' bg-foreground/[0.0'] { background-color: color-mix(in srgb, hsl(var(--foreground)) 10%, hsl(var(--background))); --halo: none; text-shadow: none; }
 .over-scene [class*=' bg-foreground/[0.0'][class*='hover:bg-']:hover { background-color: color-mix(in srgb, hsl(var(--foreground)) 15%, hsl(var(--background))); }
+/* A page being written on is paper. */
+.over-scene textarea[class] { background-color: hsl(var(--card)); }
+/*
+ * Loose words on the picture: a soft edge of the page's own colour parts the picture around them. Solid things need none.
+ */
+.scene-behind ~ * { --halo: 0 0 2px hsl(var(--background)), 0 0 3px hsl(var(--background)), 0 0 5px hsl(var(--background)), 0 0 8px hsl(var(--background)), 0 0 12px hsl(var(--background)); }
+.plate, .look-solid, .bg-card, .bg-foreground, .bg-primary, [class*=' bg-[#'] { --halo: none; text-shadow: none; }
+/* Named again for buttons: browsers give them no text shadow of their own accord, so they never inherit one. */
+:is(h1, h2, h3, p, label, blockquote), .over-scene, .over-scene button { text-shadow: var(--halo, none); }

@@ -25,7 +25,7 @@ export function Backdrop() {
   if (!scene) return null
   return (
     // Placed by its own style: if the stylesheet never arrives it must still stay behind the page, not push it down.
-    <div style={{ position: 'fixed', zIndex: -10, pointerEvents: 'none', willChange: 'transform' }} className="inset-x-0 top-0 h-[100lvh]" data-testid="backdrop">
+    <div style={{ position: 'fixed', zIndex: -10, pointerEvents: 'none', willChange: 'transform' }} className="scene-behind inset-x-0 top-0 h-[100lvh]" data-testid="backdrop">
       <SceneArt id={scene.id} years={scene.years} className="size-full" />
     </div>
   )

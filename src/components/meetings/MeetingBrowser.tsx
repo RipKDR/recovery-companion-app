@@ -405,7 +405,7 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
           <p className="text-[0.9375rem] leading-snug text-muted-foreground" role="alert">
             {!connected ? 'You’re offline.' : home && !online ? 'NA Australia’s list isn’t answering.' : 'The list isn’t answering.'}{home ? ' Text for meetings below works with no internet.' : ''}
           </p>
-          <RowButton onClick={() => { void retryNaList(); if (online) void retryOnlineList(); toSentence() }} title="Try again" testId="button-retry-list" />
+          <div className="plate rows mt-2"><RowButton onClick={() => { void retryNaList(); if (online) void retryOnlineList(); toSentence() }} title="Try again" testId="button-retry-list" /></div>
         </div>
       )}
 
@@ -425,7 +425,7 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
       )}
 
       {partial && (
-        <RowButton onClick={() => { void retryOnlineList(); toSentence() }} title="Some online meetings didn’t load" detail="Try again" className="mt-2" testId="button-retry-online" />
+        <div className="plate rows mt-2"><RowButton onClick={() => { void retryOnlineList(); toSentence() }} title="Some online meetings didn’t load" detail="Try again" testId="button-retry-online" /></div>
       )}
 
       {ready && (
@@ -437,7 +437,7 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
           {groups.map((group) => (
             <div key={group.label} data-flip={group.label}>
               <h3 className="pb-0.5 pt-1 text-[0.9375rem] font-semibold text-foreground">{group.label}</h3>
-              <ul>
+              <ul className="plate rows">
                 {group.sittings.map((sitting) => (
                   <MeetingRow
                     key={sitting.meeting.id}
@@ -452,12 +452,12 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
               </ul>
             </div>
           ))}
-          {!showAll && found.length > SHOWN && <RowButton onClick={() => setShowAll(true)} title={`Show all ${found.length}`} testId="button-show-all-meetings" />}
+          {!showAll && found.length > SHOWN && <div className="plate rows"><RowButton onClick={() => setShowAll(true)} title={`Show all ${found.length}`} testId="button-show-all-meetings" /></div>}
           {found.length === 0 && (
             <div data-testid="finder-empty">
               <p className="rounded-2xl bg-foreground/[0.04] px-4 py-3 text-[0.9375rem] leading-snug text-foreground">{emptyText}</p>
               {near && !online && !words && wider && (
-                <RowButton onClick={() => choosePlace(wider)} title={`Look across ${placeName(wider)}`} testId="button-look-further" />
+                <div className="plate rows mt-2"><RowButton onClick={() => choosePlace(wider)} title={`Look across ${placeName(wider)}`} testId="button-look-further" /></div>
               )}
             </div>
           )}
@@ -466,7 +466,7 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
       )}
 
       {!guest && (
-        <div className="mt-4 border-t border-border/70 pt-2">
+        <div className="plate rows mt-5">
           {home && <RowLink
             href="/meetings?tab=text"
             leading={<RowGlyph><MessageCircle className={GLYPH} strokeWidth={1.75} aria-hidden="true" /></RowGlyph>}

@@ -195,7 +195,7 @@ export default function Meetings() {
 
   return (
     <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8">
-      <header className="mb-4 flex flex-wrap items-center justify-between gap-x-2 gap-y-3">
+      <header className="over-scene mb-4 flex flex-wrap items-center justify-between gap-x-2 gap-y-3">
         <h1
           className="font-serif text-[min(2.5rem,14vw)] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]"
           data-testid="text-meetings-title"
@@ -235,7 +235,7 @@ export default function Meetings() {
           <MeetingBrowser onOpen={openMeeting} />
         )}
 
-        <div>
+        <div className="plate rows">
         <RowLink
           href="/room"
           leading={<RowGlyph strong><Coffee className="h-[1.125rem] w-[1.125rem]" strokeWidth={1.75} aria-hidden="true" /></RowGlyph>}
@@ -261,7 +261,7 @@ export default function Meetings() {
 
         {australian && (
           <Section id="meetings-sms" label="By text" testId="meetings-sms">
-            <SmsMeetingLookup />
+            <div className="plate rows"><SmsMeetingLookup /></div>
           </Section>
         )}
 
@@ -283,6 +283,7 @@ export default function Meetings() {
           {/* A logged meeting lands in its month, and a removed one's gap closes. */}
           <FlipList signature={months.map((month) => `${month.label}:${month.meetings.map((meeting) => meeting.id).join()}`).join('|')} delay={200}>
           {logged.length === 0 ? (
+            <div className="plate rows">
             <RowButton
               onClick={() => openLog()}
               leading={
@@ -294,17 +295,18 @@ export default function Meetings() {
               detail="Your log stays here, with what you heard"
               testId="button-first-meeting"
             />
+            </div>
           ) : (
             <div className="space-y-3">
               {months.map((month) => (
                 <div key={month.label} data-flip={month.label}>
                   <h3 className="pb-0.5 pt-2 text-[0.8125rem] font-semibold text-muted-foreground">{month.label}</h3>
-                  <ul>
+                  <ul className="plate rows">
                     {month.meetings.map((meeting) => {
                       const date = attendedDate(meeting)
                       const detail = [meeting.program, describeLocation(meeting.location)].filter(Boolean).join(' · ')
                       return (
-                        <li key={meeting.id} data-flip={meeting.id} className="flex items-start gap-3.5 py-2.5" data-testid={`meeting-${meeting.id}`}>
+                        <li key={meeting.id} data-flip={meeting.id} className="flex flex-wrap items-start gap-3.5 py-2.5" data-testid={`meeting-${meeting.id}`}>
                           <span className="flex w-12 shrink-0 flex-col items-start pt-0.5 leading-none" aria-hidden="true">
                             <span className="font-serif text-[1.5rem] font-medium leading-none tracking-[-0.02em] text-foreground [font-optical-sizing:auto]">
                               {date ? format(date, 'd') : '–'}
@@ -313,7 +315,7 @@ export default function Meetings() {
                               {date ? format(date, 'EEE') : ''}
                             </span>
                           </span>
-                          <div className="min-w-0 flex-1">
+                          <div className="min-w-0 flex-1 basis-32">
                             <p className="text-[0.9375rem] font-semibold leading-snug text-foreground">
                               {meeting.name || 'Meeting'}
                               {date && <span className="sr-only">, {format(date, 'EEEE d MMMM yyyy')}</span>}
@@ -330,7 +332,7 @@ export default function Meetings() {
                             type="button"
                             onClick={() => removal.remove(meeting.id)}
                             aria-label={`Remove ${meeting.name || 'this meeting'} from your log`}
-                            className="-mr-2 -mt-1.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="-mr-2 -mt-1.5 ml-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             data-testid={`button-delete-${meeting.id}`}
                           >
                             <Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -342,7 +344,7 @@ export default function Meetings() {
                 </div>
               ))}
               {!showAllLog && logged.length > LOG_SHOWN && (
-                <RowButton onClick={() => setShowAllLog(true)} title={`Show all ${logged.length}`} testId="button-show-all-log" />
+                <div className="plate rows"><RowButton onClick={() => setShowAllLog(true)} title={`Show all ${logged.length}`} testId="button-show-all-log" /></div>
               )}
             </div>
           )}
@@ -379,6 +381,7 @@ export function GuestMeetings() {
         <MeetingBrowser guest onOpen={(meeting, start) => { setSelection({ meeting, start }); setSheetOpen(true) }} />
 
         <Section id="guest-meetings-find" label="Other ways to look" testId="guest-meetings-find">
+          <div className="plate rows">
           <RowAnchor
             href={NA_AUSTRALIA_MEETINGS.url}
             external
@@ -403,13 +406,15 @@ export function GuestMeetings() {
             detail="Opens aa.org in your browser"
             testId="link-guest-aa-finder"
           />
+          </div>
         </Section>
 
         <Section id="guest-meetings-sms" label="By text" testId="guest-meetings-sms">
-          <SmsMeetingLookup />
+          <div className="plate rows"><SmsMeetingLookup /></div>
         </Section>
 
         <Section id="guest-meetings-setup" label="Keep meetings on this phone" testId="guest-meetings-setup">
+          <div className="plate rows">
           <RowLink
             href="/onboarding?next=meetings"
             leading={<RowGlyph><BookOpen className="h-[1.125rem] w-[1.125rem]" strokeWidth={1.75} aria-hidden="true" /></RowGlyph>}
@@ -417,6 +422,7 @@ export function GuestMeetings() {
             detail="Save meetings, keep a log and come back to them."
             testId="link-guest-setup"
           />
+          </div>
         </Section>
       </div>
 

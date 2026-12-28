@@ -26,19 +26,19 @@ export function Section({ id, label, meta, children, className, testId, card = f
   if (card) {
     return (
       <section aria-labelledby={id} className={className} data-testid={testId}>
-        <div className="mb-2.5 flex items-baseline justify-between gap-4 px-1">
+        <div className="over-scene mb-2.5 flex flex-wrap items-baseline justify-between gap-x-4 px-1">
           <h2 id={id} className="text-[0.8125rem] font-semibold text-muted-foreground">
             {label}
           </h2>
           {meta !== undefined && <div className="text-[0.8125rem] text-muted-foreground">{meta}</div>}
         </div>
-        <div className="rounded-3xl border border-border/80 bg-card px-4 py-1 [&>*+*]:border-t [&>*+*]:border-border/60">{children}</div>
+        <div className="plate px-4 py-1 [&>*+*]:border-t [&>*+*]:border-border/60">{children}</div>
       </section>
     )
   }
   return (
     <section aria-labelledby={id} className={cn('border-t border-border/70 pt-5', className)} data-testid={testId}>
-      <div className="mb-1.5 flex min-h-6 items-baseline justify-between gap-4">
+      <div className="over-scene mb-1.5 flex min-h-6 flex-wrap items-baseline justify-between gap-x-4">
         <h2
           id={id}
           ref={headingRef}
@@ -91,7 +91,7 @@ function RowContent({ leading, title, detail, trailing }: RowContentProps) {
       {leading !== undefined && <span className="flex shrink-0 items-center justify-center">{leading}</span>}
       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
         <span className="block text-[0.9375rem] font-semibold leading-snug text-foreground">{title}</span>
-        {detail !== undefined && <span className="mt-0.5 block text-sm leading-snug text-muted-foreground">{detail}</span>}
+        {detail !== undefined && <span className="mt-0.5 block text-pretty text-sm leading-snug text-muted-foreground">{detail}</span>}
       </span>
       {trailing ?? (
         <ChevronRight
@@ -165,10 +165,7 @@ export function RowGroup({ children, className, label }: { children: ReactNode; 
   return (
     <ul
       aria-label={label}
-      className={cn(
-        'rounded-3xl border border-border/80 bg-card px-3 py-1 [&>li+li]:relative [&>li+li]:before:absolute [&>li+li]:before:left-[3.875rem] [&>li+li]:before:right-0 [&>li+li]:before:top-0 [&>li+li]:before:h-px [&>li+li]:before:bg-border/70',
-        className,
-      )}
+      className={cn('plate rows', className)}
     >
       {children}
     </ul>

@@ -53,7 +53,7 @@ export function DailyCall({ contacts, today }: PeopleSectionProps) {
   const [skip, setSkip] = useState(0)
   const [texting, setTexting] = useState<{ name: string; phone: string } | null>(null)
   const person = oneToCall(contacts, today, skip)
-  if (!person) return <Link href="/contacts" className={`${REACH} bg-foreground/[0.07] text-foreground`}><Users className="size-4" aria-hidden="true" />Add someone to call</Link>
+  if (!person) return <Link href="/contacts" className={`${REACH} border border-border bg-card text-foreground`}><Users className="size-4" aria-hidden="true" />Add someone to call</Link>
   const name = firstName(person.name)
   const hasOthers = oneToCall(contacts, today, skip + 1)?.id !== person.id
   return (
@@ -62,11 +62,11 @@ export function DailyCall({ contacts, today }: PeopleSectionProps) {
         <Phone className="size-4 shrink-0" aria-hidden="true" />
         <span className="[overflow-wrap:anywhere]" aria-live="polite">Call {name}</span>
       </a>
-      <button type="button" onClick={() => setTexting(person)} className={`${REACH} basis-20 bg-foreground/[0.07] px-3 text-foreground`} aria-label={`Text ${name}`} data-testid="one-to-call-text">
+      <button type="button" onClick={() => setTexting(person)} className={`${REACH} basis-20 border border-border bg-card px-3 text-foreground`} aria-label={`Text ${name}`} data-testid="one-to-call-text">
         <MessageCircle className="size-4 shrink-0" aria-hidden="true" />Text
       </button>
       {hasOthers && (
-        <button type="button" onClick={() => setSkip((value) => value + 1)} aria-label="Someone else" title="Someone else" className="grid min-h-12 min-w-12 place-items-center rounded-full bg-foreground/[0.07] text-foreground focus-visible:outline-2 focus-visible:outline-ring" data-testid="one-to-call-next">
+        <button type="button" onClick={() => setSkip((value) => value + 1)} aria-label="Someone else" title="Someone else" className="grid min-h-12 min-w-12 place-items-center rounded-full border border-border bg-card text-foreground focus-visible:outline-2 focus-visible:outline-ring" data-testid="one-to-call-next">
           <RefreshCw className="size-4" aria-hidden="true" />
         </button>
       )}
