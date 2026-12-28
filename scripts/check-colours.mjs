@@ -294,6 +294,7 @@ const CASES = {
     await page.goto(`${url}settings`)
     await id('button-edit-profile').click()
     await page.locator('input[type=date]').fill('2026-12-24')
+    await page.getByRole('radio', { name: 'New start' }).click()
     await page.getByRole('button', { name: /save/i }).click()
     await wears(primary('welcome'), 'white again')
     await openColours()

@@ -263,6 +263,7 @@ try {
     await page.goto(`${url}settings`)
     await id('button-edit-profile').click()
     await page.locator('input[type=date]').fill(new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Melbourne' }).format(new Date()))
+    await page.getByRole('radio', { name: 'New start' }).click()
     await page.getByRole('button', { name: /save/i }).click()
     await until((s) => Date.now() - Date.parse(s.profile.cleanDate) < 90_000_000, 'new clean date saved')
     await page.goto(`${url}avatar`)

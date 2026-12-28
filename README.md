@@ -1,6 +1,6 @@
 # Recovery Companion
 
-A private, offline-first companion for people in twelve-step recovery (NA first). It keeps clean time, step work, a journal, check-ins, meetings and contacts on the member's own phone. Talk puts people and regional help lines within reach. It runs as a web app (PWA) and as iOS and Android apps through Capacitor.
+A private, offline-first companion for people in twelve-step recovery (NA first). It keeps clean time, step work, a journal, check-ins, plans for hard days, meetings and contacts on the member's own phone. Talk puts people and regional help lines within reach. It runs as a web app (PWA) and as iOS and Android apps through Capacitor.
 
 It is not medical care, not an emergency service, and not affiliated with or endorsed by any fellowship. It does not replace meetings, a sponsor or emergency help.
 
@@ -47,7 +47,7 @@ Full backups keep every round of step answers, their question wording and the sp
 
 In Settings, open **Help**, then **Something’s broken** to see the app version and general error categories from this page session. No error text, member records or links enter the report. The labels disappear on reload. Copy and Open email draft are separate, explicit choices. The recipient is blank. Nothing is sent by the app; a clipboard or mail app may retain a copy.
 
-Calls, texts, maps, web links and backup files the member shares open other apps, which have their own policies.
+Calls, texts, maps, web links, backup files and the days-clean picture the member shares open other apps, which have their own policies.
 
 Every send on a new sponsor link needs its own confirmation. There is no background upload, retry or send on reconnect. Older links, labelled in the app, still send new answers automatically until sharing is stopped. A sponsor's private note keeps its round's question wording when supplied, even if a later send omits that answer.
 
@@ -78,7 +78,7 @@ Server functions read `OPENCODE_API_KEY` and, optionally, `AI_MODELS`, `AI_DAILY
 
 ## Checks
 
-From the repo root, use **`pnpm check:fast`** during edits and **`pnpm check:full`** on the final tree. Both sync the frozen lockfile, check API types, lint, runner behaviour, offline upkeep fixtures, package self-checks, upgrades and encrypted restore, then build once including app types. Full also runs the entire local browser suite. A failure stops the gate. Never test an old `dist` after a failed build.
+From the repo root, use **`pnpm check:fast`** during edits and **`pnpm check:full`** on the final tree. Both sync the frozen lockfile, check API types, lint, runner behaviour, offline upkeep fixtures, package self-checks, upgrades and encrypted restore, and build once including app types. Full also runs the entire local browser suite. A failure stops the gate. Never test an old `dist` after a failed build.
 
 For quick feedback after a successful build, use `node scripts/run-browser.mjs` followed by suite names. Named runs are **targeted**, not full. Examples:
 
@@ -88,6 +88,11 @@ For quick feedback after a successful build, use `node scripts/run-browser.mjs` 
 | Writing, upgrades or private reports | `drafts resilience old-records reflections` |
 | Sponsor consent | `sponsor-privacy sponsor-separation sponsor-revocation` |
 | Meeting lists | `meetings world finder` |
+| Step rounds and sponsor sign-off | `rounds books old-records` |
+| Hard days | `plans coming-back` |
+| Games | `ride puzzle` |
+| Keytags and sharing days clean | `share-days personal voices coming-back` |
+| Colours, backgrounds and unlock moments | `colours unlocks motion` |
 | Analytics, usage counts, swapping numbers, support suggestions, stopping the Writing Helper, reminders, updates | `nested` |
 
 Keep all local `check-*.mjs` browser suites in the allowlist in `scripts/run-browser.mjs`. `node --test scripts/check-runner.test.mjs` checks coverage and failure propagation. Live headers and `pnpm check:upkeep` (manual public-resource checks) stay out of browser runs. See [the release and recovery runbook](docs/RUNBOOK.md).
@@ -102,6 +107,7 @@ pnpm check:sponsor                              # sponsor link format and encryp
 pnpm check:voice-link                           # voice mailbox crypto, access, limits, stop and sweep
 pnpm check:clean-time                           # clean date and day counting
 pnpm check:ai-budget                            # shared Writing Helper daily budget and CAS retries
+pnpm check:palette                              # also check:scenes, check:garden, check:ride and check:puzzle
 node scripts/backup-roundtrip-self-check.mjs    # backup and restore
 node scripts/make-old-records.mjs               # rebuild the old releases' records from git; add a release when its saved shape changes
 pnpm check:browser                              # all browser suites; build first, applies vercel.json security headers

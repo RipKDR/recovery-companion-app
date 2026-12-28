@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { ExternalLink, Globe, Map as MapIcon, MessageCircle, Navigation, Search, Settings2, X } from 'lucide-react'
+import { ExternalLink, Globe, Map as MapIcon, MessageCircle, Navigation, Search, Settings2, SlidersHorizontal, X } from 'lucide-react'
 import { useLocalClock } from '@/hooks/use-local-clock'
 import { haptics } from '@/lib/haptics'
 import { locateForSearch, type Coordinates } from '@/lib/location'
@@ -53,15 +53,17 @@ function groupBy(all: readonly Sitting[], labelOf: (sitting: Sitting) => string)
 const NUMBERS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten']
 const count = (n: number) => NUMBERS[n] ?? String(n)
 
-/** The day in a sentence: "Three on right now. Nine still to come." */
-function daySentence(day: readonly Sitting[], label: string, now: Date): string {
+/** The day in a sentence, short enough for one line on a small phone: "Three on now. Nine to come." */
+function daySentence(day: readonly Sitting[], label: string, now: Date, filtered: boolean): string {
+  // With a filter on, "one still to come" would read as one meeting in the whole state.
+  if (filtered) return `${count(day.length)} ${day.length === 1 ? 'match' : 'matches'} ${label === 'Today' ? 'left today' : label === 'Tomorrow' ? 'tomorrow' : `on ${label}`}.`
   const on = day.filter((sitting) => isOn(sitting, now)).length
   const coming = day.length - on
   if (label !== 'Today') return day.length === 0 ? `Nothing on ${label.toLowerCase() === 'tomorrow' ? 'tomorrow' : label}.` : `${count(day.length)} on ${label === 'Tomorrow' ? 'tomorrow' : label}.`
   const evening = now.getHours() >= 16 ? 'tonight' : 'today'
   if (day.length === 0) return `Nothing left ${evening}.`
   if (on === 0) return `${count(coming)} still to come ${evening}.`
-  return `${count(on)} on right now.${coming > 0 ? ` ${count(coming)} still to come.` : ''}`
+  return `${count(on)} on now.${coming > 0 ? ` ${count(coming)} to come.` : ''}`
 }
 
 interface MeetingBrowserProps {
@@ -108,6 +110,8 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
   const anywhere = useOnlineList(online)
   const home = inAustralia(place)
   const [kinds, setKinds] = useState<string[]>([])
+  const [choosing, setChoosing] = useState(false)
+  const filters = useRef<HTMLButtonElement>(null)
   const [query, setQuery] = useState('')
   const [showAll, setShowAll] = useState(false)
   const [locating, setLocating] = useState(false)
@@ -116,6 +120,7 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
   const { starred, toggleStar } = useStar()
   const fieldId = useId()
   const placeId = useId()
+  const filtersId = useId()
 
   useEffect(() => () => locate.current?.abort(), [])
 
@@ -158,6 +163,15 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
     update()
     setShowAll(false)
   }
+
+  const filtersOn = kinds.length + (soon ? 1 : 0)
+  // Shut, only the filters that are on are drawn. Turning one off takes its button away, so focus goes to the one that opens them.
+  const changeFilter = (update: () => void) => {
+    change(update)
+    if (!choosing) filters.current?.focus({ preventScroll: true })
+  }
+
+  const off = <X className="-mr-1 ml-1.5 size-4" aria-hidden="true" />
 
   const nearMe = async () => {
     if (locating) return
@@ -210,15 +224,15 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
     ? `Nothing matches “${words}”. Try a ${townWord.toLowerCase()}, a postcode or part of the name.`
     : near && !online
       ? `No meetings within ${formatDistance(NEAR_KM)} ${label === 'Today' ? 'for the rest of today' : `on ${label}`}. Try another day, somewhere wider, or online.`
-      : `No meetings like that ${label === 'Today' ? 'for the rest of today' : `on ${label}`}. Try another day${online ? '' : ' or online'}.`
+      : `No meetings${kinds.length > 0 ? ' like that' : ''} ${label === 'Today' ? 'for the rest of today' : `on ${label}`}. Try another day${online ? '' : ' or online'}.`
 
   return (
-    <Section id="meetings-find" label="Find a meeting" className="scroll-mt-6 border-t-0 pt-0 [&>div:first-child]:sr-only" testId="meetings-find">
-      <p className="font-serif text-[min(1.9rem,8.4vw)] font-medium leading-[1.12] tracking-[-0.02em] text-foreground [font-optical-sizing:auto] [text-wrap:balance]" data-testid="meetings-sentence">
-        {loading ? (online ? 'Getting what’s on online.' : 'Getting tonight’s meetings.') : failed ? 'The meeting list didn’t load.' : soon ? `${count(found.length)} in the next two hours.` : words ? `${count(all.length)} ${all.length === 1 ? 'meeting' : 'meetings'} for “${words}”.` : daySentence(day, label, now)}
+    <Section id="meetings-find" label="Find a meeting" className="scroll-mt-6 border-t-0 pt-0 over-scene [&>div:first-child]:sr-only" testId="meetings-find">
+      <p className="font-serif text-[min(1.5rem,6.8vw)] font-medium leading-[1.15] tracking-[-0.015em] text-foreground [font-optical-sizing:auto] [text-wrap:balance]" data-testid="meetings-sentence">
+        {loading ? (online ? 'Getting what’s on online.' : 'Getting tonight’s meetings.') : failed ? 'The meeting list didn’t load.' : soon ? `${found.length === 0 ? 'Nothing' : count(found.length)} in the next two hours.` : words ? `${count(all.length)} ${all.length === 1 ? 'meeting' : 'meetings'} for “${words}”.` : daySentence(day, label, now, kinds.length > 0)}
       </p>
 
-      <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Where">
+      <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Where">
         <Choice shape="chip" pressed={near && !online} onPress={() => void nearMe()} testId="button-use-location">
           <Navigation className="mr-1.5 size-4" aria-hidden="true" />
           {locating ? 'Finding you' : 'Near me'}
@@ -231,36 +245,79 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
       {unlisted && !words && <p className="mt-3 text-[0.9375rem] leading-snug text-muted-foreground" data-testid="finder-online-only"><OnlineOnly place={place} /></p>}
       {locationNote && <p className="mt-2 text-sm text-foreground" role="alert" data-testid="finder-error">{locationNote}</p>}
 
-      <div className="relative mt-3">
-        <label htmlFor={fieldId} className="sr-only">{townWord}, postcode or meeting name, anywhere on the list</label>
-        <Search className="pointer-events-none absolute left-4 top-1/2 size-[1.125rem] -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-        <input
-          id={fieldId}
-          type="search"
-          enterKeyHint="search"
-          autoComplete="off"
-          maxLength={80}
-          value={query}
-          placeholder={`${townWord}, postcode or name`}
-          onChange={(event) => change(() => setQuery(event.target.value))}
-          className={cn(FIELD, 'pl-10 [&::-webkit-search-cancel-button]:hidden', words ? 'pr-12' : 'pr-2')}
-          data-testid="input-meeting-search"
-        />
-        {query && (
-          <button
-            type="button"
-            onClick={() => change(() => setQuery(''))}
-            aria-label="Clear"
-            className="absolute right-0.5 top-0.5 grid size-11 place-items-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-            data-testid="button-clear-search"
-          >
-            <X className="size-4" aria-hidden="true" />
-          </button>
+      <div className="mt-2.5 flex gap-2">
+        <div className="relative min-w-0 flex-1">
+          <label htmlFor={fieldId} className="sr-only">{townWord}, postcode or meeting name, anywhere on the list</label>
+          <Search className="pointer-events-none absolute left-4 top-1/2 size-[1.125rem] -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <input
+            id={fieldId}
+            type="search"
+            enterKeyHint="search"
+            autoComplete="off"
+            maxLength={80}
+            value={query}
+            placeholder={`${townWord}, postcode or name`}
+            onChange={(event) => change(() => setQuery(event.target.value))}
+            className={cn(FIELD, 'pl-10 [&::-webkit-search-cancel-button]:hidden', words ? 'pr-12' : 'pr-2')}
+            data-testid="input-meeting-search"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => change(() => setQuery(''))}
+              aria-label="Clear"
+              className="absolute right-0.5 top-0.5 grid size-11 place-items-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+              data-testid="button-clear-search"
+            >
+              <X className="size-4" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+        <button
+          ref={filters}
+          type="button"
+          onClick={() => { haptics.light(); setChoosing((open) => !open) }}
+          aria-label={filtersOn > 0 ? `Filters, ${filtersOn} on` : 'Filters'}
+          aria-expanded={choosing}
+          aria-controls={filtersId}
+          className={cn(
+            'flex size-12 shrink-0 items-center justify-center gap-1 rounded-2xl text-sm font-semibold transition-[background-color,color,transform] duration-150 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+            choosing || filtersOn > 0 ? 'bg-foreground text-background' : 'bg-foreground/[0.06] text-foreground hover:bg-foreground/[0.1]',
+          )}
+          data-testid="button-filters"
+        >
+          <SlidersHorizontal className={GLYPH} aria-hidden="true" />
+          {filtersOn > 0 && <span aria-hidden="true">{filtersOn}</span>}
+        </button>
+      </div>
+
+      {/* Always in the page, because the button above names it. */}
+      <div id={filtersId} className={cn(
+          'flex gap-2',
+          choosing
+            ? '-mx-6 -mb-1 mt-1 overflow-x-auto py-1 pl-6 pr-14 [mask-image:linear-gradient(to_right,black_calc(100%-3.5rem),transparent)] [scrollbar-width:none] [&>button]:shrink-0'
+            : filtersOn > 0 && 'mt-2 flex-wrap',
+        )} role="group" aria-label="Meeting filters" data-testid="finder-filters">
+        {(choosing || soon) && (
+          <Choice shape="chip" pressed={soon} onPress={() => changeFilter(() => setSoon(!soon))} testId="filter-starts-soon">
+            Next 2 hours{soon && off}
+          </Choice>
         )}
+        {offered.filter((kind) => choosing || kinds.includes(kind)).map((kind) => (
+          <Choice
+            key={kind}
+            shape="chip"
+            pressed={kinds.includes(kind)}
+            onPress={() => changeFilter(() => setKinds((on) => (on.includes(kind) ? on.filter((item) => item !== kind) : [...on, kind])))}
+            testId={`kind-${kind.toLowerCase().replaceAll(/[^a-z]+/g, '-')}`}
+          >
+            {kind}{kinds.includes(kind) && off}
+          </Choice>
+        ))}
       </div>
 
       {!words && (
-        <div className="mt-3 grid grid-cols-7 gap-1 max-[379px]:-mx-[min(1.25rem,6vw)] max-[379px]:gap-0" role="group" aria-label="Day" data-testid="meeting-days">
+        <div className="mt-2 grid grid-cols-7 gap-1 rounded-2xl bg-foreground/[0.06] max-[379px]:gap-0 max-[359px]:-mx-[min(1.25rem,6vw)]" role="group" aria-label="Day" data-testid="meeting-days">
           {days.map((date, index) => {
             const chosen = !soon && index === dayIndex
             return (
@@ -270,8 +327,8 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
                 aria-pressed={chosen}
                 onClick={() => { haptics.light(); change(() => { setSoon(false); setDayIndex(index) }) }}
                 className={cn(
-                  'flex min-h-14 min-w-0 flex-col items-center justify-center rounded-2xl transition-[background-color,transform] duration-150 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring',
-                  chosen ? 'bg-foreground text-background' : 'text-foreground hover:bg-foreground/[0.06]',
+                  'flex min-h-12 min-w-0 flex-col items-center justify-center rounded-2xl transition-[background-color,transform] duration-150 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring',
+                  chosen ? 'bg-foreground text-background' : 'text-foreground',
                 )}
                 data-testid={`meeting-day-${index}`}
               >
@@ -284,32 +341,13 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
         </div>
       )}
 
-      {/* The strip scrolls from a keyboard as well as by thumb. */}
-      <div className="-mx-6 mt-3 flex gap-2 overflow-x-auto px-6 pb-1 [scrollbar-width:none] [&>button]:shrink-0" role="group" aria-label="Meeting filters" tabIndex={0}>
-          <Choice shape="chip" pressed={soon} onPress={() => change(() => setSoon(!soon))} testId="filter-starts-soon">Next 2 hours</Choice>
-          {offered.map((kind) => (
-            <Choice
-              key={kind}
-              shape="chip"
-              pressed={kinds.includes(kind)}
-              onPress={() => change(() => setKinds((on) => (on.includes(kind) ? on.filter((item) => item !== kind) : [...on, kind])))}
-              testId={`kind-${kind.toLowerCase().replaceAll(/[^a-z]+/g, '-')}`}
-            >
-              {kind}
-            </Choice>
-          ))}
-      </div>
-
       <p className="sr-only" role="status" data-testid="finder-status">
         {loading ? 'Getting the meeting list.' : failed ? '' : `${found.length} ${found.length === 1 ? 'meeting' : 'meetings'}.`}
       </p>
 
       {loading && (
-        // The shape of what is coming: the row of kinds, a heading, then meetings, so nothing below is pushed about.
+        // The shape of what is coming: a heading, then meetings, so nothing below is pushed about.
         <ul className="mt-3" aria-label="Getting the meeting list">
-          <li aria-hidden="true" className="flex gap-2 pb-4">
-            {[0, 1, 2].map((key) => <span key={key} className="h-11 w-20 rounded-full bg-foreground/[0.05] motion-safe:animate-pulse" />)}
-          </li>
           <li aria-hidden="true" className="flex h-8 items-center">
             <span className="h-3.5 w-24 rounded bg-foreground/[0.06] motion-safe:animate-pulse" />
           </li>

@@ -201,7 +201,7 @@ export default function Meetings() {
 
   return (
     <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8">
-      <header className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+      <header className="mb-4 flex flex-wrap items-center justify-between gap-x-2 gap-y-3">
         <h1
           className="font-serif text-[min(2.5rem,14vw)] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]"
           data-testid="text-meetings-title"
@@ -211,7 +211,7 @@ export default function Meetings() {
         <button
           type="button"
           onClick={() => openLog()}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-foreground/[0.07] pl-3.5 pr-4 text-sm font-semibold text-foreground transition-[background-color,transform] duration-150 hover:bg-foreground/[0.11] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-foreground/[0.07] pl-3 pr-3.5 text-sm font-semibold text-foreground transition-[background-color,transform] duration-150 hover:bg-foreground/[0.11] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           data-testid="button-add-meeting"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
@@ -219,7 +219,7 @@ export default function Meetings() {
         </button>
       </header>
 
-      <p className="-mt-3 mb-2 min-h-5 text-sm text-muted-foreground" role="status" data-testid="text-meetings-status">
+      <p className="mb-3 text-sm text-muted-foreground empty:mb-0" role="status" data-testid="text-meetings-status">
         {status}
       </p>
 
@@ -372,7 +372,7 @@ export function GuestMeetings() {
       className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8"
       data-testid="guest-meetings"
     >
-      <header className="mb-5">
+      <header className="mb-4">
         <h1
           className="font-serif text-[min(2.5rem,14vw)] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]"
           data-testid="text-guest-meetings-title"

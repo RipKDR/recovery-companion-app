@@ -1,25 +1,25 @@
 # Progress
 
-Next: **slice 02, Upkeep net.**
+This table says what is live on `master`, checked against the code on 28 December 2026. The owner now sets the order of work, so the slices are no longer done in number order. A blank row has not been checked.
 
 ## Slices
 
 | | Slice | State | Pull request |
 |---|---|---|---|
 | 01 | People first | live | [16](https://github.com/RipKDR/recovery-companion-app/pull/16) |
-| 02 | Upkeep net | in progress: local, uncommitted. Runbook, fast/full gate, manual upkeep check, older-record tests and a private problem report are built. Dependency automation, a scheduled check and a real support inbox still open (see the working-tree note). | |
-| 03 | Tonight's meeting | NA's lists load by themselves worldwide; home group and "this one has moved" still to do | |
-| 04 | The look | | |
-| 05 | Five tabs, shorter app | new bar done; the clean-up still to do | |
-| 06 | Today | | |
-| 07 | Nothing made up | | |
-| 08 | Second time through | | |
+| 02 | Upkeep net | live: runbook, fast and full gate, weekly upkeep check, older-record tests, private problem report, dependency updates. Still open: a failed upkeep run opening an issue (it only turns the run red), a support address, automated security fixes on GitHub, `CLAUDE.md` | [25](https://github.com/RipKDR/recovery-companion-app/pull/25) |
+| 03 | Tonight's meeting | live: NA's lists load by themselves, home group, a link to correct a moved meeting, a real two-hour "starting soon". The server-address boxes are still in Settings | [17](https://github.com/RipKDR/recovery-companion-app/pull/17), [33](https://github.com/RipKDR/recovery-companion-app/pull/33), [34](https://github.com/RipKDR/recovery-companion-app/pull/34) |
+| 04 | The look | part live: the newest keytag's colour drives the theme. The owner has not picked a direction | [25](https://github.com/RipKDR/recovery-companion-app/pull/25) |
+| 05 | Five tabs, shorter app | new bar live, since joined by Ride. The clean-up is still to do: none of the five screens named for removal has gone | [17](https://github.com/RipKDR/recovery-companion-app/pull/17), [38](https://github.com/RipKDR/recovery-companion-app/pull/38) |
+| 06 | Today | part live: the person to call and the first meeting show without scrolling, and "I'm going" | [34](https://github.com/RipKDR/recovery-companion-app/pull/34) |
+| 07 | Nothing made up | part live: moods and cravings stay blank unless chosen, and hungry, angry, lonely, tired lead somewhere. The Worksheets screen is still there | [33](https://github.com/RipKDR/recovery-companion-app/pull/33), [34](https://github.com/RipKDR/recovery-companion-app/pull/34) |
+| 08 | Second time through | live | [46](https://github.com/RipKDR/recovery-companion-app/pull/46) |
 | 09 | Our own questions | | |
 | A | Gate: real people | owner | |
 | 10 | Your sponsor answers | | |
-| 11 | A door and a spare key | | |
-| 12 | Coming back | | |
-| 13 | People with a memory | | |
+| 11 | A door and a spare key | not started. Encrypted backup is manual, and nothing locks the app | |
+| 12 | Coming back | part live: a page after a later clean date, after an evening check-in that says they used, or from Resources. Still to do: the ring starts again from the new date, so the old keytags do not stay beside the new one | [41](https://github.com/RipKDR/recovery-companion-app/pull/41) |
+| 13 | People with a memory | part live: Swap numbers shows a code to scan, then asks for theirs by hand. It was there before the slices | |
 | 14 | Your story | | |
 | 15 | In the room | first version: lines, your share, bingo, logged on the way out | |
 | 16 | New here? | | |
@@ -31,6 +31,8 @@ Next: **slice 02, Upkeep net.**
 | 22 | Write together | needs trial | |
 | 23 | Wider doors | needs a member of each fellowship | |
 | 24 | Captions for the room | needs a group vote | |
+
+Live and not in the slices, all asked for by the owner: voice messages easier to find ([35](https://github.com/RipKDR/recovery-companion-app/pull/35)), the garden redrawn ([36](https://github.com/RipKDR/recovery-companion-app/pull/36)), unlock moments and backgrounds ([37](https://github.com/RipKDR/recovery-companion-app/pull/37)), Ride it out ([38](https://github.com/RipKDR/recovery-companion-app/pull/38)), Piece by piece ([39](https://github.com/RipKDR/recovery-companion-app/pull/39)) and Plan for a hard day ([44](https://github.com/RipKDR/recovery-companion-app/pull/44)).
 
 ## Only the owner can do these
 
@@ -64,13 +66,9 @@ Next: **slice 02, Upkeep net.**
 
 Nothing yet.
 
-## Working tree, 26 December 2026 (uncommitted)
+## Notes on slice 02
 
-Everything here is local. **Nothing is committed, deployed or live.** A merge to `master` still needs the owner.
-
-- **Verify it:** `pnpm check:fast` builds and runs the non-browser checks. `pnpm check:full` also runs every local browser suite. Named suites are a partial check only. Evidence is written outside Git in a new folder per run; `gate.json` records `steps`, `notRun` and wall time. The runner requires full coverage of its allowlist; a failed or missing suite fails the run.
-- **Older writing:** first open from unversioned and v0–v15 records is exercised in `backup-roundtrip-self-check.mjs` and as real IndexedDB upgrades in `check-resilience`. `src/store/index.ts` and `migrations.ts` validate both versions before hydration, repair when safe, and leave malformed/future data untouched behind the retry screen.
-- **Something's broken:** Settings → Help → Problem report shows only app version and generic error categories from this page load. Copy and Open email draft are separate choices; the recipient is blank. No member text, error message, name or link enters the draft. The privacy policy describes this. An owner support address is still wanted; leaving it blank works today.
-- **Manual upkeep:** `pnpm check:upkeep` HEADs public pages, GETs the official meeting feeds, and checks the 90-day date on every help-line entry against the Melbourne date. Exit codes: 0 clean, 1 definite failure, 2 review needed. The SAMHSA page returned HTTP 403 to the check on 26 Dec; a search result still describes 1-800-662-HELP, and the page needs a human look. Phone numbers are not verified by fetching a page.
-- **Still open from slice 02:** `CLAUDE.md` (protected agent-instruction file; approval timed out), turning on automated security fixes on the GitHub repo (`.github/dependabot.yml` is committed), and an owner email address. The weekly Upkeep workflow (`.github/workflows/upkeep.yml`) is committed. The runbook is `docs/RUNBOOK.md`.
-- **Unmerged work:** `90fb9c6` (groundwork) and `feat/books`, `feat/colours`, `feat/voices`, `feat/motion` were committed and pushed on 26 Dec (each branch carries the `mergeBooks` fix plus its own check fix; `scripts/backup-roundtrip-self-check.mjs` now fails without the fix). With those in the rehearsal tree the combined full gate was **22/22 PASS** (3 workers, 430.5 s) — see `docs/audits/2026-12-26-strategy-swot-workflow.md` §9.6. Still open per the independent review: a `voices` flake root cause, a Call-mid-wave tap test, genuine old-record fixtures, and hosted CI on a PR.
+- **Checks:** `pnpm check:fast` builds and runs the non-browser checks. `pnpm check:full` also runs every local browser suite. Named suites are a partial check only. Evidence is written outside Git in a new folder per run.
+- **Older writing:** `src/store/index.ts` and `migrations.ts` validate both saved versions before opening a record, repair when safe, and leave malformed or newer data untouched behind the retry screen. `backup-roundtrip-self-check.mjs`, `check-resilience` and `check-old-records` cover it.
+- **Something's broken:** Settings, Help, then Something's broken shows only the app version and general error categories from this page load. The recipient is blank until there is an owner support address.
+- **Upkeep:** `pnpm check:upkeep` runs by hand or weekly in `.github/workflows/upkeep.yml`. Exit codes: 0 clean, 1 definite failure, 2 review needed. The SAMHSA page returned HTTP 403 to the check on 26 December and needs a human look. Fetching a page does not verify a phone number.

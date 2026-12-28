@@ -1,8 +1,8 @@
 # Recovery Companion handoff
 
-Start with [current progress](docs/overhaul/PROGRESS.md) and [release and recovery](docs/RUNBOOK.md). Use `pnpm check:fast` for local feedback and `pnpm check:full` for the complete local gate. A local pass is not a deployment or a real-phone result.
+Start with [the product](PRODUCT.md), [what is live](docs/overhaul/PROGRESS.md) and [release and recovery](docs/RUNBOOK.md). Use `pnpm check:fast` for local feedback and `pnpm check:full` for the complete local gate. A local pass is not a deployment or a real-phone result.
 
-Before merging any unmerged branch: the 26 Dec rehearsal fixes (`mergeBooks` in integration/books/voices, the colours and motion checks) are applied uncommitted in the branch worktrees and the combined rehearsal is now 22/22 PASS; details and remaining cautions are in `docs/audits/2026-12-26-strategy-swot-workflow.md` §9.6.
+`master` deploys the live site. The books, colours, voices and motion branches of 26 December are merged (PR #25); the audits in `docs/audits/` describe the state before that.
 
 New sponsor links require a preview and a **new confirmation per send**. Reconnect, retry timers and backgrounding must never publish a reviewed answer. Only labelled legacy links update automatically. Keep the server-side consent policy in place across upgrades. A 404 from the sponsor API unpairs a sponsor; do not use it as an outage fallback.
 

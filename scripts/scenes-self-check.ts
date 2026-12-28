@@ -39,6 +39,8 @@ const fallback = (selector: RegExp) => {
 }
 const FALLBACK = { dark: fallback(/\n\.scene \{ --reach: var\(--scene-reach, (\d+)%/), light: fallback(/html\.light \.scene \{ --reach: var\(--scene-reach, (\d+)%/) }
 const least = { dark: 100, light: 100 }
+/** The solid fill of a chip or a field over a scene, with quiet words on it. */
+const FILL = fallback(/\.over-scene \[class\*=' bg-foreground\/\[0\.0'\] \{ background-color: color-mix\(in srgb, hsl\(var\(--foreground\)\) (\d+)%/)
 
 function channels(triple: string) {
   const [h, s, l] = triple.split(' ').map((part) => Number.parseFloat(part))
@@ -50,8 +52,9 @@ function channels(triple: string) {
   const [r, g, b] = [[chroma, x, 0], [x, chroma, 0], [0, chroma, x], [0, x, chroma], [x, 0, chroma], [chroma, 0, x]][Math.floor(h! / 60) % 6]!
   return [r!, g!, b!].map((part) => Math.round((part + light - chroma / 2) * 255))
 }
-function luminance(triple: string) {
-  const [r, g, b] = channels(triple).map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4))
+const luminance = (triple: string) => luminanceOf(channels(triple))
+function luminanceOf(rgb: number[]) {
+  const [r, g, b] = rgb.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4))
   return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
 }
 function contrast(a: string, b: string) {
@@ -67,12 +70,13 @@ const AWKWARD = ['#ffffff', '#000000', '#808080', '#fefdf8', '#010203', '#ffff00
 const COLOURS = [...TAGS, ...LOOKS, ...SWEEP, ...AWKWARD]
 assert.ok(SWEEP.length >= 500)
 
-const foregroundIn = (selector: RegExp) => {
-  const found = css.match(selector)?.[1]?.match(/--foreground:\s*([\d.]+ [\d.]+% [\d.]+%)/)?.[1]
-  assert.ok(found, `no --foreground in ${selector}`)
+const inkIn = (selector: RegExp, ink: string) => {
+  const found = css.match(selector)?.[1]?.match(new RegExp(`[{;]?${ink}:\\s*([\\d.]+ [\\d.]+% [\\d.]+%)`))?.[1]
+  assert.ok(found, `no ${ink} in ${selector}`)
   return found
 }
-const sheet = { dark: foregroundIn(/:root\{([^}]*)\}/), light: foregroundIn(/\.light\{([^}]*)\}/) }
+const sheet = { dark: inkIn(/:root\{([^}]*)\}/, '--foreground'), light: inkIn(/\.light\{([^}]*)\}/, '--foreground') }
+const muted = { dark: inkIn(/:root\{([^}]*)\}/, '--muted-foreground'), light: inkIn(/\.light\{([^}]*)\}/, '--muted-foreground') }
 const failures: string[] = []
 const worst: Record<string, number> = {}
 let checked = 0
@@ -88,15 +92,27 @@ for (const colour of COLOURS) {
         assert.ok(reach > 0, `${colour} ${depth} ${scheme}: no room for a scene at all`)
         least[scheme] = Math.min(least[scheme], reach * 100)
         const tone = primary.map((v, i) => v * reach + page[i]! * (1 - reach))
-        const [r, g, b] = tone.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4))
-        const behind = 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
+        const fill = channels(sheet[scheme]).map((v, i) => v * FILL + page[i]! * (1 - FILL))
         const inks = { '--foreground': sheet[scheme], '--muted-foreground': vars['--muted-foreground']!, '--primary-text': vars['--primary-text']! }
-        for (const [ink, triple] of Object.entries(inks)) {
-          const words = luminance(triple)
-          const ratio = (Math.max(words, behind) + 0.05) / (Math.min(words, behind) + 0.05)
-          checked++
-          worst[ink] = Math.min(worst[ink] ?? 99, ratio)
-          if (ratio < 4.5) failures.push(`${colour} ${depth} ${scheme}${high ? ' high contrast' : ''}: ${ink} ${ratio.toFixed(2)}`)
+        // The same fill with no scene chosen, where the quiet words are not darkened for one.
+        const plain = palette(colour, depth, scheme, high, false).vars
+        const bare = channels(plain['--background']!)
+        const quiet = luminance(plain['--muted-foreground'] ?? muted[scheme])
+        const under = luminanceOf(channels(sheet[scheme]).map((v, i) => v * FILL + bare[i]! * (1 - FILL)))
+        const calm = (Math.max(quiet, under) + 0.05) / (Math.min(quiet, under) + 0.05)
+        checked++
+        worst['--muted-foreground on fill, no scene'] = Math.min(worst['--muted-foreground on fill, no scene'] ?? 99, calm)
+        if (calm < 4.5) failures.push(`${colour} ${depth} ${scheme}${high ? ' high contrast' : ''}: --muted-foreground on fill, no scene ${calm.toFixed(2)}`)
+        for (const [on, paint] of Object.entries({ scene: tone, fill })) {
+          const behind = luminanceOf(paint)
+          for (const [ink, triple] of Object.entries(inks)) {
+            if (on === 'fill' && ink === '--primary-text') continue
+            const words = luminance(triple)
+            const ratio = (Math.max(words, behind) + 0.05) / (Math.min(words, behind) + 0.05)
+            checked++
+            worst[`${ink} on ${on}`] = Math.min(worst[`${ink} on ${on}`] ?? 99, ratio)
+            if (ratio < 4.5) failures.push(`${colour} ${depth} ${scheme}${high ? ' high contrast' : ''}: ${ink} on ${on} ${ratio.toFixed(2)}`)
+          }
         }
       }
     }
@@ -105,5 +121,5 @@ for (const colour of COLOURS) {
 assert.ok(FALLBACK.dark * 100 <= least.dark && FALLBACK.light * 100 <= least.light, `fallbacks are stronger than some colour allows: ${JSON.stringify(least)}`)
 console.log('least reach', JSON.stringify(least))
 console.log('worst', Object.entries(worst).map(([ink, ratio]) => `${ink} ${ratio.toFixed(2)}`).join(', '))
-assert.deepEqual(failures.slice(0, 12), [], `${failures.length} of ${checked} under 4.5:1 on a scene`)
-console.log(`PASS unlock rules, and ${checked} inks on the strongest scene tone`)
+assert.deepEqual(failures.slice(0, 12), [], `${failures.length} of ${checked} under 4.5:1 on a scene or a fill over it`)
+console.log(`PASS unlock rules, and ${checked} inks on the strongest scene tone and the solid fill`)

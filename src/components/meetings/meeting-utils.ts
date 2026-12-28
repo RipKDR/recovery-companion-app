@@ -8,7 +8,8 @@ const twoDigits = (value: number) => String(value).padStart(2, '0')
 
 /** Earlier versions saved the meeting list's own "19:30:00"; every reader here expects "19:30". */
 export function withoutSeconds(time: string): string {
-  return time.replace(/^(\d{2}:\d{2}):\d{2}$/, '$1')
+  const short = time.replace(/^(\d{2}:\d{2}):[0-5]\d$/, '$1')
+  return clockOf(short) ? short : ''
 }
 
 function clockOf(time: string): [number, number] | null {
@@ -160,8 +161,8 @@ export function meetingWarnings(meeting: MeetingRecord, now: Date = new Date()):
 }
 
 /** When the weekly meeting next starts. A meeting already under way today counts from next week. */
-export function nextOccurrence(meeting: MeetingRecord, now: Date = new Date()): Date {
-  return nextWeeklyStart(meeting.dayOfWeek, meeting.time, now, meeting.timeZone) ?? new Date(now.getTime() + 7 * MS_DAY)
+export function nextOccurrence(meeting: MeetingRecord, now: Date = new Date()): Date | null {
+  return nextWeeklyStart(meeting.dayOfWeek, meeting.time, now, meeting.timeZone)
 }
 
 /** "Today", "Tomorrow", or the weekday, comparing local calendar dates rather than elapsed hours. */
@@ -171,6 +172,39 @@ export function dayLabel(date: Date, now: Date = new Date()): string {
   if (days === 0) return 'Today'
   if (days === 1) return 'Tomorrow'
   return DAY_NAMES[date.getDay()]
+}
+
+/**
+ * The question a member asks someone who would know, and the text that asks it. Names the day so that it reads the same
+ * later: "tonight" only for an evening today, and a full date for anything further off or just after midnight. In
+ * discreet mode the text says where, never the group's name.
+ */
+export function askIfOn(
+  meeting: MeetingRecord,
+  { now = new Date(), start, from = '', discreet = false }: { now?: Date; start?: Date; from?: string; discreet?: boolean } = {},
+): { title: string; text: string } {
+  const { location, format } = meeting
+  const room = hasOpenVenue(meeting)
+  const venue = !room ? '' : (typeof location === 'string' ? location : location?.name.trim() || location?.address || '').trim()
+  const name = meeting.name.trim() || 'the meeting'
+  const kind = room || format === 'in-person' ? 'one' : 'online one'
+  const say = (time: string, when: string) => {
+    const what = discreet ? `the ${time || 'one'} ${venue ? `at ${venue}` : time ? kind : ''}`.trim() : name
+    return `Hi${from ? `, it’s ${from}` : ''}. Do you know if ${what} is ${when}?`
+  }
+  const at = start ?? nextWeeklyStart(meeting.dayOfWeek, meeting.time, now, meeting.timeZone)
+  // An old record without a real day and time: ask without making one up.
+  if (!at) return { title: 'Is it still on?', text: say('', 'still on') }
+
+  const zone = zoneNote(meeting, at)
+  const time = `${formatTime(localStart(meeting, at).time)}${zone.endsWith(' time') ? ` (${zone})` : ''}`
+  if (at < now) return { title: 'Is it on now?', text: say(time, 'on right now') }
+  const label = dayLabel(at, now)
+  const hour = at.getHours()
+  const near = hour >= 4 && (label === 'Today' || label === 'Tomorrow')
+  const day = !near ? '' : label === 'Today' && hour >= 17 ? 'tonight' : label.toLowerCase()
+  const when = day ? `on ${day}` : `still on for ${DAY_NAMES[at.getDay()]} ${at.toLocaleDateString('en-AU', { day: 'numeric', month: 'long' })}`
+  return { title: day ? `Is it on ${day}?` : 'Is it still on?', text: say(time, discreet ? when : `${when} at ${time}`) }
 }
 
 /** An explicit link. Never infer a country, launch an app automatically, or replace the current page. */
@@ -276,8 +310,9 @@ function toICSZone(zone: string, start: Date): string[] {
  * A weekly recurring VEVENT from the meeting's next start, one hour long. Its time is the wall time where the meeting is,
  * so the weekday is right and the hour stays right when clocks change.
  */
-export function meetingToICS(meeting: MeetingRecord, now: Date = new Date()): string {
+export function meetingToICS(meeting: MeetingRecord, now: Date = new Date()): string | null {
   const start = nextOccurrence(meeting, now)
+  if (!start) return null
   const zone = zoneOf(meeting.timeZone) ?? detectTimezone()
   const uid = `meeting-${meeting.id}-${Date.now()}@recovery-companion.app`
   const summary = escapeICS(meeting.name)

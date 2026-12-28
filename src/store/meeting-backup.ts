@@ -11,7 +11,7 @@ function savedListings(data: Partial<RecoveryData>, active?: string): Meeting[] 
     return {
       id: meetingIdOnList(m.id, data.bmltApiRoot, active), date: '', isFavorite: true,
       isHomeGroup: m.isHomeGroup === true || undefined, reminderEnabled: false, keptAfterSearch: true,
-      name: m.name, dayOfWeek: m.dayOfWeek, time: m.time, timeZone: m.timeZone, durationMinutes: m.durationMinutes,
+      name: m.name, dayOfWeek: m.dayOfWeek < 0 ? undefined : m.dayOfWeek, time: m.time || undefined, timeZone: m.timeZone, durationMinutes: m.durationMinutes,
       program: m.program, type: m.type, format: m.format, formatKeys: m.formatKeys, notes: m.notes,
       location: m.location, onlineDetails: m.onlineDetails, area: m.area, listedBy: m.listedBy,
       source: m.source, sourceId: m.sourceId, createdAtISO: m.createdAtISO, updatedAtISO: m.updatedAtISO,
@@ -24,10 +24,23 @@ const expired = '1970-01-01T00:00:00.000Z'
 export function backupMeetings<T extends RecoveryData>(state: T) {
   // The last search is dropped whole, even with nothing starred: it holds where the member looked from.
   const { meetingCache: _search, ...rest } = state
-  const meetings = savedListings(state)
+  // Older readers require a complete schedule in the cache. Their saved meetings list permits missing fields.
+  const saved = state.meetings.map(({ distanceKm: _far, ...row }) => {
+    if (!row.date) {
+      const record = toMeetingRecord(row)
+      if (record.dayOfWeek < 0) delete row.dayOfWeek
+      if (!record.time) delete row.time
+    }
+    return row
+  })
+  const meetings: Meeting[] = []
+  for (const star of savedListings(state)) {
+    if (star.dayOfWeek === undefined || !star.time) saved.push(star)
+    else meetings.push(star)
+  }
   return {
     ...(rest as T),
-    meetings: state.meetings.map(({ distanceKm: _far, ...row }) => row),
+    meetings: saved,
     ...(meetings.length ? { meetingCache: { meetings, expiresAtISO: expired } } : {}),
     settings: { ...state.settings, meetingPlace: undefined, meetingPlan: undefined },
     meetingSearchFilters: {}, bmltApiRoot: undefined, bmltApiKey: undefined,
@@ -65,7 +78,11 @@ export function restoreMeetings(state: RecoveryData, data: Partial<RecoveryData>
     list[index] = merged
     slots.set(row.id, slot)
   }
-  for (const row of data.meetings ?? []) merge(row, meetings)
+  for (const row of data.meetings ?? []) {
+    if (row.keptAfterSearch === true && row.isFavorite && !row.date && (row.dayOfWeek === undefined || !row.time)) {
+      merge({ ...row, id: meetingIdOnList(row.id, data.bmltApiRoot, state.bmltApiRoot) }, cached)
+    } else merge(row, meetings)
+  }
   for (const star of stars) merge(star, cached)
   return {
     meetings,

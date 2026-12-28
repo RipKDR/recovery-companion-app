@@ -135,12 +135,13 @@ function readOnlineDetails(value: unknown): OnlineDetails | undefined {
 
 /** Reads a loosely typed store meeting into the shape the screens render. */
 export function toMeetingRecord(meeting: Meeting): MeetingRecord {
+  const day = readNumber(meeting.dayOfWeek) ?? -1
   return {
     ...meeting,
-    name: meeting.name ?? '',
+    name: readString(meeting.name) ?? '',
     date: readString(meeting.date) ?? '',
-    dayOfWeek: readNumber(meeting.dayOfWeek) ?? 0,
-    time: withoutSeconds(readString(meeting.time) ?? '00:00'),
+    dayOfWeek: Number.isInteger(day) && day >= 0 && day <= 6 ? day : -1,
+    time: withoutSeconds(readString(meeting.time) ?? ''),
     format: readString(meeting.format) ?? 'in-person',
     type: readString(meeting.type),
     program: readString(meeting.program) ?? 'NA',
