@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
+import { Readable } from 'node:stream'
 import { preview } from 'vite'
 import { NA_MEETINGS, naRow, serveNaList } from './na-list.mjs'
 
@@ -319,7 +320,8 @@ async function searched(page) {
 }
 
 let failures = 0
-await Promise.all(Object.entries(CASES).map(async ([name, run]) => {
+// Leave time for Home's meeting list to load while the other suite is running.
+await Readable.from(Object.entries(CASES)).forEach(async ([name, run]) => {
   try {
     await run()
     console.log(`PASS ${name}`)
@@ -327,7 +329,7 @@ await Promise.all(Object.entries(CASES).map(async ([name, run]) => {
     failures++
     console.log(`FAIL ${name}: ${String(error.stack).slice(0, 1200)}`)
   }
-}))
+}, { concurrency: 2 })
 assert.deepEqual(problems, [])
 assert.deepEqual(wide, [], 'every screen fits across at twice the text size')
 assert.deepEqual(outside, [], 'nothing but the meeting list left the phone')

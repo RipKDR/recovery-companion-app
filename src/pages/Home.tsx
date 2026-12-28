@@ -4,8 +4,10 @@ import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useState, ty
 import { BookOpen, MapPin, Phone, SlidersHorizontal } from 'lucide-react'
 import { Link, useLocation, useSearch } from 'wouter'
 import type { StayedCleanAnswer, StayedConnected } from '@/components/home/check-in-data'
+import { comingBack, newlyUsed } from '@/components/coming-back/coming-back'
 import { DEFAULT_AVATAR } from '@/components/avatar/catalogue'
 import { LazyStillPerson } from '@/components/avatar/lazy'
+import { PlanDetails } from '@/components/home/PlanDetails'
 import { GardenCard } from '@/components/home/GardenCard'
 import { JftCard } from '@/components/home/JftCard'
 import { KeyringHero } from '@/components/home/KeyringHero'
@@ -87,6 +89,9 @@ export default function Home() {
   const hour = getHourIn(timezone, now)
   const requestedPart = checkin === 'now' ? partOfDay(hour) : readPart(checkin)
   const today = getTodayDateKey(timezone, now)
+  const plans = useRecoveryStore((state) => state.hardDayPlans)
+  // Step between calendar labels, independent of daylight saving in the profile's zone.
+  const tomorrow = Date.parse(today) + 86_400_000
   const dailyCard = dailyCards[today]
 
   // Keep Talk and the member's current check-in available. Suggestions never open over either one.
@@ -107,9 +112,12 @@ export default function Home() {
     [setMorningIntention],
   )
   const completeEvening = useCallback(
-    (date: string, stayedClean: StayedCleanAnswer, connected: StayedConnected, gratitude?: string, improvement?: string) =>
-      setEveningInventory(date, stayedClean, connected, gratitude, improvement),
-    [setEveningInventory],
+    (date: string, stayedClean: StayedCleanAnswer, connected: StayedConnected, gratitude?: string, improvement?: string) => {
+      const used = newlyUsed(useRecoveryStore.getState().dailyCards[date], stayedClean)
+      setEveningInventory(date, stayedClean, connected, gratitude, improvement)
+      if (used) navigate(comingBack('day'))
+    },
+    [setEveningInventory, navigate],
   )
 
   const actOnNotice = (action: InterventionActionType) => {
@@ -270,6 +278,11 @@ export default function Home() {
                 )}
               </section>
             )}
+            {!discreet && plans.map((plan, i) => (plan.date === today || Date.parse(plan.date) === tomorrow) && (
+              <Link key={i} href="/plans" data-testid="home-plan" className="block rounded-3xl bg-card p-5 focus-visible:ring-2 focus-visible:ring-ring">
+                <PlanDetails plan={plan} home when={plan.date === today ? 'Today' : 'Tomorrow'} />
+              </Link>
+            ))}
             {layout.map(({ id, shown }) => (shown || (id === 'today' && (askedForToday || requestedPart))) && <Fragment key={id}>{sections[id]}</Fragment>)}
             <RideButton />
 

@@ -1,6 +1,6 @@
 import { useLocalClock } from '@/hooks/use-local-clock'
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { ArrowLeft, BookMarked, BookOpen, CloudOff, House, Lock } from 'lucide-react'
+import { ArrowLeft, CloudOff, Ellipsis, House, Lock, MapPin } from 'lucide-react'
 import { useLocation, useSearch } from 'wouter'
 import { Choice, Question } from '@/components/home/check-in-kit'
 import { RowGlyph, RowLink } from '@/components/ui/section'
@@ -388,23 +388,23 @@ export default function Onboarding() {
                   <InfoRow
                     glyph={
                       <RowGlyph>
-                        <BookOpen className={ICON} />
+                        <MapPin className={ICON} />
                       </RowGlyph>
                     }
-                    title="Steps"
-                    detail="Work them in your own words, at your own pace."
+                    title="Meetings"
+                    detail="Find one near you or online."
                   />
                   <InfoRow
                     glyph={
                       <RowGlyph>
-                        <BookMarked className={ICON} />
+                        <Ellipsis className={ICON} />
                       </RowGlyph>
                     }
-                    title="Journal"
+                    title="More"
                     detail={
                       gratitude.trim()
-                        ? 'What you are grateful for today is already in it.'
-                        : 'Write whenever you need to.'
+                        ? 'Steps and Journal live here. Your gratitude is already in the journal.'
+                        : 'Steps, Journal and your contacts live here.'
                     }
                   />
                 </ul>
@@ -413,7 +413,7 @@ export default function Onboarding() {
           )}
         </div>
 
-        <div className="mt-auto space-y-2 pt-8">
+        <div className="mt-auto space-y-2 bg-background pt-3 [@media(min-height:36rem)]:sticky [@media(min-height:36rem)]:bottom-0 [@media(min-height:36rem)]:border-t [@media(min-height:36rem)]:border-border/80 [@media(min-height:36rem)]:pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
           <p
             className="min-h-5 text-center text-sm text-muted-foreground"
             aria-live="polite"

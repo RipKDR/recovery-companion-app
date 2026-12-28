@@ -34,10 +34,14 @@
   .light .delete-contrast{color:hsl(4 70% 36%) !important}
   .high-contrast{--muted-foreground: 214 12% 82%;--border: 216 10% 42%;--input: 215 9% 52%;--ring: 216 15% 90%}
   .light.high-contrast{--muted-foreground: 210 9% 26%;--border: 60 4% 58%;--input: 60 4% 46%;--ring: 210 9% 20%}
+  /* Light theme: a filled field is all but the same white as its card, so draw its edge (3:1, WCAG 1.4.11). */
+  .light :is(input, textarea)[class*='bg-foreground/']:not([class*='border-border']):not(:focus-visible) { box-shadow: inset 0 0 0 1px hsl(var(--foreground) / .48); }
 
   * { @apply border-border; }
   /* Keep what keyboard focus or scrollIntoView brings up clear of the fixed bottom nav (WCAG 2.4.11). */
   html { -webkit-tap-highlight-color: transparent; scroll-padding-bottom: calc(6.5rem + env(safe-area-inset-bottom)); }
+  /* First run pins its button bar instead, which runs taller than the nav once its hint wraps. */
+  html:has([data-testid="onboarding"]) { scroll-padding-bottom: calc(9rem + env(safe-area-inset-bottom)); }
   /* The same at the top, below the figure that stays in view on the avatar page: its height, its padding and a little air. */
   /* Behind a small face, light enough that dark hair and skin stand out from it. */
   .face-disc { background: #5b6675; }
@@ -104,6 +108,9 @@ html[data-fade] *, html[data-fade] *::before, html[data-fade] *::after {
 .colour-range:focus-visible { outline: none; }
 .colour-range:focus-visible::-webkit-slider-thumb { outline: 2px solid hsl(var(--ring)); outline-offset: 3px; }
 .colour-range:focus-visible::-moz-range-thumb { outline: 2px solid hsl(var(--ring)); outline-offset: 3px; }
+
+/* Radix Slider 1.7 sets touch-action: none inline on its root; the voice scrubber must still scroll the sheet vertically. */
+.voice-scrubber { touch-action: pan-y !important; }
 
 @keyframes page-arrive {
   from { opacity: .86; translate: 0 4px; }

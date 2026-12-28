@@ -9,8 +9,9 @@ import { RowAnchor, RowButton, RowGlyph, RowLink, Section } from '@/components/u
 import { Choice, Question } from '@/components/home/check-in-kit'
 import { FIELD } from '@/components/ui/field-styles'
 import { applyFilters, createMeetingCache, latestMeetingCache, matchesWords, meetingCacheAge, searchMeetings, withSavedChoices, type MeetingSearch } from './bmlt-client'
-import { AA_FINDER_URL, DAY_NAMES, KIND_LABELS, NA_AUSTRALIA_MEETINGS, dayLabel, formatLabel, hostOf, kindsOf, nextOccurrence } from './meeting-utils'
+import { AA_FINDER_URL, DAY_NAMES, KIND_LABELS, NA_AUSTRALIA_MEETINGS, dayLabel, formatLabel, hostOf, kindsOf, nextOccurrence, startsSoon } from './meeting-utils'
 import { MeetingRow } from './MeetingRow'
+import { dayFrom, sittings, type Sitting } from './tonight'
 import { toSearchCache, toSearchFilters, type MeetingRecord, type SearchFilters } from './types'
 
 const RADII = [5, 10, 25, 50, 100]
@@ -43,18 +44,17 @@ const NO_FILTERS: SearchFilters = {
 
 interface DayGroup {
   label: string
-  meetings: MeetingRecord[]
+  meetings: Pick<Sitting, 'meeting' | 'start'>[]
 }
 
 /** Results by when they next start, under Today, Tomorrow, then the weekday. */
-function groupByDay(meetings: MeetingRecord[], now: Date): DayGroup[] {
+function groupByDay(sorted: DayGroup['meetings'], now: Date): DayGroup[] {
   const groups: DayGroup[] = []
-  const sorted = meetings.map((meeting) => ({ meeting, start: nextOccurrence(meeting, now) })).sort((a, b) => a.start.getTime() - b.start.getTime())
-  for (const { meeting, start } of sorted) {
-    const label = dayLabel(start, now)
+  for (const row of sorted) {
+    const label = row.start < now ? 'On now' : dayLabel(row.start, now)
     const last = groups[groups.length - 1]
-    if (last?.label === label) last.meetings.push(meeting)
-    else groups.push({ label, meetings: [meeting] })
+    if (last?.label === label) last.meetings.push(row)
+    else groups.push({ label, meetings: [row] })
   }
   return groups
 }
@@ -87,8 +87,9 @@ function searchErrorMessage(error: unknown): string {
 }
 
 interface MeetingFinderProps {
-  onOpen: (meeting: MeetingRecord) => void
+  onOpen: (meeting: MeetingRecord, start: Date) => void
   savedCount?: number
+  today?: boolean
 }
 
 /**
@@ -96,7 +97,7 @@ interface MeetingFinderProps {
  * with the time they were checked. The words typed go to the member's meeting list only when they press Search; location
  * is asked for only when they tap Near me, each time they do. Nothing here searches in the background.
  */
-export function MeetingFinder({ onOpen, savedCount = 0 }: MeetingFinderProps) {
+export function MeetingFinder({ onOpen, savedCount = 0, today = false }: MeetingFinderProps) {
   const [query, setQuery] = useState('')
   // The words the results on screen came from. Until they change again, the field does not narrow those results.
   const [searched, setSearched] = useState('')
@@ -118,8 +119,16 @@ export function MeetingFinder({ onOpen, savedCount = 0 }: MeetingFinderProps) {
   const apiRoot = useRecoveryStore((s) => s.bmltApiRoot)
   const apiKey = useRecoveryStore((s) => s.bmltApiKey)
   const rawCache = useRecoveryStore((s) => s.meetingCache)
-  const rawFilters = useRecoveryStore((s) => s.meetingSearchFilters)
-  const updateMeetingSearchFilters = useRecoveryStore((s) => s.updateMeetingSearchFilters)
+  // A one-off search for today shouldn't inherit or overwrite the member's usual filters.
+  const savedFilters = useRecoveryStore((s) => s.meetingSearchFilters)
+  const saveFilters = useRecoveryStore((s) => s.updateMeetingSearchFilters)
+  const [visitFilters, setVisitFilters] = useState<SearchFilters>({})
+  const todayOnly = today && !('dayOfWeek' in visitFilters)
+  const rawFilters = today ? visitFilters : savedFilters
+  const updateMeetingSearchFilters = (updates: Partial<SearchFilters>) => {
+    if (today) setVisitFilters((before) => ({ ...before, ...updates }))
+    else saveFilters(updates)
+  }
   const setMeetingCache = useRecoveryStore((s) => s.setMeetingCache)
   const addFavoriteMeeting = useRecoveryStore((s) => s.addFavoriteMeeting)
   const removeFavoriteMeeting = useRecoveryStore((s) => s.removeFavoriteMeeting)
@@ -131,18 +140,36 @@ export function MeetingFinder({ onOpen, savedCount = 0 }: MeetingFinderProps) {
     const saved = toSearchFilters(rawFilters)
     return (saved.maxDistanceKm ?? reachKm) < reachKm ? saved : { ...saved, maxDistanceKm: undefined }
   }, [rawFilters, reachKm])
+  const selectedDays = todayOnly ? [now.getDay()] : filters.dayOfWeek
   const isAA = filters.program === 'AA'
   const active = describeFilters(filters)
+  if (todayOnly) active.unshift('today')
   const words = query.trim()
   const typing = words !== '' && words !== searched
   const stored = useMemo(() => latestMeetingCache(cache), [cache])
   const inWords = useMemo(() => (typing ? stored.filter((meeting) => matchesWords(meeting, words)) : stored), [stored, typing, words])
-  const results = useMemo(() => (empty ? [] : applyFilters(inWords, filters, now)), [empty, inWords, filters, now])
+  const results = useMemo(() => {
+    if (empty) return []
+    if (!todayOnly) {
+      return applyFilters(inWords, filters, now).map((meeting) => ({ meeting, start: nextOccurrence(meeting, now) }))
+        .sort((a, b) => a.start.getTime() - b.start.getTime())
+    }
+    // Filter by this sitting's local time, even if next week's clock changes.
+    const tomorrow = dayFrom(now, 1)
+    const { startsSoon: soon, ...choices } = filters
+    return sittings(inWords, now).filter(({ meeting, start }) =>
+      start < tomorrow && (!soon || startsSoon(start, now)) && applyFilters([meeting], choices, start).length > 0,
+    )
+  }, [empty, inWords, filters, now, todayOnly])
   const kinds = useMemo(() => {
     const present = new Set([...stored.flatMap(kindsOf), ...(filters.type ?? [])])
     return KIND_LABELS.filter((kind) => present.has(kind))
   }, [stored, filters.type])
   const cacheAge = meetingCacheAge(cache, now)
+  useEffect(() => {
+    // The lazy finder may arrive after the route's initial scroll.
+    if (today) field.current?.closest('section')?.scrollIntoView({ block: 'start' })
+  }, [today])
   const starred = useMemo(
     () => new Set((cache?.meetings ?? []).filter((meeting) => meeting.isFavorite).map((meeting) => meeting.id)),
     [cache],
@@ -453,11 +480,11 @@ export function MeetingFinder({ onOpen, savedCount = 0 }: MeetingFinderProps) {
               {chips(
                 'Day',
                 <>
-                  <Choice shape="chip" pressed={!filters.dayOfWeek?.length} onPress={() => setFilters({ dayOfWeek: undefined })} testId="filter-day-any">
+                  <Choice shape="chip" pressed={!selectedDays?.length} onPress={() => setFilters({ dayOfWeek: undefined })} testId="filter-day-any">
                     Any
                   </Choice>
                   {WEEK.map((day) => (
-                    <Choice key={day} shape="chip" pressed={!!filters.dayOfWeek?.includes(day)} onPress={() => setFilters({ dayOfWeek: toggled(filters.dayOfWeek, day) })} testId={`filter-day-${day}`}>
+                    <Choice key={day} shape="chip" pressed={!!selectedDays?.includes(day)} onPress={() => setFilters({ dayOfWeek: toggled(selectedDays, day) })} testId={`filter-day-${day}`}>
                       <span aria-hidden="true">{DAY_NAMES[day].slice(0, 3)}</span>
                       <span className="sr-only">{DAY_NAMES[day]}</span>
                     </Choice>
@@ -574,8 +601,8 @@ export function MeetingFinder({ onOpen, savedCount = 0 }: MeetingFinderProps) {
             <div key={group.label}>
               <h3 className="pb-0.5 pt-2 text-[0.8125rem] font-semibold text-muted-foreground">{group.label}</h3>
               <ul>
-                {group.meetings.map((meeting) => (
-                  <MeetingRow key={meeting.id} meeting={meeting} now={now} starred={starred.has(meeting.id)} onOpen={onOpen} onStar={toggleStar} />
+                {group.meetings.map(({ meeting, start }) => (
+                  <MeetingRow key={meeting.id} meeting={meeting} start={start} starred={starred.has(meeting.id)} onOpen={onOpen} onStar={toggleStar} />
                 ))}
               </ul>
             </div>

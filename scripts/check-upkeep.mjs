@@ -32,11 +32,12 @@ function literals(path, pattern) {
 }
 
 function targets() {
+  const [naloxone] = literals('pages/ComingBack.tsx', /const NALOXONE_URL\s*=\s*['"]([^'"]+)['"]/g)
   const resources = literals('pages/Resources.tsx', /^\s*url:\s*['"]([^'"]+)['"]/gm)
   const daily = literals('components/home/JftCard.tsx', /export const \w+_URL\s*=\s*['"]([^'"]+)['"]/g)
   const reflection = literals('pages/TodayReflection.tsx', /href=['"](https?:\/\/[^'"]+)['"]/g)
   assert.ok(daily.length >= 2 && resources.length >= 7 && lines.length >= 8, 'Incomplete public source inventory')
-  const links = new Set([...lines.map(line => line.source), ...resources, ...daily, ...reflection,
+  const links = new Set([...lines.map(line => line.source), ...resources, ...daily, ...reflection, naloxone,
     AA_FINDER_URL, NA_AUSTRALIA_MEETINGS.url, NA_WORLD_MEETINGS.url, UKNA_MEETINGS.url])
 
   const [virtual] = literals('components/meetings/na-list.ts', /const VIRTUAL_NA_LIST\s*=\s*['"]([^'"]+)['"]/g)

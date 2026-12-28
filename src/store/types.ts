@@ -1,5 +1,12 @@
 export type StayedCleanAnswer = 'yes' | 'no' | 'close-call'
 
+export interface HardDayPlan {
+  date: string
+  name: string
+  person: string
+  meeting: string
+}
+
 export interface StayedConnected {
   meetings: boolean
   sponsor: boolean

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
+import { Readable } from 'node:stream'
 import { preview } from 'vite'
 import { palette } from '../src/lib/palette.ts'
 import { NA_MEETINGS, serveNaList } from './na-list.mjs'
@@ -33,6 +34,8 @@ const MOTION = process.env.RC_MOTION || 'reduce'
 async function open({ width = 390, height = 844, at = EVENING, clean = LONG, theme = 'dark', motion = MOTION, transitions = true, touch = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, colorScheme: theme === 'light' ? 'light' : 'dark', reducedMotion: motion, timezoneId: 'Australia/Melbourne', locale: 'en-AU', serviceWorkers: 'block', hasTouch: touch, isMobile: touch })
   ctx.setDefaultTimeout(8000)
+  // Parallel page loads can outlast the action timeout on CI.
+  ctx.setDefaultNavigationTimeout(15_000)
   await ctx.addInitScript({ path: axePath })
   if (!transitions) await ctx.addInitScript(() => { document.startViewTransition = undefined })
   await ctx.addInitScript((first) => {
@@ -320,6 +323,7 @@ const CASES = {
       const number = gesture === 'text' ? 'sms:' : 'tel:'
       const { ctx, page, id, wears, shot } = await open({ at: '2026-12-23T23:58:00+11:00', clean: '2026-11-24', motion: 'no-preference', touch: true })
       await wears(primary('welcome'), 'white to begin with')
+      await id('keytag-pickup').getByText('white keytag').waitFor()
       // Noted, never dialled.
       await page.evaluate(() => {
         window.called = []
@@ -337,13 +341,9 @@ const CASES = {
       const link = page.locator(`#support-dialog a[href^="${number}0400"]`).first()
       await link.waitFor()
       // Midnight passes with the sheet open: a new keytag lands on the ring behind it, and its colour sets out.
+      await pauseNextWave(page)
       await page.clock.fastForward('03:00')
-      await page.waitForFunction(() => document.getAnimations().some((move) => move.effect?.pseudoElement === '::view-transition-new(root)'), null, { polling: 20 })
-      await page.evaluate(() => {
-        const wave = document.getAnimations().find((move) => move.effect?.pseudoElement === '::view-transition-new(root)')
-        wave.pause()
-        wave.currentTime = 300
-      })
+      await seekWave(page, 300)
       const box = await link.boundingBox()
       const at = [box.x + box.width / 2, box.y + box.height / 2]
       // What a finger meets now is the picture of the page, not the link, so the app has to pass the tap on.
@@ -422,7 +422,8 @@ const CASES = {
   async 'Home wears all nine keytag colours, light and dark, and reads at 320 and 390'() {
     const shots = []
     const chooser = []
-    await Promise.all([[390, 844, 'light'], [360, 640, 'light'], [320, 640, 'dark'], [360, 640, 'dark', true], [390, 844, 'dark']].map(async ([width, height, theme, touch]) => {
+    const sizes = [[390, 844, 'light'], [360, 640, 'light'], [320, 640, 'dark'], [360, 640, 'dark', true], [390, 844, 'dark']]
+    const checkSize = async ([width, height, theme, touch]) => {
       const { ctx, page, id, wears, look, openColours } = await open({ width, height, theme, touch })
       const picture = (name) => chooser.push({ label: `${name} ${width} ${theme}`, file: join(out ?? '', `${name}-${width}-${theme}.png`) })
       await page.goto(`${url}settings`)
@@ -482,7 +483,16 @@ const CASES = {
         await look(path)
       }
       await ctx.close()
-    }))
+    }
+    const errors = []
+    await Readable.from(sizes).forEach(async (size) => {
+      try {
+        await checkSize(size)
+      } catch (error) {
+        errors.push(error)
+      }
+    }, { concurrency: 3 })
+    if (errors.length) throw errors[0]
     if (out) {
       const order = (item) => `${item.label.split(' ').slice(1).join(' ')} ${item.label}`
       await contactSheet('contact-sheet', 9, ['dark', 'light'].flatMap((theme) => NINE.map((tag) => shots.find((shot) => shot.tag === tag && shot.theme === theme))).map((shot) => ({ label: `${shot.tag} ${shot.theme}`, file: shot.file })))
@@ -491,23 +501,43 @@ const CASES = {
   },
 }
 
+// Pause only the next real wave at creation. A busy runner can miss its entire 900 ms.
+function pauseNextWave(page) {
+  return page.evaluate(() => {
+    const root = document.documentElement
+    const animate = root.animate
+    root.animate = function (...args) {
+      const move = animate.apply(this, args)
+      if (move.effect?.pseudoElement === '::view-transition-new(root)') {
+        delete root.animate
+        move.pause()
+      }
+      return move
+    }
+  })
+}
+
+function seekWave(page, time) {
+  return page.waitForFunction((time) => {
+    const wave = document.getAnimations().find((move) => move.effect?.pseudoElement === '::view-transition-new(root)')
+    if (wave?.playState !== 'paused') return false
+    wave.currentTime = time
+    return wave.currentTime === time
+  }, time, { polling: 20 })
+}
+
 /** The wave from the ring as a tag catches, then from the finger, with taps made while it is held part way. */
 async function waves(size) {
   const { width, theme, touch } = size
   const { ctx, page, id, worn, wears, shot, openColours } = await open({ ...size, at: '2026-12-23T23:58:00+11:00', clean: '2026-11-24', motion: 'no-preference' })
     await wears(primary('welcome', theme), 'white to begin with')
     const tap = (x, y) => (touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y))
-  const hold = (time) => page.evaluate((time) => {
-      const wave = document.getAnimations().find((move) => move.effect?.pseudoElement === '::view-transition-new(root)')
-      wave.pause()
-      wave.currentTime = time
-    }, time)
-    const waving = () => page.waitForFunction(() => document.getAnimations().some((move) => move.effect?.pseudoElement === '::view-transition-new(root)'), null, { polling: 20 })
     // From the ring, as the new tag catches.
+    await id('keytag-pickup').getByText('white keytag').waitFor()
+    await pauseNextWave(page)
     await page.clock.fastForward('03:00')
-    await waving()
     for (const time of [180, 420, 660]) {
-      await hold(time)
+      await seekWave(page, time)
       await shot(`wave-ring-${time}-${width}-${theme}`)
     }
     await page.evaluate(() => document.getAnimations().find((move) => move.effect?.pseudoElement === '::view-transition-new(root)')?.finish())
@@ -519,9 +549,9 @@ async function waves(size) {
     await id('ink-berry').scrollIntoViewIfNeeded()
     await new Promise((done) => setTimeout(done, 600))
     const jade = await id('ink-jade').boundingBox()
+    await pauseNextWave(page)
     await tap(jade.x + jade.width / 2, jade.y + jade.height / 2)
-    await waving()
-    await hold(300)
+    await seekWave(page, 300)
     await shot(`wave-finger-${width}-${theme}`)
     const berry = await id('ink-berry').boundingBox()
     await tap(berry.x + berry.width / 2, berry.y + berry.height / 2)
@@ -534,9 +564,9 @@ async function waves(size) {
     await id('colour-sheet').waitFor({ state: 'hidden' })
     await openColours()
     await new Promise((done) => setTimeout(done, 600))
+    await pauseNextWave(page)
     await id('ink-ocean').click()
-    await waving()
-    await hold(200)
+    await seekWave(page, 200)
     await page.keyboard.press('Escape')
     await id('colour-sheet').waitFor({ state: 'hidden' })
     // A real tap at Talk, with the wave still held: a locator click would wait for the wave to end.
@@ -556,8 +586,8 @@ async function contactSheet(name, across, shots) {
 }
 
 let failures = 0
-// Side by side, to stay inside the runner's four minutes.
-await Promise.all(Object.entries(CASES).map(async ([name, run]) => {
+// The runner already runs two suites. Starting every phone at once starves taps on CI.
+await Readable.from(Object.entries(CASES)).forEach(async ([name, run]) => {
   try {
     await run()
     console.log(`PASS ${name}`)
@@ -565,7 +595,7 @@ await Promise.all(Object.entries(CASES).map(async ([name, run]) => {
     failures++
     console.log(`FAIL ${name}: ${String(error.stack).slice(0, 1200)}`)
   }
-}))
+}, { concurrency: 2 })
 assert.deepEqual(problems, [])
 assert.deepEqual(outside, [], 'nothing but the meeting list left the phone')
 assert.equal(failures, 0, `${failures} failed`)

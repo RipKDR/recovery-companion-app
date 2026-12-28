@@ -38,6 +38,8 @@ function OnboardingGuard() {
   useEffect(() => { navigate('/', { replace: true }) }, [navigate])
   return <PageLoading />
 }
+const Plans = lazy(() => import('@/pages/Plans'))
+const ComingBack = lazy(() => import('@/pages/ComingBack'))
 const Resources = lazy(() => import('@/pages/Resources'))
 const Settings = lazy(() => import('@/pages/Settings'))
 
@@ -99,9 +101,11 @@ function AppRouter() {
             <Route path="/steps" component={Steps} />
             <Route path="/journal" component={Journal} />
             <Route path="/today-reflection" component={TodayReflection} />
+            <Route path="/plans" component={Plans} />
             <Route path="/more" component={More} />
             <Route path="/worksheets" component={Worksheets} />
             <Route path="/meetings" component={Meetings} />
+            <Route path="/coming-back" component={ComingBack} />
             <Route path="/resources" component={Resources} />
             <Route path="/analytics" component={Analytics} />
             <Route path="/usage-insights" component={UsageInsights} />

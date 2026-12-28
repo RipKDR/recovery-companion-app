@@ -414,6 +414,8 @@ try{
   await rule('a list cut short says so beside empty filters, after a reload too',async()=>{
     const v=await open()
     await v.search('Halfweek');await v.id('meeting-cache-age').filter({hasText:/part of it is missing/}).waitFor()
+    // Results show before the phone has finished saving them; reloading in between would test an empty store.
+    await v.until(async()=>(await v.db()).meetingCache?.meetings.length===300,'results saved')
     await v.page.goto(base+'meetings?tab=finder');await v.id('meeting-cache-age').filter({hasText:/part of it is missing/}).waitFor()
     await v.id('button-filters').click();await v.id('filter-day-6').click()
     await v.id('finder-empty').filter({hasText:/match Saturday\..*part of it is missing/}).waitFor()
