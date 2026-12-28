@@ -23,15 +23,13 @@ interface Card {
   url: string
 }
 
-/** Days clean as a plain picture. What is on screen is the very file that goes, and only the phone's own share sheet sends it. */
-export default function ShareDays({ open, onOpenChange, nested }: ShareDaysProps) {
+/** Mounted afresh each time the sheet opens, so a failure from last time is not still on it. */
+function Picture() {
   const now = useLocalClock()
   const days = useRecoveryStore((state) => getCleanDays(state.profile?.cleanDate, now.getTime()))
   const [card, setCard] = useState<Card | null>(null)
   const [problem, setProblem] = useState('')
   const [saveInstead, setSaveInstead] = useState(false)
-  const heading = useRef<HTMLHeadingElement>(null)
-  useBackCloses(open, () => onOpenChange(false))
 
   // Drawn ahead of the tap: a phone only opens its share sheet straight after one.
   useEffect(() => {
@@ -52,9 +50,8 @@ export default function ShareDays({ open, onOpenChange, nested }: ShareDaysProps
     }
   }, [days])
 
-  if (days === null) return null
   // Yesterday's card is never offered while today's is being drawn.
-  const ready = card?.days === days ? card : null
+  const ready = days !== null && card?.days === days ? card : null
   const native = Capacitor.isNativePlatform()
   const canShare = native || (ready !== null && 'canShare' in navigator && navigator.canShare({ files: [ready.file] }))
   const save = saveInstead || (ready !== null && !canShare)
@@ -67,13 +64,32 @@ export default function ShareDays({ open, onOpenChange, nested }: ShareDaysProps
       if (save || native) await downloadBlob(ready.file, ready.file.name)
       else await navigator.share({ files: [ready.file] })
     } catch (error) {
+      const { name, message } = error instanceof Error ? error : { name: '', message: '' }
       // Closing the share sheet, or tapping twice, is not a failure.
-      const name = error instanceof Error ? error.name : ''
-      if (native || name === 'AbortError' || name === 'InvalidStateError') return
+      if (name === 'AbortError' || name === 'InvalidStateError' || /cancell?ed/i.test(message)) return
+      if (save || native) return setProblem('That didn’t work. Try again in a moment.')
       setSaveInstead(true)
       setProblem('This phone couldn’t share it. You can save the picture instead.')
     }
   }
+
+  return (
+    <>
+      <div className="mx-auto mt-5 aspect-square w-[min(100%,48dvh)] overflow-hidden rounded-2xl" style={{ background: CARD_COLOUR }}>
+        {ready && <img src={ready.url} alt={`The picture. It says: ${cardWords(ready.days).join(' ')}`} className="h-full w-full" data-testid="share-days-picture" />}
+      </div>
+      <p role="status" className="mt-3 text-center text-sm text-foreground empty:mt-0" data-testid="share-days-problem">{problem}</p>
+      <button type="button" onClick={() => void send()} disabled={!ready} className={`${PRIMARY} mt-5`} data-testid="button-share-days">
+        {save ? 'Save the picture' : 'Share'}
+      </button>
+    </>
+  )
+}
+
+/** Days clean as a plain picture. What is on screen is the very file that goes, and only the phone's own share sheet sends it. */
+export default function ShareDays({ open, onOpenChange, nested }: ShareDaysProps) {
+  const heading = useRef<HTMLHeadingElement>(null)
+  useBackCloses(open, () => onOpenChange(false))
 
   const Sheet = nested ? DrawerNested : Drawer
   return (
@@ -108,13 +124,7 @@ export default function ShareDays({ open, onOpenChange, nested }: ShareDaysProps
           <DrawerDescription className="mt-1 text-base text-muted-foreground">
             Your name and this app aren’t on it.
           </DrawerDescription>
-          <div className="mx-auto mt-5 aspect-square w-[min(100%,48dvh)] overflow-hidden rounded-2xl" style={{ background: CARD_COLOUR }}>
-            {ready && <img src={ready.url} alt={`The picture. It says: ${cardWords(days).join(' ')}`} className="h-full w-full" data-testid="share-days-picture" />}
-          </div>
-          <p role="status" className="mt-3 text-center text-sm text-foreground empty:hidden" data-testid="share-days-problem">{problem}</p>
-          <button type="button" onClick={() => void send()} disabled={!ready} className={`${PRIMARY} mt-5`} data-testid="button-share-days">
-            {save ? 'Save the picture' : 'Share'}
-          </button>
+          <Picture />
         </div>
       </DrawerContent>
     </Sheet>

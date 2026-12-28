@@ -1,6 +1,6 @@
 const SIDE = 1080
 /** The sheet shows this colour while the picture is drawn, so nothing flashes. */
-export const CARD_COLOUR = '#234a3c'
+export const CARD_COLOUR = '#3a2a44'
 const INK = '#f3eee1'
 
 /** Everything the card says. The first 24 hours read as a beginning, not a zero, as they do on Home. */

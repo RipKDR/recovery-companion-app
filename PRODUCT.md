@@ -29,7 +29,7 @@ A pipe between members, not a mirror of their data: no account, no ads, no track
 - Stack: React 19, TypeScript, Vite, Tailwind, Radix UI, Zustand, wouter, framer-motion, Capacitor (iOS and Android wrapper plus a PWA). `pnpm`; there is no `test` script, the checks are `pnpm check:fast` (types, lint, self-checks, build), `pnpm check:browser` (every browser suite on that build) and `pnpm check:full` (both). See `README.md`.
 - Screens, from the routes in `src/App.tsx`:
   - In the bar: Home, Meetings, Garden, More.
-  - From More: Steps, Journal, Contacts, Sponsor link, In the room, Share timer (a tab of Meetings), Today's reflection, Worksheets, Resources, Writing Helper (`/ai-sponsor`), Mood analytics, Achievements, Avatar, Settings, and Plan for a hard day (hidden in discreet mode).
+  - From More: Steps, Journal, Contacts, Sponsor link, In the room, Share timer (a tab of Meetings), Today's reflection, Worksheets, Resources, Writing Helper (`/ai-sponsor`), Mood analytics, Achievements, Avatar, Settings, and, hidden in discreet mode, Plan for a hard day and Share your days (a plain picture of days clean, also in the keytag sheet).
   - Reached another way: Coming back (after a later clean date, after an evening check-in that says they used, or from Resources), Usage insights (from Settings) and `/emergency`, which is Talk on a page of its own.
   - Before the app is set up: Landing while the saved record opens, Onboarding, and a guest version of Meetings.
   - For someone who is not the member: `/sponsor` reads shared step answers, `/leave` records a voice message.

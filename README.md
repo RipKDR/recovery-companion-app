@@ -47,7 +47,7 @@ Full backups keep every round of step answers, their question wording and the sp
 
 In Settings, open **Help**, then **Something’s broken** to see the app version and general error categories from this page session. No error text, member records or links enter the report. The labels disappear on reload. Copy and Open email draft are separate, explicit choices. The recipient is blank. Nothing is sent by the app; a clipboard or mail app may retain a copy.
 
-Calls, texts, maps, web links and backup files the member shares open other apps, which have their own policies.
+Calls, texts, maps, web links, backup files and the days-clean picture the member shares open other apps, which have their own policies.
 
 Every send on a new sponsor link needs its own confirmation. There is no background upload, retry or send on reconnect. Older links, labelled in the app, still send new answers automatically until sharing is stopped. A sponsor's private note keeps its round's question wording when supplied, even if a later send omits that answer.
 

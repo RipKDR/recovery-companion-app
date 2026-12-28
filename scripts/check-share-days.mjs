@@ -10,8 +10,8 @@ const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE 
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
 const url = server.resolvedUrls.local[0]
 const browser = await chromium.launch({ channel: process.env.RC_BROWSER || 'chrome' })
-// 11:59 on a member's ninetieth morning is still day 89 for one who stopped at noon.
-const NOW = new Date('2026-12-28T11:59:10+11:00')
+// Still day 89 for a member who stopped at noon. The clock runs, so this leaves a slow machine ten minutes to look.
+const NOW = new Date('2026-12-28T11:49:10+11:00')
 const shots = process.env.RC_SCREENSHOTS
 
 async function phone(width, height, scheme, { sharing = true, worker = false } = {}) {
@@ -153,7 +153,7 @@ async function sharing(width, height, scheme) {
   assert.equal(await share(), '89-days.png')
 
   // The day turns over with the sheet open: the card on screen, and what goes, follow it.
-  await page.clock.fastForward(61_000)
+  await page.clock.fastForward(660_000)
   await says('90 days clean')
   assert.equal(await share(), '90-days.png')
   await photo('share-90')
@@ -169,6 +169,23 @@ async function sharing(width, height, scheme) {
   await photo('refused')
   const [kept] = await Promise.all([page.waitForEvent('download'), id('button-share-days').tap()])
   assert.equal(kept.suggestedFilename(), '90-days.png')
+  await page.goBack()
+  await id('share-days-sheet').waitFor({ state: 'detached' })
+  // Opened again, it starts afresh: a drawing that failed is tried again, and says nothing of last time.
+  await page.evaluate(() => {
+    window.toBlob = HTMLCanvasElement.prototype.toBlob
+    HTMLCanvasElement.prototype.toBlob = (done) => done(null)
+  })
+  await id('more-share-days').tap()
+  await id('share-days-problem').getByText('couldn’t be made').waitFor()
+  assert.ok(await id('button-share-days').isDisabled(), 'there is no picture to share')
+  await id('button-close-share-days').tap()
+  await id('share-days-sheet').waitFor({ state: 'detached' })
+  await page.evaluate(() => { HTMLCanvasElement.prototype.toBlob = window.toBlob })
+  await id('more-share-days').tap()
+  await says('90 days clean')
+  assert.equal(await id('share-days-problem').textContent(), '')
+  assert.equal(await id('button-share-days').textContent(), 'Share')
   await page.goBack()
   await id('share-days-sheet').waitFor({ state: 'detached' })
   assert.equal(new URL(page.url()).pathname, '/more', 'Back left the page under the sheet')
