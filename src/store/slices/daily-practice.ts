@@ -54,8 +54,10 @@ function closePeriod(garden: Garden, records: Record<string, CelebratedMilestone
       const id = `kept-keytag-${tag.id}`
       celebratedMilestones[id] ??= { id, period }
     }
-    celebratedMilestones[marker] = { id: marker, period, from, end: after, hadTree, removed }
-  } else delete celebratedMilestones[marker]
+  }
+  // Returning to the exact start undoes it. An earlier year can still be a typo in the end date.
+  if (end.getTime() === start.getTime()) delete celebratedMilestones[marker]
+  else celebratedMilestones[marker] = { id: marker, period, from, end: after, hadTree, removed }
   return { garden: { ...garden, standing }, celebratedMilestones }
 }
 

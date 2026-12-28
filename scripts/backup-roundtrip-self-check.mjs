@@ -158,6 +158,12 @@ oldRing().garden.standing.push({ id: 'legacy', cleanDateISO: '2020-01-01T00:00:0
 oldRing().updateProfile({ cleanDate: '2021-01-01T00:00:00Z' })
 assert.ok(oldRing().celebratedMilestones['kept-keytag-1y'])
 assert.deepEqual(oldRing().garden.standing.map(tree => tree.days), [366])
+oldRing().updateProfile({ cleanDate: '2019-01-01T00:00:00Z' })
+assert.equal(oldRing().celebratedMilestones['kept-keytag-1y'], undefined)
+oldRing().updateProfile({ cleanDate: '2021-01-01T00:00:00Z' }, true)
+assert.ok(oldRing().celebratedMilestones['kept-keytag-1y'])
+assert.equal(oldRing().celebratedMilestones['kept-keytag-2y'], undefined)
+assert.deepEqual(oldRing().garden.standing.map(tree => tree.days), [366])
 console.log('PASS earlier tags merge on encrypted restore, no extra time counted')
 
 const legacy = JSON.parse(JSON.stringify(sourceProfile().exportData()))
