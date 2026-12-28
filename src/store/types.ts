@@ -236,6 +236,7 @@ export interface RoomSession {
   startedAtISO: ISODateString
   meetingId?: string
   meetingName?: string
+  meetingProgram?: string
   lines: string[]
   /** A line still being typed, kept so a page the phone drops from memory comes back with it. */
   draft?: string

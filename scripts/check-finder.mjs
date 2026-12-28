@@ -183,6 +183,16 @@ try{
     // Windows names Melbourne's clock "Australia/Sydney", so ask rather than assume.
     assert.ok(ics(perth({timeZone:''})).includes(`DTSTART;TZID=${Intl.DateTimeFormat().resolvedOptions().timeZone}:20261223T200000`),'no zone reads as this phone')
   })
+  await rule('only a recorded fellowship belongs on Home or in a calendar',()=>{
+    const old=perth({program:undefined,type:'AA'})
+    assert.equal(homeMeetings.toMeetingView(old).program,'AA')
+    assert.ok(ics(old).some(line=>line.startsWith('DESCRIPTION:AA Meeting\\n')))
+    for(const program of [undefined,'   ',false]){
+      const unknown=perth({program,type:'closed'})
+      assert.equal(unknown.program,'')
+      assert.ok(ics(unknown).some(line=>line.startsWith('DESCRIPTION:Meeting\\n')))
+    }
+  })
   await rule('a calendar file has real line breaks and no LOCATION for a closed venue',()=>{
     const hall={name:'Sample Hall',address:'1 Sample Street',city:'Brunswick',country:'AU',lat:-37.7,lng:144.9}
     const text=meeting=>ics(meeting).find(line=>line.startsWith('DESCRIPTION:'))
@@ -373,7 +383,7 @@ try{
       },'meetings?tab=mine')
       const saved=v.id('saved-meeting-old')
       assert.match(await saved.innerText(),/Time not listed/)
-      assert.doesNotMatch(await saved.innerText(),/Sunday|12:00/)
+      assert.doesNotMatch(await saved.innerText(),/Sunday|12:00|\bNA\b/)
       await v.id('button-open-saved-old').tap()
       await v.id('meeting-sheet').waitFor()
       assert.equal(await v.id('button-export-calendar').count(),0)
@@ -383,6 +393,14 @@ try{
       await v.id('reminder-off').tap()
       await v.until(async()=>!(await v.db()).meetings[0].reminderEnabled,'paused reminder turned off')
       assert.equal(await v.id('button-log-attendance').count(),1)
+      await v.id('button-log-attendance').tap()
+      await v.id('select-meeting-type').waitFor()
+      assert.equal(await v.id('select-meeting-type').locator('[aria-pressed=true]').count(),0)
+      await v.id('meeting-type-AA').tap()
+      assert.equal(await pressed(v,'meeting-type-AA'),'true')
+      await v.id('meeting-type-AA').tap()
+      await v.id('button-save-meeting').tap()
+      await v.until(async()=>(await v.db()).meetings.some(m=>m.id!=='old'&&m.name==='Riverside'&&!m.program),'logged without a fellowship')
     }finally{await close(v)}
   })
   await rule('nothing found or located after leaving the finder is saved, least of all after deleting everything',async()=>{

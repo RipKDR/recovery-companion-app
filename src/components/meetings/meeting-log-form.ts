@@ -11,5 +11,5 @@ export interface LogMeetingForm {
 }
 
 export function emptyLogMeetingForm(): LogMeetingForm {
-  return { name: '', type: 'NA', location: '', date: todayISODate(), notes: '' }
+  return { name: '', type: '', location: '', date: todayISODate(), notes: '' }
 }

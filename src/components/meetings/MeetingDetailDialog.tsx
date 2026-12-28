@@ -118,7 +118,7 @@ export function MeetingDetailDialog({ meeting: passed, start: picked, homeGroupI
   const location = typeof meeting.location === 'string' ? undefined : meeting.location
   const place = typeof meeting.location === 'string' ? meeting.location : undefined
   const reminder = meeting.reminderEnabled ? meeting.reminderMinutesBefore : 0
-  const kind = [meeting.program, formatLabel(meeting.format), ...kindsOf(meeting)].join(' · ')
+  const kind = [meeting.program, formatLabel(meeting.format), ...kindsOf(meeting)].filter(Boolean).join(' · ')
   const closed = venueClosedNote(meeting)
   const address = location ? [location.address, location.city, location.state].filter(Boolean).join(', ') : ''
   // Nobody should travel to an online meeting or a closed hall, whatever address the list still holds for it.
@@ -310,6 +310,23 @@ export function MeetingDetailDialog({ meeting: passed, start: picked, homeGroupI
 
           {!guest && (
             <>
+              <div className="mt-4">
+                <Submit onPress={() => onLog?.(meeting)} testId="button-log-attendance">
+                  Log that I went
+                </Submit>
+              </div>
+              <div className="mt-3">
+                <RowLink
+                  href={reflectOn(meeting.id)}
+                  leading={
+                    <RowGlyph>
+                      <Quote className={GLYPH} strokeWidth={1.75} aria-hidden="true" />
+                    </RowGlyph>
+                  }
+                  title="Write what spoke to you"
+                  testId="link-reflect-meeting"
+                />
+              </div>
               {meeting.isFavorite && homeGroupId !== undefined && (
                 <RowButton
                   onClick={() => setHomeGroup(homeGroup ? null : meeting.id)}
@@ -340,28 +357,10 @@ export function MeetingDetailDialog({ meeting: passed, start: picked, homeGroupI
                   </div>
                 </div>
               )}
-
-              <div className="mt-7">
-                <Submit onPress={() => onLog?.(meeting)} testId="button-log-attendance">
-                  Log that I went
-                </Submit>
-              </div>
             </>
           )}
 
           <div className="mt-3">
-            {!guest && (
-              <RowLink
-                href={reflectOn(meeting.id)}
-                leading={
-                  <RowGlyph>
-                    <Quote className={GLYPH} strokeWidth={1.75} aria-hidden="true" />
-                  </RowGlyph>
-                }
-                title="Write what spoke to you"
-                testId="link-reflect-meeting"
-              />
-            )}
             {start && (
               <>
                 <RowButton
