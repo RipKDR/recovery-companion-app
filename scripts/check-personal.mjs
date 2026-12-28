@@ -296,17 +296,21 @@ try {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     await shot(`home-${width}`)
 
-    // A new clean date takes tags off the ring. The words stay.
+    // Correcting a wrong date keeps the words without keeping unearned tags.
     await page.goto(`${url}settings`)
     await id('button-edit-profile').click()
     const previousCleanDate = (await state()).profile.cleanDate
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Melbourne' }).format(new Date())
     await page.locator('input[type=date]').fill(today)
+    await page.getByRole('radio', { name: 'Fix a typo' }).click()
     await page.getByRole('button', { name: /save/i }).click()
     await until(async () => (await state()).profile.cleanDate !== previousCleanDate, 'new clean date saved')
     await page.goto(url)
     await id('button-keytags').click()
     await page.getByText('Written before').waitFor()
+    assert.equal(await id('pick-tag-30d').count(), 0)
+    assert.equal((await state()).garden.standing.length, 0)
+    assert.equal(await id('big-tag-welcome').count(), 1)
     await page.getByText('Tuesday night. Sam handed it to me.').waitFor()
     await page.keyboard.press('Escape')
 

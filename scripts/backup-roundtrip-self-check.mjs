@@ -111,6 +111,16 @@ assert.equal(phone().settings.scene, 'low-hills')
 assert.deepEqual(Object.keys(phone().celebratedMilestones), ['scene-low-hills'])
 console.log('PASS backgrounds restore, quietly')
 
+// A backdated return keeps only tags due before the new date, even on a phone with other keepsakes.
+const returning = profile()
+returning().updateProfile({ cleanDate: '2022-01-01T00:00:00Z' })
+returning().updateProfile({ cleanDate: '2022-02-15T00:00:00Z' })
+const restoredRing = profile()
+restoredRing().celebrateMilestone({ id: 'kept-keytag-90d' })
+restoredRing().importData(await encryptedRoundTrip(returning().exportData()))
+assert.deepEqual(Object.keys(restoredRing().celebratedMilestones).sort(), ['kept-keytag-30d', 'kept-keytag-90d', 'kept-keytag-welcome'])
+console.log('PASS earlier tags merge on encrypted restore, no extra time counted')
+
 const legacy = JSON.parse(JSON.stringify(sourceProfile().exportData()))
 delete legacy.dailyCards[date].updatedAtISO
 for (const restored of [

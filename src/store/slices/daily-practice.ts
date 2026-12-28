@@ -1,5 +1,6 @@
 import { recordStreakActivity } from '@/lib/streaks'
-import { getCleanDays, sanitizeCleanDateISO } from '@/lib/time'
+import { earnedKeytags } from '@/components/home/keytags'
+import { getCleanDays, parseCleanDate, sanitizeCleanDateISO } from '@/lib/time'
 import { longIdSuffix } from '../state'
 import { stepAnswerKey } from '../step-answer-key'
 import type { Slice } from '../slice-types'
@@ -67,12 +68,22 @@ export const createDailyPracticeSlice: Slice<
 
   setProfile: (profile) => set({ profile: { ...profile, cleanDate: sanitizeCleanDateISO(profile.cleanDate) } }),
 
-  updateProfile: (updates) =>
+  updateProfile: (updates, correction) =>
     set((state) => {
       if (state.profile) {
         const merged = { ...state.profile, ...updates }
         const cleanDate = sanitizeCleanDateISO(merged.cleanDate)
-        return { profile: { ...merged, cleanDate }, garden: withStandingTree(state.garden, state.profile.cleanDate, cleanDate) }
+        const profile = { ...merged, cleanDate }
+        const old = parseCleanDate(state.profile.cleanDate)
+        const start = parseCleanDate(cleanDate)
+        if (correction || !old || !start || start <= old) return { profile }
+        // Count only the time before the new start, even when it is entered months later.
+        const celebratedMilestones = { ...state.celebratedMilestones }
+        for (const tag of earnedKeytags(old, start)) {
+          const id = `kept-keytag-${tag.id}`
+          celebratedMilestones[id] = { id }
+        }
+        return { profile, celebratedMilestones, garden: withStandingTree(state.garden, state.profile.cleanDate, cleanDate) }
       }
       const profile: Profile = {
         id: `user_${Date.now()}`,

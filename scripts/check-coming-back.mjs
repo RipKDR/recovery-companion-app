@@ -92,6 +92,7 @@ async function furnish({ page, saved }) {
     state.voiceNotes = {
       gone: { ...voice, id: 'gone', from: 'Lee Sample', mediaId: 'media_gone', receivedAtISO: '2026-12-02T00:00:00.000Z' },
       kept: { ...voice, id: 'kept', from: 'Dana Example', mediaId: 'media_kept', receivedAtISO: '2026-12-01T00:00:00.000Z' } }
+    state.keytagNotes = { '6m': { text: 'Tea with Dana', updatedAtISO: at } }
     state.journalEntries = { j: { id: 'j', content: 'A made-up page', tags: [], createdAtISO: at, updatedAtISO: at } }
   `)
 }
@@ -263,6 +264,20 @@ try {
   await page.reload()
   await id('button-arrange-top').waitFor()
   await quiet(app, 'it came back by itself')
+  assert.equal(await id('clean-days').innerText(), '1')
+  assert.match(await id('next-keytag').innerText(), /orange/)
+  assert.match(await id('keyring').getAttribute('aria-label'), /blue,.*white\. Voices on: 6 months/)
+  await id('button-keytags').tap()
+  await id('big-tag-welcome').waitFor()
+  assert.equal(await id('pick-tag-welcome').count(), 1)
+  await id('pick-tag-6m').tap()
+  await id('big-tag-6m').waitFor()
+  assert.equal(await id('input-keytag-note').inputValue(), 'Tea with Dana')
+  await id('keytag-voices').getByText('Dana Example').first().waitFor()
+  assert.equal(await id('button-share-from-tag').count(), 0)
+  await id('button-close-keytags').tap()
+  await id('keytag-sheet').waitFor({ state: 'hidden' })
+  console.log('PASS earlier keytags, writing and voices after retry and reload, current count and tag first')
 
   // The evening: only "No" opens it, and only the first time.
   await evening(app, '#clean-close')

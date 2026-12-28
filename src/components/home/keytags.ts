@@ -55,6 +55,17 @@ export function earnedKeytags(clean: Date, now: Date): KeytagSpec[] {
   return earned
 }
 
+/** The current tag stays in front. Each design has one back for words and voices. */
+export function ringKeytags(current: KeytagSpec[], records: Record<string, unknown>): KeytagSpec[] {
+  const prior = SEQUENCE.filter((tag) => records[`kept-keytag-${tag.id}`])
+  const years = Object.keys(records)
+    .map((key) => /^kept-keytag-([1-9]\d{0,2})y$/.exec(key))
+    .flatMap((match) => match && Number(match[1]) >= 2 ? [Number(match[1])] : [])
+    .sort((a, b) => a - b)
+  const older = [...prior, ...years.slice(-3).map(multiYear)]
+  return [...older.filter((tag) => !current.some((now) => now.id === tag.id)), ...current]
+}
+
 /** Key in `celebratedMilestones` for a keytag the member has picked up, so its drop onto the ring plays once. */
 export function pickupId(tag: KeytagSpec): string {
   return `keytag-${tag.id}`

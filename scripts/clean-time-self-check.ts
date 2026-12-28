@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { keytagToPickUp, nextKeytag, pickupId } from '../src/components/home/keytags.ts'
+import { earnedKeytags, keytagToPickUp, nextKeytag, pickupId, ringKeytags } from '../src/components/home/keytags.ts'
 import { daysSince } from '../src/lib/achievements.ts'
 import {
   buildCleanDateISO,
@@ -55,6 +55,10 @@ assert.equal(keytagToPickUp(today, now, {})?.id, 'welcome')
 const threeYears = parseCleanDate('2023-12-01T00:00:00.000Z', nowMs)
 assert.ok(threeYears)
 assert.equal(keytagToPickUp(threeYears, now, {})?.id, '3y')
+const kept = Object.fromEntries(earnedKeytags(threeYears, now).map(tag => [`kept-keytag-${tag.id}`, {}]))
+const restarted = ringKeytags(earnedKeytags(thirtyDays, now), { ...kept, 'kept-keytag-NaNy': {}, 'keytag-10y': {} })
+assert.deepEqual(restarted.map(tag => tag.id), ['60d', '90d', '6m', '9m', '1y', '18m', '2y', '3y', 'welcome', '30d'])
+assert.equal(keytagToPickUp(thirtyDays, now, kept)?.id, '30d')
 
 // Input builder rejects future calendar days, non-4-digit years, and rollover dates.
 assert.equal(buildCleanDateISO('2928-07-23', '00:00', 'Australia/Melbourne', now), null)
