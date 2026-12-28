@@ -173,6 +173,39 @@ export function dayLabel(date: Date, now: Date = new Date()): string {
   return DAY_NAMES[date.getDay()]
 }
 
+/**
+ * The question a member asks someone who would know, and the text that asks it. Names the day so that it reads the same
+ * later: "tonight" only for an evening today, and a full date for anything further off or just after midnight. In
+ * discreet mode the text says where, never the group's name.
+ */
+export function askIfOn(
+  meeting: MeetingRecord,
+  { now = new Date(), start, from = '', discreet = false }: { now?: Date; start?: Date; from?: string; discreet?: boolean } = {},
+): { title: string; text: string } {
+  const { location, format } = meeting
+  const room = hasOpenVenue(meeting)
+  const venue = !room ? '' : (typeof location === 'string' ? location : location?.name.trim() || location?.address || '').trim()
+  const name = meeting.name.trim() || 'the meeting'
+  const kind = room || format === 'in-person' ? 'one' : 'online one'
+  const say = (time: string, when: string) => {
+    const what = discreet ? `the ${time || 'one'} ${venue ? `at ${venue}` : time ? kind : ''}`.trim() : name
+    return `Hi${from ? `, it’s ${from}` : ''}. Do you know if ${what} is ${when}?`
+  }
+  const at = start ?? nextWeeklyStart(meeting.dayOfWeek, meeting.time, now, meeting.timeZone)
+  // An old record without a real day and time: ask without making one up.
+  if (!at) return { title: 'Is it still on?', text: say('', 'still on') }
+
+  const zone = zoneNote(meeting, at)
+  const time = `${formatTime(localStart(meeting, at).time)}${zone.endsWith(' time') ? ` (${zone})` : ''}`
+  if (at < now) return { title: 'Is it on now?', text: say(time, 'on right now') }
+  const label = dayLabel(at, now)
+  const hour = at.getHours()
+  const near = hour >= 4 && (label === 'Today' || label === 'Tomorrow')
+  const day = !near ? '' : label === 'Today' && hour >= 17 ? 'tonight' : label.toLowerCase()
+  const when = day ? `on ${day}` : `still on for ${DAY_NAMES[at.getDay()]} ${at.toLocaleDateString('en-AU', { day: 'numeric', month: 'long' })}`
+  return { title: day ? `Is it on ${day}?` : 'Is it still on?', text: say(time, discreet ? when : `${when} at ${time}`) }
+}
+
 /** An explicit link. Never infer a country, launch an app automatically, or replace the current page. */
 export const AA_FINDER_URL = 'https://www.aa.org/find-aa'
 
