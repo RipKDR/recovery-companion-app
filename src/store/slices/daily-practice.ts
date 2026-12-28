@@ -4,7 +4,7 @@ import { getCleanDays, parseCleanDate, sanitizeCleanDateISO } from '@/lib/time'
 import { longIdSuffix } from '../state'
 import { stepAnswerKey } from '../step-answer-key'
 import type { Slice } from '../slice-types'
-import type { DailyCard, Garden, Profile } from '../types'
+import type { CelebratedMilestone, DailyCard, Garden, Profile } from '../types'
 
 function allPartsComplete(card: DailyCard | undefined): boolean {
   return Boolean(card?.morningCompleted && card?.middayCompleted && card?.eveningCompleted)
@@ -24,11 +24,35 @@ function draftsWithout(card: DailyCard, part: 'morning' | 'midday' | 'evening') 
 /** Under a week is more likely a date being corrected than a tree worth keeping. */
 const WORTH_KEEPING_DAYS = 7
 
-/** A later clean date starts a new tree. The old one stays where it grew. */
-function withStandingTree(garden: Garden, before: string, after: string): Garden {
-  const days = getCleanDays(before, Date.parse(after))
-  if (!(Date.parse(after) > Date.parse(before)) || days === null || days < WORTH_KEEPING_DAYS || garden.standing.some((tree) => tree.cleanDateISO === before)) return garden
-  return { ...garden, standing: [...garden.standing, { id: `tree_${Date.now()}`, cleanDateISO: before, days }] }
+/** Link tags to the tree they first came from so a corrected end date only changes that period. */
+function closePeriod(garden: Garden, records: Record<string, CelebratedMilestone>, before: string, after: string, correction: boolean) {
+  const marker = 'previous-tree'
+  const previous = correction ? garden.standing.find((tree) => tree.id === records[marker]?.treeId) : undefined
+  if (correction && (!previous || previous.days !== getCleanDays(previous.cleanDateISO, Date.parse(before)))) return {}
+
+  const from = previous?.cleanDateISO ?? before
+  const start = parseCleanDate(from)
+  const end = parseCleanDate(after)
+  if (!start || !end) return {}
+  const days = getCleanDays(from, end.getTime())
+  const standing = garden.standing.filter((tree) => tree !== previous)
+  const tree = days !== null && days >= WORTH_KEEPING_DAYS && !standing.some((item) => item.cleanDateISO === from)
+    ? { id: previous?.id ?? `tree_${longIdSuffix()}`, cleanDateISO: from, days }
+    : undefined
+  const celebratedMilestones: Record<string, CelebratedMilestone> = { ...records, [marker]: { id: marker, treeId: tree?.id } }
+  if (previous) {
+    for (const [key, item] of Object.entries(records)) {
+      if (key.startsWith('kept-keytag-') && item?.treeId === previous.id) delete celebratedMilestones[key]
+    }
+  }
+  if (tree) {
+    standing.push(tree)
+    for (const tag of earnedKeytags(start, end)) {
+      const id = `kept-keytag-${tag.id}`
+      celebratedMilestones[id] ??= { id, treeId: tree.id }
+    }
+  }
+  return { garden: { ...garden, standing }, celebratedMilestones }
 }
 
 export const createDailyPracticeSlice: Slice<
@@ -74,16 +98,10 @@ export const createDailyPracticeSlice: Slice<
         const merged = { ...state.profile, ...updates }
         const cleanDate = sanitizeCleanDateISO(merged.cleanDate)
         const profile = { ...merged, cleanDate }
-        const old = parseCleanDate(state.profile.cleanDate)
-        const start = parseCleanDate(cleanDate)
-        if (correction || !old || !start || start <= old) return { profile }
-        // Count only the time before the new start, even when it is entered months later.
-        const celebratedMilestones = { ...state.celebratedMilestones }
-        for (const tag of earnedKeytags(old, start)) {
-          const id = `kept-keytag-${tag.id}`
-          celebratedMilestones[id] = { id }
-        }
-        return { profile, celebratedMilestones, garden: withStandingTree(state.garden, state.profile.cleanDate, cleanDate) }
+        const before = state.profile.cleanDate
+        if (before === cleanDate) return { profile }
+        const fixing = correction || Date.parse(cleanDate) < Date.parse(before)
+        return { profile, ...closePeriod(state.garden, state.celebratedMilestones, before, cleanDate, fixing) }
       }
       const profile: Profile = {
         id: `user_${Date.now()}`,
