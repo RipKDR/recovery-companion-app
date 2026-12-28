@@ -280,6 +280,7 @@ try {
     await until(async () => sent.length === 1, 'one upload sent')
     await until(async () => Boolean((await state()).sponsorLink?.id), 'link saved')
     const link = (await state()).sponsorLink
+    assert.deepEqual([...link.sharedAnswerKeys].sort(), ['1:q1', '1:q1:r2', '1:q2', '1:q3:r2'])
     const opened = await unseal(base64UrlToBytes(link.key), link.id, new Uint8Array(sent[0].bytes))
     assert.ok(opened.ok)
     const snap = opened.snapshot

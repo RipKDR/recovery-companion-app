@@ -139,7 +139,7 @@ function upload(
         publishedAtISO: snapshot.publishedAtISO,
         publishedFingerprint: fingerprint,
         sharedAnswerKeys: selection
-          ? selection.map((answer) => stepAnswerKey(answer.stepNumber, answer.questionId))
+          ? selection.map((answer) => stepAnswerKey(answer.stepNumber, answer.questionId, answer.round ?? 1))
           : link.sharedAnswerKeys,
         tooLargeFingerprint: undefined,
         lastError: undefined,

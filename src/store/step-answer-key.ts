@@ -19,13 +19,23 @@ export interface RoundEntry {
   answer: StepAnswer
 }
 
-/** Every answer to one question with its key and round, first round first. */
-export function questionAnswerEntries(answers: Record<string, StepAnswer>, stepNumber: number, questionId: string): RoundEntry[] {
-  const base = `${stepNumber}:${questionId}`
-  return Object.entries(answers)
-    .filter(([key]) => key === base || key.startsWith(`${base}:r`))
-    .map(([key, answer]) => ({ key, round: answerRound(key, answer), answer }))
-    .sort((a, b) => a.round - b.round)
+// Each edit replaces the answers object. Scan it once, not once for every question on the shelf.
+const roundsByBook = new WeakMap<Record<string, StepAnswer>, Map<string, RoundEntry[]>>()
+
+export function questionAnswerEntries(answers: Record<string, StepAnswer>, stepNumber: number, questionId: string): readonly RoundEntry[] {
+  let index = roundsByBook.get(answers)
+  if (!index) {
+    index = new Map()
+    for (const [key, answer] of Object.entries(answers)) {
+      const base = stepAnswerKey(answer.stepNumber, answer.questionId)
+      const entries = index.get(base) ?? []
+      entries.push({ key, round: answerRound(key, answer), answer })
+      index.set(base, entries)
+    }
+    for (const entries of index.values()) entries.sort((a, b) => a.round - b.round)
+    roundsByBook.set(answers, index)
+  }
+  return index.get(stepAnswerKey(stepNumber, questionId)) ?? []
 }
 
 /** Every answer to one question, first round first. */
@@ -35,7 +45,7 @@ export function questionAnswers(answers: Record<string, StepAnswer>, stepNumber:
 
 /** What the member sees and edits: the latest round. */
 export function currentAnswer(answers: Record<string, StepAnswer>, stepNumber: number, questionId: string): StepAnswer | undefined {
-  return questionAnswers(answers, stepNumber, questionId).at(-1)
+  return questionAnswerEntries(answers, stepNumber, questionId).at(-1)?.answer
 }
 
 export function nextRoundNumber(answers: Record<string, StepAnswer>, stepNumber: number, questionId: string): number {

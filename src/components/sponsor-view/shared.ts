@@ -49,7 +49,11 @@ export function questionRounds(
 }
 
 export function answeredCount(step: SponsorStep, answers: AnswerMap): number {
-  return step.questions.filter((question) => questionRounds(answers, step.number, question.id).length > 0).length
+  const ids = new Set<string>()
+  for (const answer of answers.values()) {
+    if (answer.stepNumber === step.number) ids.add(answer.questionId)
+  }
+  return step.questions.filter((question) => ids.has(question.id)).length
 }
 
 /** Notes on this step's questions, question order then round order. */

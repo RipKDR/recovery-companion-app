@@ -94,7 +94,6 @@ export const createBooksAndVoicesSlice: Slice<
         [id]: {
           ...book,
           signoffs: Object.keys(signoffs).length > 0 ? signoffs : undefined,
-          updatedAtISO: new Date().toISOString(),
         },
       },
     })
