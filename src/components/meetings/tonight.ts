@@ -29,6 +29,7 @@ export function sittingOf(meeting: MeetingRecord, now: Date): Sitting | null {
 
 /** The start to talk about: the day it was picked for until that has finished, then whatever is on now or next. */
 export function startNow(meeting: MeetingRecord, picked: Date | undefined, now: Date): Date | undefined {
+  if (meeting.dayOfWeek < 0 || !meeting.time) return undefined
   if (picked && picked.getTime() + lengthOf(meeting) * MINUTE > now.getTime()) return picked
   return sittingOf(meeting, now)?.start
 }

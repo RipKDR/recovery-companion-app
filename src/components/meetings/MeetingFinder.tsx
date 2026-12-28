@@ -151,7 +151,10 @@ export function MeetingFinder({ onOpen, savedCount = 0, today = false }: Meeting
   const results = useMemo(() => {
     if (empty) return []
     if (!todayOnly) {
-      return applyFilters(inWords, filters, now).map((meeting) => ({ meeting, start: nextOccurrence(meeting, now) }))
+      return applyFilters(inWords, filters, now).flatMap((meeting) => {
+        const start = nextOccurrence(meeting, now)
+        return start ? [{ meeting, start }] : []
+      })
         .sort((a, b) => a.start.getTime() - b.start.getTime())
     }
     // Filter by this sitting's local time, even if next week's clock changes.

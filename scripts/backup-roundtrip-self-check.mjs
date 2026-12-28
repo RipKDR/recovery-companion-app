@@ -542,6 +542,27 @@ console.log('PASS reflections, daily notes, figure and keepsakes: save, edit, mi
   sameList().importData(portable)
   sameList().setBMLTConfig(root)
   assert.deepEqual(sameList().getFavoriteMeetings().map(m => m.id), ['bmlt_1'])
+  const partial = profile()
+  partial().setBMLTConfig(root)
+  partial().setMeetingCache({ ...search, meetings: [{ ...star, dayOfWeek: undefined, time: '25:00' }] })
+  const incomplete = await encryptedRoundTrip(partial().exportData())
+  assert.ok(isImportableBackup(incomplete))
+  assert.doesNotMatch(JSON.stringify(incomplete), /distanceKm|radiusKm/)
+  for (const existing of [false, true]) {
+    const target = profile()
+    target().setBMLTConfig(root)
+    if (existing) target().setMeetingCache({ ...search, meetings: [{ ...star, time: '20:00' }] })
+    target().importData(incomplete)
+    target().importData(incomplete)
+    const favorites = target().getFavoriteMeetings()
+    assert.equal(favorites.length, 1)
+    assert.equal(favorites[0].id, star.id)
+    assert.equal(favorites[0].isHomeGroup, true)
+    assert.equal(favorites[0].dayOfWeek, existing ? star.dayOfWeek : undefined)
+    assert.equal(favorites[0].time, existing ? '20:00' : undefined)
+    assert.equal(favorites[0].reminderEnabled, existing)
+  }
+  console.log('PASS incomplete saved meeting survives encrypted restore without inventing a time or replacing live facts')
   for (const bad of [{ isHomeGroup: 'yes' }, { dayOfWeek: 7 }, { time: '25:00' }, { name: {} }, { id: 1 }]) {
     assert.equal(isImportableBackup({ ...previous, meetingCache: { meetings: [{ ...star, ...bad }] } }), false)
   }

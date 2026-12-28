@@ -20,7 +20,6 @@ import {
   kindsOf,
   localStart,
   meetingToICS,
-  nextOccurrence,
   venueClosedNote,
   zoneNote,
   AA_FINDER_URL,
@@ -59,7 +58,8 @@ interface MeetingDetailDialogProps {
 }
 
 /** "Today at 7:30 PM · every Thursday", or "Saturday at 10:00 AM · every week" when the next one is days away. */
-function whenLine(meeting: MeetingRecord, start = nextOccurrence(meeting), now = new Date()): string {
+function whenLine(meeting: MeetingRecord, start: Date | undefined, now: Date): string {
+  if (!start) return 'Time not listed. Check with the group before you go.'
   const { dayOfWeek, time } = localStart(meeting, start)
   const label = start < now ? 'Started' : dayLabel(start, now)
   const weekday = DAY_NAMES[dayOfWeek] ?? ''
@@ -161,7 +161,9 @@ export function MeetingDetailDialog({ meeting: passed, start: picked, homeGroupI
         : `Your phone reminds you ${reminder === 60 ? 'an hour' : `${reminder} minutes`} before, and it shows on Home.`
 
   const exportCalendar = async () => {
-    const file = new Blob([meetingToICS(meeting)], { type: 'text/calendar;charset=utf-8' })
+    const calendar = meetingToICS(meeting)
+    if (!calendar) return
+    const file = new Blob([calendar], { type: 'text/calendar;charset=utf-8' })
     try {
       await downloadBlob(file, `${meeting.name.replace(/[^a-z0-9]/gi, '_') || 'meeting'}.ics`)
       setCalendarSavedFor(meeting.id)
@@ -317,25 +319,27 @@ export function MeetingDetailDialog({ meeting: passed, start: picked, homeGroupI
                   testId="button-home-group"
                 />
               )}
-              <div className="mt-6 space-y-2.5">
-                <Question id={reminderLabelId}>Reminder</Question>
-                <p className="-mt-1 text-sm text-muted-foreground" role="status" data-testid="text-reminder-note">
-                  {notifyNote}
-                </p>
-                <div className="flex flex-wrap gap-2" role="group" aria-labelledby={reminderLabelId}>
-                  {REMINDERS.map((option) => (
-                    <Choice
-                      key={option.minutes}
-                      shape="chip"
-                      pressed={reminder === option.minutes}
-                      onPress={() => void chooseReminder(option.minutes)}
-                      testId={option.minutes === 0 ? 'reminder-off' : `reminder-${option.minutes}`}
-                    >
-                      {option.label}
-                    </Choice>
-                  ))}
+              {(start || meeting.reminderEnabled) && (
+                <div className="mt-6 space-y-2.5">
+                  <Question id={reminderLabelId}>Reminder</Question>
+                  <p className="-mt-1 text-sm text-muted-foreground" role="status" data-testid="text-reminder-note">
+                    {start ? notifyNote : 'Paused until a meeting time is available.'}
+                  </p>
+                  <div className="flex flex-wrap gap-2" role="group" aria-labelledby={reminderLabelId}>
+                    {REMINDERS.map((option) => (start || option.minutes === 0) && (
+                      <Choice
+                        key={option.minutes}
+                        shape="chip"
+                        pressed={reminder === option.minutes}
+                        onPress={() => void chooseReminder(option.minutes)}
+                        testId={option.minutes === 0 ? 'reminder-off' : `reminder-${option.minutes}`}
+                      >
+                        {start ? option.label : 'Turn off reminder'}
+                      </Choice>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
 
               <div className="mt-7">
                 <Submit onPress={() => onLog?.(meeting)} testId="button-log-attendance">
@@ -358,22 +362,26 @@ export function MeetingDetailDialog({ meeting: passed, start: picked, homeGroupI
                 testId="link-reflect-meeting"
               />
             )}
-            <RowButton
-              onClick={exportCalendar}
-              leading={
-                <RowGlyph>
-                  <CalendarPlus className={GLYPH} strokeWidth={1.75} aria-hidden="true" />
-                </RowGlyph>
-              }
-              title="Add to calendar"
-              detail={
-                calendarSavedFor === meeting.id ? 'Saved. Open the file to add it to your calendar.' : 'Saves a weekly event file'
-              }
-              testId="button-export-calendar"
-            />
-            <p className="sr-only" role="status" data-testid="text-calendar-status">
-              {calendarSavedFor === meeting.id ? 'Calendar file saved. Open it to add the meeting to your calendar.' : ''}
-            </p>
+            {start && (
+              <>
+                <RowButton
+                  onClick={exportCalendar}
+                  leading={
+                    <RowGlyph>
+                      <CalendarPlus className={GLYPH} strokeWidth={1.75} aria-hidden="true" />
+                    </RowGlyph>
+                  }
+                  title="Add to calendar"
+                  detail={
+                    calendarSavedFor === meeting.id ? 'Saved. Open the file to add it to your calendar.' : 'Saves a weekly event file'
+                  }
+                  testId="button-export-calendar"
+                />
+                <p className="sr-only" role="status" data-testid="text-calendar-status">
+                  {calendarSavedFor === meeting.id ? 'Calendar file saved. Open it to add the meeting to your calendar.' : ''}
+                </p>
+              </>
+            )}
             {correction && (
               <RowAnchor
                 href={correction.url}

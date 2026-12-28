@@ -137,6 +137,26 @@ try{
     assert.equal(utils.zoneNote(perth({timeZone:'',format:'in-person'}),at(NOW)),'')
   })
   const settings={...createDefaultSettings().notifications,enabled:false}
+  await rule('missing or invalid schedules never become Sunday midnight, a plan, a reminder or an event',async()=>{
+    const {sittingOf,startNow}=await load('/src/components/meetings/tonight.ts')
+    const now=at('2026-12-26T23:30:00+11:00')
+    const midnight={dayOfWeek:0,time:'00:00:00',timeZone:undefined}
+    for(const bad of [{time:undefined},{dayOfWeek:undefined},{dayOfWeek:1.5},{dayOfWeek:7},{time:'23:20:99'},{time:'00:00oops'},{time:'25:00'}]){
+      const meeting=perth({...midnight,...bad})
+      assert.equal(client.isUsableMeeting(meeting),false)
+      assert.equal(utils.nextOccurrence(meeting,now),null)
+      assert.equal(sittingOf(meeting,now),null)
+      assert.equal(startNow(meeting,now,now),undefined)
+      assert.equal(utils.meetingToICS(meeting,now),null)
+      assert.equal(homeMeetings.getNextReminder([meeting],now),null)
+      assert.deepEqual(homeMeetings.getMeetingsStartingSoon(undefined,[meeting],now),[])
+      assert.deepEqual(buildNotifications({settings,meetings:[meeting],discreet:false},now),[])
+    }
+    const real=perth(midnight)
+    assert.equal(utils.nextOccurrence(real,now).getTime()-now.getTime(),1800000)
+    assert.match(utils.meetingToICS(real,now),/BYDAY=SU/)
+    assert.equal(homeMeetings.getNextReminder([real],now).minutesUntil,0)
+  })
   await rule('phone reminders ring at the member\'s own time, and warn of a closed venue',()=>{
     const plan=(meeting,discreet=false)=>buildNotifications({settings,meetings:[meeting],discreet},at(NOW))[0]
     assert.deepEqual(plan(perth()).schedule.on,{weekday:4,hour:22,minute:30})
@@ -345,6 +365,26 @@ const seed=async(v,change,path)=>{await v.page.goto(base+'privacy.html');await v
 const pressed=(v,key)=>v.id(key).getAttribute('aria-pressed')
 
 try{
+  await rule('an old saved group stays usable without claiming a time',async()=>{
+    const v=await open()
+    try{
+      await seed(v,state=>{
+        state.meetings=[{id:'old',date:'',isFavorite:true,name:'Riverside',reminderEnabled:true,reminderMinutesBefore:30}]
+      },'meetings?tab=mine')
+      const saved=v.id('saved-meeting-old')
+      assert.match(await saved.innerText(),/Time not listed/)
+      assert.doesNotMatch(await saved.innerText(),/Sunday|12:00/)
+      await v.id('button-open-saved-old').tap()
+      await v.id('meeting-sheet').waitFor()
+      assert.equal(await v.id('button-export-calendar').count(),0)
+      assert.equal(await v.id('reminder-30').count(),0)
+      await v.id('button-ask-if-on').tap()
+      assert.match(await v.id('ask-if-on-text').innerText(),/Riverside is still on/)
+      await v.id('reminder-off').tap()
+      await v.until(async()=>!(await v.db()).meetings[0].reminderEnabled,'paused reminder turned off')
+      assert.equal(await v.id('button-log-attendance').count(),1)
+    }finally{await close(v)}
+  })
   await rule('nothing found or located after leaving the finder is saved, least of all after deleting everything',async()=>{
     for(const wait of ['reply','position']){
       const v=await open(), sent=requests.length

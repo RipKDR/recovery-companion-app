@@ -8,7 +8,8 @@ const twoDigits = (value: number) => String(value).padStart(2, '0')
 
 /** Earlier versions saved the meeting list's own "19:30:00"; every reader here expects "19:30". */
 export function withoutSeconds(time: string): string {
-  return time.replace(/^(\d{2}:\d{2}):\d{2}$/, '$1')
+  const short = time.replace(/^(\d{2}:\d{2}):[0-5]\d$/, '$1')
+  return clockOf(short) ? short : ''
 }
 
 function clockOf(time: string): [number, number] | null {
@@ -160,8 +161,8 @@ export function meetingWarnings(meeting: MeetingRecord, now: Date = new Date()):
 }
 
 /** When the weekly meeting next starts. A meeting already under way today counts from next week. */
-export function nextOccurrence(meeting: MeetingRecord, now: Date = new Date()): Date {
-  return nextWeeklyStart(meeting.dayOfWeek, meeting.time, now, meeting.timeZone) ?? new Date(now.getTime() + 7 * MS_DAY)
+export function nextOccurrence(meeting: MeetingRecord, now: Date = new Date()): Date | null {
+  return nextWeeklyStart(meeting.dayOfWeek, meeting.time, now, meeting.timeZone)
 }
 
 /** "Today", "Tomorrow", or the weekday, comparing local calendar dates rather than elapsed hours. */
@@ -309,8 +310,9 @@ function toICSZone(zone: string, start: Date): string[] {
  * A weekly recurring VEVENT from the meeting's next start, one hour long. Its time is the wall time where the meeting is,
  * so the weekday is right and the hour stays right when clocks change.
  */
-export function meetingToICS(meeting: MeetingRecord, now: Date = new Date()): string {
+export function meetingToICS(meeting: MeetingRecord, now: Date = new Date()): string | null {
   const start = nextOccurrence(meeting, now)
+  if (!start) return null
   const zone = zoneOf(meeting.timeZone) ?? detectTimezone()
   const uid = `meeting-${meeting.id}-${Date.now()}@recovery-companion.app`
   const summary = escapeICS(meeting.name)
