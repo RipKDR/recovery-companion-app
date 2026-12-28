@@ -69,7 +69,7 @@
   /* Very large text on a small phone: the mark goes above the words, so they get the whole line and do not break up. */
   @container (max-width: 11rem) {
     .rows .group { flex-wrap: wrap; justify-content: space-between; }
-    .rows .group > .flex-1 { order: 1; flex-basis: 100%; }
+    .rows .group > .flex-1:not(:first-child) { order: 1; flex-basis: 100%; }
     .rows > * + *::before { left: 0; }
   }
 }
@@ -160,6 +160,8 @@ html.light .scene { --reach: var(--scene-reach, 22%); }
  */
 .over-scene [class*=' bg-foreground/[0.0'] { background-color: color-mix(in srgb, hsl(var(--foreground)) 10%, hsl(var(--background))); text-shadow: none; }
 .over-scene [class*=' bg-foreground/[0.0'][class*='hover:bg-']:hover { background-color: color-mix(in srgb, hsl(var(--foreground)) 15%, hsl(var(--background))); }
+/* A page being written on is paper. */
+.over-scene textarea[class] { background-color: hsl(var(--card)); }
 /*
  * Loose words on the picture: a soft edge of the page's own colour parts the picture around them. Solid things need none.
  */

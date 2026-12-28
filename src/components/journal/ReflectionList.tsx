@@ -112,14 +112,16 @@ export function ReflectionList({ reflections, searching, covered, onShow, onEdit
             </FlipList>
           </div>
           {shown.length < reflections.length && (
-            <RowButton
-              onClick={() => {
-                setShowAll(true)
-                requestAnimationFrame(() => list.current?.querySelectorAll('li')[SHOWN]?.focus())
-              }}
-              title="Show earlier ones"
-              testId="button-earlier-reflections"
-            />
+            <div className="plate rows mt-3">
+              <RowButton
+                onClick={() => {
+                  setShowAll(true)
+                  requestAnimationFrame(() => list.current?.querySelectorAll('li')[SHOWN]?.focus())
+                }}
+                title="Show earlier ones"
+                testId="button-earlier-reflections"
+              />
+            </div>
           )}
         </>
       )}

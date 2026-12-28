@@ -108,26 +108,34 @@ try {
   await quiet('editing the clean date was announced')
   await page.locator('[data-testid=backdrop] [data-scene=gum-trees]').waitFor({ state: 'attached' })
 
-  // Nothing in the picture runs through a row or a page being written on: they are solid. Only loose words are edged.
-  for (const path of ['', 'contacts', 'resources', 'worksheets', 'usage-insights', 'today-reflection', 'meetings']) {
+  // Nothing in the picture runs through a row, a chart or a page being written on: they are solid. Only loose words are edged.
+  await page.goto(url + 'privacy.html')
+  await saved(`
+    const person = (id, name) => ({ id, name, phone: '0400000000', relationshipType: 'friend', isEmergencyContact: false, createdAtISO: '2026-12-01T00:00:00Z', updatedAtISO: '2026-12-01T00:00:00Z' })
+    state.fellowshipContacts = { a: person('a', 'Sam'), b: person('b', 'Robin') }
+    state.meetings = [{ id: 'went', date: '2026-12-20', name: 'Riverside', program: 'NA' }]
+    state.journalEntries = { e: { id: 'e', date: '2026-12-20', content: 'Kept', mood: 6, tags: [], updatedAtISO: '2026-12-20T01:00:00Z' } }`)
+  for (const path of ['', 'contacts', 'resources', 'worksheets', 'usage-insights', 'today-reflection', 'meetings', 'journal', 'more', 'coming-back', 'analytics']) {
     await page.goto(url + path)
     await id('backdrop').waitFor({ state: 'attached' })
-    const ROW = 'a.group.min-h-14, button.group.min-h-14, textarea'
+    const ROW = ':is(a, button).group:is(.min-h-14, .min-h-16):not([data-testid^=rhythm-]), textarea, [data-testid^=meeting-went], svg.recharts-surface'
     await page.locator(ROW).first().waitFor()
     const seen = await page.evaluate((rows) => {
       const under = (el) => {
         for (let at = el; at && at !== document.body; at = at.parentElement) {
           const paint = getComputedStyle(at).backgroundColor
           const alpha = /^rgba|\//.test(paint) ? Number.parseFloat(paint.split(/[,/]/).at(-1)) : 1
-          if (alpha === 1) return at
+          if (alpha === 1) return { paint }
         }
         return null
       }
+      // An edge in the page's colour cannot be seen on that same colour.
+      const page = getComputedStyle(document.body).backgroundColor
       const shown = [...document.querySelectorAll('body *')].filter((el) => el.checkVisibility())
       const name = (el) => el.closest('[data-testid]')?.dataset.testid ?? el.textContent.slice(0, 40)
       return {
         bare: shown.filter((el) => el.matches(rows) && !under(el)).map(name),
-        glowing: shown.filter((el) => [...el.childNodes].some((node) => node.nodeType === 3 && node.data.trim()) && getComputedStyle(el).textShadow !== 'none' && under(el)).map(name),
+        glowing: shown.filter((el) => [...el.childNodes].some((node) => node.nodeType === 3 && node.data.trim()) && getComputedStyle(el).textShadow !== 'none' && ![undefined, page].includes(under(el)?.paint)).map(name),
         edged: getComputedStyle(document.querySelector('h1, h2')).textShadow !== 'none',
       }
     }, ROW)

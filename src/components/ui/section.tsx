@@ -26,7 +26,7 @@ export function Section({ id, label, meta, children, className, testId, card = f
   if (card) {
     return (
       <section aria-labelledby={id} className={className} data-testid={testId}>
-        <div className="mb-2.5 flex items-baseline justify-between gap-4 px-1">
+        <div className="over-scene mb-2.5 flex flex-wrap items-baseline justify-between gap-x-4 px-1">
           <h2 id={id} className="text-[0.8125rem] font-semibold text-muted-foreground">
             {label}
           </h2>
@@ -38,7 +38,7 @@ export function Section({ id, label, meta, children, className, testId, card = f
   }
   return (
     <section aria-labelledby={id} className={cn('border-t border-border/70 pt-5', className)} data-testid={testId}>
-      <div className="mb-1.5 flex min-h-6 items-baseline justify-between gap-4">
+      <div className="over-scene mb-1.5 flex min-h-6 flex-wrap items-baseline justify-between gap-x-4">
         <h2
           id={id}
           ref={headingRef}
