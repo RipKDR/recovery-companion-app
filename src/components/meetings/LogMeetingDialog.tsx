@@ -106,16 +106,16 @@ export function LogMeetingDialog({ open, onOpenChange, form, onFormChange, onSav
             </div>
           </div>
         </div>
-        <div className="flex shrink-0 flex-wrap gap-x-4 gap-y-2 border-t px-6 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+        <div className="flex shrink-0 flex-wrap gap-x-[16px] gap-y-2 border-t px-[24px] pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
           <button
             type="button"
             onClick={() => onOpenChange(false)}
-            className="min-h-11 rounded-full px-2 text-[0.9375rem] font-medium text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="min-h-11 rounded-full px-[4px] text-[0.9375rem] font-medium text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             data-testid="button-cancel-meeting"
           >
             Cancel
           </button>
-          <div className="min-w-0 flex-1 basis-36">
+          <div className="min-w-0 flex-1 basis-[136px] [&>button]:px-[16px]">
             <Submit onPress={onSave} disabled={!canSave} testId="button-save-meeting">
               Log it
             </Submit>
