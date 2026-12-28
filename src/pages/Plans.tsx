@@ -23,7 +23,7 @@ export default function Plans() {
   const [removing, setRemoving] = useState<HardDayPlan>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
-  if (discreet) return <Redirect to="/more" />
+  if (discreet) return <Redirect to="/more" replace />
 
   function show(next: typeof editing) {
     setEditing(next)
