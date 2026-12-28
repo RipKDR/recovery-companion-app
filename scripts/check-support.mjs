@@ -23,7 +23,7 @@ function inspect() {
     for (let at = element; at; at = at.parentElement) {
       layers.unshift(getComputedStyle(at).backgroundColor)
       // The bar's chosen tab is filled by the mark lying behind it, which counts only if it is solid and really there.
-      if (!mark || !at.matches('nav [aria-current=page]') || getComputedStyle(mark).opacity !== '1') continue
+      if (!mark || !at.matches('nav [aria-current]') || getComputedStyle(mark).opacity !== '1') continue
       const [under, over] = [mark.getBoundingClientRect(), at.getBoundingClientRect()]
       if (Math.abs(under.x - over.x) < 2 && Math.abs(under.width - over.width) < 2) layers.unshift(getComputedStyle(mark).backgroundColor)
     }

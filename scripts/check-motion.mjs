@@ -273,7 +273,8 @@ const CASES = {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, 'no sideways scroll while it slides')
     await settle()
     assert.equal(await page.evaluate(() => scrollY), 0, 'a deeper page starts at the top')
-    assert.equal(await id('nav-mark').evaluate((el) => getComputedStyle(el).opacity), '0', 'no tab, no mark')
+    await marks('nav-more')
+    assert.equal(await id('nav-more').getAttribute('aria-current'), 'true', 'a page under More keeps its mark')
     await page.goBack()
     await moved(page, /^page-back/)
     await until(() => page.evaluate((top) => Math.abs(scrollY - top) < 2, was), 'back puts the page where it was left')
@@ -656,7 +657,7 @@ const CASES = {
           await new Promise((done) => setTimeout(done, 400))
           const by = document.documentElement.scrollWidth - innerWidth
           const mark = document.querySelector('[data-testid=nav-mark]')?.getBoundingClientRect()
-          const active = document.querySelector('nav [aria-current=page]')?.getBoundingClientRect()
+          const active = document.querySelector('nav [aria-current]')?.getBoundingClientRect()
           const off = mark && active ? Math.round(Math.abs(mark.x - active.x) + Math.abs(mark.width - active.width)) : 0
           return { by, off }
         })
