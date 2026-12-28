@@ -66,6 +66,10 @@ async function check(width, height, theme) {
     await page.getByText(/Couldn’t save on this device/).waitFor()
     assert.equal(await name.inputValue(), 'Family lunch')
     await shot('failed')
+    assert.ok(await button('Save plan').evaluate((el) => {
+      const box = el.getBoundingClientRect()
+      return el.contains(document.elementFromPoint(box.left + box.width / 2, box.bottom - 2))
+    }), 'retry stays above the bottom bar')
     await page.evaluate(() => window.freeSpace())
   }
   await button('Save plan').tap()

@@ -56,9 +56,13 @@ export default function Plans() {
       <h1 ref={heading} tabIndex={-1} className="font-serif text-[min(2.5rem,10vw)] leading-tight tracking-tight outline-none">
         {!editing ? 'Your plans' : editing === 'new' ? 'Plan for a hard day' : 'Edit plan'}
       </h1>
-      <p className="mt-1 text-[0.9375rem] leading-snug text-muted-foreground">Home shows your plan the day before and on the day. No notifications.</p>
+      {editing && error ? (
+        <p role="alert" className="mt-1 text-[0.9375rem] leading-snug text-destructive-text">{error}</p>
+      ) : (
+        <p className="mt-1 text-[0.9375rem] leading-snug text-muted-foreground">Home shows your plan the day before and on the day. No notifications.</p>
+      )}
       {editing ? (
-        <PlanForm previous={editing === 'new' ? undefined : editing} today={today} busy={busy} error={error}
+        <PlanForm previous={editing === 'new' ? undefined : editing} today={today} busy={busy}
           onSave={save} onCancel={plans.length ? () => show(null) : undefined} />
       ) : (
         <div className="mt-5 space-y-4">
@@ -86,12 +90,11 @@ interface PlanFormProps {
   previous?: HardDayPlan
   today: string
   busy: boolean
-  error?: string
   onSave: (plan: HardDayPlan) => void
   onCancel?: () => void
 }
 
-function PlanForm({ previous, today, busy, error, onSave, onCancel }: PlanFormProps) {
+function PlanForm({ previous, today, busy, onSave, onCancel }: PlanFormProps) {
   const [date, setDate] = useState(previous?.date ?? '')
   const [name, setName] = useState(previous?.name ?? '')
   const [person, setPerson] = useState(previous?.person ?? '')
@@ -118,7 +121,6 @@ function PlanForm({ previous, today, busy, error, onSave, onCancel }: PlanFormPr
           <Question htmlFor="plan-meeting">Meeting <span className="font-normal text-muted-foreground">(optional)</span></Question>
           <input id="plan-meeting" placeholder="e.g. Town hall at 6 pm" maxLength={240} value={meeting} onChange={(e) => setMeeting(e.target.value)} className={field} />
         </div>
-        {error && <p role="alert" className="text-destructive-text">{error}</p>}
         <div className="flex flex-wrap items-center gap-3 pt-2">
           {onCancel ? (
             <Button type="button" variant="ghost" className="text-base" onClick={onCancel}>Cancel</Button>
