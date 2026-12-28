@@ -40,7 +40,7 @@ export function ReflectionList({ reflections, searching, covered, onShow, onEdit
         What spoke to you
       </h2>
       {covered ? (
-        <div className="mt-1.5">
+        <div className="plate rows mt-3">
           <RowButton
             onClick={() => {
               onShow()
@@ -59,7 +59,7 @@ export function ReflectionList({ reflections, searching, covered, onShow, onEdit
       ) : (
         <>
           <div ref={list}>
-            <FlipList as="ul" className="divide-y divide-border/50" signature={shown.map((item) => item.id).join()} still={searching} delay={200}>
+            <FlipList as="ul" className="plate mt-3 divide-y divide-border/50 px-4" signature={shown.map((item) => item.id).join()} still={searching} delay={200}>
               {shown.map((reflection) => {
                 const day = formatEntryDate(`${reflection.date}T12:00`)
                 return (

@@ -45,7 +45,7 @@ export function NoticedNote({ signal, onDismiss, onAction, discreet = false }: N
   return (
     <article
       aria-labelledby={headingId}
-      className="relative border-l-2 border-foreground/25 py-1 pl-4 pr-10"
+      className="over-scene relative border-l-2 border-foreground/25 py-1 pl-4 pr-10"
       data-testid="noticed-note"
     >
       <p className="text-[0.8125rem] font-semibold text-muted-foreground">From your check-ins</p>

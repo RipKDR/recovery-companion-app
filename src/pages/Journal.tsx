@@ -282,7 +282,7 @@ export default function Journal() {
       {entries.length > 0 && <WeekStrip entries={entries} today={today} />}
 
       {(entries.length > 0 || Object.keys(reflections).length > 0) && (
-        <div className="mt-8 space-y-3">
+        <div className="over-scene mt-8 space-y-3">
           <div className="relative">
             <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <input

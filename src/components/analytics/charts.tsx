@@ -249,7 +249,7 @@ export function MoodSpread({ buckets }: { buckets: MoodBucket[] }) {
   const total = buckets.reduce((sum, bucket) => sum + bucket.count, 0)
   const titleId = useId()
   return (
-    <section className="border-t border-border/80 pt-4" aria-labelledby={titleId} data-testid="card-mood-distribution">
+    <section className="plate p-4" aria-labelledby={titleId} data-testid="card-mood-distribution">
       <h2 id={titleId} className="text-[0.8125rem] font-semibold text-muted-foreground">
         How the moods split
       </h2>

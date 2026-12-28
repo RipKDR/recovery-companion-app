@@ -113,13 +113,19 @@ try {
   await saved(`
     const person = (id, name) => ({ id, name, phone: '0400000000', relationshipType: 'friend', isEmergencyContact: false, createdAtISO: '2026-12-01T00:00:00Z', updatedAtISO: '2026-12-01T00:00:00Z' })
     state.fellowshipContacts = { a: person('a', 'Sam'), b: person('b', 'Robin') }
+    state.reflections = { r: { id: 'r', date: '2026-12-20', spoke: 'Enough', createdAtISO: '2026-12-20T01:00:00Z', updatedAtISO: '2026-12-20T01:00:00Z' } }
     state.meetings = [{ id: 'went', date: '2026-12-20', name: 'Riverside', program: 'NA' }]
     state.journalEntries = { e: { id: 'e', date: '2026-12-20', content: 'Kept', mood: 6, tags: [], updatedAtISO: '2026-12-20T01:00:00Z' } }`)
-  for (const path of ['', 'contacts', 'resources', 'worksheets', 'usage-insights', 'today-reflection', 'meetings', 'journal', 'more', 'coming-back', 'analytics']) {
+  // The first meeting and entry are something new, which Home says once.
+  await page.goto(url)
+  await id('unlock-not-now').tap()
+  await id('unlock-stage').waitFor({ state: 'detached' })
+  for (const path of ['', 'contacts', 'resources', 'worksheets', 'usage-insights', 'today-reflection', 'meetings', 'journal', 'more', 'coming-back', 'analytics', 'avatar', 'steps', 'achievements', 'settings', 'plans', 'sponsor-connection']) {
     await page.goto(url + path)
     await id('backdrop').waitFor({ state: 'attached' })
-    const ROW = ':is(a, button).group:is(.min-h-14, .min-h-16):not([data-testid^=rhythm-]), textarea, [data-testid^=meeting-went], svg.recharts-surface'
-    await page.locator(ROW).first().waitFor()
+    const ROW = ':is(a, button).group:is(.min-h-14, .min-h-16):not([data-testid^=rhythm-]), textarea, [data-testid^=meeting-went], [data-testid^=keepsake-], svg.recharts-surface'
+    await page.locator(['steps', 'achievements', 'settings', 'plans', 'sponsor-connection'].includes(path) ? 'h1' : ROW).first().waitFor()
+    await page.waitForLoadState('networkidle')
     const seen = await page.evaluate((rows) => {
       const under = (el) => {
         for (let at = el; at && at !== document.body; at = at.parentElement) {
@@ -136,10 +142,10 @@ try {
       return {
         bare: shown.filter((el) => el.matches(rows) && !under(el)).map(name),
         glowing: shown.filter((el) => [...el.childNodes].some((node) => node.nodeType === 3 && node.data.trim()) && getComputedStyle(el).textShadow !== 'none' && ![undefined, page].includes(under(el)?.paint)).map(name),
-        edged: getComputedStyle(document.querySelector('h1, h2')).textShadow !== 'none',
+        loose: shown.filter((el) => [...el.childNodes].some((node) => node.nodeType === 3 && node.data.trim()) && !el.closest('.sr-only, #recharts_measurement_span') && getComputedStyle(el).textShadow === 'none' && !under(el)).map((el) => `${name(el)}: ${el.textContent.trim().slice(0, 40)}`),
       }
     }, ROW)
-    assert.deepEqual(seen, { bare: [], glowing: [], edged: true }, `/${path} over a picture`)
+    assert.deepEqual(seen, { bare: [], glowing: [], loose: [] }, `/${path} over a picture`)
   }
 
   // Keep one, or none; the ones ahead say when they open.

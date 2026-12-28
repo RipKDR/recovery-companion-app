@@ -158,7 +158,7 @@ html.light .scene { --reach: var(--scene-reach, 22%); }
  * The quiet fill of chips and fields is see-through, for cards and sheets. In a part of a screen with nothing between
  * it and the picture, it is solid, so no hill runs through a word.
  */
-.over-scene [class*=' bg-foreground/[0.0'] { background-color: color-mix(in srgb, hsl(var(--foreground)) 10%, hsl(var(--background))); text-shadow: none; }
+.over-scene [class*=' bg-foreground/[0.0'] { background-color: color-mix(in srgb, hsl(var(--foreground)) 10%, hsl(var(--background))); --halo: none; text-shadow: none; }
 .over-scene [class*=' bg-foreground/[0.0'][class*='hover:bg-']:hover { background-color: color-mix(in srgb, hsl(var(--foreground)) 15%, hsl(var(--background))); }
 /* A page being written on is paper. */
 .over-scene textarea[class] { background-color: hsl(var(--card)); }
@@ -166,5 +166,6 @@ html.light .scene { --reach: var(--scene-reach, 22%); }
  * Loose words on the picture: a soft edge of the page's own colour parts the picture around them. Solid things need none.
  */
 .scene-behind ~ * { --halo: 0 0 2px hsl(var(--background)), 0 0 3px hsl(var(--background)), 0 0 5px hsl(var(--background)), 0 0 8px hsl(var(--background)), 0 0 12px hsl(var(--background)); }
-.plate, .bg-card, .bg-foreground, .bg-primary, [class*=' bg-[#'] { --halo: none; text-shadow: none; }
-:is(h1, h2, h3, p, label), .over-scene { text-shadow: var(--halo, none); }
+.plate, .look-solid, .bg-card, .bg-foreground, .bg-primary, [class*=' bg-[#'] { --halo: none; text-shadow: none; }
+/* Named again for buttons: browsers give them no text shadow of their own accord, so they never inherit one. */
+:is(h1, h2, h3, p, label, blockquote), .over-scene, .over-scene button { text-shadow: var(--halo, none); }

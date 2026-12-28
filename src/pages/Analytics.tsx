@@ -114,7 +114,7 @@ export default function Analytics() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8">
+    <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8 over-scene">
       {header}
 
       {/* One range for everything below it. */}

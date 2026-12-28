@@ -74,7 +74,7 @@ export function WeekStrip({ entries, today }: WeekStripProps) {
   if (average !== null) parts.push(`mood ${average.toFixed(1)} of 10`)
 
   return (
-    <section aria-labelledby={headingId} className="mt-8">
+    <section aria-labelledby={headingId} className="over-scene mt-8">
       <div className="flex items-baseline justify-between gap-4">
         <h2 id={headingId} className="text-[0.9375rem] font-semibold tracking-[-0.005em] text-foreground">
           Last seven days

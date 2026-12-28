@@ -159,12 +159,14 @@ export default function Avatar() {
         </section>
       )}
 
-      <LookPicker look={avatar} onChange={change} label="Change your avatar" onCloseUp={setCloseUp} />
+      <div className="over-scene">
+        <LookPicker look={avatar} onChange={change} label="Change your avatar" onCloseUp={setCloseUp} />
+      </div>
       <div className="mt-6 min-h-5">{saved && <WritingStatus />}</div>
 
       <Section id="avatar-drawer" label="In the drawer" className="mt-8" testId="avatar-drawer">
         {found.length > 0 && (
-          <ul>
+          <ul className="plate rows">
             {found.map(({ id, label, from, view }) => {
               const on = avatar.wearing.includes(id)
               const covered = id === 'beanie' && on && isWrapped(avatar)
@@ -216,14 +218,16 @@ export default function Avatar() {
       )}
 
       <Section id="avatar-home" label="On Home" className="mt-9">
-        <SwitchRow
-          id="avatar-on-home"
-          label="Show it on Home"
-          description={discreet ? 'Hidden while discreet mode is on' : 'Small, beside your days. Never in discreet mode.'}
-          checked={onHome}
-          onCheckedChange={(avatarOnHome) => updateSettings({ avatarOnHome })}
-          testId="switch-avatar-home"
-        />
+        <div className="plate px-4">
+          <SwitchRow
+            id="avatar-on-home"
+            label="Show it on Home"
+            description={discreet ? 'Hidden while discreet mode is on' : 'Small, beside your days. Never in discreet mode.'}
+            checked={onHome}
+            onCheckedChange={(avatarOnHome) => updateSettings({ avatarOnHome })}
+            testId="switch-avatar-home"
+          />
+        </div>
       </Section>
 
       {friend && <FriendSheet key={friend.key} friend={friend} rim={rimFor(Math.max(0, openFriend))} open={sheetOpen} onOpenChange={showSheet} player={player} recordings={recordings} tags={tags} moves={!reduce} />}
