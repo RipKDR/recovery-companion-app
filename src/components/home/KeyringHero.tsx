@@ -212,7 +212,7 @@ export function KeyringHero({ cleanDate, now, timezone, figure }: KeyringHeroPro
           <button
             type="button"
             onClick={() => openSheet(arrived?.tagId)}
-            className="flex min-h-11 w-full flex-wrap items-center justify-between gap-x-3 rounded-lg text-left text-sm text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"
+            className="over-scene flex min-h-11 w-full flex-wrap items-center justify-between gap-x-3 rounded-lg text-left text-sm text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"
             data-testid="button-keytags"
           >
             <span aria-live="polite" data-testid="keytag-pickup">

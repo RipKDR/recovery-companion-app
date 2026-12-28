@@ -91,7 +91,7 @@ function RowContent({ leading, title, detail, trailing }: RowContentProps) {
       {leading !== undefined && <span className="flex shrink-0 items-center justify-center">{leading}</span>}
       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
         <span className="block text-[0.9375rem] font-semibold leading-snug text-foreground">{title}</span>
-        {detail !== undefined && <span className="mt-0.5 block text-sm leading-snug text-muted-foreground">{detail}</span>}
+        {detail !== undefined && <span className="mt-0.5 block text-pretty text-sm leading-snug text-muted-foreground">{detail}</span>}
       </span>
       {trailing ?? (
         <ChevronRight

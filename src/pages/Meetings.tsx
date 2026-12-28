@@ -195,7 +195,7 @@ export default function Meetings() {
 
   return (
     <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8">
-      <header className="mb-4 flex flex-wrap items-center justify-between gap-x-2 gap-y-3">
+      <header className="over-scene mb-4 flex flex-wrap items-center justify-between gap-x-2 gap-y-3">
         <h1
           className="font-serif text-[min(2.5rem,14vw)] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]"
           data-testid="text-meetings-title"

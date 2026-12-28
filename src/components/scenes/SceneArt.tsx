@@ -157,7 +157,7 @@ const ART: Record<SceneId, ReactNode> = {
   ),
   'blue-mountains': (
     <>
-      <circle cx="90" cy="104" r="28" style={t(2)} />
+      <circle cx="338" cy="150" r="28" style={t(2)} />
       <Land d="M0 262l52-46 30 18 56-60 62 70 40-28 66 52 34-36 50 30" tone={1} />
       <Land d="M0 330l70-52 40 26 56-42 74 74 62-48 88 40" tone={2} />
       <path d="M-30 362q60-24 130-8t120-4q40 4 30 16-70 14-150 6t-130-10ZM150 392q70-22 150-6t120 0q10 16-60 18t-210-12Z" style={{ fill: 'hsl(var(--background))' }} opacity=".75" />
