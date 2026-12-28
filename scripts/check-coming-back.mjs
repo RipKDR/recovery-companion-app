@@ -261,6 +261,7 @@ try {
   await id('coming-back-close').tap()
   await id('button-arrange-top').waitFor()
   assert.equal(new URL(page.url()).pathname, '/')
+  await until((state) => state.celebratedMilestones['keytag-welcome'], 'the white tag was not picked up')
   await page.reload()
   await id('button-arrange-top').waitFor()
   await quiet(app, 'it came back by itself')
