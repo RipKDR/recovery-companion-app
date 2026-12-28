@@ -2,7 +2,7 @@ import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/compone
 import { ColourChooser } from './ColourChooser'
 
 /** The chooser on its own, as Settings and Arrange Home open it. */
-export default function ColourSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+export default function ColourSheet({ open, onOpenChange, toScene }: { open: boolean; onOpenChange: (open: boolean) => void; toScene?: boolean }) {
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
       {/* One height, so the preview holds still while what is under it changes. */}
@@ -11,9 +11,9 @@ export default function ColourSheet({ open, onOpenChange }: { open: boolean; onO
           Colour
         </DrawerTitle>
         <DrawerDescription className="sr-only">
-          The app takes the colour of your newest keytag, or any colour you like.
+          The app takes the colour of your newest keytag, or any colour you like, with a background you have unlocked behind it.
         </DrawerDescription>
-        <ColourChooser onDone={() => onOpenChange(false)} />
+        <ColourChooser toScene={toScene} onDone={() => onOpenChange(false)} />
       </DrawerContent>
     </Drawer>
   )

@@ -1,6 +1,8 @@
 import { useLocalClock } from '@/hooks/use-local-clock'
-import { useId, useState } from 'react'
-import { useRecoveryStore, waitForSave } from '@/store'
+import { useId, useRef, useState } from 'react'
+import { useLocation } from 'wouter'
+import { comingBack } from '@/components/coming-back/coming-back'
+import { saveOrRevert, useRecoveryStore } from '@/store'
 import { useToast } from '@/hooks/use-toast'
 import { Question } from '@/components/home/check-in-kit'
 import {
@@ -23,31 +25,40 @@ export function EditProfileDialog({ open, onOpenChange }: EditProfileDialogProps
   const profile = useRecoveryStore((s) => s.profile)
   const updateProfile = useRecoveryStore((s) => s.updateProfile)
   const { toast } = useToast()
+  const [, navigate] = useLocation()
   const timezone = profile?.timezone || detectTimezone()
   const todayKey = getTodayDateKey(timezone, useLocalClock())
   // The parent remounts this sheet (via key) each time it opens, so the fields start from the current profile.
   const [name, setName] = useState(profile?.name ?? '')
   const [cleanDate, setCleanDate] = useState(() => cleanDateInputValue(profile?.cleanDate, timezone))
   const [problem, setProblem] = useState<string | null>(null)
+  const saving = useRef(false)
   const nameId = useId()
   const dateId = useId()
   const problemId = useId()
 
   const save = async () => {
-    const nextCleanDate = profile?.cleanDate && cleanDate === cleanDateInputValue(profile.cleanDate, timezone)
+    // One save at a time: a second tap would take the unsaved date for the one to go back to.
+    if (saving.current) return
+    const previousDay = cleanDateInputValue(profile?.cleanDate, timezone)
+    const nextCleanDate = profile?.cleanDate && cleanDate === previousDay
       ? profile.cleanDate
       : buildCleanDateISO(cleanDate, cleanTimeInputValue(profile?.cleanDate, timezone), timezone)
     if (!nextCleanDate) {
       setProblem('Check your date. It must not be in the future or skip your start time when clocks change.')
       return
     }
-    updateProfile({ name: name.trim(), cleanDate: nextCleanDate })
-    if (!(await waitForSave())) {
+    saving.current = true
+    // A failed save puts the old date back, so trying again is still the same change.
+    const saved = await saveOrRevert(() => updateProfile({ name: name.trim(), cleanDate: nextCleanDate }))
+    saving.current = false
+    if (!saved) {
       setProblem('Not saved. Check free space and try again before closing the app.')
       return
     }
-    toast({ title: 'Saved' })
     onOpenChange(false)
+    if (previousDay && cleanDate > previousDay) navigate(comingBack('date'))
+    else toast({ title: 'Saved' })
   }
 
   return (

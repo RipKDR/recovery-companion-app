@@ -1,5 +1,12 @@
 export type StayedCleanAnswer = 'yes' | 'no' | 'close-call'
 
+export interface HardDayPlan {
+  date: string
+  name: string
+  person: string
+  meeting: string
+}
+
 export interface StayedConnected {
   meetings: boolean
   sponsor: boolean
@@ -343,6 +350,8 @@ export interface Settings {
   cloudSync: boolean
   notifications: NotificationSettings
   enableVoiceRecording: boolean
+  /** The invitation on Home to ask for a voice: dismissed, or done its job. */
+  voiceInviteOff?: boolean
   analytics: AnalyticsSettings
   /** Shared-phone mode: plain shapes instead of keytags and no recovery words on Home. */
   discreetMode: boolean
@@ -364,6 +373,8 @@ export interface Settings {
   inkColour?: string
   /** How far the colour reaches into the background. Absent means soft. */
   inkDepth?: 'none' | 'soft' | 'deep'
+  /** The background kept, or 'none'. Absent follows the newest one unlocked. */
+  scene?: string
   /** References a contact rather than keeping a second copy of their details. */
   talkContactId?: string
   talkWords?: string

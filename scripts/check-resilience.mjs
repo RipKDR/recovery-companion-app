@@ -4,6 +4,7 @@ import { openStep } from './open-step.mjs'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { preview } from 'vite'
+import { dismissUnlocks } from './dismiss-unlocks.mjs'
 
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE || 'playwright-core')
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
@@ -22,6 +23,7 @@ async function profile(mobile = false) {
   })
   await serveNaList(ctx)
   const page = await ctx.newPage()
+  await dismissUnlocks(page)
   page.on('pageerror', () => errors.push('page error'))
   const id = (key) => page.getByTestId(key)
   const rawRecord = () => page.evaluate(() => new Promise((resolve, reject) => {

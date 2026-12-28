@@ -189,6 +189,12 @@ export function isImportableBackup(data: unknown): data is Backup {
     typeof entry.id === 'string' && Array.isArray(entry.tags) && entry.tags.every((tag) => typeof tag === 'string')))) return false
   if ('stepAnswers' in data && (!record(data.stepAnswers) || !Object.values(data.stepAnswers).every((answer) =>
     record(answer) && validAnswerFields(answer)))) return false
+  if ('hardDayPlans' in data && (!Array.isArray(data.hardDayPlans) || !data.hardDayPlans.every((plan) =>
+    record(plan) && typeof plan.date === 'string' && DAY.test(plan.date) && plan.date >= '0001-01-01'
+    && Number.isFinite(Date.parse(plan.date)) && new Date(plan.date).toISOString().startsWith(plan.date)
+    && typeof plan.name === 'string' && plan.name.trim() && plan.name.length <= 80
+    && typeof plan.person === 'string' && plan.person.length <= 160
+    && typeof plan.meeting === 'string' && plan.meeting.length <= 240))) return false
   if ('fellowshipContacts' in data && (!record(data.fellowshipContacts) || !Object.values(data.fellowshipContacts).every((contact) =>
     record(contact) && typeof contact.id === 'string' && typeof contact.name === 'string' &&
     ['phone', 'email', 'notes'].every((key) => contact[key] === undefined || contact[key] === null || typeof contact[key] === 'string')))) return false

@@ -42,9 +42,9 @@ function DetailLine({ meeting, now, lead }: { meeting: MeetingRecord; now: Date;
 
 interface MeetingRowProps {
   meeting: MeetingRecord
-  now: Date
+  start: Date
   starred: boolean
-  onOpen: (meeting: MeetingRecord) => void
+  onOpen: (meeting: MeetingRecord, start: Date) => void
   /** Absent before setup, when there is nowhere to keep a star. */
   onStar?: (meeting: MeetingRecord) => void
   /** Said first and stronger: "In 25 min". */
@@ -52,23 +52,23 @@ interface MeetingRowProps {
 }
 
 /** One meeting in a list: its time, its name, where it is, and a star to keep it. */
-export function MeetingRow({ meeting, now, starred, onOpen, onStar, lead }: MeetingRowProps) {
+export function MeetingRow({ meeting, start, starred, onOpen, onStar, lead }: MeetingRowProps) {
   // The star answers the tap that filled it. One that was already filled stays put.
   const [popped, setPopped] = useState(false)
   return (
     <li data-flip={meeting.id} className="-mx-[min(0.75rem,3.75vw)] flex items-center gap-2 rounded-2xl px-[min(0.75rem,3.75vw)]">
       <button
         type="button"
-        onClick={() => onOpen(meeting)}
+        onClick={() => onOpen(meeting, start)}
         className="group flex min-h-16 min-w-0 flex-1 items-center gap-[min(0.875rem,4vw)] rounded-2xl py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2"
         data-testid={`meeting-result-${meeting.id}`}
       >
-        <StartTime time={localStart(meeting, now).time} />
+        <StartTime time={localStart(meeting, start).time} />
         <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
           <span className="line-clamp-2 text-[0.9375rem] font-semibold leading-snug text-foreground group-hover:underline group-hover:underline-offset-4">
             {meeting.name || 'Meeting'}
           </span>
-          <DetailLine meeting={meeting} now={now} lead={lead} />
+          <DetailLine meeting={meeting} now={start} lead={lead} />
         </span>
       </button>
       {onStar && (

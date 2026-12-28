@@ -65,7 +65,7 @@ function daySentence(day: readonly Sitting[], label: string, now: Date): string 
 }
 
 interface MeetingBrowserProps {
-  onOpen: (meeting: MeetingRecord) => void
+  onOpen: (meeting: MeetingRecord, start: Date) => void
   /** Before setup there is nowhere to keep a star, a place or a different list. */
   guest?: boolean
 }
@@ -348,7 +348,7 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
                   <MeetingRow
                     key={sitting.meeting.id}
                     meeting={sitting.meeting}
-                    now={now}
+                    start={sitting.start}
                     starred={starred.has(sitting.meeting.id)}
                     onOpen={onOpen}
                     onStar={guest ? undefined : toggleStar}

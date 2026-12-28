@@ -55,13 +55,13 @@ function store(value: string | null) {
   }
 }
 
-export function paint(ink: Ink, highContrast: boolean, remember: boolean) {
+export function paint(ink: Ink, highContrast: boolean, remember: boolean, behind = false) {
   const current = scheme()
-  const now = palette(ink.colour, ink.depth, current, highContrast)
+  const now = palette(ink.colour, ink.depth, current, highContrast, behind)
   show(now)
   document.documentElement.dataset.ink = ink.source
   if (!remember) return store(null)
-  const other = palette(ink.colour, ink.depth, current === 'dark' ? 'light' : 'dark', highContrast)
+  const other = palette(ink.colour, ink.depth, current === 'dark' ? 'light' : 'dark', highContrast, behind)
   store(JSON.stringify(current === 'dark' ? { dark: now, light: other } : { dark: other, light: now }))
 }
 

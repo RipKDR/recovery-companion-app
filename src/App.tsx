@@ -6,12 +6,13 @@ import { HumanSupport, HumanSupportProvider, SupportPage } from '@/components/em
 import { GardenWatcher } from '@/components/garden/GardenWatcher'
 import { KeepsakeWatcher } from '@/components/avatar/KeepsakeWatcher'
 import { InkKeeper } from '@/components/colour/InkKeeper'
+import { Backdrop } from '@/components/scenes/Backdrop'
+import { UnlockKeeper } from '@/components/unlocks/UnlockKeeper'
 import { BottomNav } from '@/components/layout/BottomNav'
 import { ErrorBoundary } from '@/components/layout/ErrorBoundary'
 import { NotFound } from '@/components/layout/NotFound'
 import { PageLoading } from '@/components/layout/PageLoading'
 import { PageTransition } from '@/components/layout/PageTransition'
-import { UpdatePrompt } from '@/components/layout/UpdatePrompt'
 import { Toaster } from '@/components/ui/toaster'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { registerServiceWorker } from '@/lib/service-worker'
@@ -37,6 +38,8 @@ function OnboardingGuard() {
   useEffect(() => { navigate('/', { replace: true }) }, [navigate])
   return <PageLoading />
 }
+const Plans = lazy(() => import('@/pages/Plans'))
+const ComingBack = lazy(() => import('@/pages/ComingBack'))
 const Resources = lazy(() => import('@/pages/Resources'))
 const Settings = lazy(() => import('@/pages/Settings'))
 
@@ -98,9 +101,11 @@ function AppRouter() {
             <Route path="/steps" component={Steps} />
             <Route path="/journal" component={Journal} />
             <Route path="/today-reflection" component={TodayReflection} />
+            <Route path="/plans" component={Plans} />
             <Route path="/more" component={More} />
             <Route path="/worksheets" component={Worksheets} />
             <Route path="/meetings" component={Meetings} />
+            <Route path="/coming-back" component={ComingBack} />
             <Route path="/resources" component={Resources} />
             <Route path="/analytics" component={Analytics} />
             <Route path="/usage-insights" component={UsageInsights} />
@@ -119,6 +124,7 @@ function AppRouter() {
       {pathname !== '/room' && <BottomNav />}
       <GardenWatcher />
       <KeepsakeWatcher />
+      <UnlockKeeper />
     </>
   )
 }
@@ -142,7 +148,6 @@ function LeaveGate() {
 }
 
 function MemberShell() {
-  const [isUpdateAvailable, setIsUpdateAvailable] = useState(false)
   const [isPaletteOpen, setPaletteOpen] = useState(false)
   const onboarded = useRecoveryStore((s) => s.onboardingComplete)
 
@@ -161,9 +166,7 @@ function MemberShell() {
     return () => document.removeEventListener('keydown', toggle)
   }, [onboarded, isPaletteOpen])
 
-  useEffect(() => {
-    registerServiceWorker(() => setIsUpdateAvailable(true))
-  }, [])
+  useEffect(() => { registerServiceWorker() }, [])
 
   useEffect(() => startSponsorLinkPublisher(), [])
 
@@ -195,6 +198,7 @@ function MemberShell() {
     <>
       {/* The app's colour: the member's newest keytag, or whatever they chose instead. */}
       <InkKeeper />
+      <Backdrop />
       <Switch>
         <Route path="/emergency" component={SupportPage} />
         <Route component={AppRouter} />
@@ -202,7 +206,6 @@ function MemberShell() {
       {isPaletteOpen && onboarded && (
         <Suspense fallback={null}><CommandPalette open onOpenChange={setPaletteOpen} /></Suspense>
       )}
-      {isUpdateAvailable && <UpdatePrompt onDismiss={() => setIsUpdateAvailable(false)} />}
     </>
   )
 }

@@ -10,6 +10,13 @@ It is not medical care, not an emergency service, and not affiliated with or end
 - Recovery data is stored on the device in IndexedDB (Zustand store, `idb-keyval`). It is not encrypted at rest by the app. Discreet mode changes what is shown; it is not a lock.
 - In production web builds, a service worker caches the app shell and step content, so it opens offline. Native builds bundle the same files.
 
+| Games | On this device | Removed by |
+| --- | --- | --- |
+| Board, position and time played | Local storage, outside backups | Finishing or deleting app data |
+| Optional ratings | IndexedDB, outside backups | Delete all Ride ratings or delete app data |
+| Piece by piece board and gallery | Local storage, outside backups | Deleting app data |
+| Ride tilt readings | In memory during play | Leaving tilt mode |
+
 The app fetches NA's public meeting lists by itself, at most twice a day, wherever meetings are shown:
 
 | Where the member is | List |
@@ -31,6 +38,7 @@ Only these features send member data over the network, and each one starts with 
 | Meeting search, with the member's own list address set in Settings | The words typed in search, or, after tapping Near me, coordinates rounded to about a kilometre and a distance, or a request for online meetings. Sent to the meeting directory (BMLT) server the member chose. Filters stay on the phone |
 | Sponsor link | Only the step answers the member picks, previews and confirms, with their question ids, the wording of each question as it was answered, the round when it is a later pass, and edit and send times. Encrypted on the phone; the key stays in the link and is never sent to our server |
 | Writing Helper (AI) | After consent, the text the member sends or confirms, through `/api/ai-sponsor/chat` to an AI provider |
+| Plan for a hard day | Nothing. The date, plan name, person and meeting stay on the phone and are included in backups. Discreet mode hides plans. |
 | Voice link, one per contact | Nothing the member wrote. The phone opens a mailbox at `/api/voice-link` with a random id and a hash of the write token. Whoever holds the link records at `/leave`; the audio is encrypted in their browser with a key that stays in the link. After collection, a later pass reads the saved note and recording back on the phone before deleting the server copy. A local recovery index protects against stale-tab overwrites |
 
 Meeting reflections and the daily page stay on the phone. The Writing Helper and sponsor link never read them. They are included in backup files. Step answers keep the wording of the question they answered, every earlier pass at the same question and a step's sponsor mark (first name and day) on the phone and in backups; only chosen answers and their wording go on a sponsor link. No fellowship reading ships with the app; the daily page links to NA World Services.

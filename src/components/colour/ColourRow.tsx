@@ -23,7 +23,7 @@ export function ColourRow() {
             <span className="mx-1.5 size-[min(1.75rem,8vw)] rounded-full bg-primary ring-4 ring-primary/25" />
           </span>
         }
-        title="Colour"
+        title="Colour and background"
         detail={NOW[ink ?? 'keytag'] ?? NOW.keytag}
         testId="button-colour"
       />

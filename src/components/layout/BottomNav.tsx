@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { RideButton } from '@/components/ride/RideButton'
 import { HumanSupport } from '@/components/emergency/HumanSupport'
 import { arrivingByTab } from './arrival'
 import { Link, useLocation } from 'wouter'
@@ -12,6 +13,12 @@ const NAV_ITEMS = [
   { path: '/garden', icon: Sprout, label: 'Garden', testId: 'nav-garden' },
   { path: '/more', icon: Ellipsis, label: 'More', testId: 'nav-more' },
 ]
+
+// Pages opened from More (Steps and Journal lead it) keep its mark lit, so a member can see where they are.
+const UNDER_MORE = new Set([
+  '/steps', '/journal', '/today-reflection', '/worksheets', '/resources', '/analytics', '/usage-insights',
+  '/contacts', '/achievements', '/avatar', '/ai-sponsor', '/sponsor-connection', '/settings', '/room', '/plans',
+])
 
 // The chosen label turns dark only once the mark is under it, and the one left behind turns back at once, so neither is
 // ever dark words on a dark bar.
@@ -28,7 +35,8 @@ export function BottomNav() {
 
   // The mark glides from one tab to the next. From a page that has no tab there is nowhere to glide from, so it
   // only fades in.
-  const at = NAV_ITEMS.findIndex((item) => item.path === location)
+  const section = UNDER_MORE.has(location) ? '/more' : location
+  const at = NAV_ITEMS.findIndex((item) => item.path === section)
   const [mark, setMark] = useState({ at: Math.max(at, 0), shown: at >= 0, glide: false })
   if (mark.shown !== at >= 0 || (at >= 0 && mark.at !== at)) {
     setMark({ at: at >= 0 ? at : mark.at, shown: at >= 0, glide: mark.shown && at >= 0 })
@@ -51,16 +59,16 @@ export function BottomNav() {
           <div className="min-w-0 flex-1 rounded-2xl border border-card-border bg-card shadow-sm">
             <div className="p-[min(0.375rem,1.6vw)] sm:p-2 [@media(max-height:500px)]:!p-1">
             <div className="relative flex items-center justify-around gap-0.5">
-              {/* Five equal places, four gaps of 0.125rem between them. */}
+              {/* Six equal places, five gaps of 0.125rem between them. */}
               <span
                 aria-hidden="true"
-                className={`absolute inset-y-0 left-0 w-[calc((100%-0.5rem)/5)] rounded-xl bg-primary glow-primary ${mark.glide ? 'nav-mark-glide' : 'nav-mark'}`}
+                className={`absolute inset-y-0 left-0 w-[calc((100%-0.625rem)/6)] rounded-xl bg-primary glow-primary ${mark.glide ? 'nav-mark-glide' : 'nav-mark'}`}
                 style={{ transform: `translateX(calc(${mark.at * 100}% + ${mark.at * 0.125}rem))`, opacity: mark.shown ? 1 : 0 }}
                 data-testid="nav-mark"
               />
               {NAV_ITEMS.map(({ path, icon: Icon, label: name, testId }) => {
                 const label = discreet && path === '/meetings' ? 'Groups' : name
-                const isActive = location === path
+                const isActive = section === path
                 return (
                   <Link
                     key={path}
@@ -68,7 +76,7 @@ export function BottomNav() {
                     className={`relative flex flex-col items-center justify-center gap-1 px-0.5 py-2.5 flex-1 rounded-xl nav-tab [@media(max-height:500px)]:flex-row [@media(max-height:500px)]:gap-2 [@media(max-height:500px)]:py-1 min-h-[44px] min-w-[44px] ${isActive ? ACTIVE : 'text-muted-foreground hover:text-foreground active-elevate-2'}`}
                     data-testid={testId}
                     aria-label={label}
-                    aria-current={isActive ? 'page' : undefined}
+                    aria-current={isActive ? (location === path ? 'page' : 'true') : undefined}
                     role="link"
                     onClick={() => {
                       haptics.light()
@@ -79,12 +87,13 @@ export function BottomNav() {
                     <span className="nav-icon">
                       <Icon className="h-5 w-5" strokeWidth={isActive ? 2.5 : 2} aria-hidden="true" />
                     </span>
-                    <span className={`text-[clamp(12px,min(0.75rem,3.7vw),16px)] whitespace-nowrap text-center ${isActive ? 'font-semibold' : 'font-medium'}`}>
+                    <span className={`text-[clamp(12px,min(0.75rem,3.7vw),16px)] whitespace-nowrap text-center max-[380px]:tracking-tight ${isActive ? 'font-semibold' : 'font-medium'}`}>
                       {label}
                     </span>
                   </Link>
                 )
               })}
+              <RideButton key={location} tab />
               <HumanSupport look="tab" />
             </div>
             </div>

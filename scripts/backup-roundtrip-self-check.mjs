@@ -63,8 +63,53 @@ assert.ok(Number.isFinite(Date.parse(destination().getDailyCard(date).updatedAtI
 console.log('PASS new-day draft encrypted backup and restore')
 
 // A member who has never starred a meeting still gets an export a phone can import as it stands.
+{
+  const plans = profile()
+  const plan = { date: '2028-02-29', name: 'Anniversary', person: 'Sam', meeting: 'Town hall, 6 pm' }
+  assert.deepEqual(plans().hardDayPlans, [])
+  plans().saveHardDayPlan(plan)
+  const file = plans().exportData()
+  const restored = profile()
+  const localPlan = { ...plan, meeting: 'Library, 5 pm' }
+  restored().saveHardDayPlan(localPlan)
+  for (const data of [await encryptedRoundTrip(file), await readJSONBackup(new File([JSON.stringify(file)], 'plans.json'))]) {
+    assert.ok(isImportableBackup(data))
+    restored().importData(data)
+    assert.deepEqual(restored().hardDayPlans, [localPlan, plan])
+  }
+  restored().importData({ settings: {} })
+  assert.deepEqual(restored().hardDayPlans, [localPlan, plan])
+  for (const bad of [null, {}, [null], ...[{ date: '2027-02-29' }, { date: '2026-13-01' }, { name: ' ' }, { person: 5 }, { meeting: {} }].map(change => [{ ...plan, ...change }])]) {
+    assert.equal(isImportableBackup({ ...file, hardDayPlans: bad }), false)
+  }
+  restored().clearAllData()
+  assert.deepEqual(restored().hardDayPlans, [])
+  console.log('PASS hard-day plans: encrypted and JSON restore, distinct edits retained, invalid data rejected, clear')
+}
+
 const noStars = profile()
 assert.equal(isImportableBackup(noStars().exportData()), true, 'an export with no starred meetings is importable as-is')
+
+// Nothing starred: the last search (where it was made from, what it found) stays on the phone.
+const searched = profile()
+Object.assign(searched(), { meetingCache: { location: { lat: -37.81, lng: 144.96 }, radiusKm: 20, expiresAtISO: '2026-12-24T00:00:00.000Z',
+  meetings: [{ id: 'bmlt_1', date: '', name: 'Synthetic result', isFavorite: false, distanceKm: 3 }] },
+  // The first build copied the distance from the search onto a logged attendance.
+  meetings: [{ id: 'bmlt_2', date: '2026-12-01', name: 'Synthetic attendance', distanceKm: 4.3 }] })
+const unstarred = searched().exportData()
+assert.equal('meetingCache' in unstarred, false, 'no search point or results leave when nothing is starred')
+assert.deepEqual(unstarred.meetings, [{ id: 'bmlt_2', date: '2026-12-01', name: 'Synthetic attendance' }])
+assert.equal(isImportableBackup(unstarred), true)
+
+// Unlocked backgrounds and the one kept come across, and nothing a backup brings back is announced as new.
+const unlocked = profile()
+Object.assign(unlocked(), { settings: { ...unlocked().settings, scene: 'low-hills' }, celebratedMilestones: { 'scene-low-hills': { id: 'scene-low-hills' }, 'seen-baseline': { id: 'seen-baseline' } } })
+const phone = profile()
+Object.assign(phone(), { onboardingComplete: true, celebratedMilestones: { 'seen-baseline': { id: 'seen-baseline' } } })
+phone().importData(await encryptedRoundTrip(unlocked().exportData()))
+assert.equal(phone().settings.scene, 'low-hills')
+assert.deepEqual(Object.keys(phone().celebratedMilestones), ['scene-low-hills'])
+console.log('PASS backgrounds restore, quietly')
 
 const legacy = JSON.parse(JSON.stringify(sourceProfile().exportData()))
 delete legacy.dailyCards[date].updatedAtISO

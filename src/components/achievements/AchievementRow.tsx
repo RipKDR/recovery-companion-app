@@ -1,5 +1,4 @@
 import type { LucideIcon } from 'lucide-react'
-import { RowButton, RowGlyph } from '@/components/ui/section'
 import { achievementText, type Achievement } from '@/lib/achievements'
 
 /** Criteria that are simply met or not; a "0 of 1" or "3 of 4" count would mean nothing. */
@@ -13,21 +12,22 @@ interface DoneRowProps {
   onOpen: () => void
 }
 
-/** Something the member has done: a filled disc, the day it happened, and a sheet with the rest. */
-export function DoneAchievementRow({ achievement, icon: Icon, doneLabel, onOpen }: DoneRowProps) {
+/** Something the member has done, kept like a keepsake: a medal in full colour, the day, and a sheet with the rest. */
+export function DoneAchievementTile({ achievement, icon: Icon, doneLabel, onOpen }: DoneRowProps) {
   return (
-    <RowButton
+    <button
+      type="button"
       onClick={onOpen}
-      testId={`achievement-${achievement.id}`}
+      data-testid={`achievement-${achievement.id}`}
       data-state="done"
-      leading={
-        <RowGlyph strong>
-          <Icon className="h-[min(1.125rem,5vw)] w-[min(1.125rem,5vw)]" aria-hidden="true" />
-        </RowGlyph>
-      }
-      title={achievementText(achievement, 'title')}
-      detail={doneLabel}
-    />
+      className="flex h-full w-full flex-col items-center gap-2 rounded-2xl border border-border bg-card px-3 py-4 text-center transition-transform duration-150 [overflow-wrap:anywhere] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+    >
+      <span className="grid size-16 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary to-primary/70 text-primary-foreground shadow-[inset_0_2px_0_rgba(255,255,255,.35),inset_0_-3px_0_rgba(0,0,0,.2),0_6px_14px_-8px_rgba(0,0,0,.6)] ring-4 ring-primary/20">
+        <Icon className="size-7" strokeWidth={1.75} aria-hidden="true" />
+      </span>
+      <span className="text-[0.9375rem] font-semibold leading-snug text-foreground">{achievementText(achievement, 'title')}</span>
+      <span className="text-xs text-muted-foreground">{doneLabel}</span>
+    </button>
   )
 }
 

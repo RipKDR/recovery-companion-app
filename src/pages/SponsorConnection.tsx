@@ -398,7 +398,7 @@ export default function SponsorConnection() {
       </header>
 
       {notice && (
-        <p role="alert" className="mb-5 text-sm text-destructive-text">
+        <p role="alert" className="mb-5 rounded-xl bg-card px-4 py-3 text-sm text-destructive-text">
           {notice}
         </p>
       )}

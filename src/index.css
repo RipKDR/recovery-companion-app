@@ -38,6 +38,8 @@
   * { @apply border-border; }
   /* Keep what keyboard focus or scrollIntoView brings up clear of the fixed bottom nav (WCAG 2.4.11). */
   html { -webkit-tap-highlight-color: transparent; scroll-padding-bottom: calc(6.5rem + env(safe-area-inset-bottom)); }
+  /* First run pins its button bar instead, which runs taller than the nav once its hint wraps. */
+  html:has([data-testid="onboarding"]) { scroll-padding-bottom: calc(9rem + env(safe-area-inset-bottom)); }
   /* The same at the top, below the figure that stays in view on the avatar page: its height, its padding and a little air. */
   @media (min-height: 600px) { html:has([data-sticky-figure]) { scroll-padding-top: calc(clamp(140px, 28vh, 208px) + 2rem); } }
   body {
@@ -102,6 +104,9 @@ html[data-fade] *, html[data-fade] *::before, html[data-fade] *::after {
 .colour-range:focus-visible::-webkit-slider-thumb { outline: 2px solid hsl(var(--ring)); outline-offset: 3px; }
 .colour-range:focus-visible::-moz-range-thumb { outline: 2px solid hsl(var(--ring)); outline-offset: 3px; }
 
+/* Radix Slider 1.7 sets touch-action: none inline on its root; the voice scrubber must still scroll the sheet vertically. */
+.voice-scrubber { touch-action: pan-y !important; }
+
 @keyframes page-arrive {
   from { opacity: .86; translate: 0 4px; }
   to { opacity: 1; translate: 0 0; }
@@ -112,4 +117,19 @@ html[data-fade] *, html[data-fade] *::before, html[data-fade] *::after {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
   html { scroll-behavior: auto; }
+}
+
+/*
+ * Backgrounds earned by clean time (components/scenes). Four opaque tones of the member's colour in the page colour;
+ * check:scenes holds the strongest of them to 4.5:1 under every colour's quiet text.
+ */
+.scene { --reach: var(--scene-reach, 15%); }
+html.light .scene { --reach: var(--scene-reach, 22%); }
+/* A picture of a scene, with no words on top of it: the colour can be seen properly. */
+.scene.scene-bold { --reach: 72%; }
+.scene {
+  --s1: color-mix(in srgb, hsl(var(--primary)) calc(var(--reach) * 0.3), hsl(var(--background)));
+  --s2: color-mix(in srgb, hsl(var(--primary)) calc(var(--reach) * 0.5), hsl(var(--background)));
+  --s3: color-mix(in srgb, hsl(var(--primary)) calc(var(--reach) * 0.72), hsl(var(--background)));
+  --s4: color-mix(in srgb, hsl(var(--primary)) var(--reach), hsl(var(--background)));
 }

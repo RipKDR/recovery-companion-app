@@ -16,6 +16,7 @@ import type {
   DailyCard,
   EmergencyAction,
   FellowshipContact,
+  HardDayPlan,
   InterventionActionType,
   InterventionFeedback,
   JITAIRule,
@@ -117,6 +118,7 @@ export interface RecoveryData {
   worksheetResponses: Record<string, WorksheetResponse>
   meetings: Meeting[]
   emergencyActions: EmergencyAction[]
+  hardDayPlans: HardDayPlan[]
   fellowshipContacts: Record<string, FellowshipContact>
   favoriteQuotes: string[]
   settings: Settings
@@ -226,6 +228,7 @@ export interface RecoveryActions {
   getWorksheetResponses: (templateId: string) => WorksheetResponse[]
   // Emergency and contacts
   updateEmergencyAction: (id: string, updates: Partial<EmergencyAction>) => void
+  saveHardDayPlan: (plan: HardDayPlan | null, previous?: HardDayPlan) => void
   addContact: (contact: NewFellowshipContact) => void
   updateContact: (id: string, updates: Partial<FellowshipContact>) => void
   deleteContact: (id: string) => void
@@ -437,6 +440,7 @@ export const initialRecoveryData: RecoveryData = {
   worksheetResponses: {},
   meetings: [],
   emergencyActions: DEFAULT_EMERGENCY_ACTIONS,
+  hardDayPlans: [],
   fellowshipContacts: {},
   favoriteQuotes: [],
   settings: createDefaultSettings(),

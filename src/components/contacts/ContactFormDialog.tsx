@@ -91,7 +91,7 @@ export function ContactFormDialog({
           onCloseAutoFocus?.(event)
         }}
       >
-        <div className="overflow-y-auto px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5">
+        <div className="scroll-pb-24 overflow-y-auto px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5">
           <p className="text-[0.8125rem] font-semibold text-muted-foreground">
             {isEditing ? 'Edit contact' : 'New contact'}
           </p>
@@ -207,10 +207,14 @@ export function ContactFormDialog({
               />
             </div>
 
-            <div className="space-y-2 pt-1">
+            {/* A direct child of the long form, so it can stick to the foot of the sheet while the fields scroll. */}
+            <div className="sticky bottom-[calc(-1.5rem-env(safe-area-inset-bottom))] -mx-6 border-t border-border/80 bg-background px-6 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3">
               <Submit onPress={onSave} disabled={!form.name.trim() || invalidPhone} testId="button-save-contact">
                 {isEditing ? 'Save changes' : 'Add contact'}
               </Submit>
+            </div>
+
+            <div className="!mt-0 space-y-2">
               <button
                 type="button"
                 onClick={onCancel}

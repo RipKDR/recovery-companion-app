@@ -1,8 +1,7 @@
 import { ChevronRight } from 'lucide-react'
 import { Link } from 'wouter'
 import { useRecoveryStore } from '@/store'
-import { SpriteIcon } from './GardenScene'
-import { VISITOR_SPRITES } from './sprites'
+import { CreatureIcon } from './art'
 
 type Bait = 'meetings' | 'people' | 'steps' | 'journal'
 
@@ -42,7 +41,7 @@ export function Lure({ by, className }: { by: Bait; className?: string }) {
         className="group flex min-h-16 items-center gap-[min(1rem,4vw)] rounded-2xl bg-card px-[min(1rem,4vw)] py-3 text-foreground transition-transform duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         data-testid={`lure-${by}`}
       >
-        <SpriteIcon sprite={VISITOR_SPRITES[next.id]} className="h-[min(2.25rem,11vw)] w-[min(3rem,15vw)] shrink-0" />
+        <CreatureIcon id={next.id} className="h-[min(2.25rem,11vw)] w-[min(3rem,15vw)] shrink-0" />
         <span className="min-w-0 flex-1 text-[0.9375rem] font-medium leading-snug [overflow-wrap:anywhere]">{next.line}</span>
         <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
       </Link>

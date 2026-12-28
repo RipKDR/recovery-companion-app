@@ -1,5 +1,5 @@
 // Synthetic BMLT and geolocation fixtures only; all network routes stay local/loopback.
-import { serveNaList } from './na-list.mjs'
+import { NA_MEETINGS, serveNaList } from './na-list.mjs'
 import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
 import {preview} from 'vite'
@@ -30,7 +30,7 @@ let mode='ok'
 const requests=[]
 const external=[]
 const templateRows=()=>{
-  const day=Number(new Intl.DateTimeFormat('en-US',{weekday:'short',timeZone:'Australia/Melbourne'}).format(new Date()))
+  const day=new Intl.DateTimeFormat('en-US',{weekday:'short',timeZone:'Australia/Melbourne'}).format(new Date())
   const days=['Sun','Mon','Tue','Wed','Thu','Fri','Sat']
   const idx=days.indexOf(day)
   // In 'soon' mode the first meeting starts in 30 minutes, Melbourne time.
@@ -241,6 +241,17 @@ async function checkToday(width,height,colorScheme){
   await page.clock.setFixedTime(new Date('2026-12-30T18:45:00+11:00'))
   await page.goto(base);await row.waitFor()
   assert.equal(await go.getAttribute('aria-pressed'),'false','last week is not this week')
+  // A late meeting still running after midnight keeps its undo button.
+  await serveNaList(context,NA_MEETINGS.map(r=>r.id_bigint==='5400'?{...r,start_time:'23:50:00'}:r))
+  await context.setOffline(false)
+  await page.clock.setFixedTime(new Date('2026-12-30T23:00:00+11:00'))
+  await page.reload();await row.getByText('11:50').waitFor()
+  await go.tap()
+  await until(async()=> Boolean((await state()).settings.meetingPlan),'late plan saved')
+  await page.clock.setFixedTime(new Date('2026-12-31T00:05:00+11:00'))
+  await page.reload();await row.waitFor()
+  await go.tap()
+  await until(async()=> !(await state()).settings.meetingPlan,'a plan can be undone after midnight')
   assert.deepEqual(phone.pageErrors,[])
   await context.setOffline(false);await context.close()
   console.log(`PASS ${width}x${height}: seven months, 40 answers, no-scroll call and meeting, private plan offline, undo, discreet, no weekly repeat`)

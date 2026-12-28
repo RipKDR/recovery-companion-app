@@ -39,10 +39,24 @@
   :root:not([data-still]) .motion-ring { transform-origin: 50% 12%; animation: motion-ring 420ms ease-out; }
 
   /* The garden. SVG children need their own box as the origin. */
-  :root:not([data-still]) .garden-grow { transform-box: fill-box; transform-origin: 50% 100%; animation: garden-grow 520ms cubic-bezier(.34, 1.4, .64, 1); }
+  /* A seed drops, the soil puffs, then what was planted springs up. */
+  :root:not([data-still]) .garden-grow { animation: garden-grow 560ms cubic-bezier(.34, 1.5, .64, 1) 240ms backwards; }
+  :root:not([data-still]) .garden-seed { animation: garden-seed 260ms cubic-bezier(.5, 0, 1, .6); }
+  :root:not([data-still]) .garden-puff { animation: garden-puff 420ms ease-out 240ms; }
   :root:not([data-still]) .garden-hop { animation: garden-hop 460ms ease-out; }
   :root:not([data-still]) .garden-mote { animation: garden-mote 640ms cubic-bezier(.23, 1, .32, 1) forwards; }
-  :root:not([data-still]) .garden-bud { animation: garden-bud 900ms cubic-bezier(.23, 1, .32, 1) 260ms both; }
+  :root:not([data-still]) .garden-bud { animation: garden-bud 1100ms cubic-bezier(.23, 1, .32, 1) 260ms both; }
+  /* The garden breathing. Whole layers slide and turn, so nothing is redrawn. Not named garden-*: these never end. */
+  :root:not([data-still]) .ambient-sway { animation: ambient-sway 7s ease-in-out infinite alternate; }
+  :root:not([data-still]) .ambient-sway-1 { animation-duration: 8.4s; animation-delay: -3s; }
+  :root:not([data-still]) .ambient-sway-2 { animation-duration: 9.6s; animation-delay: -5s; }
+  :root:not([data-still]) .ambient-sway-grass { animation: ambient-grass 5s ease-in-out infinite alternate; }
+  :root:not([data-still]) .ambient-late { animation-delay: -2.4s; }
+  :root:not([data-still]) .ambient-sway-plant { animation: ambient-plant 5.6s ease-in-out infinite alternate; }
+  :root:not([data-still]) .ambient-bee { animation: ambient-bee 9s ease-in-out infinite; }
+  :root:not([data-still]) .ambient-petal { animation: ambient-petal 11s linear infinite; }
+  :root:not([data-still]) .ambient-firefly { animation: ambient-firefly 8s ease-in-out infinite; }
+  .garden-scene[data-paused] * { animation-play-state: paused !important; }
 }
 
 @keyframes page-deeper { from { opacity: .5; transform: translateX(22px); } }
@@ -55,7 +69,16 @@
 @keyframes motion-stamp { from { opacity: 0; transform: scale(.35); } }
 @keyframes motion-fill { from { transform: scaleX(0); } }
 @keyframes motion-ring { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(16deg); } 55% { transform: rotate(-11deg); } 80% { transform: rotate(5deg); } }
-@keyframes garden-grow { from { transform: scale(.3, 0); } }
-@keyframes garden-hop { 35% { transform: translateY(-2px); } 60% { transform: translateY(0); } 78% { transform: translateY(-.8px); } }
+@keyframes garden-grow { from { transform: scale(.25, 0); } }
+@keyframes garden-seed { from { opacity: 1; transform: translateY(-64px) rotate(-40deg); } to { opacity: 1; transform: translateY(0); } }
+@keyframes garden-puff { from { opacity: .9; transform: translate(0, 0) scale(.4); } to { opacity: 0; transform: translate(var(--dx), -10px) scale(1.4); } }
+@keyframes garden-hop { 30% { transform: translateY(-14px); } 58% { transform: translateY(0); } 76% { transform: translateY(-5px); } }
+@keyframes ambient-sway { from { transform: rotate(-.7deg); } to { transform: rotate(.7deg); } }
+@keyframes ambient-grass { from { transform: skewX(-2.2deg); } to { transform: skewX(2.2deg); } }
+@keyframes ambient-plant { from { transform: rotate(-1.8deg); } to { transform: rotate(1.8deg); } }
+/* A loose loop, in shares of the bee's own size. */
+@keyframes ambient-bee { 0%, 100% { transform: translate(0, 0); } 20% { transform: translate(40%, -40%); } 40% { transform: translate(70%, -5%); } 60% { transform: translate(40%, 30%); } 80% { transform: translate(5%, -30%); } }
+@keyframes ambient-petal { 0% { opacity: 0; transform: translate(0, 0) rotate(0); } 8% { opacity: .9; } 70% { opacity: .8; } 100% { opacity: 0; transform: translate(70px, 190px) rotate(420deg); } }
+@keyframes ambient-firefly { 0%, 100% { opacity: .15; transform: translate(0, 0); } 30% { opacity: .95; transform: translate(18px, -14px); } 55% { opacity: .35; transform: translate(-6px, -26px); } 80% { opacity: .9; transform: translate(-16px, -6px); } }
 @keyframes garden-mote { from { opacity: 1; transform: translate(0, 0); } to { opacity: 0; transform: translate(var(--dx), var(--dy)); } }
 @keyframes garden-bud { 0% { opacity: 0; transform: scale(0); } 25% { opacity: 1; transform: scale(2.6); } 55% { opacity: 1; transform: scale(1.5); } 100% { opacity: 0; transform: scale(1); } }

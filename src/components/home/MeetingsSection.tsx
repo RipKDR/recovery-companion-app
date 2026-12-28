@@ -65,7 +65,8 @@ export function MeetingsSection({ soon, nextReminder, now, cacheNote, discreet =
         const town = meeting.format === 'online' ? 'Online' : typeof meeting.location === 'object' ? meeting.location.city || meeting.location.state : meeting.location
         const place = meeting.distanceKm ? [town, formatDistance(meeting.distanceKm)].filter(Boolean).join(', ') : town
         const going = sitting === planned
-        const canPlan = !discreet && dayLabel(start, now) === 'Today' && !venueClosedNote(meeting) && (going || start > now)
+        // A plan already made can always be undone here, whatever has changed since.
+        const canPlan = going || (!discreet && dayLabel(start, now) === 'Today' && !venueClosedNote(meeting) && start > now)
         return (
           <div key={meeting.id} className="flex flex-wrap items-center gap-x-3">
             <div className="min-w-0 flex-1 basis-40">

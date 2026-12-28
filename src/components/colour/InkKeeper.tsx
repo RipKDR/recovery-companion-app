@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { useLocation } from 'wouter'
 import { earnedKeytags, pickupId } from '@/components/home/keytags'
+import { useScene } from '@/components/scenes/Backdrop'
 import { useLocalClock } from '@/hooks/use-local-clock'
 import { useReduceMotion } from '@/lib/motion'
 import { parseCleanDate } from '@/lib/time'
@@ -38,6 +39,8 @@ export function InkKeeper() {
   // What to repaint with when only the theme changes.
   const repaint = useRef<(() => void) | null>(null)
 
+  const behind = useScene() !== null
+
   const active = hydrated && onboarded && !OFF_LIMITS.test(location)
   const { discreetMode, highContrast, ink, inkTag, inkColour, inkDepth } = settings
 
@@ -54,7 +57,7 @@ export function InkKeeper() {
     // Held back only while it hasn't been worn yet: one earned on another page is not taken off again on coming Home.
     const tag = (falling && last.current?.tag !== newestId ? earned.at(-2) : undefined) ?? newestId
     const chosen = chooseInk(settings, tag)
-    const apply = () => paint(chosen, highContrast, !discreetMode)
+    const apply = () => paint(chosen, highContrast, !discreetMode, behind)
     repaint.current = apply
     // Only the arrival of a keytag makes a wave from here; a choice in the picker brings its own. The one followed
     // before is still earned, so this is a step forward: a changed clean date, or another page, is a plain change.
@@ -66,7 +69,7 @@ export function InkKeeper() {
     else apply()
     // The fields of settings that change the paint are listed; `earned` is read at the moment the tag changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hydrated, active, onboarded, newestId, falling, location, discreetMode, highContrast, ink, inkTag, inkColour, inkDepth])
+  }, [hydrated, active, onboarded, newestId, falling, location, behind, discreetMode, highContrast, ink, inkTag, inkColour, inkDepth])
 
   // Light or dark is a class on <html>, set by the theme toggle and by the phone's own setting.
   useEffect(() => {

@@ -1,4 +1,4 @@
-import { createContext, useContext, useRef, useState, type ReactNode } from 'react'
+import { useContext, useRef, useState, type ReactNode } from 'react'
 import { ArrowLeft, Phone } from 'lucide-react'
 import { Link } from 'wouter'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
@@ -6,6 +6,7 @@ import { callName, toCall } from '@/lib/people'
 import { dial } from '@/lib/phone'
 import { cn } from '@/lib/utils'
 import { useRecoveryStore } from '@/store'
+import { SupportDialog } from './support-dialog'
 import { Talk } from './Talk'
 
 /** The first two people, beside Close on the page that works before the app has loaded. */
@@ -21,8 +22,6 @@ export function FirstPeople() {
     </a>
   ))
 }
-
-const SupportDialog = createContext<{ open: () => void }>({ open: () => {} })
 
 function tryAgain() {
   try { sessionStorage.setItem('support-resume-once', '1') } catch { /* ordinary reload still retries */ }
@@ -54,7 +53,7 @@ export function HumanSupportProvider({ children }: { children: ReactNode }) {
     } catch { return false }
   })
   return (
-    <SupportDialog.Provider value={{ open: () => {
+    <SupportDialog.Provider value={{ active: open, open: () => {
       returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
       setOpen(true)
     } }}>
