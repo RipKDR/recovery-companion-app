@@ -1,5 +1,7 @@
 # Page agent brief (shared by all screen builders)
 
+> **Archive.** This was for the first rebuild of the old app, which is finished. Do not follow it for current work: start with `PRODUCT.md` and `.github/copilot-instructions.md`.
+
 Goal: rebuild assigned screens of the live app https://12-step-companion.vercel.app as clean, readable TSX that looks and behaves IDENTICALLY to the original. It's the user's own app, a from-scratch rewrite.
 
 Project root: C:/Users/harri/Documents/repos/recovery-companion-app
