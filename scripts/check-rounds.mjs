@@ -274,6 +274,7 @@ try {
     await id('button-create-sponsor-link').click()
     await id('sheet-send-answers').waitFor()
     const preview = (await id('sheet-send-answers').innerText()).replace(/\s+/g, ' ')
+    assert.match(preview, /Round 1 · Old wording the member answered/)
     assert.match(preview, /Round 2 · Old wording the member answered/)
     await id('button-confirm-send-answers').click()
     await until(async () => sent.length === 1, 'one upload sent')

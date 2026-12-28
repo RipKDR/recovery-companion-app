@@ -72,11 +72,10 @@ function reviewAnswers(stepAnswers: Record<string, StepAnswer>): ReviewAnswer[] 
     )
 }
 
-/** Step, round when it is a later one, and the wording it was written against: stored first, then this phone's copy. */
-function answerLabel(answer: SnapshotAnswer, prompts: Record<string, string>): string {
+function answerLabel(answer: SnapshotAnswer, prompts: Record<string, string>, preview = false): string {
   const prompt =
     answer.questionText ?? prompts[stepAnswerKey(answer.stepNumber, answer.questionId)] ?? `Question ${answer.questionId}`
-  const round = answer.round && answer.round > 1 ? `Round ${answer.round} · ` : ''
+  const round = preview || (answer.round ?? 1) > 1 ? `Round ${answer.round ?? 1} · ` : ''
   return `Step ${answer.stepNumber} · ${round}${prompt}`
 }
 
@@ -119,7 +118,7 @@ function SheetAnswerPreview({ answers, prompts }: { answers: readonly ReviewAnsw
       {answers.map((answer) => (
         <span key={answer.key} className="block rounded-2xl border border-border/80 bg-card px-4 py-3 text-left">
           <span className="block text-[0.8125rem] font-semibold text-muted-foreground">
-            {answerLabel(answer, prompts)}
+            {answerLabel(answer, prompts, true)}
           </span>
           <span className="mt-1 block whitespace-pre-wrap break-words text-[0.9375rem] leading-relaxed text-foreground">
             {answer.answer}
@@ -136,7 +135,7 @@ function AnswerPreview({ answers, prompts }: { answers: readonly ReviewAnswer[];
       {answers.map((answer) => (
         <li key={answer.key} className="rounded-2xl border border-border/80 bg-card px-4 py-3">
           <p className="text-[0.8125rem] font-semibold text-muted-foreground">
-            {answerLabel(answer, prompts)}
+            {answerLabel(answer, prompts, true)}
           </p>
           <p className="mt-1 whitespace-pre-wrap break-words text-[0.9375rem] leading-relaxed text-foreground">
             {answer.answer}

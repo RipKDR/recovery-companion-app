@@ -210,13 +210,13 @@ export function StepWriter({
                     <span className="mt-5 block h-px w-12 bg-foreground/30" aria-hidden="true" />
                     {content.subtitle && <p className="mt-4 max-w-sm text-base leading-relaxed text-muted-foreground">{content.subtitle}</p>}
                     {content.overviewLabels && content.overviewLabels.length > 0 && (
-                      <ul className="mt-7 flex flex-wrap justify-center gap-x-4 gap-y-1 font-serif text-[0.9375rem] italic text-muted-foreground" aria-label="Key themes">
+                      <ul className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-1 font-serif text-[0.9375rem] italic text-muted-foreground" aria-label="Key themes">
                         {content.overviewLabels.map((label) => (
                           <li key={label}>{label}</li>
                         ))}
                       </ul>
                     )}
-                    <div className="mt-7 flex flex-col items-center gap-2">
+                    <div className="mt-4 flex flex-col items-center">
                       {signoff ? (
                         <>
                           <p className="text-sm text-muted-foreground" data-testid={page === 0 ? 'text-step-signoff' : undefined}>
