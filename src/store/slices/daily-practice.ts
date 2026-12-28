@@ -24,34 +24,38 @@ function draftsWithout(card: DailyCard, part: 'morning' | 'midday' | 'evening') 
 /** Under a week is more likely a date being corrected than a tree worth keeping. */
 const WORTH_KEEPING_DAYS = 7
 
-/** Link tags to the tree they first came from so a corrected end date only changes that period. */
+/** Keep only the last interval for corrections. A tree can be removed or never planted. */
 function closePeriod(garden: Garden, records: Record<string, CelebratedMilestone>, before: string, after: string, correction: boolean) {
-  const marker = 'previous-tree'
-  const previous = correction ? garden.standing.find((tree) => tree.id === records[marker]?.treeId) : undefined
-  if (correction && (!previous || previous.days !== getCleanDays(previous.cleanDateISO, Date.parse(before)))) return {}
-
-  const from = previous?.cleanDateISO ?? before
+  const marker = 'keytag-period'
+  const last = records[marker]
+  const from = correction ? last?.from : before
+  if (typeof from !== 'string' || (correction && last?.end !== before)) return {}
   const start = parseCleanDate(from)
   const end = parseCleanDate(after)
   if (!start || !end) return {}
+
+  const existing = garden.standing.find((tree) => tree.cleanDateISO === from)
+  const removed = correction && (last?.removed === true || (last?.hadTree === true && !existing))
   const days = getCleanDays(from, end.getTime())
-  const standing = garden.standing.filter((tree) => tree !== previous)
-  const tree = days !== null && days >= WORTH_KEEPING_DAYS && !standing.some((item) => item.cleanDateISO === from)
-    ? { id: previous?.id ?? `tree_${longIdSuffix()}`, cleanDateISO: from, days }
-    : undefined
-  const celebratedMilestones: Record<string, CelebratedMilestone> = { ...records, [marker]: { id: marker, treeId: tree?.id } }
-  if (previous) {
+  const standing = garden.standing.filter((tree) => tree !== existing)
+  const hadTree = !removed && days !== null && days >= WORTH_KEEPING_DAYS
+  if (hadTree) standing.push({ id: existing?.id ?? `tree_${longIdSuffix()}`, cleanDateISO: from, days })
+
+  const period = correction && typeof last?.period === 'string' ? last.period : longIdSuffix()
+  const celebratedMilestones = { ...records }
+  if (correction) {
+    // Keep designs already present from an older period, including any notes and voices.
     for (const [key, item] of Object.entries(records)) {
-      if (key.startsWith('kept-keytag-') && item?.treeId === previous.id) delete celebratedMilestones[key]
+      if (key.startsWith('kept-keytag-') && item?.period === period) delete celebratedMilestones[key]
     }
   }
-  if (tree) {
-    standing.push(tree)
+  if (end > start) {
     for (const tag of earnedKeytags(start, end)) {
       const id = `kept-keytag-${tag.id}`
-      celebratedMilestones[id] ??= { id, treeId: tree.id }
+      celebratedMilestones[id] ??= { id, period }
     }
   }
+  celebratedMilestones[marker] = { id: marker, period, from, end: after, hadTree, removed }
   return { garden: { ...garden, standing }, celebratedMilestones }
 }
 
