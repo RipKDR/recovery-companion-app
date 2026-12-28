@@ -54,8 +54,8 @@ function closePeriod(garden: Garden, records: Record<string, CelebratedMilestone
       const id = `kept-keytag-${tag.id}`
       celebratedMilestones[id] ??= { id, period }
     }
-  }
-  celebratedMilestones[marker] = { id: marker, period, from, end: after, hadTree, removed }
+    celebratedMilestones[marker] = { id: marker, period, from, end: after, hadTree, removed }
+  } else delete celebratedMilestones[marker]
   return { garden: { ...garden, standing }, celebratedMilestones }
 }
 

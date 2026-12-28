@@ -32,7 +32,7 @@ export function EditProfileDialog({ open, onOpenChange }: EditProfileDialogProps
   const [name, setName] = useState(profile?.name ?? '')
   const [cleanDate, setCleanDate] = useState(() => cleanDateInputValue(profile?.cleanDate, timezone))
   const [problem, setProblem] = useState<string | null>(null)
-  const [correction, setCorrection] = useState(false)
+  const [correction, setCorrection] = useState<boolean | null>(null)
   const previousDay = cleanDateInputValue(profile?.cleanDate, timezone)
   const later = !!previousDay && cleanDate > previousDay
   const saving = useRef(false)
@@ -43,7 +43,7 @@ export function EditProfileDialog({ open, onOpenChange }: EditProfileDialogProps
 
   const save = async () => {
     // One save at a time: a second tap would take the unsaved date for the one to go back to.
-    if (saving.current) return
+    if (saving.current || (later && correction === null)) return
     const nextCleanDate = profile?.cleanDate && cleanDate === previousDay
       ? profile.cleanDate
       : buildCleanDateISO(cleanDate, cleanTimeInputValue(profile?.cleanDate, timezone), timezone)
@@ -53,7 +53,7 @@ export function EditProfileDialog({ open, onOpenChange }: EditProfileDialogProps
     }
     saving.current = true
     // A failed save puts the old date back, so trying again is still the same change.
-    const saved = await saveOrRevert(() => updateProfile({ name: name.trim(), cleanDate: nextCleanDate }, later && correction))
+    const saved = await saveOrRevert(() => updateProfile({ name: name.trim(), cleanDate: nextCleanDate }, later && correction === true))
     saving.current = false
     if (!saved) {
       setProblem('Not saved. Check free space and try again before closing the app.')
@@ -73,7 +73,7 @@ export function EditProfileDialog({ open, onOpenChange }: EditProfileDialogProps
       description="Your days count from your clean date."
       submitLabel="Save"
       onSubmit={save}
-      submitDisabled={!name.trim() || !cleanDate}
+      submitDisabled={!name.trim() || !cleanDate || (later && correction === null)}
       submitTestId="button-save-profile"
       cancelTestId="button-cancel-profile"
     >
@@ -99,6 +99,7 @@ export function EditProfileDialog({ open, onOpenChange }: EditProfileDialogProps
           max={todayKey}
           onChange={(event) => {
             setCleanDate(event.target.value)
+            setCorrection(null)
             setProblem(null)
           }}
           aria-invalid={problem !== null}
@@ -108,7 +109,7 @@ export function EditProfileDialog({ open, onOpenChange }: EditProfileDialogProps
         />
         {later && (
           <fieldset aria-describedby={choiceId}>
-            <legend className="text-sm font-semibold">Date change</legend>
+            <legend className="text-sm font-semibold">What changed?</legend>
             <div className="flex flex-wrap gap-x-5">
               {[false, true].map((fix) => (
                 <label key={String(fix)} className="flex min-h-11 items-center gap-2 font-medium">
@@ -124,7 +125,9 @@ export function EditProfileDialog({ open, onOpenChange }: EditProfileDialogProps
               ))}
             </div>
             <p id={choiceId} aria-live="polite" className="text-sm leading-5 text-muted-foreground">
-              {correction ? 'Skip tags from the mistyped date.' : 'Your earlier keytags stay on your ring.'}
+              {correction === null
+                ? 'Choose one to save your date.'
+                : correction ? 'Tags from the mistyped date won’t be kept.' : 'Your earlier keytags stay on your ring.'}
             </p>
           </fieldset>
         )}

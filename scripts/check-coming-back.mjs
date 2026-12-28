@@ -100,7 +100,12 @@ async function furnish({ page, saved }) {
 async function changeDate({ page, id }, date) {
   await page.goto(url + 'settings')
   await id('button-edit-profile').tap()
+  const before = await id('input-profile-clean-date').inputValue()
   await id('input-profile-clean-date').fill(date)
+  if (date > before) {
+    assert.equal(await id('button-save-profile').isDisabled(), true)
+    await page.getByRole('radio', { name: 'New start' }).tap()
+  }
   await id('button-save-profile').tap()
   await id('input-profile-clean-date').waitFor({ state: 'hidden' })
 }
@@ -156,6 +161,7 @@ try {
   await page.goto(url + 'settings')
   await id('button-edit-profile').tap()
   await id('input-profile-clean-date').fill('2026-12-22')
+  await page.getByRole('radio', { name: 'New start' }).tap()
   await page.evaluate(denyWrites)
   await id('button-save-profile').evaluate((button) => { button.click(); button.click() })
   await page.getByText('Not saved. Check free space').waitFor()
@@ -165,6 +171,7 @@ try {
   await id('button-edit-profile').tap()
   assert.equal(await id('input-profile-clean-date').inputValue(), '2026-02-20', 'a date that was not saved was kept')
   await id('input-profile-clean-date').fill('2026-12-22')
+  await page.getByRole('radio', { name: 'New start' }).tap()
   await id('button-save-profile').tap()
   await page.getByText('Not saved. Check free space').waitFor()
   await page.evaluate(() => window.freeSpace())

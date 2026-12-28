@@ -117,7 +117,7 @@ export function KeyringHero({ cleanDate, now, timezone, figure }: KeyringHeroPro
   const onRing = pickup ?? (turnedUp && pickedUp?.[pickupId(turnedUp)] ? turnedUp : null)
 
   const pickupLine = onRing && (tags.length > current.length
-    ? `Your ${onRing.name} tag joins earlier ones.`
+    ? 'Your earlier tags are still here.'
     : `Your ${onRing.name} keytag is on the ring.`)
 
   const days = getCleanDays(cleanDate, now.getTime()) ?? 0

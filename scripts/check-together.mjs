@@ -227,6 +227,7 @@ const CASES = {
     await page.goto(`${url}settings`)
     await id('button-edit-profile').click()
     await page.locator('input[type=date]').fill('2026-12-22')
+    await page.getByRole('radio', { name: 'New start' }).click()
     await page.getByRole('button', { name: /save/i }).click()
     await until(async () => (await state()).garden.standing.length === 1, 'the old tree is kept')
     await page.goto(`${url}garden`)
