@@ -8,7 +8,7 @@ import {
   QUIET,
   TEXT_LINK,
   answeredCount,
-  itemKey,
+  answerMapKey,
   type SponsorStep,
 } from '@/components/sponsor-view/shared'
 import { STEP_SHORT_TITLES, isStepData } from '@/components/steps/types'
@@ -282,16 +282,6 @@ export default function SponsorView() {
     )
   }, [])
 
-  const setNote = useCallback(
-    (key: string, text: string) => {
-      const next = { ...notesRef.current }
-      if (text.trim()) next[key] = { text, updatedAtISO: new Date().toISOString() }
-      else delete next[key]
-      replaceNotes(next)
-    },
-    [replaceNotes],
-  )
-
   useEffect(() => {
     // start awaits storage before updating; the activation slice sets no state synchronously.
     // eslint-disable-next-line react/set-state-in-effect
@@ -332,9 +322,21 @@ export default function SponsorView() {
   const answers = useMemo(
     () =>
       snapshot
-        ? new Map(snapshot.answers.map((answer) => [itemKey(answer.stepNumber, answer.questionId), answer]))
+        ? new Map(snapshot.answers.map((answer) => [answerMapKey(answer), answer]))
         : NO_ANSWERS,
     [snapshot],
+  )
+
+  const setNote = useCallback(
+    (key: string, text: string) => {
+      const next = { ...notesRef.current }
+      // A later send may omit this round. Keep its question with the private note, never the member's answer.
+      const questionText = next[key]?.questionText ?? answers.get(key)?.questionText
+      if (text.trim()) next[key] = { text, updatedAtISO: new Date().toISOString(), ...(questionText ? { questionText } : {}) }
+      else delete next[key]
+      replaceNotes(next)
+    },
+    [answers, replaceNotes],
   )
 
   const retry = () => {

@@ -14,7 +14,14 @@ export function buildSnapshot(answers: readonly SnapshotAnswer[]): SnapshotV1 {
   // Pick fields explicitly: legacy and imported objects can carry extra private properties.
   const kept = answers
     .filter(({ answer }) => answer.trim())
-    .map(({ questionId, stepNumber, answer, updatedAtISO }) => ({ questionId, stepNumber, answer, updatedAtISO }))
+    .map(({ questionId, stepNumber, answer, updatedAtISO, round, questionText }) => ({
+      questionId,
+      stepNumber,
+      answer,
+      updatedAtISO,
+      ...(round && round > 1 ? { round } : {}),
+      ...(questionText ? { questionText } : {}),
+    }))
   let lastActivityISO: string | null = null
   for (const answer of kept) {
     if (!lastActivityISO || answer.updatedAtISO > lastActivityISO) lastActivityISO = answer.updatedAtISO

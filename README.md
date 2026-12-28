@@ -36,18 +36,20 @@ Only these features send member data over the network, and each one starts with 
 | Home group and meeting corrections | A full encrypted backup keeps starred listings and their directory identities, not finder history, search location or API keys. Restoring keeps a local home group and never turns on a reminder. The correction link opens a public website without sending a report or the home group choice. |
 | Journal and midday check-in | New entries leave unchosen mood and craving ratings blank. Existing ratings are preserved. The Writing Helper can include recorded ratings only in a preview the member confirms. |
 | Meeting search, with the member's own list address set in Settings | The words typed in search, or, after tapping Near me, coordinates rounded to about a kilometre and a distance, or a request for online meetings. Sent to the meeting directory (BMLT) server the member chose. Filters stay on the phone |
-| Sponsor link | Only the step answers the member picks, previews and confirms, with their question ids and edit and send times. Encrypted on the phone; the key stays in the link and is never sent to our server |
+| Sponsor link | Only the step answers the member picks, previews and confirms, with their question ids, the wording of each question as it was answered, the round when it is a later pass, and edit and send times. Encrypted on the phone; the key stays in the link and is never sent to our server |
 | Writing Helper (AI) | After consent, the text the member sends or confirms, through `/api/ai-sponsor/chat` to an AI provider |
 | Plan for a hard day | Nothing. The date, plan name, person and meeting stay on the phone and are included in backups. Discreet mode hides plans. |
 | Voice link, one per contact | Nothing the member wrote. The phone opens a mailbox at `/api/voice-link` with a random id and a hash of the write token. Whoever holds the link records at `/leave`; the audio, and how they chose to look if they did, are encrypted in their browser with a key that stays in the link. After collection, a later pass reads the saved note and recording back on the phone before deleting the server copy. A local recovery index protects against stale-tab overwrites |
 
-Meeting reflections and the daily page stay on the phone. The Writing Helper and sponsor link never read them. They are included in backup files. No fellowship reading ships with the app; the daily page links to NA World Services.
+Meeting reflections and the daily page stay on the phone. The Writing Helper and sponsor link never read them. They are included in backup files. No fellowship reading ships with the app. The daily page links to NA World Services.
+
+Full backups keep every round of step answers, their question wording and the sponsor mark (first name and day). A single-step export contains only answers and their wording and round information. Sponsor links never include the mark. If two phones wrote different answers for the same round, the newer edit stays in place and the other text goes in a separate “Restored answers” book. First answers without stored wording keep the older restore rule where the newer edit wins.
 
 In Settings, open **Help**, then **Something’s broken** to see the app version and general error categories from this page session. No error text, member records or links enter the report. The labels disappear on reload. Copy and Open email draft are separate, explicit choices. The recipient is blank. Nothing is sent by the app; a clipboard or mail app may retain a copy.
 
 Calls, texts, maps, web links and backup files the member shares open other apps, which have their own policies.
 
-Every send on a new sponsor link needs its own confirmation: no background upload, retry or send on reconnect. Older links, labelled in the app, still send new answers automatically until sharing is stopped.
+Every send on a new sponsor link needs its own confirmation. There is no background upload, retry or send on reconnect. Older links, labelled in the app, still send new answers automatically until sharing is stopped. A sponsor's private note keeps its round's question wording when supplied, even if a later send omits that answer.
 
 The full policy is in [`public/privacy.html`](public/privacy.html). Update it whenever what leaves the phone changes.
 

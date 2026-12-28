@@ -335,7 +335,7 @@
   top: 0;
   bottom: 0;
   left: 0;
-  width: 1.75rem;
+  width: 1rem;
   border-radius: 4px 0 0 4px;
   pointer-events: none;
   /* Deep in the fold, then a low ridge of light where the leaf comes up out of it. */
