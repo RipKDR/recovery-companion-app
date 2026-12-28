@@ -18,8 +18,8 @@ This table says what is live on `master`, checked against the code on 28 Decembe
 | A | Gate: real people | owner | |
 | 10 | Your sponsor answers | | |
 | 11 | A door and a spare key | not started. Encrypted backup is manual, and nothing locks the app | |
-| 12 | Coming back | live, as a page after a later clean date or an evening check-in that says they used | [41](https://github.com/RipKDR/recovery-companion-app/pull/41) |
-| 13 | People with a memory | part live: Swap numbers shows a code to scan, then asks for theirs by hand | [7](https://github.com/RipKDR/recovery-companion-app/pull/7) |
+| 12 | Coming back | part live: a page after a later clean date, after an evening check-in that says they used, or from Resources. Still to do: the ring starts again from the new date, so the old keytags do not stay beside the new one | [41](https://github.com/RipKDR/recovery-companion-app/pull/41) |
+| 13 | People with a memory | part live: Swap numbers shows a code to scan, then asks for theirs by hand. It was there before the slices | |
 | 14 | Your story | | |
 | 15 | In the room | first version: lines, your share, bingo, logged on the way out | |
 | 16 | New here? | | |

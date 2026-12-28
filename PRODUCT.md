@@ -38,7 +38,7 @@ A pipe between members, not a mirror of their data: no account, no ads, no track
 - Owner's decision, 25 December 2026: the bar is Home, Meetings, Garden, More and Talk. Steps and Journal lead More. The garden grows from clean time and what the member does, and never shrinks, scolds or counts a miss.
 - Owner's requests, 27 December 2026, now built: Ride it out (a marble to steer in a hard moment, added to the bar beside Talk), Piece by piece (a shape puzzle), backgrounds that unlock with clean time and are kept for good, Coming back, and Plan for a hard day. The games have no score, timer or game over.
 - Privacy rules from `.github/copilot-instructions.md`: no analytics, ads or tracking without explicit opt-in; journal, contacts and sponsor data are highly sensitive; never present AI as medical care or a substitute for meetings, a sponsor or emergency services.
-- Content: original wording only (no copied fellowship literature), first names only, no fellowship logos, never affiliated and always says so.
+- Content rule: original wording only (no copied fellowship literature; the step questions do not meet this yet, see Evidence on Hand), first names only, no fellowship logos, never affiliated and always says so.
 - Budget: small, fast on cheap Android, works offline.
 - Undecided: whether the points and streak systems are retired in code; whether the step questions need rewriting (slice 09 in `docs/overhaul/BRIEF.md`); which fellowships beyond NA; languages beyond English.
 
