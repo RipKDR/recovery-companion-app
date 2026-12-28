@@ -17,8 +17,9 @@
 
 ## Validation
 
-- Run `pnpm lint` and `pnpm build` for application changes.
-- There is no test script in `package.json`; do not claim tests ran unless a test runner is added and executed.
+- Run `pnpm check:fast` for application changes: types, lint, self-checks and a build. It has no browser coverage.
+- Then run the browser suites the change affects, for example `node scripts/run-browser.mjs plans rounds`. `pnpm check:full` runs everything. `README.md` gives examples; the whole list is `defaults` in `scripts/run-browser.mjs`.
+- There is no `test` script. Say which checks ran and which did not.
 - For native behavior, verify both platform-specific implications and the web fallback when practical.
 
 ## Relevant skills

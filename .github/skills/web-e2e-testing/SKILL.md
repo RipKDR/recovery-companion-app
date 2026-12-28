@@ -5,7 +5,7 @@ description: Use when adding or running browser end-to-end tests for Recovery Co
 
 # Browser end-to-end testing
 
-- Check `package.json` and existing tests before choosing a runner. There is currently no test script; do not install a test framework unless the task calls for adding tests.
+- Use the runner that exists: `scripts/run-browser.mjs` runs `scripts/check-<name>.mjs` suites with `playwright-core` against the built app. Build first, then name the suites you need. Add a new suite to its `defaults` list. Do not install another test framework.
 - Prefer a few stable user-flow checks over implementation-detail assertions. Cover the web fallback and narrow mobile viewports for relevant flows.
 - Keep fixtures synthetic. Never use real recovery histories, journal entries, contacts, sponsor messages, or personal location data in tests, screenshots, traces, or artifacts.
 - For offline-sensitive behavior, explicitly test the offline state and restore network connectivity after the check.
