@@ -32,7 +32,7 @@ export function Section({ id, label, meta, children, className, testId, card = f
           </h2>
           {meta !== undefined && <div className="text-[0.8125rem] text-muted-foreground">{meta}</div>}
         </div>
-        <div className="rounded-3xl border border-border/80 bg-card px-4 py-1 [&>*+*]:border-t [&>*+*]:border-border/60">{children}</div>
+        <div className="plate px-4 py-1 [&>*+*]:border-t [&>*+*]:border-border/60">{children}</div>
       </section>
     )
   }
@@ -165,10 +165,7 @@ export function RowGroup({ children, className, label }: { children: ReactNode; 
   return (
     <ul
       aria-label={label}
-      className={cn(
-        'rounded-3xl border border-border/80 bg-card px-3 py-1 [&>li+li]:relative [&>li+li]:before:absolute [&>li+li]:before:left-[3.875rem] [&>li+li]:before:right-0 [&>li+li]:before:top-0 [&>li+li]:before:h-px [&>li+li]:before:bg-border/70',
-        className,
-      )}
+      className={cn('plate rows', className)}
     >
       {children}
     </ul>

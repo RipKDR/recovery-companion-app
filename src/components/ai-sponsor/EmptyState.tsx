@@ -43,7 +43,7 @@ export function EmptyState({ onPickPrompt }: { onPickPrompt: (prompt: string) =>
       </p>
 
       <Section id="ai-starters" label="Start with" className="mt-7">
-        <div>
+        <div className="plate rows">
           {STARTERS.map((starter) => {
             const Icon = starter.icon
             return (
@@ -65,7 +65,7 @@ export function EmptyState({ onPickPrompt }: { onPickPrompt: (prompt: string) =>
       </Section>
 
       <Section id="ai-people" label="Or a person" className="mt-7">
-        <div>
+        <div className="plate rows">
           <RowLink
             href="/contacts"
             leading={

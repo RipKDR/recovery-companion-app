@@ -79,7 +79,7 @@ function DayWords({ day, onType }: { day: string; onType: (written: boolean) => 
   const failed = useStorageStatus((status) => status === 'failed')
 
   return (
-    <div className="space-y-7" onBlur={commit}>
+    <div className="over-scene space-y-7" onBlur={commit}>
       <div className="space-y-2.5">
         <Question htmlFor={shareId}>What I want to share today</Question>
         <textarea
@@ -213,7 +213,7 @@ export default function TodayReflection() {
           {day === today ? '' : `This page is for ${formatLongDay(noon(day))}.`}
         </p>
         {day !== today && (
-          <div className="mt-3">
+          <div className="plate rows mt-4">
             <RowButton
               onClick={() => goTo(today)}
               leading={
@@ -257,26 +257,28 @@ export default function TodayReflection() {
         </>
       )}
       {covered && (dayCovered || others.length > 0) && (
-        <RowButton
-          onClick={() => {
-            setCovered(false)
-            heading.current?.focus({ preventScroll: true })
-          }}
-          leading={
-            <RowGlyph>
-              <Eye className={GLYPH} strokeWidth={1.75} aria-hidden="true" />
-            </RowGlyph>
-          }
-          title="Show"
-          detail="Written pages are out of sight while discreet mode is on"
-          testId="button-show-daily"
-        />
+        <div className="plate rows">
+          <RowButton
+            onClick={() => {
+              setCovered(false)
+              heading.current?.focus({ preventScroll: true })
+            }}
+            leading={
+              <RowGlyph>
+                <Eye className={GLYPH} strokeWidth={1.75} aria-hidden="true" />
+              </RowGlyph>
+            }
+            title="Show"
+            detail="Written pages are out of sight while discreet mode is on"
+            testId="button-show-daily"
+          />
+        </div>
       )}
 
       <div className="mt-9 space-y-9">
         {!covered && others.length > 0 && (
           <Section id="daily-earlier" label="Earlier pages" testId="daily-earlier">
-            <ul ref={earlierDays}>
+            <ul ref={earlierDays} className="plate rows">
               {listed.map((note) => (
                 <li key={note.date}>
                   <RowButton
@@ -310,7 +312,7 @@ export default function TodayReflection() {
             <p className="text-[0.9375rem] leading-relaxed text-muted-foreground">
               The reading itself is not in this app. NA World Services puts it on its own site.
             </p>
-            <div className="mt-1.5">
+            <div className="plate rows mt-3">
               <RowAnchor
                 href="https://na.org/daily-meditations/jft/"
                 external

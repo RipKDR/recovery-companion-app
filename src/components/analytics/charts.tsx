@@ -19,7 +19,7 @@ import { cn } from '@/lib/utils'
  * both surfaces (checked with the dataviz validator). Text stays in text tokens. Grid and axes are solid hairlines.
  */
 const INK = 'hsl(var(--foreground))'
-const SURFACE = 'hsl(var(--background))'
+const SURFACE = 'hsl(var(--card))'
 const GRID = 'hsl(var(--border))'
 const MUTED = 'hsl(var(--muted-foreground))'
 const TICK = { fill: MUTED, fontSize: 11 }
@@ -102,7 +102,7 @@ interface ChartFigureProps {
 function ChartFigure({ title, caption, children, table, testId }: ChartFigureProps) {
   const titleId = useId()
   return (
-    <figure className="border-t border-border/80 pt-4" aria-labelledby={titleId} data-testid={testId}>
+    <figure className="plate p-4" aria-labelledby={titleId} data-testid={testId}>
       <h2 id={titleId} className="text-[0.8125rem] font-semibold text-muted-foreground">
         {title}
       </h2>

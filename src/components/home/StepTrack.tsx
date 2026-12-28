@@ -28,6 +28,7 @@ export function StepTrack({ currentStep, done, answered, questions }: StepTrackP
 
   return (
     <Section id="steps-heading" label="Step work" meta={`${stepsDone} of ${done.length} done`} testId="home-step-track">
+      <div className="plate rows">
       <Link
         href="/steps"
         className="group -mx-[min(0.75rem,3.75vw)] block rounded-2xl px-[min(0.75rem,3.75vw)] py-3 transition-colors duration-150 hover:bg-foreground/[0.04] active:bg-foreground/[0.07] focus-visible:outline-2 focus-visible:outline-offset-[-2px]"
@@ -53,6 +54,7 @@ export function StepTrack({ currentStep, done, answered, questions }: StepTrackP
           {stepsDone} of {done.length} steps done.
         </span>
       </Link>
+      </div>
     </Section>
   )
 }

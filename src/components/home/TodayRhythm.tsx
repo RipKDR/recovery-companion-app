@@ -142,6 +142,7 @@ export function TodayRhythm({ dailyCard, today, requested, onRequestDone, dateLa
       id="today-heading"
       label="Today"
       meta={dateLabel}
+      className="over-scene"
       testId="today-rhythm"
     >
       <ol className="relative">

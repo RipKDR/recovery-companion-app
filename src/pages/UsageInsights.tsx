@@ -81,17 +81,19 @@ export default function UsageInsights() {
           Turn it on to see which parts of the app you use most. The counts stay on this phone and are never sent anywhere.
         </p>
         <Section id="usage-off" label="Settings" className="mt-8">
-          <RowLink
-            href="/settings?section=usage"
-            leading={
-              <RowGlyph>
-                <SlidersHorizontal className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" />
-              </RowGlyph>
-            }
-            title="Turn on counting"
-            detail="In Settings, under Usage insights"
-            testId="link-enable-analytics"
-          />
+          <div className="plate rows">
+            <RowLink
+              href="/settings?section=usage"
+              leading={
+                <RowGlyph>
+                  <SlidersHorizontal className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" />
+                </RowGlyph>
+              }
+              title="Turn on counting"
+              detail="In Settings, under Usage insights"
+              testId="link-enable-analytics"
+            />
+          </div>
         </Section>
       </div>
     )
@@ -125,7 +127,7 @@ export default function UsageInsights() {
 
         {activities.length > 0 && (
           <Section id="usage-activities" label="What you used" meta={plural(activities.length, 'kind', 'kinds')}>
-            <ul className="mt-2 space-y-3.5" data-testid="list-usage-activities">
+            <ul className="plate space-y-3.5 p-4" data-testid="list-usage-activities">
               {activities.map((activity) => (
                 <li key={activity.label} data-testid={`activity-${activity.type}`}>
                   <div className="flex items-baseline justify-between gap-4">
@@ -145,7 +147,7 @@ export default function UsageInsights() {
         )}
 
         <Section id="usage-data" label="Your counts">
-          <ul>
+          <ul className="plate rows">
             <li>
               <RowButton
                 onClick={() => {

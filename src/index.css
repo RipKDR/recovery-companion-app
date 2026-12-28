@@ -58,6 +58,16 @@
   :focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
 }
 
+@layer components {
+  /* A solid card, so nothing behind it runs through its words. With rows: a list on it, a hairline where the words start. */
+  .plate { border: 1px solid hsl(var(--border) / .8); border-radius: 1.5rem; background: hsl(var(--card)); }
+  .rows { padding: .25rem min(.75rem, 3.75vw); }
+  .rows > * + * { position: relative; }
+  .rows > * + *::before { content: ""; position: absolute; top: 0; right: 0; left: 3.875rem; height: 1px; background: hsl(var(--border) / .7); }
+  /* A row that reaches into the padding, for its highlight, starts that much further left. */
+  .rows > [class*='-mx-']::before { right: min(.75rem, 3.75vw); left: calc(3.875rem + min(.75rem, 3.75vw)); }
+}
+
 @layer utilities {
   .bg-card-gradient, .bg-card-gradient-strong { background: hsl(var(--card)); border: 1px solid hsl(var(--card-border)); }
   .glow-card { box-shadow: 0 1px 0 hsl(0 0% 100% / .03) inset, 0 12px 28px -18px hsl(0 0% 0% / .7); }
@@ -142,5 +152,11 @@ html.light .scene { --reach: var(--scene-reach, 22%); }
  * The quiet fill of chips and fields is see-through, for cards and sheets. In a part of a screen with nothing between
  * it and the picture, it is solid, so no hill runs through a word.
  */
+/*
+ * Loose words on the picture: a soft edge of the page's own colour parts the picture around them. Solid things need none.
+ */
+.scene-behind ~ * { --halo: 0 0 3px hsl(var(--background)), 0 0 6px hsl(var(--background)), 0 0 10px hsl(var(--background)); }
+.plate, .bg-card, .bg-foreground, .bg-primary, [class*=' bg-[#'] { --halo: none; text-shadow: none; }
+:is(h1, h2, h3, p, label), .over-scene { text-shadow: var(--halo, none); }
 .over-scene [class*=' bg-foreground/[0.0'] { background-color: color-mix(in srgb, hsl(var(--foreground)) 10%, hsl(var(--background))); }
 .over-scene [class*=' bg-foreground/[0.0'][class*='hover:bg-']:hover { background-color: color-mix(in srgb, hsl(var(--foreground)) 15%, hsl(var(--background))); }

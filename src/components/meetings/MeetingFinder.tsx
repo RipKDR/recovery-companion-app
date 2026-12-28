@@ -573,7 +573,7 @@ export function MeetingFinder({ onOpen, savedCount = 0, today = false }: Meeting
       </p>
 
       {isLoading && results.length === 0 && (
-        <ul className="mt-2" aria-label="Searching for meetings">
+        <ul className="plate rows mt-2" aria-label="Searching for meetings">
           {[0, 1, 2].map((key) => (
             <li key={key} className="flex min-h-16 items-center gap-3.5 py-2.5">
               <span className="h-9 w-12 rounded-lg bg-foreground/[0.06] motion-safe:animate-pulse" />
@@ -603,7 +603,7 @@ export function MeetingFinder({ onOpen, savedCount = 0, today = false }: Meeting
           {visible.map((group) => (
             <div key={group.label}>
               <h3 className="pb-0.5 pt-2 text-[0.8125rem] font-semibold text-muted-foreground">{group.label}</h3>
-              <ul>
+              <ul className="plate rows">
                 {group.meetings.map(({ meeting, start }) => (
                   <MeetingRow key={meeting.id} meeting={meeting} start={start} starred={starred.has(meeting.id)} onOpen={onOpen} onStar={toggleStar} />
                 ))}
@@ -611,7 +611,7 @@ export function MeetingFinder({ onOpen, savedCount = 0, today = false }: Meeting
             </div>
           ))}
           {!showAll && results.length > SHOWN && (
-            <RowButton onClick={() => setShowAll(true)} title={`Show all ${results.length}`} testId="button-show-all-meetings" />
+            <div className="plate rows"><RowButton onClick={() => setShowAll(true)} title={`Show all ${results.length}`} testId="button-show-all-meetings" /></div>
           )}
         </div>
       )}
@@ -622,10 +622,10 @@ export function MeetingFinder({ onOpen, savedCount = 0, today = false }: Meeting
         </p>
       )}
       {widerKm && !isLoading && !isAA && (
-        <RowButton onClick={() => chooseRadius(widerKm)} title={`Look within ${widerKm} km`} testId="button-look-further" />
+        <div className="plate rows mt-2"><RowButton onClick={() => chooseRadius(widerKm)} title={`Look within ${widerKm} km`} testId="button-look-further" /></div>
       )}
 
-      <div className="mt-3">
+      <div className="plate rows mt-3">
         {isAA && aaRow}
         {savedCount > 0 && (
           <RowLink

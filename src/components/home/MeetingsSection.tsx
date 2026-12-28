@@ -60,6 +60,7 @@ export function MeetingsSection({ soon, nextReminder, now, cacheNote, discreet =
 
   return (
     <Section id="meetings-heading" label={discreet ? 'Coming up' : 'Next meetings'} meta={!discreet && next.length > 0 && where ? where : undefined} className="pt-2" testId="home-meetings">
+      <div className="plate rows">
       {shown.map((sitting, index) => {
         const { meeting, start } = sitting
         const town = meeting.format === 'online' ? 'Online' : typeof meeting.location === 'object' ? meeting.location.city || meeting.location.state : meeting.location
@@ -158,6 +159,7 @@ export function MeetingsSection({ soon, nextReminder, now, cacheNote, discreet =
         detail={discreet ? undefined : 'Catch a line, sort out your share, play bingo'}
         testId="home-room"
       />
+      </div>
     </Section>
   )
 }
