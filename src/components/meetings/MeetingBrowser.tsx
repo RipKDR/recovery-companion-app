@@ -251,12 +251,15 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
   const here = placeFromZone(zone)
   const wider = listsOf(here) && !unlisted ? here : null
   const townWord = home ? 'Suburb' : 'Town'
+  const partial = ready && missing && !waiting && !words
+  // For a button that goes with its own tap: focus moves to the line that says what is showing instead.
+  const toSentence = () => sentence.current?.focus({ preventScroll: true })
   // An empty day shows the next one that has any, so with none to show there is nothing on any day.
   const emptyText = soon ? 'Nothing starting in the next two hours. Pick a day or try online.' : words
     ? `Nothing matches “${words}”. Try a ${townWord.toLowerCase()}, a postcode or part of the name.`
     : near && !online
-      ? `No meetings within ${formatDistance(NEAR_KM)} this week. Try somewhere wider or online.`
-      : `No meetings${kinds.length > 0 ? ' like that' : ''} this week. Try ${online ? 'another place' : 'another place or online'}.`
+      ? `No meetings${kinds.length > 0 ? ' like that' : ''} within ${formatDistance(NEAR_KM)} this week. Try somewhere wider or online.`
+      : `No meetings${kinds.length > 0 ? ' like that' : ''} ${partial ? 'in what loaded' : 'this week'}. Try ${online ? 'another place' : 'another place or online'}.`
 
   return (
     <Section id="meetings-find" label="Find a meeting" className="scroll-mt-6 border-t-0 pt-0 over-scene [&>div:first-child]:sr-only" testId="meetings-find">
@@ -361,7 +364,7 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
                 className={cn(
                   'flex min-h-12 min-w-0 flex-col items-center justify-center rounded-2xl transition-[background-color,transform] duration-150 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring',
                   chosen ? 'bg-foreground text-background' : 'text-foreground',
-                  skipped && dayFrom(later[0].start, 0).getTime() === date.getTime() && 'ring-1 ring-inset ring-foreground/60',
+                  ready && skipped && dayFrom(later[0].start, 0).getTime() === date.getTime() && 'ring-1 ring-inset ring-foreground/60',
                 )}
                 data-testid={`meeting-day-${index}`}
               >
@@ -375,7 +378,7 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
       )}
 
       <p className="sr-only" role="status" data-testid="finder-status">
-        {loading ? 'Getting the meeting list.' : failed ? '' : `${skipped ? `${daySentence(day, label, now, kinds.length > 0)} ${dayAndDate(later[0], now)}: ` : ''}${found.length} ${found.length === 1 ? 'meeting' : 'meetings'}.`}
+        {loading ? 'Getting the meeting list.' : failed ? '' : `${skipped ? `${daySentence(day, label, now, kinds.length > 0)} ${dayAndDate(later[0], now)}: ` : ''}${found.length} ${found.length === 1 ? 'meeting' : 'meetings'}.${partial ? ' Some online meetings didn’t load.' : ''}`}
       </p>
 
       {loading && (
@@ -406,12 +409,11 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
       )}
 
       {/* Tonight there is still somewhere to turn: online, or a person. */}
-      {ready && skipped && dayIndex === 0 && (
+      {ready && !soon && !words && dayIndex === 0 && day.length === 0 && (
         <div className="mt-2.5">
           {online || !connected ? <HumanSupport look="strong" testId="meetings-talk" /> : (
             <Button
-              // It goes with the tap, so focus moves to the line that says what is showing instead.
-              onClick={() => { change(() => setOnline(true)); sentence.current?.focus({ preventScroll: true }) }}
+              onClick={() => { change(() => setOnline(true)); toSentence() }}
               className="w-full rounded-full text-[0.9375rem] font-semibold"
               data-testid="button-online-now"
             >
@@ -419,6 +421,10 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
             </Button>
           )}
         </div>
+      )}
+
+      {partial && (
+        <RowButton onClick={() => { void retryOnlineList(); toSentence() }} title="Some online meetings didn’t load" detail="Try again" className="mt-2" testId="button-retry-online" />
       )}
 
       {ready && (
@@ -453,9 +459,6 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
                 <RowButton onClick={() => choosePlace(wider)} title={`Look across ${placeName(wider)}`} testId="button-look-further" />
               )}
             </div>
-          )}
-          {missing && !waiting && !words && (
-            <RowButton onClick={() => void retryOnlineList()} title="Some online meetings didn’t load" detail="Try again" testId="button-retry-online" />
           )}
           {checkedNote && <p className="text-[0.8125rem] leading-snug text-muted-foreground" data-testid="meeting-cache-age">{checkedNote}</p>}
         </FlipList>

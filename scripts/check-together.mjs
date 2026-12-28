@@ -230,14 +230,17 @@ const CASES = {
       assert.equal(await id('meetings-sentence').evaluate((el) => el === document.activeElement), true, 'focus is not lost with the button')
       assert.equal(await id('meetings-sentence').innerText(), 'Getting what’s on online.')
       assert.equal(await id('finder-empty').count(), 0)
+      assert.deepEqual(await ringed(), [], 'no day is marked before the list is here')
       answer()
       await id('button-retry-online').waitFor()
+      assert.match(await id('finder-status').innerText(), /Some online meetings didn’t load\.$/)
       assert.match((await names(page, 'meeting-result-')).join(), /Anywhere Online/, 'NA Australia’s own online meetings stay')
       await ctx.unroute(online)
       mode.is = 'ok'
       await id('button-retry-online').click()
       await page.getByText('Round the Clock').first().waitFor()
       assert.equal(await id('button-retry-online').count(), 0)
+      assert.equal(await id('meetings-sentence').evaluate((el) => el === document.activeElement), true, 'focus is not lost with Try again')
       // Nothing online tonight either: someone to ring, not a dead end.
       assert.equal(await id('meetings-sentence').innerText(), 'Nothing left tonight.')
       await id('meetings-talk').waitFor()
