@@ -37,7 +37,7 @@ const PROBLEM = "That didn't save. Check free space and try again."
 const TAB =
   'min-h-11 rounded-full px-1 text-[0.8125rem] font-semibold data-[state=active]:bg-foreground data-[state=active]:text-background data-[state=active]:shadow-none'
 
-/** "Make it yours": a live book above four short sets of choices, with the save action always in reach. */
+/** A live book above four short sets of choices, with the save action always in reach. */
 export function CoverSheet({ open, onOpenChange, initial, eyebrow, title, description, submitLabel, onSubmit, onRemove, ask }: CoverSheetProps) {
   const [words, setWords] = useState({ title: initial.title, line: initial.line ?? '' })
   const [colour, setColour] = useState(initial.colour)
