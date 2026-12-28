@@ -285,7 +285,7 @@ const CASES = {
   },
   async 'meetings are there without being asked for, on Home and in the finder, and stay there offline'() {
     const mode = { is: 'ok' }
-    const { ctx, page, id, look, asked } = await open({ mode })
+    const { ctx, page, id, look, asked, state, until } = await open({ mode })
     await id('home-meetings').getByText('Back Room Brunswick').waitFor()
     const home = await names(page, 'home-meeting-')
     assert.equal(home.length, 3)
@@ -312,6 +312,8 @@ const CASES = {
     await id('home-meetings').getByText('New South Wales').waitFor()
     await id('nav-meetings').click()
     await id('select-state').selectOption('VIC')
+    // A page left before storage finishes reopens on the last place that was saved.
+    await until(async () => (await state()).settings.meetingPlace?.state === 'VIC', 'the place is saved')
     mode.is = 'down'
     await page.goto(url)
     await id('home-meetings').getByText('Back Room Brunswick').waitFor()
