@@ -60,7 +60,8 @@ export function MeetingsSection({ soon, nextReminder, now, cacheNote, discreet =
 
   return (
     <Section id="meetings-heading" label={discreet ? 'Coming up' : 'Next meetings'} meta={!discreet && next.length > 0 && where ? where : undefined} className="pt-2" testId="home-meetings">
-      <div className="plate rows">
+      {/* Reaches past the text column, like the card in Today, so tonight's meeting keeps its width and stays on the first screen. */}
+      <div className="plate rows -mx-[min(0.75rem,3.75vw)] py-0">
       {shown.map((sitting, index) => {
         const { meeting, start } = sitting
         const town = meeting.format === 'online' ? 'Online' : typeof meeting.location === 'object' ? meeting.location.city || meeting.location.state : meeting.location
