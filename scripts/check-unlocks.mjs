@@ -108,6 +108,32 @@ try {
   await quiet('editing the clean date was announced')
   await page.locator('[data-testid=backdrop] [data-scene=gum-trees]').waitFor({ state: 'attached' })
 
+  // Nothing in the picture runs through a row or a page being written on: they are solid. Only loose words are edged.
+  for (const path of ['', 'contacts', 'resources', 'worksheets', 'usage-insights', 'today-reflection', 'meetings']) {
+    await page.goto(url + path)
+    await id('backdrop').waitFor({ state: 'attached' })
+    const ROW = 'a.group.min-h-14, button.group.min-h-14, textarea'
+    await page.locator(ROW).first().waitFor()
+    const seen = await page.evaluate((rows) => {
+      const under = (el) => {
+        for (let at = el; at && at !== document.body; at = at.parentElement) {
+          const paint = getComputedStyle(at).backgroundColor
+          const alpha = /^rgba|\//.test(paint) ? Number.parseFloat(paint.split(/[,/]/).at(-1)) : 1
+          if (alpha === 1) return at
+        }
+        return null
+      }
+      const shown = [...document.querySelectorAll('body *')].filter((el) => el.checkVisibility())
+      const name = (el) => el.closest('[data-testid]')?.dataset.testid ?? el.textContent.slice(0, 40)
+      return {
+        bare: shown.filter((el) => el.matches(rows) && !under(el)).map(name),
+        glowing: shown.filter((el) => [...el.childNodes].some((node) => node.nodeType === 3 && node.data.trim()) && getComputedStyle(el).textShadow !== 'none' && under(el)).map(name),
+        edged: getComputedStyle(document.querySelector('h1, h2')).textShadow !== 'none',
+      }
+    }, ROW)
+    assert.deepEqual(seen, { bare: [], glowing: [], edged: true }, `/${path} over a picture`)
+  }
+
   // Keep one, or none; the ones ahead say when they open.
   await page.goto(url + 'settings')
   await id('button-colour').click()
