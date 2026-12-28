@@ -34,6 +34,8 @@
   .light .delete-contrast{color:hsl(4 70% 36%) !important}
   .high-contrast{--muted-foreground: 214 12% 82%;--border: 216 10% 42%;--input: 215 9% 52%;--ring: 216 15% 90%}
   .light.high-contrast{--muted-foreground: 210 9% 26%;--border: 60 4% 58%;--input: 60 4% 46%;--ring: 210 9% 20%}
+  /* Light theme: a filled field is all but the same white as its card, so draw its edge (3:1, WCAG 1.4.11). */
+  .light :is(input, textarea)[class*='bg-foreground/']:not([class*='border-border']):not(:focus-visible) { box-shadow: inset 0 0 0 1px hsl(var(--foreground) / .48); }
 
   * { @apply border-border; }
   /* Keep what keyboard focus or scrollIntoView brings up clear of the fixed bottom nav (WCAG 2.4.11). */
