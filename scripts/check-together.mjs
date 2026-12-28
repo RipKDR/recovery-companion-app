@@ -451,6 +451,7 @@ const CASES = {
     await id('home-room').waitFor()
     await until(async () => { const now = await state(); return !now.room && now.meetings.some((meeting) => meeting.date === '2026-12-23' && meeting.name === 'Back Room Brunswick') }, 'the meeting is logged')
     const [kept] = Object.values((await state()).reflections)
+    assert.equal((await state()).meetings.find((meeting) => meeting.id === kept.meetingId)?.program, 'NA', 'Room keeps the chosen listing’s fellowship across reload')
     assert.equal(kept.spoke, 'Invented line one\nInvented line two, not kept yet')
     assert.equal(kept.meetingName, 'Back Room Brunswick')
     await until(async () => (await state()).garden.visitors.magpie, 'the first meeting brings the magpie')

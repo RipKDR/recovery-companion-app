@@ -137,7 +137,7 @@ function validGarden(data: Record<string, unknown>): boolean {
     && (room === undefined || (record(room)
       && stamped(room.startedAtISO) && texts(room.lines) && typeof room.share === 'string'
       && Array.isArray(room.marked) && room.marked.every((square) => Number.isInteger(square))
-      && optionalText(room, ['draft', 'meetingId', 'meetingName'])))
+      && optionalText(room, ['draft', 'meetingId', 'meetingName', 'meetingProgram'])))
 }
 
 const validAnswerFields = (answer: Record<string, unknown>) =>

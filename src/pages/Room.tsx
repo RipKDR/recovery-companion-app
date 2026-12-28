@@ -85,12 +85,21 @@ function Arrive({ left, onClose, onStart }: ArriveProps) {
   const place = useMeetingPlace()
   const started = useRef(false)
 
-  const start = (meeting?: { id: string; name: string }) => {
+  const start = (meeting?: Sitting['meeting']) => {
     if (started.current) return
     started.current = true
     haptics.light()
     // Lines from a meeting that was never finished come along rather than being lost.
-    onStart({ startedAtISO: new Date().toISOString(), meetingId: meeting?.id, meetingName: meeting?.name, lines: left?.lines ?? [], draft: left?.draft, share: left?.share ?? '', marked: [] })
+    onStart({
+      startedAtISO: new Date().toISOString(),
+      meetingId: meeting?.id,
+      meetingName: meeting?.name,
+      meetingProgram: meeting?.program,
+      lines: left?.lines ?? [],
+      draft: left?.draft,
+      share: left?.share ?? '',
+      marked: [],
+    })
   }
 
   const close = useMemo(() => {
@@ -315,7 +324,7 @@ function Leaving({ room, onBack, onDone }: { room: RoomSession; onBack: () => vo
       dayOfWeek: began.getDay(),
       time: listed?.time ?? format(began, 'HH:mm'),
       format: listed?.format ?? 'in-person',
-      program: listed?.program ?? '',
+      program: room.meetingProgram ?? listed?.program ?? '',
       source: 'manual',
       isFavorite: false,
       reminderEnabled: false,
