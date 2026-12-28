@@ -54,7 +54,9 @@ const NUMBERS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'E
 const count = (n: number) => NUMBERS[n] ?? String(n)
 
 /** The day in a sentence, short enough for one line on a small phone: "Three on now. Nine to come." */
-function daySentence(day: readonly Sitting[], label: string, now: Date): string {
+function daySentence(day: readonly Sitting[], label: string, now: Date, filtered: boolean): string {
+  // With a filter on, "one still to come" would read as one meeting in the whole state.
+  if (filtered && day.length > 0) return `${count(day.length)} ${day.length === 1 ? 'match' : 'matches'} ${label === 'Today' ? 'left today' : label === 'Tomorrow' ? 'tomorrow' : `on ${label}`}.`
   const on = day.filter((sitting) => isOn(sitting, now)).length
   const coming = day.length - on
   if (label !== 'Today') return day.length === 0 ? `Nothing on ${label.toLowerCase() === 'tomorrow' ? 'tomorrow' : label}.` : `${count(day.length)} on ${label === 'Tomorrow' ? 'tomorrow' : label}.`
@@ -222,12 +224,12 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
     ? `Nothing matches “${words}”. Try a ${townWord.toLowerCase()}, a postcode or part of the name.`
     : near && !online
       ? `No meetings within ${formatDistance(NEAR_KM)} ${label === 'Today' ? 'for the rest of today' : `on ${label}`}. Try another day, somewhere wider, or online.`
-      : `No meetings like that ${label === 'Today' ? 'for the rest of today' : `on ${label}`}. Try another day${online ? '' : ' or online'}.`
+      : `No meetings${kinds.length > 0 ? ' like that' : ''} ${label === 'Today' ? 'for the rest of today' : `on ${label}`}. Try another day${online ? '' : ' or online'}.`
 
   return (
     <Section id="meetings-find" label="Find a meeting" className="scroll-mt-6 border-t-0 pt-0 over-scene [&>div:first-child]:sr-only" testId="meetings-find">
       <p className="font-serif text-[min(1.5rem,6.8vw)] font-medium leading-[1.15] tracking-[-0.015em] text-foreground [font-optical-sizing:auto] [text-wrap:balance]" data-testid="meetings-sentence">
-        {loading ? (online ? 'Getting what’s on online.' : 'Getting tonight’s meetings.') : failed ? 'The meeting list didn’t load.' : soon ? `${count(found.length)} in the next two hours.` : words ? `${count(all.length)} ${all.length === 1 ? 'meeting' : 'meetings'} for “${words}”.` : daySentence(day, label, now)}
+        {loading ? (online ? 'Getting what’s on online.' : 'Getting tonight’s meetings.') : failed ? 'The meeting list didn’t load.' : soon ? `${count(found.length)} in the next two hours.` : words ? `${count(all.length)} ${all.length === 1 ? 'meeting' : 'meetings'} for “${words}”.` : daySentence(day, label, now, kinds.length > 0)}
       </p>
 
       <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Where">
@@ -279,17 +281,18 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
           aria-expanded={choosing}
           aria-controls={filtersId}
           className={cn(
-            'grid size-12 shrink-0 place-items-center rounded-2xl transition-[background-color,color,transform] duration-150 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+            'flex size-12 shrink-0 items-center justify-center gap-1 rounded-2xl text-sm font-semibold transition-[background-color,color,transform] duration-150 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
             choosing || filtersOn > 0 ? 'bg-foreground text-background' : 'bg-foreground/[0.06] text-foreground hover:bg-foreground/[0.1]',
           )}
           data-testid="button-filters"
         >
           <SlidersHorizontal className={GLYPH} aria-hidden="true" />
+          {filtersOn > 0 && <span aria-hidden="true">{filtersOn}</span>}
         </button>
       </div>
 
       {/* Always in the page, because the button above names it. */}
-      <div id={filtersId} className={cn('-mx-6 flex gap-2 overflow-x-auto px-6 [scrollbar-width:none] [&>button]:shrink-0', (choosing || filtersOn > 0) && 'mt-2')} role="group" aria-label="Meeting filters" data-testid="finder-filters">
+      <div id={filtersId} className={cn('-mx-6 flex gap-2 overflow-x-auto pl-6 pr-14 [mask-image:linear-gradient(to_right,black_calc(100%-3.5rem),transparent)] [scrollbar-width:none] [&>button]:shrink-0', (choosing || filtersOn > 0) && 'mt-2')} role="group" aria-label="Meeting filters" data-testid="finder-filters">
         {(choosing || soon) && (
           <Choice shape="chip" pressed={soon} onPress={() => changeFilter(() => setSoon(!soon))} testId="filter-starts-soon">
             Next 2 hours{soon && off}
@@ -309,7 +312,7 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
       </div>
 
       {!words && (
-        <div className="mt-2 grid grid-cols-7 gap-1 rounded-2xl bg-foreground/[0.06] max-[379px]:-mx-[min(1.25rem,6vw)] max-[379px]:gap-0" role="group" aria-label="Day" data-testid="meeting-days">
+        <div className="mt-2 grid grid-cols-7 gap-1 rounded-2xl bg-foreground/[0.06] max-[379px]:gap-0 max-[359px]:-mx-[min(1.25rem,6vw)]" role="group" aria-label="Day" data-testid="meeting-days">
           {days.map((date, index) => {
             const chosen = !soon && index === dayIndex
             return (
