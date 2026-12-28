@@ -104,6 +104,9 @@ html[data-fade] *, html[data-fade] *::before, html[data-fade] *::after {
 .colour-range:focus-visible::-webkit-slider-thumb { outline: 2px solid hsl(var(--ring)); outline-offset: 3px; }
 .colour-range:focus-visible::-moz-range-thumb { outline: 2px solid hsl(var(--ring)); outline-offset: 3px; }
 
+/* Radix Slider 1.7 sets touch-action: none inline on its root; the voice scrubber must still scroll the sheet vertically. */
+.voice-scrubber { touch-action: pan-y !important; }
+
 @keyframes page-arrive {
   from { opacity: .86; translate: 0 4px; }
   to { opacity: 1; translate: 0 0; }

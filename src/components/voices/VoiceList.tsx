@@ -137,7 +137,7 @@ export function VoiceList({ notes, player, recordings, tags, onGone }: VoiceList
                   thumbLabel={`Position in ${note.from}’s voice`}
                   valueText={`${formatDuration(at)} of ${formatDuration(note.duration)}`}
                   // Up and down still scrolls; only a sideways drag scrubs.
-                  className="mt-1 h-11 touch-pan-y"
+                  className="voice-scrubber mt-1 h-11 touch-pan-y"
                   trackClassName="h-1 bg-foreground/[0.16]"
                   rangeClassName="bg-foreground"
                 />
