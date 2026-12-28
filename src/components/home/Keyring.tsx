@@ -29,6 +29,7 @@ interface Body {
   through: boolean
   /** Progress of the highlight that sweeps a tag's face after it lands; below 0 is the pause before, null is none. */
   glint: number | null
+  face?: { image: HTMLCanvasElement; key: string }
 }
 
 interface Grab {
@@ -173,7 +174,7 @@ function drawVoiceMark(ctx: CanvasRenderingContext2D, ink: string, unheard: bool
   ctx.restore()
 }
 
-function drawTag(ctx: CanvasRenderingContext2D, b: Body, { dpr, dark, discreet, metal, tiltX, ax, ay, voices }: DrawContext) {
+function drawFace(ctx: CanvasRenderingContext2D, b: Body, { dpr, dark, discreet, tiltX, voices }: DrawContext) {
   const { h, t, tag } = b
   const theta = Math.atan2(t.x - h.x, t.y - h.y)
   const phi = -theta
@@ -276,6 +277,38 @@ function drawTag(ctx: CanvasRenderingContext2D, b: Body, { dpr, dark, discreet, 
     if (unheard !== undefined) drawVoiceMark(ctx, tag.ink, unheard)
   }
   ctx.restore()
+}
+
+// Keep changing reflections on the front tag. Behind it, rotate a stamp instead of repainting shadows and type.
+function drawTag(ctx: CanvasRenderingContext2D, b: Body, scene: DrawContext, front: boolean) {
+  const { h, t } = b
+  const { ax, ay, metal, dpr } = scene
+  if (front || b.state !== 'ring' || b.glint !== null || scene.discreet || b.tag.glow) {
+    drawFace(ctx, b, scene)
+  } else {
+    const key = `${dpr}/${scene.dark}/${scene.voices.get(b.tag.id)}/${document.fonts.status}`
+    const pad = 32
+    const x = W / 2 + pad
+    const y = HOLE_Y + pad
+    if (b.face?.key !== key) {
+      const image = document.createElement('canvas')
+      image.width = Math.ceil((W + 2 * pad) * dpr)
+      image.height = Math.ceil((H + 2 * pad) * dpr)
+      const stamp = image.getContext('2d')
+      if (stamp) {
+        stamp.scale(dpr, dpr)
+        drawFace(stamp, { ...b, h: point(x, y), t: point(x, y + LEN) }, { ...scene, tiltX: 0 })
+        b.face = { image, key }
+      }
+    }
+    if (b.face?.key === key) {
+      ctx.save()
+      ctx.translate(h.x, h.y)
+      ctx.rotate(-Math.atan2(t.x - h.x, t.y - h.y))
+      ctx.drawImage(b.face.image, -x, -y, b.face.image.width / dpr, b.face.image.height / dpr)
+      ctx.restore()
+    } else drawFace(ctx, b, scene)
+  }
 
   // The ring runs in front of the hole, so the tag reads as threaded. A tag still in the air isn't threaded yet.
   if (b.state !== 'ring') return
@@ -550,8 +583,9 @@ export function Keyring({
     const separate = (p: Pt, q: Pt, gap: number, a: Body | null, c: Body | null) => {
       const dx = q.x - p.x
       const dy = q.y - p.y
-      const d = Math.hypot(dx, dy)
-      if (d >= gap || d === 0) return
+      const square = dx * dx + dy * dy
+      if (square >= gap * gap || square === 0) return
+      const d = Math.sqrt(square)
       const nx = dx / d
       const ny = dy / d
       const push = (gap - d) / 2
@@ -593,7 +627,7 @@ export function Keyring({
       ctx.clearRect(0, 0, width, HEIGHT)
       drawStrap(ctx, ax, ay, styleRef.current.strap, scene.metal)
       drawRing(ctx, ax, ay, scene.metal)
-      for (const b of bodies) if (b.state !== 'waiting') drawTag(ctx, b, scene)
+      for (const b of bodies) if (b.state !== 'waiting') drawTag(ctx, b, scene, b === bodies.at(-1))
     }
 
     redrawRef.current = draw

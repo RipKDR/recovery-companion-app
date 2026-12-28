@@ -91,7 +91,7 @@ For quick feedback after a successful build, use `node scripts/run-browser.mjs` 
 | Step rounds and sponsor sign-off | `rounds books old-records` |
 | Hard days | `plans coming-back` |
 | Games | `ride puzzle` |
-| Keytags and sharing days clean | `share-days personal voices` |
+| Keytags and sharing days clean | `share-days personal voices coming-back` |
 | Colours, backgrounds and unlock moments | `colours unlocks motion` |
 | Analytics, usage counts, swapping numbers, support suggestions, stopping the Writing Helper, reminders, updates | `nested` |
 

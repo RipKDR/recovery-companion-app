@@ -92,6 +92,7 @@ async function furnish({ page, saved }) {
     state.voiceNotes = {
       gone: { ...voice, id: 'gone', from: 'Lee Sample', mediaId: 'media_gone', receivedAtISO: '2026-12-02T00:00:00.000Z' },
       kept: { ...voice, id: 'kept', from: 'Dana Example', mediaId: 'media_kept', receivedAtISO: '2026-12-01T00:00:00.000Z' } }
+    state.keytagNotes = { '6m': { text: 'Tea with Dana', updatedAtISO: at } }
     state.journalEntries = { j: { id: 'j', content: 'A made-up page', tags: [], createdAtISO: at, updatedAtISO: at } }
   `)
 }
@@ -99,7 +100,12 @@ async function furnish({ page, saved }) {
 async function changeDate({ page, id }, date) {
   await page.goto(url + 'settings')
   await id('button-edit-profile').tap()
+  const before = await id('input-profile-clean-date').inputValue()
   await id('input-profile-clean-date').fill(date)
+  if (date > before) {
+    assert.equal(await id('button-save-profile').isDisabled(), true)
+    await page.getByRole('radio', { name: 'New start' }).tap()
+  }
   await id('button-save-profile').tap()
   await id('input-profile-clean-date').waitFor({ state: 'hidden' })
 }
@@ -133,6 +139,30 @@ async function look({ page }, name) {
 }
 
 try {
+  // A failed correction can reach new scenes and seeds before the storage error returns.
+  const retry = await open()
+  await changeDate(retry, '2026-12-22')
+  await retry.id('coming-back').waitFor()
+  const original = await retry.saved()
+  await retry.page.goto(url + 'settings')
+  await retry.id('button-edit-profile').tap()
+  await retry.id('input-profile-clean-date').fill('2016-01-01')
+  await retry.page.evaluate(denyWrites)
+  await retry.id('button-save-profile').tap()
+  await retry.page.getByText('Not saved. Check free space').waitFor()
+  await retry.page.evaluate(() => window.freeSpace())
+  await retry.id('button-cancel-profile').tap()
+  await retry.id('button-edit-profile').tap()
+  await retry.id('input-profile-name').fill('Retry')
+  await retry.id('button-save-profile').tap()
+  await retry.until((state) => state.profile.name === 'Retry', 'the next profile save failed')
+  const recovered = await retry.saved()
+  assert.equal(recovered.profile.cleanDate, original.profile.cleanDate)
+  assert.deepEqual(recovered.celebratedMilestones['keytag-period'], original.celebratedMilestones['keytag-period'])
+  assert.ok(recovered.celebratedMilestones['kept-keytag-9m'])
+  assert.deepEqual(recovered.garden.standing, original.garden.standing)
+  await retry.ctx.close()
+
   const app = await open()
   const { page, id, saved, until } = app
   await furnish(app)
@@ -155,6 +185,7 @@ try {
   await page.goto(url + 'settings')
   await id('button-edit-profile').tap()
   await id('input-profile-clean-date').fill('2026-12-22')
+  await page.getByRole('radio', { name: 'New start' }).tap()
   await page.evaluate(denyWrites)
   await id('button-save-profile').evaluate((button) => { button.click(); button.click() })
   await page.getByText('Not saved. Check free space').waitFor()
@@ -164,6 +195,7 @@ try {
   await id('button-edit-profile').tap()
   assert.equal(await id('input-profile-clean-date').inputValue(), '2026-02-20', 'a date that was not saved was kept')
   await id('input-profile-clean-date').fill('2026-12-22')
+  await page.getByRole('radio', { name: 'New start' }).tap()
   await id('button-save-profile').tap()
   await page.getByText('Not saved. Check free space').waitFor()
   await page.evaluate(() => window.freeSpace())
@@ -260,9 +292,24 @@ try {
   await id('coming-back-close').tap()
   await id('button-arrange-top').waitFor()
   assert.equal(new URL(page.url()).pathname, '/')
+  await until((state) => state.celebratedMilestones['keytag-welcome'], 'the white tag was not picked up')
   await page.reload()
   await id('button-arrange-top').waitFor()
   await quiet(app, 'it came back by itself')
+  assert.equal(await id('clean-days').innerText(), '1')
+  assert.match(await id('next-keytag').innerText(), /orange/)
+  assert.match(await id('keyring').getAttribute('aria-label'), /blue,.*white\. Voices on: 6 months/)
+  await id('button-keytags').tap()
+  await id('big-tag-welcome').waitFor()
+  assert.equal(await id('pick-tag-welcome').count(), 1)
+  await id('pick-tag-6m').tap()
+  await id('big-tag-6m').waitFor()
+  assert.equal(await id('input-keytag-note').inputValue(), 'Tea with Dana')
+  await id('keytag-voices').getByText('Dana Example').first().waitFor()
+  assert.equal(await id('button-share-from-tag').count(), 0)
+  await id('button-close-keytags').tap()
+  await id('keytag-sheet').waitFor({ state: 'hidden' })
+  console.log('PASS earlier keytags, writing and voices after retry and reload, current count and tag first')
 
   // The evening: only "No" opens it, and only the first time.
   await evening(app, '#clean-close')

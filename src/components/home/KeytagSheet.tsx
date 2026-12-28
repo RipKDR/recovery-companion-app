@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from 'react'
+import { Fragment, lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from 'react'
 import * as RadioGroupPrimitive from '@radix-ui/react-radio-group'
 import { AudioLines, Mic } from 'lucide-react'
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
@@ -177,6 +177,9 @@ interface KeytagSheetProps {
 /** The keyring in the hand: hear a tag, turn it over, write on the back of it, and change what it hangs from. */
 export default function KeytagSheet({ tagIds, initialTagId, open, onOpenChange }: KeytagSheetProps) {
   const tags = keytagsFromIds(tagIds)
+  // Previous designs hang behind the current set, which starts with Welcome.
+  const split = tags.findIndex((tag) => tag.id === 'welcome')
+  const choices = split > 0 ? [...tags.slice(split), ...tags.slice(0, split)] : tags
   const notes = useRecoveryStore((state) => state.keytagNotes)
   const metal = useRecoveryStore((state) => state.settings.keyringMetal)
   const strap = useRecoveryStore((state) => state.settings.keyringStrap)
@@ -227,12 +230,13 @@ export default function KeytagSheet({ tagIds, initialTagId, open, onOpenChange }
   const sounding = player.playing && here.some((note) => note.id === player.activeId)
 
   if (!current) return null
+  const fromBefore = split > 0 && tags.indexOf(current) < split
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
       <DrawerContent ref={sheet} className="max-h-[94dvh] rounded-t-[1.75rem] border-border/80 bg-background" data-testid="keytag-sheet">
         <div className="overflow-y-auto overflow-x-hidden px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5">
           <DrawerTitle className="font-serif text-[1.875rem] font-medium leading-[1.1] tracking-[-0.02em] text-foreground [font-optical-sizing:auto]">
-            Your keytags
+            {fromBefore ? 'Keytag from before' : 'Your keytags'}
           </DrawerTitle>
           <DrawerDescription className="mt-1 text-base text-muted-foreground">
             {byTag.size > 0 ? 'Tap a tag to hear it, or turn it over and write on it. It stays on this phone.' : 'Turn one over and write what it means to you. It stays on this phone.'}
@@ -275,48 +279,54 @@ export default function KeytagSheet({ tagIds, initialTagId, open, onOpenChange }
             >
               Turn it over
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                haptics.light()
-                stop()
-                setSharing(true)
-              }}
-              className="min-h-11 rounded-full px-4 text-sm font-semibold text-foreground underline decoration-foreground/25 underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              data-testid="button-share-from-tag"
-            >
-              Share your days
-            </button>
+            {!fromBefore && (
+              <button
+                type="button"
+                onClick={() => {
+                  haptics.light()
+                  stop()
+                  setSharing(true)
+                }}
+                className="min-h-11 rounded-full px-4 text-sm font-semibold text-foreground underline decoration-foreground/25 underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                data-testid="button-share-from-tag"
+              >
+                Share your days
+              </button>
+            )}
           </div>
 
           {tags.length > 1 && (
             <div role="group" aria-label="Choose a keytag" className="mt-3 flex flex-wrap gap-2">
-              {tags.map((tag) => (
-                <button
-                  key={tag.id}
-                  type="button"
-                  aria-pressed={tag.id === current.id}
-                  onClick={() => {
-                    haptics.light()
-                    stop()
-                    setWriting(null)
-                    setCurrentId(tag.id)
-                  }}
-                  className={cn(
-                    'flex min-h-11 items-center gap-2 rounded-full border px-3.5 text-sm font-medium text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-                    tag.id === current.id ? 'border-foreground bg-foreground/[0.08]' : 'border-border',
+              {choices.map((tag, index) => (
+                <Fragment key={tag.id}>
+                  {split > 0 && index === tags.length - split && (
+                    <span className="mt-2 w-full text-sm font-semibold text-muted-foreground">From before</span>
                   )}
-                  data-testid={`pick-tag-${tag.id}`}
-                >
-                  <span aria-hidden="true" className="h-3.5 w-3.5 rounded-full border border-foreground/25" style={{ background: tag.colour }} />
-                  {keytagLabel(tag)}
-                  {byTag.has(tag.id) && (
-                    <>
-                      <AudioLines className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-                      <span className="sr-only">, has a voice</span>
-                    </>
-                  )}
-                </button>
+                  <button
+                    type="button"
+                    aria-pressed={tag.id === current.id}
+                    onClick={() => {
+                      haptics.light()
+                      stop()
+                      setWriting(null)
+                      setCurrentId(tag.id)
+                    }}
+                    className={cn(
+                      'flex min-h-11 items-center gap-2 rounded-full border px-3.5 text-sm font-medium text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                      tag.id === current.id ? 'border-foreground bg-foreground/[0.08]' : 'border-border',
+                    )}
+                    data-testid={`pick-tag-${tag.id}`}
+                  >
+                    <span aria-hidden="true" className="h-3.5 w-3.5 rounded-full border border-foreground/50" style={{ background: tag.colour }} />
+                    {keytagLabel(tag)}
+                    {byTag.has(tag.id) && (
+                      <>
+                        <AudioLines className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                        <span className="sr-only">, has a voice</span>
+                      </>
+                    )}
+                  </button>
+                </Fragment>
               ))}
             </div>
           )}

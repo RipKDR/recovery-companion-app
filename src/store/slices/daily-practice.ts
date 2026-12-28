@@ -1,9 +1,10 @@
 import { recordStreakActivity } from '@/lib/streaks'
-import { getCleanDays, sanitizeCleanDateISO } from '@/lib/time'
+import { earnedKeytags } from '@/components/home/keytags'
+import { getCleanDays, parseCleanDate, sanitizeCleanDateISO } from '@/lib/time'
 import { longIdSuffix } from '../state'
 import { stepAnswerKey } from '../step-answer-key'
 import type { Slice } from '../slice-types'
-import type { DailyCard, Garden, Profile } from '../types'
+import type { CelebratedMilestone, DailyCard, Garden, Profile } from '../types'
 
 function allPartsComplete(card: DailyCard | undefined): boolean {
   return Boolean(card?.morningCompleted && card?.middayCompleted && card?.eveningCompleted)
@@ -23,11 +24,41 @@ function draftsWithout(card: DailyCard, part: 'morning' | 'midday' | 'evening') 
 /** Under a week is more likely a date being corrected than a tree worth keeping. */
 const WORTH_KEEPING_DAYS = 7
 
-/** A later clean date starts a new tree. The old one stays where it grew. */
-function withStandingTree(garden: Garden, before: string, after: string): Garden {
-  const days = getCleanDays(before, Date.parse(after))
-  if (!(Date.parse(after) > Date.parse(before)) || days === null || days < WORTH_KEEPING_DAYS || garden.standing.some((tree) => tree.cleanDateISO === before)) return garden
-  return { ...garden, standing: [...garden.standing, { id: `tree_${Date.now()}`, cleanDateISO: before, days }] }
+/** Keep only the last interval for corrections. A tree can be removed or never planted. */
+function closePeriod(garden: Garden, records: Record<string, CelebratedMilestone>, before: string, after: string, correction: boolean) {
+  const marker = 'keytag-period'
+  const last = records[marker]
+  const from = correction ? last?.from : before
+  if (typeof from !== 'string' || (correction && last?.end !== before)) return {}
+  const start = parseCleanDate(from)
+  const end = parseCleanDate(after)
+  if (!start || !end) return {}
+
+  const existing = garden.standing.find((tree) => tree.cleanDateISO === from)
+  const removed = correction && (last?.removed === true || (last?.hadTree === true && !existing))
+  const days = getCleanDays(from, end.getTime())
+  const standing = garden.standing.filter((tree) => tree !== existing)
+  const hadTree = !removed && days !== null && days >= WORTH_KEEPING_DAYS
+  if (hadTree) standing.push({ id: existing?.id ?? `tree_${longIdSuffix()}`, cleanDateISO: from, days })
+
+  const period = correction && typeof last?.period === 'string' ? last.period : longIdSuffix()
+  const celebratedMilestones = { ...records }
+  if (correction) {
+    // Keep designs already present from an older period, including any notes and voices.
+    for (const [key, item] of Object.entries(records)) {
+      if (key.startsWith('kept-keytag-') && item?.period === period) delete celebratedMilestones[key]
+    }
+  }
+  if (end > start) {
+    for (const tag of earnedKeytags(start, end)) {
+      const id = `kept-keytag-${tag.id}`
+      celebratedMilestones[id] ??= { id, period }
+    }
+  }
+  // Returning to the exact start undoes it. An earlier year can still be a typo in the end date.
+  if (end.getTime() === start.getTime()) delete celebratedMilestones[marker]
+  else celebratedMilestones[marker] = { id: marker, period, from, end: after, hadTree, removed }
+  return { garden: { ...garden, standing }, celebratedMilestones }
 }
 
 export const createDailyPracticeSlice: Slice<
@@ -67,12 +98,16 @@ export const createDailyPracticeSlice: Slice<
 
   setProfile: (profile) => set({ profile: { ...profile, cleanDate: sanitizeCleanDateISO(profile.cleanDate) } }),
 
-  updateProfile: (updates) =>
+  updateProfile: (updates, correction) =>
     set((state) => {
       if (state.profile) {
         const merged = { ...state.profile, ...updates }
         const cleanDate = sanitizeCleanDateISO(merged.cleanDate)
-        return { profile: { ...merged, cleanDate }, garden: withStandingTree(state.garden, state.profile.cleanDate, cleanDate) }
+        const profile = { ...merged, cleanDate }
+        const before = state.profile.cleanDate
+        if (before === cleanDate) return { profile }
+        const fixing = correction || Date.parse(cleanDate) < Date.parse(before)
+        return { profile, ...closePeriod(state.garden, state.celebratedMilestones, before, cleanDate, fixing) }
       }
       const profile: Profile = {
         id: `user_${Date.now()}`,

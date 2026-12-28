@@ -166,6 +166,7 @@ try {
   await p.goto(url+'settings')
   await id('button-edit-profile').click()
   await id('input-profile-clean-date').fill('2025-04-15')
+  await p.getByRole('radio', { name: 'New start' }).click()
   await id('button-save-profile').click()
   await id('input-profile-clean-date').waitFor({state:'hidden'})
   await p.reload()

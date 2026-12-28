@@ -5,7 +5,7 @@ import { metalFor } from './keyring-style'
 import { formatDateTime, getCleanDays, getTodayDateKey, parseCleanDate } from '@/lib/time'
 import { useRecoveryStore } from '@/store'
 import { Keyring } from './Keyring'
-import { earnedKeytags, formatCleanDuration, keytagLabel, keytagToPickUp, keytagsFromIds, nextKeytag, pickupId, type KeytagSpec } from './keytags'
+import { earnedKeytags, formatCleanDuration, keytagLabel, keytagToPickUp, keytagsFromIds, nextKeytag, pickupId, ringKeytags, type KeytagSpec } from './keytags'
 import { baselined, seenKey } from '@/lib/unlocks'
 import { OPEN_KEYTAGS } from '@/components/unlocks/events'
 
@@ -82,7 +82,8 @@ export function KeyringHero({ cleanDate, now, timezone, figure }: KeyringHeroPro
     )
   }
   // The keyring keys its physics on this string, so it only rebuilds when a tag is earned, not every minute.
-  const tags = earnedKeytags(clean, now)
+  const current = earnedKeytags(clean, now)
+  const tags = discreet ? current : ringKeytags(current, pickedUp ?? {})
   const tagIds = tags.map((tag) => tag.id).join(',')
   const held = Object.values(voiceNotes)
   const voices = discreet
@@ -114,6 +115,10 @@ export function KeyringHero({ cleanDate, now, timezone, figure }: KeyringHeroPro
   const arriving = toPickUp && turnedUp?.id === toPickUp.id ? null : toPickUp
   // The tag to say so about: dropped here, or put on the ring by the stage.
   const onRing = pickup ?? (turnedUp && pickedUp?.[pickupId(turnedUp)] ? turnedUp : null)
+
+  const pickupLine = onRing && (onRing.id === 'welcome' && tags.length > current.length
+    ? 'Your earlier tags are still here.'
+    : `Your ${onRing.name} keytag is on the ring.`)
 
   const days = getCleanDays(cleanDate, now.getTime()) ?? 0
   const next = nextKeytag(clean, now)
@@ -211,11 +216,11 @@ export function KeyringHero({ cleanDate, now, timezone, figure }: KeyringHeroPro
             data-testid="button-keytags"
           >
             <span aria-live="polite" data-testid="keytag-pickup">
-              {onRing ? `Your ${onRing.name} keytag is on the ring.` : next && (
+              {pickupLine ?? (next && (
                 <span data-testid="next-keytag">
                   {next.daysLeft} {next.daysLeft === 1 ? 'day' : 'days'} to your {next.tag.unit === 'YEARS' ? `${next.tag.figure}-year` : next.tag.name} keytag
                 </span>
-              )}
+              ))}
             </span>
             <span className="font-semibold text-foreground underline decoration-foreground/25 underline-offset-4">{onRing ? 'Write on it' : <>Turn over<span className="sr-only"> your keytags</span></>}</span>
           </button>

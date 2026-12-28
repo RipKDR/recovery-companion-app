@@ -156,7 +156,7 @@ export interface RecoveryData {
 export interface RecoveryActions {
   // Profile and onboarding
   setProfile: (profile: Profile) => void
-  updateProfile: (updates: Partial<Profile>) => void
+  updateProfile: (updates: Partial<Profile>, correction?: boolean) => void
   completeOnboarding: () => void
   setKeytagNote: (tagId: string, text: string) => void
   setHomeWords: (text: string) => void
