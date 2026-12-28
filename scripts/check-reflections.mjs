@@ -453,6 +453,9 @@ try {
     await page.keyboard.press('Escape')
     await id('reflection-sheet').waitFor({ state: 'hidden' })
     assert.equal(await focused(page), 'button-new-reflection', 'arriving from a meeting, focus lands on the journal’s own row')
+    // The worker claims open pages once, as it activates. A page still loading just then is missed until its next load.
+    await page.waitForFunction(() => navigator.serviceWorker.getRegistration().then((found) => found?.active?.state === 'activated'), null, { timeout: 20000 }).catch(() => {})
+    if (!(await page.evaluate(() => Boolean(navigator.serviceWorker.controller)))) await page.reload()
     await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 20000 }).catch(async () => {
       const worker = await page.evaluate(async () => {
         const found = await navigator.serviceWorker.getRegistration()
