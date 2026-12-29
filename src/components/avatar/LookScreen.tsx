@@ -49,6 +49,11 @@ export default function LookScreen({ look = resolve({ ...DEFAULT_AVATAR, face: '
   const choices = useRef<HTMLDivElement>(null)
   const [more, setMore] = useState(false)
   const [closeUp, setCloseUp] = useState(false)
+  const [skipped, setSkipped] = useState(false)
+  const send = (chosen?: Look) => {
+    setSkipped(chosen === undefined)
+    onSend(chosen)
+  }
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => heading.current?.focus({ preventScroll: true }), [])
   return (
@@ -58,8 +63,8 @@ export default function LookScreen({ look = resolve({ ...DEFAULT_AVATAR, face: '
           <button type="button" onClick={onBack} disabled={sending} aria-label="Back to your recording" className="grid size-11 place-items-center rounded-full text-foreground focus-visible:outline-2 focus-visible:outline-ring" data-testid="button-look-back">
             <ChevronLeft className="size-6" aria-hidden="true" />
           </button>
-          <button type="button" onClick={() => onSend()} disabled={sending} className="min-h-11 rounded-full px-3 text-base font-semibold text-foreground disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-ring" data-testid="button-look-skip">
-            Skip and send
+          <button type="button" onClick={() => send()} disabled={sending} className="min-h-11 rounded-full px-3 text-base font-semibold text-foreground disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-ring" data-testid="button-look-skip">
+            {skipped && sending ? 'Sending…' : skipped && problem ? 'Try again without avatar' : 'Skip and send'}
           </button>
         </div>
         <h1 ref={heading} tabIndex={-1} className="px-5 font-serif text-[min(2rem,9vw)] font-medium leading-[1.05] tracking-[-0.02em] text-foreground [font-optical-sizing:auto] focus:outline-none">Make it look like you</h1>
@@ -74,8 +79,8 @@ export default function LookScreen({ look = resolve({ ...DEFAULT_AVATAR, face: '
         <div className="px-4 pt-3">
           {problem && <p role="alert" className="mb-3 text-center text-base text-foreground" data-testid="look-problem">{problem}</p>}
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => onSend(look)} disabled={sending} className={`${PRIMARY} !w-auto flex-1`} data-testid="button-look-done">
-              {sending ? 'Sending…' : problem ? 'Try again' : 'That’s me, send it'}
+            <button type="button" onClick={() => send(look)} disabled={sending} className={`${PRIMARY} !w-auto flex-1`} data-testid="button-look-done">
+              {!skipped && sending ? 'Sending…' : !skipped && problem ? 'Try again' : 'That’s me, send it'}
             </button>
             {more && (
               <button
