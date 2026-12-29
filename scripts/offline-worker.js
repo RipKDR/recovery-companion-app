@@ -10,6 +10,10 @@ self.addEventListener('install', (event) => {
 })
 
 self.addEventListener('message', (event) => {
+  if (event.data?.type === 'CLAIM_CLIENTS') {
+    event.waitUntil(self.clients.claim())
+    return
+  }
   if (event.data?.type !== 'SKIP_WAITING_IF_ALONE') return
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })

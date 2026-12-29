@@ -57,6 +57,11 @@ export function registerServiceWorker() {
   const register = async () => {
     const registration = await navigator.serviceWorker.register('/sw.js')
     watch(registration)
+    // Navigation can start before activation and finish after clients.claim(). Keep the open page and its drafts.
+    if (!navigator.serviceWorker.controller) {
+      registration.active?.postMessage({ type: 'CLAIM_CLIENTS' })
+      return
+    }
     // A fresh window after the old ones closed: let a waiting update take over, unless another window is open.
     if (registration.waiting && registration.active) {
       takingOver = true

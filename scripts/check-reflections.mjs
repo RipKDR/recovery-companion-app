@@ -45,7 +45,7 @@ const until = async (check, what) => {
   assert.fail(what)
 }
 
-async function open({ width = 360, height = 740, at, colorScheme = 'dark', serviceWorkers = 'block' } = {}) {
+async function open({ width = 360, height = 740, at, colorScheme = 'dark', serviceWorkers = 'block', holdRegistration = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, reducedMotion: 'reduce', colorScheme, timezoneId: 'Australia/Melbourne', serviceWorkers })
   ctx.setDefaultTimeout(9000)
   await ctx.route('**/*', (route) => {
@@ -105,7 +105,29 @@ async function open({ width = 360, height = 740, at, colorScheme = 'dark', servi
     await until(async () => (await stored()).settings.discreetMode === on, 'discreet mode saved')
   }
   if (colorScheme === 'light') await ctx.addInitScript(() => localStorage.setItem('theme', 'light'))
-  await page.goto(url)
+  if (serviceWorkers === 'allow') {
+    // Start navigation before installation but deliver the document after the worker's first claim.
+    const installer = await ctx.newPage()
+    await installer.goto(`${url}privacy.html`)
+    await page.route(url, async route => {
+      await installer.evaluate(async () => { await navigator.serviceWorker.register('/sw.js') })
+      await installer.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated', null, { timeout: 20000 })
+      await route.continue()
+    }, { times: 1 })
+    await page.addInitScript(() => { window.startedUncontrolled = !navigator.serviceWorker.controller })
+    if (holdRegistration) await page.addInitScript(() => {
+      const workers = navigator.serviceWorker
+      const register = workers.register.bind(workers)
+      const gate = Promise.withResolvers()
+      window.releaseRegistration = gate.resolve
+      workers.register = (...args) => gate.promise.then(() => register(...args))
+    })
+    await page.goto(url, { timeout: 30000 })
+    await installer.close()
+    assert.ok(await page.evaluate(() => window.startedUncontrolled), 'the first claim missed this page')
+  } else {
+    await page.goto(url)
+  }
   await id('input-name').fill('Demo')
   await id('input-clean-date').fill('2024-01-01')
   for (const key of ['button-continue-step-1', 'button-continue-step-2', 'button-finish-onboarding']) await id(key).click()
@@ -148,6 +170,24 @@ const NOTES = (rows) => `for (const [date, share] of ${JSON.stringify(rows)}) {
 const DAY = 86_400_000
 
 const CASES = {
+  'late worker control keeps unsaved Journal writing in the same editor': async () => {
+    const { ctx, page, id, stored } = await open({ serviceWorkers: 'allow', holdRegistration: true })
+    await id('nav-more').click()
+    await id('nav-journal').click()
+    await id('button-new-entry').click()
+    await denyWrites(page)
+    const editor = id('input-content')
+    await editor.fill('RC-private-unsaved')
+    const original = await editor.elementHandle()
+    assert.equal(await page.evaluate(() => navigator.serviceWorker.controller === null), true)
+    await page.evaluate(() => window.releaseRegistration())
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
+    assert.ok(await original.evaluate(el => el.isConnected && el.value === 'RC-private-unsaved'), 'the open editor keeps its words')
+    assert.equal((await stored()).journalDrafts.new, undefined, 'not restored from disk')
+    await page.evaluate(() => window.allowWrites())
+    await ctx.close()
+  },
+
   'first words take the member’s day, unless they or a logged meeting set it': async () => {
     // Ten to midnight in Perth, already the next day where the browser is.
     const app = await open({ at: '2026-12-26T02:50:00+11:00' })
@@ -422,7 +462,15 @@ try {
   let backup
   {
     const { ctx, page, id, stored, seed, visit } = app
-    await visit('journal', 'button-new-reflection')
+    await id('nav-more').click()
+    await id('nav-journal').waitFor()
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
+    await ctx.setOffline(true)
+    await id('nav-journal').click()
+    await id('button-new-reflection').waitFor()
+    assert.ok(await page.evaluate(() => window.startedUncontrolled), 'Journal opened offline without a reload')
+    await ctx.setOffline(false)
+    console.log('PASS a page that missed activation opens Journal offline before any reload')
     assert.equal(await id('reflections').count(), 0, 'nothing is said about having written nothing')
     await id('button-new-reflection').click()
     await id('input-reflection-spoke').waitFor()
@@ -453,9 +501,6 @@ try {
     await page.keyboard.press('Escape')
     await id('reflection-sheet').waitFor({ state: 'hidden' })
     assert.equal(await focused(page), 'button-new-reflection', 'arriving from a meeting, focus lands on the journal’s own row')
-    // The worker claims open pages once, as it activates. A page still loading just then is missed until its next load.
-    await page.waitForFunction(() => navigator.serviceWorker.getRegistration().then((found) => found?.active?.state === 'activated'), null, { timeout: 20000 }).catch(() => {})
-    if (!(await page.evaluate(() => Boolean(navigator.serviceWorker.controller)))) await page.reload()
     await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 20000 }).catch(async () => {
       const worker = await page.evaluate(async () => {
         const found = await navigator.serviceWorker.getRegistration()
