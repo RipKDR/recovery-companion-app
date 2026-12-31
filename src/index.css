@@ -34,14 +34,17 @@
   .light .delete-contrast{color:hsl(4 70% 36%) !important}
   .high-contrast{--muted-foreground: 214 12% 82%;--border: 216 10% 42%;--input: 215 9% 52%;--ring: 216 15% 90%}
   .light.high-contrast{--muted-foreground: 210 9% 26%;--border: 60 4% 58%;--input: 60 4% 46%;--ring: 210 9% 20%}
-  /* Light theme: a filled field is all but the same white as its card, so draw its edge (3:1, WCAG 1.4.11). */
-  .light :is(input, textarea)[class*='bg-foreground/']:not([class*='border-border']):not(:focus-visible) { box-shadow: inset 0 0 0 1px hsl(var(--foreground) / .48); }
+  /* A field needs an edge on paper and graphite. Leave the keyboard focus ring in charge when active. */
+  :is(input, textarea)[class*='bg-foreground/']:not([class*='border-border']):not(:focus-visible) { box-shadow: inset 0 0 0 1px hsl(var(--foreground) / .48); }
+  :is(input, textarea)[aria-invalid='true'] { outline: 2px solid hsl(var(--destructive-text)); outline-offset: 2px; }
 
   * { @apply border-border; }
   /* Keep what keyboard focus or scrollIntoView brings up clear of the fixed bottom nav (WCAG 2.4.11). */
-  html { -webkit-tap-highlight-color: transparent; scroll-padding-bottom: calc(6.5rem + env(safe-area-inset-bottom)); }
-  /* First run pins its button bar instead, which runs taller than the nav once its hint wraps. */
-  html:has([data-testid="onboarding"]) { scroll-padding-bottom: calc(9rem + env(safe-area-inset-bottom)); }
+  html { -webkit-tap-highlight-color: transparent; scroll-padding-bottom: env(safe-area-inset-bottom); }
+  html:has(.nav-dock) { scroll-padding-bottom: calc(min(6.5rem, 116px) + env(safe-area-inset-bottom)); }
+  /* Leave focus space at both edges of the first-run form, even with the keyboard up. */
+  html:has(.setup-form) { scroll-padding-block: 16px calc(16px + env(safe-area-inset-bottom)); }
+  .setup-form button { scroll-margin-block: 12px; }
   /* The same at the top, below the figure that stays in view on the avatar page: its height, its padding and a little air. */
   /* Behind a small face, light enough that dark hair and skin stand out from it. */
   .face-disc { background: #5b6675; }
@@ -56,21 +59,74 @@
   }
   ::selection { background: hsl(var(--foreground) / .18); color: hsl(var(--foreground)); }
   :focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
+  h1, h2 { text-wrap: balance; overflow-wrap: anywhere; }
+  :is(button, a, input, textarea, select, summary) { touch-action: manipulation; }
+  :is(input, textarea, select) { scroll-margin-block: .75rem; }
 }
 
 @layer components {
+  /* Single-line inputs cannot wrap a hint. Keep it above the field when space or text size demands it. */
+  .search-row { container: search / inline-size; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .search-hint { display: none; grid-column: 1 / -1; margin-bottom: .375rem; overflow-wrap: anywhere; }
+  .search-row input[type='search'] { padding-inline: 40px 12px; }
+  .search-row input[type='search']:not(:placeholder-shown) { padding-inline-end: 48px; }
+  .search-row .search-clear { position: absolute; top: 50%; right: 2px; transform: translateY(-50%); width: 44px; height: 44px; }
+  @container search (max-width: 19rem) {
+    .search-hint { display: block; }
+    .search-row input::placeholder { opacity: 0; }
+  }
+  @container search (max-width: 12rem) {
+    .search-row .search-icon { display: none; }
+    .search-row input[type='search'] { padding-inline-start: 12px; }
+    .search-row input[type='search'], .search-row > button { height: max(48px, 2rem); }
+    .search-row > button { padding-inline: 8px; }
+    .search-row > button svg { width: 24px; height: 24px; }
+  }
+
+  .seed-card { display: flex; flex-direction: column; gap: .25rem; padding: 1rem .75rem .75rem; scroll-margin-top: min(4rem, 18dvh); text-align: center; }
+  /* A short landscape screen has room beside the plant, not below it. */
+  @media (max-height: 500px) {
+    .seed-card { display: grid; grid-template-columns: min(5rem, 20vw) minmax(0, 1fr); row-gap: 0; padding: 10px; text-align: left; scroll-margin-top: 12px; }
+    .seed-card svg { grid-row: span 3; height: min(6rem, 36dvh); }
+  }
+
   /* A solid card, so nothing behind it runs through its words. With rows: a list on it, a hairline where the words start. */
-  .plate { border: 1px solid hsl(var(--border) / .8); border-radius: 1.5rem; background: hsl(var(--card)); }
+  .plate { border: 1px solid hsl(var(--card-border)); border-radius: min(1.5rem, 7.5vw); background: hsl(var(--card)); }
+  .high-contrast .plate { border-color: hsl(var(--border)); }
   .rows { container-type: inline-size; padding: .25rem min(.75rem, 3.75vw); }
+  /* Include the whole highlighted hit area in the list item, not just its text column. */
+  .rows > li:has(> .row-action) { margin-inline: max(-.75rem, -3.75vw); padding-inline: min(.75rem, 3.75vw); }
   .rows > * + * { position: relative; }
-  .rows > * + *::before { content: ""; position: absolute; top: 0; right: 0; left: 3.875rem; height: 1px; background: hsl(var(--border) / .7); }
+  .rows > * + *::before { content: ""; pointer-events: none; position: absolute; top: 0; right: 0; left: min(3.875rem, 19.4vw); height: 1px; background: hsl(var(--border)); }
   /* A row that reaches into the padding, for its highlight, starts that much further left. */
-  .rows > [class*='-mx-']::before { right: min(.75rem, 3.75vw); left: calc(3.875rem + min(.75rem, 3.75vw)); }
+  .rows > li:has(> .row-action)::before,
+  .rows > [class*='-mx-']::before { right: min(.75rem, 3.75vw); left: min(4.625rem, 23.15vw); }
   /* Very large text on a small phone: the mark goes above the words, so they get the whole line and do not break up. */
   @container (max-width: 11rem) {
     .rows .group { flex-wrap: wrap; justify-content: space-between; }
     .rows .group > .flex-1:not(:first-child) { order: 1; flex-basis: 100%; }
     .rows > * + *::before { left: 0; }
+    .rows > li:has(> .row-action)::before,
+    .rows > [class*='-mx-']::before { left: min(.75rem, 3.75vw); }
+    /* Time and Save share the first line, leaving the full column for the meeting name and details. */
+    .meeting-row .group > :first-child { min-height: max(44px, min(2.75rem, 12vw)); width: auto; flex-direction: row; align-items: baseline; gap: .25rem; }
+    .meeting-row .group > :first-child > :first-child { font-size: .8125rem; }
+    .meeting-row .group > :first-child > :last-child { font-size: .625rem; }
+    .meeting-row > [aria-pressed] { position: absolute; top: .625rem; right: min(.75rem, 3.75vw); }
+  }
+
+  /* Keep the date beside a reading only while there is room for complete words. */
+  @container reading (max-width: 14rem) {
+    .reading-copy.flex { flex-direction: column; gap: .5rem; }
+    .reading-copy > div { flex: none; }
+    .reading-links.flex { flex-direction: column; align-items: stretch; gap: 0; }
+    .reading-links > a { justify-content: flex-start; }
+  }
+
+  /* The label gets its own line before the two fixed-size ends can crowd it. */
+  @container (max-width: 15rem) {
+    .keepsake-row { flex-wrap: wrap; justify-content: space-between; }
+    .keepsake-row > .flex-1 { order: 1; flex-basis: 100%; }
   }
 }
 

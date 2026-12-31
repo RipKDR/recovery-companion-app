@@ -10,6 +10,7 @@
     "check:sponsor": "node --experimental-strip-types scripts/sponsor-link-self-check.ts",
     "check:voice-link": "node --experimental-strip-types --experimental-test-module-mocks scripts/voice-link-self-check.ts",
     "check:clean-time": "node --experimental-strip-types scripts/clean-time-self-check.ts",
+    "check:api": "node --experimental-strip-types --experimental-test-module-mocks scripts/api-self-check.ts",
     "check:ai-budget": "node --experimental-strip-types scripts/ai-budget-self-check.ts",
     "check:puzzle": "node --experimental-strip-types scripts/puzzle-self-check.ts",
     "check:ride": "node --experimental-strip-types scripts/ride-self-check.ts",

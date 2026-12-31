@@ -52,11 +52,14 @@ export function HumanSupportProvider({ children }: { children: ReactNode }) {
       return true
     } catch { return false }
   })
+  const close = () => setOpen(false)
+  const show = (trigger: HTMLButtonElement) => {
+    // A tap in WebKit need not focus the button that opened Talk.
+    returnFocus.current = trigger
+    setOpen(true)
+  }
   return (
-    <SupportDialog.Provider value={{ active: open, open: () => {
-      returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
-      setOpen(true)
-    } }}>
+    <SupportDialog.Provider value={{ active: open, open: show, close }}>
       {children}
       <Dialog open={open} onOpenChange={setOpen}>
         {/* At the bottom edge and there at once: no entrance, so a number is never moving under a thumb. It still leaves gently. */}
@@ -79,7 +82,7 @@ export function HumanSupportProvider({ children }: { children: ReactNode }) {
           }}
         >
           <DialogTitle data-talk-heading tabIndex={-1} className="shrink-0 px-5 pb-3 pr-16 pt-5 font-serif text-2xl font-medium leading-tight focus:outline-none">Talk to someone</DialogTitle>
-          <Talk close={() => setOpen(false)} unreadable={Unreadable} />
+          <Talk close={close} unreadable={Unreadable} />
         </DialogContent>
       </Dialog>
     </SupportDialog.Provider>
@@ -87,10 +90,10 @@ export function HumanSupportProvider({ children }: { children: ReactNode }) {
 }
 
 const TRIGGER = {
-  /** The same as the other tabs beside it. */
-  tab: 'min-h-[44px] min-w-[44px] flex-1 flex-col gap-1 rounded-xl px-0.5 py-2.5 [@media(max-height:500px)]:flex-row [@media(max-height:500px)]:gap-2 [@media(max-height:500px)]:py-1 text-[clamp(12px,min(0.75rem,3.7vw),16px)] font-medium text-muted-foreground transition-all duration-200 hover:text-foreground active-elevate-2',
+  /** Keep the member's accent for the current page, not the support action. */
+  tab: 'min-h-[44px] min-w-[44px] flex-1 flex-col gap-[4px] rounded-xl ring-1 ring-inset ring-foreground/30 bg-foreground/10 py-[9px] [@media(max-height:500px)]:flex-row [@media(max-height:500px)]:py-[4px] font-semibold text-foreground hover:bg-foreground/15 active-elevate-2',
   strong: 'min-h-[52px] w-full gap-2 rounded-full bg-foreground px-5 font-semibold text-background focus-visible:outline-offset-2',
-  plain: 'min-h-11 shrink-0 gap-2 whitespace-nowrap rounded-full px-3 text-[0.9375rem] font-semibold text-foreground',
+  plain: 'min-h-11 max-w-full shrink-0 gap-2 rounded-full bg-foreground/[0.07] px-[min(0.75rem,3vw)] py-1 text-[0.9375rem] font-semibold leading-snug text-foreground hover:bg-foreground/10 active:bg-foreground/15',
 }
 
 interface HumanSupportProps {
@@ -105,14 +108,14 @@ export function HumanSupport({ look = 'plain', label = 'Talk to someone', testId
   return (
     <button
       type="button"
-      onClick={support.open}
+      onClick={(event) => support.open(event.currentTarget)}
       data-testid={testId}
       aria-label={label}
       aria-controls="support-dialog"
       aria-haspopup="dialog"
       className={cn('flex items-center justify-center focus-visible:outline-2 focus-visible:outline-ring', TRIGGER[look])}
     >
-      <Phone className={look === 'tab' ? 'h-5 w-5' : 'h-4 w-4'} strokeWidth={2} aria-hidden="true" />
+      <Phone className={look === 'tab' ? 'size-[21px] fill-current' : 'size-[min(1.125rem,5vw)] shrink-0'} strokeWidth={2} aria-hidden="true" />
       {look === 'tab' ? 'Talk' : label}
     </button>
   )
@@ -126,7 +129,7 @@ export function SupportPage() {
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
         Back to the app
       </Link>
-      <h1 className="px-5 pb-3 pt-2 font-serif text-3xl">Talk to someone</h1>
+      <h1 className="px-[min(1.25rem,6vw)] pb-4 pt-2 font-serif text-[min(2.5rem,11vw)] font-medium leading-[1.05] tracking-[-0.025em] [font-optical-sizing:auto]">Talk to someone</h1>
       <Talk unreadable={Unreadable} />
     </main>
   )

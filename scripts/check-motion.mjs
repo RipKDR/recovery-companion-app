@@ -223,6 +223,134 @@ const carried = (locator) => locator.evaluate((el) => {
 })
 
 const CASES = {
+  async 'on a short phone Settings is in reach and both search fields keep their hints and focus'() {
+    const { ctx, page, id, settle } = await open({ width: 360, height: 640, reducedMotion: 'reduce' })
+    await seed(page)
+    await id('nav-more').tap()
+    const shortcut = id('more-settings-shortcut')
+    await shortcut.waitFor()
+    await settle()
+    const inReach = (el) => el.evaluate((item) => {
+      const box = item.getBoundingClientRect()
+      const edge = document.querySelector('nav[aria-label="Main navigation"]').getBoundingClientRect().top
+      return scrollY === 0 && box.top >= 0 && box.bottom <= edge && item.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))
+    })
+    assert.ok(await inReach(shortcut), 'no scroll to reach Settings')
+    assert.equal(await shortcut.getAttribute('href'), await id('more-settings').getAttribute('href'))
+    await shortcut.tap()
+    await id('theme-system').waitFor()
+    await settle()
+    for (const key of ['switch-discreet-mode', 'theme-light', 'theme-dark', 'theme-system']) {
+      assert.ok(await inReach(id(key)), `${key} above the dock`)
+    }
+    await page.setViewportSize({ width: 320, height: 568 })
+    await page.evaluate(() => { document.documentElement.style.fontSize = '200%' })
+    await settle()
+    assert.ok(await id('button-colour').evaluate((button) => {
+      const words = document.createTreeWalker(button, NodeFilter.SHOW_TEXT)
+      for (let node = words.nextNode(); node; node = words.nextNode()) {
+        const start = node.textContent.indexOf('background')
+        if (start < 0) continue
+        const range = document.createRange()
+        range.setStart(node, start)
+        range.setEnd(node, start + 'background'.length)
+        return range.getClientRects().length === 1 && button.scrollWidth <= button.clientWidth + 1
+      }
+      return false
+    }), 'the colour row gives background a whole line')
+    for (const [route, field, clear] of [['meetings', 'input-meeting-search', 'Clear'], ['journal', 'input-search', 'Clear search']]) {
+      await page.goto(url + route)
+      const input = id(field)
+      await input.waitFor()
+      await page.evaluate(() => { document.documentElement.style.fontSize = '200%' })
+      await settle()
+      const hint = page.locator('.search-hint')
+      await hint.waitFor()
+      if (route === 'meetings') {
+        const log = await id('button-add-meeting').boundingBox()
+        assert.ok(log.height >= 44 && log.height < 88 && log.width >= 44, 'Log a meeting fits without shrinking its text')
+        assert.ok(await id('meetings-sentence').evaluate((el) => parseFloat(getComputedStyle(el).fontSize) >= 30), 'the lead line scales with text')
+        const days = await id('meeting-days').getByRole('button').all()
+        assert.equal(days.length, 7)
+        for (const day of days) {
+          const box = await day.boundingBox()
+          assert.ok(box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= 320, 'whole day target')
+        }
+      }
+      assert.equal(await hint.innerText(), await input.getAttribute('placeholder'))
+      assert.ok(await hint.evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1))
+      await input.fill('word')
+      const button = page.getByRole('button', { name: clear, exact: true })
+      const box = await button.boundingBox()
+      assert.ok(box.width >= 44 && box.height >= 44, `${route}: clear target`)
+      await button.tap()
+      assert.equal(await input.inputValue(), '')
+      assert.ok(await input.evaluate((el) => el === document.activeElement), `${route}: focus returns to search`)
+    }
+    await page.goto(url + 'garden')
+    const seeds = id('garden-seed-shortcut')
+    await seeds.waitFor()
+    await page.evaluate(() => { document.documentElement.style.fontSize = '200%' })
+    for (const [width, height] of [[320, 568], [568, 320]]) {
+      await page.setViewportSize({ width, height })
+      await settle()
+      assert.ok(await inReach(seeds), `seed shortcut at ${width} by ${height}`)
+      const box = await seeds.boundingBox()
+      assert.ok(box.y + box.height <= (await id('garden-scene').boundingBox()).y, 'shortcut clears the tree')
+    }
+    await seeds.tap()
+    const first = id('garden-seeds').getByRole('button').first()
+    await settle()
+    assert.ok(await first.evaluate((el) => el.getBoundingClientRect().bottom <= document.querySelector('nav').getBoundingClientRect().top))
+    await first.press('Enter')
+    await id('plot-0').waitFor()
+    await settle()
+    assert.ok(await id('plot-0').evaluate((el) => el === document.activeElement), 'a keyboard can plant without tabbing back up')
+    const missed = await page.locator('[data-testid^="plot-"]').evaluateAll((spots) => {
+      const edge = document.querySelector('nav').getBoundingClientRect().top
+      return spots.filter((spot) => {
+        const box = spot.getBoundingClientRect()
+        return box.width < 44 || box.height < 44 || box.top < 0 || box.bottom > edge || !spot.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))
+      }).map((spot) => spot.dataset.testid)
+    })
+    assert.deepEqual(missed, [], 'all spots are reachable after picking up a seed in landscape')
+    await ctx.close()
+  },
+
+  async 'at double text each label stays on its own button and the last row is reachable in landscape'() {
+    const { ctx, page, id } = await open({ reducedMotion: 'reduce' })
+    await id('nav-meetings').tap()
+    await id('text-meetings-title').waitFor()
+    await page.evaluate(() => { document.documentElement.style.fontSize = '200%' })
+    const bar = page.getByRole('navigation', { name: 'Main navigation' })
+    for (const [width, height] of [[320, 568], [390, 844], [360, 350], [568, 320]]) {
+      await page.setViewportSize({ width, height })
+      const missed = await bar.evaluate(async (nav) => {
+        await document.fonts.ready
+        return [...nav.querySelectorAll('a,button')].filter((button) => {
+          const box = button.getBoundingClientRect()
+          const range = document.createRange()
+          range.selectNodeContents(button)
+          const ink = range.getBoundingClientRect()
+          return box.width < 44 || box.height < 44 || ink.left < box.left - 1 || ink.right > box.right + 1
+        }).map((button) => button.dataset.testid)
+      })
+      assert.deepEqual(missed, [], `bar at ${width} by ${height}`)
+    }
+    for (const [route, last] of [['more', 'more-settings'], ['contacts', 'button-swap-numbers']]) {
+      await id('nav-more').tap()
+      if (route === 'contacts') await id('more-contacts').tap()
+      await id(last).waitFor()
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
+      await rest(page)
+      assert.ok(await id(last).evaluate((el) => {
+        const box = el.getBoundingClientRect()
+        return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))
+      }), `${last} at the end of the page`)
+    }
+    await ctx.close()
+  },
+
   async 'the bar’s mark glides, the icon answers at once, and arriving differs from going deeper and back'() {
     const { ctx, page, id, shot, settle } = await open()
     const marks = async (tab) => {

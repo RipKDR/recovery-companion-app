@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react'
 
-const LABEL = 'text-[0.8125rem] font-semibold text-muted-foreground'
-
 /**
  * Shown while the member's data loads from this phone, usually for a moment. Nothing to press: every route shows
  * this until loading finishes. If it takes a while, it says what is happening.
@@ -20,9 +18,9 @@ export default function Landing() {
       aria-busy="true"
       data-testid="landing"
     >
-      <p className={LABEL}>Recovery Companion</p>
-      <div className="mt-4 h-1 w-24 overflow-hidden rounded-full bg-foreground/[0.08]" aria-hidden="true">
-        <div className="h-full w-full rounded-full bg-foreground/40 motion-safe:animate-pulse" />
+      <p className="text-balance font-serif text-[min(2.25rem,10vw)] font-medium leading-tight tracking-tight text-foreground">Recovery Companion</p>
+      <div className="mt-4 h-1 w-20 overflow-hidden rounded-full bg-foreground/10" aria-hidden="true">
+        <div className="h-full w-full rounded-full bg-primary/70 motion-safe:animate-pulse" />
       </div>
       <p className="mt-4 min-h-5 text-sm text-muted-foreground" role="status">
         {slow ? 'Opening what is saved on this phone.' : ''}

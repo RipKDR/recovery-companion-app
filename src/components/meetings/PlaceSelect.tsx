@@ -61,12 +61,12 @@ export function PlaceSelect({ id, place, chosen, zone, onChoose }: PlaceSelectPr
       <span
         aria-hidden="true"
         className={cn(
-          'pointer-events-none flex min-h-11 min-w-0 items-center gap-1 rounded-full pl-4 pr-3 text-sm font-medium transition-colors peer-focus-visible:outline-2 peer-focus-visible:[outline-style:solid] peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring',
+          'pointer-events-none flex min-h-[clamp(44px,2.75rem,52px)] min-w-0 items-center gap-1 rounded-full py-1 pl-[min(1rem,5vw)] pr-[min(0.75rem,3.75vw)] text-sm font-medium transition-colors peer-focus-visible:outline-2 peer-focus-visible:[outline-style:solid] peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring',
           chosen ? 'bg-foreground text-background' : 'bg-foreground/[0.06] text-foreground',
         )}
       >
         <span className="min-w-0">{shown}</span>
-        <ChevronDown className="size-4 shrink-0" />
+        <ChevronDown className="size-[min(1rem,5vw)] shrink-0" />
       </span>
     </span>
   )

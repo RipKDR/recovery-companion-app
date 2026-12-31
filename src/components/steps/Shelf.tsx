@@ -1,5 +1,6 @@
 import { memo } from 'react'
 import { Plus } from 'lucide-react'
+import { PAGE_TITLE } from '@/components/ui/page-title'
 import { cn } from '@/lib/utils'
 import type { StepBook } from '@/store/types'
 import { BookObject } from './BookObject'
@@ -62,7 +63,7 @@ export const Shelf = memo(
 
     return (
       <div
-        className="mx-auto min-h-dvh max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-5"
+        className="mx-auto min-h-dvh max-w-2xl px-[min(1.5rem,6vw)] pb-[calc(7rem+env(safe-area-inset-bottom))] pt-6 [overflow-wrap:anywhere]"
         hidden={hidden}
         data-testid="shelf"
       >
@@ -70,23 +71,23 @@ export const Shelf = memo(
           <h1
             id="shelf-heading"
             tabIndex={-1}
-            className="font-serif text-[min(2.5rem,12vw)] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto] focus:outline-none"
+            className={cn(PAGE_TITLE, 'focus:outline-none')}
           >
             Step work
           </h1>
           {shared && <p className="text-[0.8125rem] text-muted-foreground">Shared with your sponsor</p>}
         </header>
 
-        <section aria-label="The book you’re writing in" className={onStartNew ? 'mt-3' : 'mt-[max(2.25rem,calc(30dvh-10rem))]'}>
+        <section aria-label="The book you’re writing in" className={onStartNew ? 'mt-3' : 'mt-[clamp(1.25rem,calc(30dvh-10rem),5rem)]'}>
           <Pick key={current.id} book={current} size="rc-big" drop={dropping === current.id} onOpen={onOpen} />
           <div className="rc-ledge" aria-hidden="true" />
           <div className="mt-4 text-center">
-            <p className="font-serif text-[1.375rem] font-medium leading-snug text-foreground" data-testid="book-up-to">
+            <p className="text-balance font-serif text-[min(1.625rem,8vw)] font-medium leading-snug text-foreground" data-testid="book-up-to">
               {onStartNew ? upTo(current) : 'Your first book'}
             </p>
             <p className="mt-1 text-sm text-muted-foreground">{onStartNew ? startedOn(current) : 'One question at a time.'}</p>
           </div>
-          <div className="mt-5 flex flex-wrap justify-center gap-2">
+          <div className="mx-auto mt-5 flex max-w-md flex-wrap justify-center gap-2">
             <button
               type="button"
               onClick={(event) => {
@@ -101,7 +102,7 @@ export const Shelf = memo(
             <button
               type="button"
               onClick={() => onDress(current.id)}
-              className="min-h-12 rounded-full border border-muted-foreground bg-card px-4 text-[0.9375rem] font-medium text-foreground transition-[background-color,transform] duration-150 hover:bg-muted active:scale-[0.98]"
+              className="min-h-12 max-w-full rounded-full border border-card-border bg-card px-[min(1rem,4vw)] text-[0.9375rem] font-semibold text-foreground transition-[background-color,transform] duration-150 hover:bg-muted active:scale-[0.98]"
               data-testid="button-dress"
             >
               Change cover
@@ -115,7 +116,7 @@ export const Shelf = memo(
               On the shelf
             </h2>
             {/* One row that runs off the side, so it shows there is more and no book is left half under the bottom bar. */}
-            <ul className="-mx-6 mt-1 flex snap-x scroll-px-4 overflow-x-auto overscroll-x-contain px-4 pb-1">
+            <ul className="-mx-[min(1.5rem,6vw)] mt-1 flex snap-x scroll-px-4 overflow-x-auto overscroll-x-contain px-4 pb-1">
               {earlier.map((book) => (
                 <li key={book.id} className="flex w-[7.25rem] shrink-0 snap-start flex-col">
                   <Pick book={book} size="rc-small" onOpen={onOpen} />

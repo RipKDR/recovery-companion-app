@@ -59,7 +59,15 @@ export function MeetingsSection({ soon, nextReminder, now, cacheNote, discreet =
     sitting.start.getTime() - now.getTime() < SOON ? startsIn(sitting, now) : dayLabel(sitting.start, now)
 
   return (
-    <Section id="meetings-heading" label={discreet ? 'Coming up' : 'Next meetings'} meta={!discreet && next.length > 0 && where ? where : undefined} className="pt-2" testId="home-meetings">
+    <Section
+      id="meetings-heading"
+      label={discreet ? 'Coming up' : 'Next meetings'}
+      meta={!discreet && next.length > 0 && where
+        ? <span className="inline-flex items-center gap-1"><MapPin className="size-3.5" strokeWidth={1.75} aria-hidden="true" />{where}</span>
+        : undefined}
+      className="pt-2"
+      testId="home-meetings"
+    >
       {/* Reaches past the text column, like the card in Today, so tonight's meeting keeps its width and stays on the first screen. */}
       <div className="plate rows -mx-[min(0.75rem,3.75vw)] py-0">
       {shown.map((sitting, index) => {
@@ -87,7 +95,7 @@ export function MeetingsSection({ soon, nextReminder, now, cacheNote, discreet =
                 aria-pressed={going}
                 aria-label={`${going ? 'Going, undo' : 'I’m going'}: ${meeting.name}. Only on this phone.`}
                 onClick={() => updateSettings({ meetingPlan: going ? undefined : { id: meetingIdOnList(meeting.id, source), start: start.getTime() } })}
-                className="min-h-11 rounded-full border border-border px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-ring aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background"
+                className="min-h-11 rounded-full bg-foreground/[0.07] px-3.5 text-[0.8125rem] font-semibold transition-colors duration-150 hover:bg-foreground/[0.11] focus-visible:outline-2 focus-visible:outline-ring aria-pressed:bg-foreground aria-pressed:text-background"
                 data-testid={index === 0 ? 'home-going' : `home-going-${index}`}
               >
                 {going ? 'Going ✓' : 'I’m going'}
@@ -104,7 +112,7 @@ export function MeetingsSection({ soon, nextReminder, now, cacheNote, discreet =
           <button
             type="button"
             onClick={() => updateSettings({ meetingPlan: undefined })}
-            className="min-h-11 rounded-full border border-border px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+            className="min-h-11 rounded-full bg-foreground/[0.07] px-3.5 text-[0.8125rem] font-semibold transition-colors duration-150 hover:bg-foreground/[0.11] focus-visible:outline-2 focus-visible:outline-ring"
             data-testid="home-going-undo"
           >
             Not going

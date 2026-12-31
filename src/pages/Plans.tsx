@@ -5,12 +5,13 @@ import { PlanDetails } from '@/components/home/PlanDetails'
 import { Button } from '@/components/ui/button'
 import { ConfirmSheet } from '@/components/ui/confirm-sheet'
 import { FIELD } from '@/components/ui/field-styles'
+import { PAGE_TITLE, PAGE_TITLE_COMPACT } from '@/components/ui/page-title'
 import { useLocalClock } from '@/hooks/use-local-clock'
 import { getTodayDateKey } from '@/lib/time'
+import { cn } from '@/lib/utils'
 import { saveOrRevert, useRecoveryStore } from '@/store'
 import type { HardDayPlan } from '@/store/types'
 
-const field = `${FIELD} bg-card! ring-1 ring-input`
 const dateLabel = new Intl.DateTimeFormat('en-AU', { dateStyle: 'full', timeZone: 'UTC' })
 
 export default function Plans() {
@@ -52,27 +53,27 @@ export default function Plans() {
     return a.date < today ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date)
   })
   return (
-    <main className="mx-auto min-h-screen max-w-xl bg-background px-[min(1.5rem,6vw)] pb-[calc(7rem+env(safe-area-inset-bottom))] pt-[calc(1.25rem+env(safe-area-inset-top))]">
-      <h1 ref={heading} tabIndex={-1} className="font-serif text-[min(2.5rem,10vw)] leading-tight tracking-tight outline-none">
+    <main className="mx-auto min-h-screen max-w-xl bg-background px-[min(1.5rem,6vw)] pb-[calc(7rem+env(safe-area-inset-bottom))] pt-[calc(1.25rem+env(safe-area-inset-top))] [overflow-wrap:anywhere]">
+      <h1 ref={heading} tabIndex={-1} className={cn(editing === 'new' ? PAGE_TITLE_COMPACT : PAGE_TITLE, 'outline-none')}>
         {!editing ? 'Your plans' : editing === 'new' ? 'Plan for a hard day' : 'Edit plan'}
       </h1>
       {editing && error ? (
-        <p role="alert" className="mt-1 text-[0.9375rem] leading-snug text-destructive-text">{error}</p>
+        <p role="alert" className="mt-2 text-[0.9375rem] leading-snug text-destructive-text">{error}</p>
       ) : (
-        <p className="mt-1 text-[0.9375rem] leading-snug text-muted-foreground">Home shows your plan the day before and on the day. No notifications.</p>
+        <p className="mt-2 text-pretty text-[0.9375rem] leading-snug text-muted-foreground">Home shows your plan the day before and on the day. No notifications.</p>
       )}
       {editing ? (
         <PlanForm previous={editing === 'new' ? undefined : editing} today={today} busy={busy}
           onSave={save} onCancel={plans.length ? () => show(null) : undefined} />
       ) : (
         <div className="mt-5 space-y-4">
-          <Button className="w-full rounded-full text-base" onClick={() => show('new')}>Add a plan</Button>
+          <Button className="min-h-12 w-full whitespace-normal rounded-full text-base font-semibold focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-background" onClick={() => show('new')}>Add a plan</Button>
           {ordered.map((plan, i) => (
-            <article key={i} className="rounded-3xl bg-card px-5 pt-5 pb-2">
-              <PlanDetails plan={plan} when={dateLabel.format(new Date(plan.date))} />
-              <div className="mt-3 flex flex-wrap justify-between border-t">
-                <Button variant="ghost" className="text-base" onClick={() => show(plan)}>Edit</Button>
-                <Button variant="ghost" className="text-destructive-text" onClick={() => setRemoving(plan)}>Remove</Button>
+            <article key={i} className="plate px-[min(1rem,5vw)] pb-1 pt-4">
+              <PlanDetails plan={plan} when={`${plan.date === today ? 'Today · ' : plan.date < today ? 'Past · ' : ''}${dateLabel.format(new Date(plan.date))}`} />
+              <div className="mt-4 flex flex-wrap justify-between gap-2 border-t pt-1">
+                <Button variant="ghost" className="whitespace-normal rounded-xl text-base focus-visible:ring-2" onClick={() => show(plan)}>Edit</Button>
+                <Button variant="ghost" className="whitespace-normal rounded-xl text-base text-destructive-text focus-visible:ring-2" onClick={() => setRemoving(plan)}>Remove</Button>
               </div>
             </article>
           ))}
@@ -107,27 +108,27 @@ function PlanForm({ previous, today, busy, onSave, onCancel }: PlanFormProps) {
       <fieldset disabled={busy} className="mt-4 min-w-0 space-y-3 [@media(min-height:740px)]:space-y-5">
         <div className="space-y-1.5">
           <Question htmlFor="plan-date">Date</Question>
-          <input id="plan-date" type="date" required min={previous && previous.date < today ? previous.date : today} max="9999-12-31" value={date} onChange={(e) => setDate(e.target.value)} className={field} />
+          <input id="plan-date" type="date" required min={previous && previous.date < today ? previous.date : today} max="9999-12-31" value={date} onChange={(e) => setDate(e.target.value)} className={cn(FIELD, 'max-w-full text-[min(1rem,7vw)]')} />
         </div>
         <div className="space-y-1.5">
           <Question htmlFor="plan-name">What’s happening?</Question>
-          <input id="plan-name" placeholder="e.g. Family lunch" required pattern=".*\S.*" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} className={field} />
+          <input id="plan-name" placeholder="Family lunch" required pattern=".*\S.*" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} className={FIELD} />
         </div>
         <div className="space-y-1.5">
           <Question htmlFor="plan-person">Who to ring <span className="font-normal text-muted-foreground">(optional)</span></Question>
-          <input id="plan-person" maxLength={160} value={person} onChange={(e) => setPerson(e.target.value)} className={field} />
+          <input id="plan-person" placeholder="A friend" maxLength={160} value={person} onChange={(e) => setPerson(e.target.value)} className={FIELD} />
         </div>
         <div className="space-y-1.5">
           <Question htmlFor="plan-meeting">Meeting <span className="font-normal text-muted-foreground">(optional)</span></Question>
-          <input id="plan-meeting" placeholder="e.g. Town hall at 6 pm" maxLength={240} value={meeting} onChange={(e) => setMeeting(e.target.value)} className={field} />
+          <input id="plan-meeting" placeholder="Place and time" maxLength={240} value={meeting} onChange={(e) => setMeeting(e.target.value)} className={FIELD} />
         </div>
-        <div className="flex flex-wrap items-center gap-3 pt-2">
+        <div className="flex flex-wrap items-center gap-2 pt-1">
           {onCancel ? (
-            <Button type="button" variant="ghost" className="text-base" onClick={onCancel}>Cancel</Button>
+            <Button type="button" variant="ghost" className="flex-[1_0_5.5rem] whitespace-normal rounded-full px-2 text-base text-muted-foreground focus-visible:ring-2" onClick={onCancel}>Cancel</Button>
           ) : (
-            <Link href="/more" replace className="flex min-h-12 items-center justify-center px-3 font-medium">Cancel</Link>
+            <Link href="/more" replace className="flex min-h-12 flex-[1_0_5.5rem] items-center justify-center rounded-full px-2 font-medium text-muted-foreground hover:text-foreground">Cancel</Link>
           )}
-          <Button type="submit" size="lg" className="flex-1 rounded-full text-base">{busy ? 'Saving…' : 'Save plan'}</Button>
+          <Button type="submit" size="lg" className="flex-[2_0_8rem] whitespace-normal rounded-full px-3 py-2 text-base font-semibold focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-background">{busy ? 'Saving…' : 'Save plan'}</Button>
         </div>
       </fieldset>
     </form>

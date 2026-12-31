@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState, type ReactNode, useEffect } from 'react'
-import { AudioLines } from 'lucide-react'
+import { AudioLines, RotateCw } from 'lucide-react'
 import { Link } from 'wouter'
 import { metalFor } from './keyring-style'
 import { formatDateTime, getCleanDays, getTodayDateKey, parseCleanDate } from '@/lib/time'
@@ -122,6 +122,11 @@ export function KeyringHero({ cleanDate, now, timezone, figure }: KeyringHeroPro
 
   const days = getCleanDays(cleanDate, now.getTime()) ?? 0
   const next = nextKeytag(clean, now)
+  const duration = formatCleanDuration(clean, now)
+  // The numeral already gives the day count. Until there are months to show, give the start date instead.
+  const detail = duration === `${days} ${days === 1 ? 'day' : 'days'}`
+    ? `Since ${formatDateTime(clean, timezone, { weekday: undefined, year: undefined, hour: undefined, minute: undefined })}`
+    : duration
   // The first 24 hours read as a beginning, not a zero. They can start on yesterday's date, so "today" is checked.
   const dayOne = days === 0
   const countingFrom =
@@ -203,7 +208,7 @@ export function KeyringHero({ cleanDate, now, timezone, figure }: KeyringHeroPro
               <span className="min-w-0 flex-1 basis-28">
                 {!dayOne && <span className="block text-xl font-semibold tracking-[-0.01em]">{days === 1 ? 'day clean' : 'days clean'}</span>}
                 <span className="block text-base font-normal text-muted-foreground">
-                  {dayOne ? `Counting from ${countingFrom}` : formatCleanDuration(clean, now)}
+                  {dayOne ? `Counting from ${countingFrom}` : detail}
                 </span>
               </span>
             </h2>
@@ -222,7 +227,9 @@ export function KeyringHero({ cleanDate, now, timezone, figure }: KeyringHeroPro
                 </span>
               ))}
             </span>
-            <span className="font-semibold text-foreground underline decoration-foreground/25 underline-offset-4">{onRing ? 'Write on it' : <>Turn over<span className="sr-only"> your keytags</span></>}</span>
+            <span className="inline-flex items-center gap-1 font-semibold text-foreground underline decoration-foreground/30 underline-offset-4">
+              {onRing ? 'Write on it' : <><RotateCw className="size-[14px]" aria-hidden="true" />Flip tags</>}
+            </span>
           </button>
           <div aria-live="polite" className="mt-4 empty:hidden" data-testid="voice-arrived">
             {arrived && arrivedOn && <Arrived text={`${arrived.from} left you their voice. Tap your ${keytagLabel(arrivedOn)} keytag.`} onOpen={() => openSheet(arrived.tagId)} />}

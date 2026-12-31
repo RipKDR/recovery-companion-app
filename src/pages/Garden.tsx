@@ -8,6 +8,7 @@ import { GardenScene, SkyStrip, WHOLE, place } from '@/components/garden/GardenS
 import { Motes, NewLeaf, type Touch } from '@/components/garden/touches'
 import { dateOfDay, dayKey, growTree, nearestLeaf } from '@/components/garden/tree'
 import { nextKeytag } from '@/components/home/keytags'
+import { PAGE_TITLE } from '@/components/ui/page-title'
 import { Section } from '@/components/ui/section'
 import { useLocalClock } from '@/hooks/use-local-clock'
 import { haptics } from '@/lib/haptics'
@@ -18,6 +19,9 @@ import { useRecoveryStore } from '@/store'
 
 const PLAY_MS = 5000
 const ROUND = 'grid shrink-0 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+const ARROW = 'size-[min(2.75rem,14vw)] text-foreground hover:bg-foreground/[0.06] aria-disabled:cursor-default aria-disabled:opacity-35 aria-disabled:hover:bg-transparent'
+/** Two across, and one across once large text would squeeze the words. */
+const CARDS = 'grid grid-cols-2 gap-2.5 pt-1.5 [@container(max-width:16.75rem)]:grid-cols-1'
 /** Where the keytag days fall, for the ticks under the timeline. */
 const TICKS = [30, 60, 90, 183, 274, 366, 548, 731, 1096, 1461, 1827, 2557, 3653]
 
@@ -51,6 +55,8 @@ export default function Garden() {
   const frame = useRef(0)
   const scene = useRef<HTMLDivElement>(null)
   const stage = useRef<HTMLDivElement>(null)
+  const firstSeed = useRef<HTMLButtonElement>(null)
+  const firstPlot = useRef<HTMLButtonElement>(null)
   /** A leaf that was tapped, ringed until something else happens. */
   const [tapped, setTapped] = useState<number>()
   const [touch, setTouch] = useState<Touch>()
@@ -154,7 +160,20 @@ export default function Garden() {
     }
     setHolding(seed)
     setMessage(`${plantName(seed)}, from ${seedFrom(seed)}. Tap a spot in the garden.`)
-    window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+  }
+
+  // Bring the spots into reach even when a large-text header sits above the tree.
+  useEffect(() => {
+    if (!holding || Object.values(garden.plots).includes(holding)) return
+    firstPlot.current?.focus({ preventScroll: true })
+    scene.current?.scrollIntoView({ block: 'start', behavior: isStill() ? 'auto' : 'smooth' })
+  }, [holding, garden.plots])
+
+  /** To the first seed, with focus, and no further: picking it up is still the member's own tap. */
+  const goToSeeds = () => {
+    haptics.light()
+    firstSeed.current?.focus({ preventScroll: true })
+    firstSeed.current?.scrollIntoView({ block: 'start', behavior: isStill() ? 'auto' : 'smooth' })
   }
 
   const meet = (visitor: Visitor) => {
@@ -185,7 +204,7 @@ export default function Garden() {
   if (!clean) {
     return (
       <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8">
-        <h1 className="font-serif text-[min(2.5rem,14vw)] font-medium leading-none tracking-[-0.025em]">Garden</h1>
+        <h1 className={PAGE_TITLE}>Garden</h1>
         <p className="mt-4 text-base text-muted-foreground">It grows a leaf for every day clean. Add your clean date and there’ll be something to look at.</p>
         <Link href="/settings" className="mt-4 inline-flex min-h-12 items-center rounded-full bg-foreground px-6 font-semibold text-background">Add my clean date</Link>
       </div>
@@ -193,7 +212,9 @@ export default function Garden() {
   }
 
   const pickedDate = dateOfDay(clean, shown)
-  const caption = looking === null ? 'Today’s leaf is out. Tap a leaf, or drag back to see how it got here.' : dayLine(shown)
+  const caption = looking !== null ? dayLine(shown) : today === 1
+    ? 'Tap your first leaf to see the date.'
+    : 'Tap a leaf or drag back through the days.'
   const { scale } = growTree(shown)
   const daylight = hour >= 8 && hour < 17
 
@@ -201,10 +222,35 @@ export default function Garden() {
     <div className="mx-auto max-w-2xl [overflow-wrap:anywhere] pb-[calc(7rem+env(safe-area-inset-bottom))]">
       {/* Touching a leaf says which day it is, the same thing the timeline below does for a keyboard. */}
       <SkyStrip hour={hour} />
+      {/* Overlay the sky only when the picture has space. A short or zoomed phone gets a separate header. */}
+      <div className="pointer-events-none relative z-10 mx-auto flex w-[min(100%,56dvh)] justify-center [container-type:inline-size]">
+        <header className="flex w-[min(calc(100vw_-_2rem),39rem)] shrink-0 flex-wrap items-center justify-between gap-2 py-4 [@container(min-width:19rem)]:absolute [@container(min-width:19rem)]:w-full [@container(min-width:19rem)]:px-5">
+          <h1
+            className={cn(
+              'font-serif text-[min(2.25rem,12vw)] font-medium leading-none tracking-[-0.025em] text-foreground',
+              daylight ? '[@container(min-width:19rem)]:text-[#0c1a24] [@container(min-width:19rem)]:[text-shadow:0_0_12px_rgba(235,247,255,0.9)]' : '[@container(min-width:19rem)]:text-white [@container(min-width:19rem)]:[text-shadow:0_1px_10px_rgba(8,12,30,0.55)]',
+            )}
+          >
+            Garden
+          </h1>
+          {waiting.length > 0 && (
+            <button
+              type="button"
+              onClick={goToSeeds}
+              aria-label={`Seeds, ${waiting.length} to plant`}
+              className="pointer-events-auto inline-flex min-h-11 items-center gap-1.5 rounded-full bg-card pl-3 pr-4 text-sm font-semibold text-foreground transition-[background-color,transform] duration-150 hover:bg-muted active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              data-testid="garden-seed-shortcut"
+            >
+              <SeedIcon className="size-6 shrink-0" />
+              {waiting.length} to plant
+            </button>
+          )}
+        </header>
+      </div>
       <div
         ref={scene}
-        // About two thirds of a phone at most: a short screen loses some sky, never the garden.
-        className="relative mx-auto h-[min(calc(min(100vw,42rem,56dvh)*1.2821),62dvh)] w-[min(100%,56dvh)] overflow-hidden"
+        // Keep the planting grid at phone size in landscape. Scroll past some sky, never the spots.
+        className="relative mx-auto h-[min(calc(min(100vw,42rem,56dvh)*1.2821),62dvh)] min-h-[350px] w-[min(100%,56dvh)] min-w-[min(100%,320px)] scroll-mt-[min(0px,calc(70dvh_-_350px))] overflow-hidden"
         onClick={(event) => {
           if (event.target instanceof Element && event.target.closest('button')) return
           touchScene(event.clientX, event.clientY, event.currentTarget.getBoundingClientRect())
@@ -231,14 +277,17 @@ export default function Garden() {
             const here = garden.plots[index]
             if (!holding && !here) return null
             const name = here ? plantName(here).toLowerCase() : ''
+            // Two separate rows below the visitors. 54 scene units are 44px on a 320px phone.
+            const top = plot.y === PLOTS[0]?.y ? 359 : 418
             return (
               <button
                 key={`${plot.x}-${plot.y}`}
+                ref={index === 0 ? firstPlot : undefined}
                 type="button"
                 onClick={() => tapPlot(index)}
                 aria-label={holding ? `Plant in spot ${index + 1}${here ? `, in place of the ${name}` : ''}` : `Move the ${name}`}
-                className={cn('absolute rounded-xl focus-visible:outline-2 focus-visible:outline-white', holding && 'motion-fade border-2 border-dashed border-white bg-white/25')}
-                style={place(WHOLE, plot.x - 30, plot.y - 62 * plot.scale, 60, 62 * plot.scale + 6)}
+                className={cn('absolute rounded-full focus-visible:outline-2 focus-visible:outline-white', holding && 'motion-fade border-2 border-dashed border-white bg-white/25')}
+                style={place(WHOLE, plot.x - 27, top, 54, 54)}
                 data-testid={`plot-${index}`}
               />
             )
@@ -252,44 +301,41 @@ export default function Garden() {
                 onClick={() => meet(visitor)}
                 aria-label={visitor.name}
                 className="absolute rounded-xl focus-visible:outline-2 focus-visible:outline-white"
-                style={place(WHOLE, x - 26, y - 44, 52, 46)}
+                style={place(WHOLE, x - 27, y - 52, 54, 54)}
                 data-testid={`visitor-${visitor.id}`}
               />
             )
           })}
         </div>
         {touch && !isStill() && <Motes key={touch.id} touch={touch} night={hour < 5 || hour >= 20} onDone={() => setTouch(undefined)} />}
-        <h1
-          className={cn(
-            'absolute left-6 top-5 font-serif text-[2.25rem] font-medium leading-none tracking-[-0.025em]',
-            daylight ? 'text-[#0c1a24] [text-shadow:0_0_12px_rgba(235,247,255,0.9)]' : 'text-white [text-shadow:0_1px_10px_rgba(8,12,30,0.55)]',
-          )}
-        >
-          Garden
-        </h1>
       </div>
 
-      <div className="relative -mt-4 rounded-t-[1.75rem] bg-background px-6 pt-1">
-        <p className="mt-5 font-serif text-[min(2rem,8.6vw)] font-medium leading-[1.1] tracking-[-0.02em] text-foreground [text-wrap:balance]" data-testid="garden-count">
+      <div className="relative -mt-[16px] rounded-t-[1.75rem] bg-background px-[min(1.5rem,7.5vw)] pt-1 [container-type:inline-size]">
+        <p className="mt-4 font-serif text-[min(2rem,8.6vw)] font-medium leading-[1.1] tracking-[-0.02em] text-foreground [text-wrap:balance]" data-testid="garden-count">
           {discreet
             ? `${shown.toLocaleString('en-AU')} leaves.`
             : shown <= 365
               ? shown === 1 ? 'Day 1. The first leaf.' : `Day ${shown}, ${shown} leaves.`
               : `Day ${shown.toLocaleString('en-AU')}. ${shown < 731 ? 'A blossom for the year.' : 'A blossom for every year.'}`}
         </p>
-        <p className="mt-2 min-h-12 text-[1rem] leading-snug text-muted-foreground" role={playing ? undefined : 'status'} data-testid="garden-message">
+        <p className="mt-1.5 min-h-[2.75em] text-pretty text-base leading-snug text-muted-foreground" role={playing ? undefined : 'status'} data-testid="garden-message">
           {message || caption}
         </p>
 
         {today > 1 && (
-          <div className="mt-2 flex items-center gap-1">
+          <div className="mt-2 flex items-center gap-[min(0.25rem,1vw)] rounded-2xl bg-card px-[min(0.5rem,2vw)] py-1.5">
             <button type="button" onClick={play} className={cn(ROUND, 'mr-1 size-[min(3rem,15vw)] bg-foreground text-background transition-transform active:scale-95')} aria-label={playing ? 'Stop' : 'Play it from day one'} data-testid="button-play-garden">
               {playing ? <Square className="size-4 fill-current" aria-hidden="true" /> : <Play className="ml-0.5 size-5 fill-current" aria-hidden="true" />}
             </button>
-            <button type="button" onClick={() => look(shown - 1)} aria-label="The day before" className={cn(ROUND, 'size-[min(2.75rem,14vw)] text-foreground hover:bg-foreground/[0.06]')} data-testid="button-day-before">
+            {/* At either end the arrow stays put, inert, so focus is not lost on the last press. */}
+            <button type="button" onClick={() => shown > 1 && look(shown - 1)} aria-disabled={shown <= 1} aria-label="The day before" className={cn(ROUND, ARROW)} data-testid="button-day-before">
               <ChevronLeft className="size-5" aria-hidden="true" />
             </button>
-            <span className="relative min-w-0 flex-1">
+            <span className="relative min-w-[44px] flex-1">
+              <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 flex justify-between text-xs font-medium leading-none text-muted-foreground [@container(max-width:17rem)]:hidden">
+                <span>{discreet ? 'Start' : 'Day 1'}</span>
+                <span>Today</span>
+              </span>
               <input
                 type="range"
                 min={1}
@@ -298,14 +344,14 @@ export default function Garden() {
                 onChange={(event) => look(Number(event.target.value))}
                 aria-label="Look back through the days"
                 aria-valuetext={`Day ${shown}, ${format(pickedDate, 'd MMMM yyyy')}`}
-                className="block h-11 w-full cursor-pointer accent-foreground"
+                className="block h-[max(44px,2.75rem)] w-full cursor-pointer accent-primary"
                 data-testid="garden-days"
               />
               {TICKS.filter((day) => day < today).map((day) => (
                 <span key={day} aria-hidden="true" className="pointer-events-none absolute bottom-1.5 h-2 w-0.5 rounded-full bg-muted-foreground/60" style={{ left: `calc(7px + (100% - 16px) * ${(day - 1) / (today - 1)})` }} />
               ))}
             </span>
-            <button type="button" onClick={() => look(shown + 1)} aria-label="The day after" className={cn(ROUND, 'size-[min(2.75rem,14vw)] text-foreground hover:bg-foreground/[0.06]')} data-testid="button-day-after">
+            <button type="button" onClick={() => shown < today && look(shown + 1)} aria-disabled={shown >= today} aria-label="The day after" className={cn(ROUND, ARROW)} data-testid="button-day-after">
               <ChevronRight className="size-5" aria-hidden="true" />
             </button>
           </div>
@@ -316,20 +362,22 @@ export default function Garden() {
         </p>
 
         <Section id="garden-seeds" label="Seeds" meta={waiting.length > 0 ? `${waiting.length} to plant` : undefined} className="mt-8" testId="garden-seeds">
-          <div className="grid grid-cols-2 gap-2.5 pt-1.5">
-            {waiting.map((seed) => (
+          <div className={CARDS}>
+            {waiting.map((seed, index) => (
               <button
                 key={seed}
+                ref={index === 0 ? firstSeed : undefined}
                 type="button"
                 aria-pressed={holding === seed}
                 onClick={() => pickUp(seed)}
                 className={cn(
-                  'flex min-w-0 flex-col items-center gap-1 rounded-2xl px-3 pb-3 pt-4 text-center transition-[background-color,transform] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-ring',
+                  // Room above it for the Seeds heading when the shortcut lands here.
+                  'seed-card min-w-0 items-center rounded-2xl border border-card-border transition-[background-color,transform] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-ring',
                   holding === seed ? 'bg-foreground text-background' : 'bg-card text-foreground',
                 )}
                 data-testid={`seed-${seed}`}
               >
-                <PlantIcon seed={seed} className="h-24 w-full" />
+                <PlantIcon seed={seed} className="h-[min(6rem,17dvh)] w-full" />
                 <span className="text-[0.9375rem] font-semibold leading-tight">{plantName(seed)}</span>
                 <span className={cn('text-sm leading-snug', holding !== seed && 'text-muted-foreground')}>{seedFrom(seed)}</span>
                 <span className="mt-1 text-sm font-semibold underline underline-offset-4">{holding === seed ? 'Put it back' : 'Plant it'}</span>
@@ -347,7 +395,7 @@ export default function Garden() {
         </Section>
 
         <Section id="garden-visitors" label="Who’s turned up" meta={`${Object.keys(garden.visitors).length} of ${VISITORS.length}`} className="mt-8" testId="garden-visitors">
-          <ul className="grid grid-cols-2 gap-2.5 pt-1.5">
+          <ul className={CARDS}>
             {VISITORS.map((visitor) => {
               const met = Object.hasOwn(garden.visitors, visitor.id)
               return (
@@ -366,7 +414,7 @@ export default function Garden() {
             <p className="text-[0.9375rem] leading-snug text-muted-foreground">Trees from before. Those days happened, so they stay at the back.</p>
             <ul className="mt-1">
               {garden.standing.map((tree) => (
-                <li key={tree.id} className="flex min-h-14 items-center justify-between gap-4 text-[0.9375rem]">
+                <li key={tree.id} className="flex min-h-14 flex-wrap items-center justify-between gap-x-4 text-[0.9375rem]">
                   <span className="font-semibold text-foreground">{tree.days} days, from {format(new Date(tree.cleanDateISO), 'd MMMM yyyy')}</span>
                   <button
                     type="button"

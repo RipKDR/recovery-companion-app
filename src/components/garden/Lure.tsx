@@ -27,9 +27,9 @@ export function Lure({ by, className }: { by: Bait; className?: string }) {
       return left > 0 ? { id, line: `${left === 1 ? 'One' : left} ${been > 0 ? 'more ' : ''}${left === 1 ? 'meeting' : 'meetings'} and ${name} moves in.` } : null
     }
     const [id, line] = {
-      people: ['lorikeet', 'Save one number and a lorikeet turns up.'],
+      people: ['lorikeet', 'Save a number and a lorikeet will visit your garden.'],
       steps: ['bluetongue', 'Answer one question and a blue-tongue moves in.'],
-      journal: ['echidna', 'Ten things written down brings an echidna.'],
+      journal: ['echidna', 'Write ten things down and an echidna will visit your garden.'],
     }[by]
     return Object.hasOwn(visitors, id) ? null : { id, line }
   })()
@@ -38,12 +38,12 @@ export function Lure({ by, className }: { by: Bait; className?: string }) {
     <div className={className}>
       <Link
         href="/garden"
-        className="group flex min-h-16 flex-wrap items-center gap-[min(1rem,4vw)] rounded-2xl bg-card px-[min(1rem,4vw)] py-3 text-foreground transition-transform duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="group flex min-h-14 items-center bg-card gap-[min(0.75rem,3.5vw)] rounded-2xl px-[min(0.75rem,3.5vw)] py-2 text-foreground transition-colors duration-150 hover:bg-muted active:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         data-testid={`lure-${by}`}
       >
-        <CreatureIcon id={next.id} className="h-[min(2.25rem,11vw)] w-[min(3rem,15vw)] shrink-0" />
-        <span className="min-w-0 flex-1 basis-32 text-[0.9375rem] font-medium leading-snug [overflow-wrap:anywhere]">{next.line}</span>
-        <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
+        <CreatureIcon id={next.id} className="h-[min(2rem,10vw)] w-[min(3rem,14vw)] shrink-0" />
+        <span className="min-w-0 flex-1 text-pretty text-sm font-medium leading-snug text-muted-foreground [overflow-wrap:anywhere]">{next.line}</span>
+        <ChevronRight className="size-[min(1rem,5vw)] shrink-0 text-muted-foreground transition-transform duration-150 motion-safe:group-hover:translate-x-0.5" aria-hidden="true" />
       </Link>
     </div>
   )

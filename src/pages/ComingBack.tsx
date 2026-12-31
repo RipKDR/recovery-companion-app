@@ -130,10 +130,11 @@ export default function ComingBack() {
           href="/"
           replace
           aria-label="Close"
-          className="-mr-2 grid size-11 place-items-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-card px-3 text-sm font-medium text-foreground hover:bg-muted active:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
           data-testid="coming-back-close"
         >
-          <X className="size-5" aria-hidden="true" />
+          Close
+          <X className="size-4" aria-hidden="true" />
         </Link>
       </div>
       <header className="coming-back-head">
@@ -145,9 +146,9 @@ export default function ComingBack() {
           >
             {discreet ? 'Good to see you.' : 'You came back.'}
           </h1>
-          {!discreet && <OpenDoor className="coming-back-door w-[4.5rem] shrink-0" />}
+          {!discreet && <OpenDoor className="coming-back-door w-[min(4.5rem,20vw)] shrink-0" />}
         </div>
-        <p className="mt-2.5 text-base leading-snug text-muted-foreground">
+        <p className="mt-2.5 max-w-prose text-pretty text-base leading-snug text-muted-foreground">
             {discreet ? 'Everything you’ve saved is still here.' : 'Everything you’ve written, saved and grown here is still yours.'}
         </p>
       </header>

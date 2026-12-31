@@ -21,6 +21,7 @@ import {
 import { isStepData } from '@/components/steps/types'
 import { ConfirmSheet } from '@/components/ui/confirm-sheet'
 import { FactList, type Fact } from '@/components/ui/fact-list'
+import { PAGE_TITLE_SPONSOR } from '@/components/ui/page-title'
 import { RowButton, RowGlyph, Section } from '@/components/ui/section'
 import { Submit } from '@/components/home/check-in-kit'
 import { SendSponsorLink } from '@/components/sponsor-link/SendSponsorLink'
@@ -30,7 +31,7 @@ const GLYPH = 'h-[1.125rem] w-[1.125rem]'
 
 // Outlined, so the filled button stays the one that opens the send review.
 const NEXT_STEP =
-  'mt-4 flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 text-left text-base font-semibold text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+  'mt-4 flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border border-border bg-card px-[min(1rem,5vw)] py-2 text-left text-base font-semibold text-foreground transition-colors hover:bg-muted active:bg-secondary [&>svg]:text-primary'
 
 const SEND_ERROR_TEXT: Record<SponsorLinkError, string> = {
   offline: "Waiting to send. Your latest answers go to your sponsor when you're back online.",
@@ -315,7 +316,7 @@ export default function SponsorConnection() {
         <ul className="space-y-2" aria-label="Step answers you can share">
           {answerList.map((answer) => (
             <li key={answer.key}>
-              <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-border/80 bg-card px-4 py-3">
+              <label className="flex min-h-14 cursor-pointer items-start gap-3 rounded-2xl border border-border/80 bg-card px-[min(1rem,5vw)] py-3 has-[:checked]:border-primary has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring">
                 <input
                   type="checkbox"
                   checked={selectedKeysSet.has(answer.key)}
@@ -368,7 +369,7 @@ export default function SponsorConnection() {
   )
 
   return (
-    <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8" data-testid="sponsor-connection">
+    <div className="mx-auto max-w-2xl px-[min(1.5rem,6vw)] pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8 [overflow-wrap:anywhere]" data-testid="sponsor-connection">
       <header className="mb-6">
         <p className="text-[0.8125rem] font-semibold text-muted-foreground">
           Sponsor link
@@ -376,7 +377,7 @@ export default function SponsorConnection() {
         <h1
           ref={headingRef}
           tabIndex={-1}
-          className="mt-3 font-serif text-[1.875rem] font-medium leading-[1.1] tracking-[-0.02em] [font-optical-sizing:auto] text-foreground focus:outline-none"
+          className={cn(PAGE_TITLE_SPONSOR, 'mt-3')}
           data-testid="text-sponsor-connection-title"
         >
           {sponsorLink?.stopRequested
@@ -389,7 +390,7 @@ export default function SponsorConnection() {
         </h1>
         {!sponsorLink && (
           <>
-            <p className="mt-1.5 text-[0.9375rem] leading-snug text-foreground">Show a code in person, or send the link.</p>
+            <p className="mt-2 text-pretty text-base text-foreground">Show a code in person, or send the link.</p>
             {answerList.length ? (
               <button type="button" onClick={goToChoices} className={NEXT_STEP} data-testid="button-choose-answers">
                 Choose what to share
@@ -420,7 +421,10 @@ export default function SponsorConnection() {
 
       {!sponsorLink ? (
         <div className="space-y-7">
-          <FactList facts={PROMISES} testId="sponsor-promises" />
+          <section aria-labelledby="sponsor-before-sharing">
+            <h2 id="sponsor-before-sharing" className="mb-2 text-[1.0625rem] font-semibold tracking-[-0.01em]">Before you share</h2>
+            <FactList facts={PROMISES} testId="sponsor-promises" />
+          </section>
           <Section id="sponsor-choose" label="Choose what to share" testId="sponsor-choose" headingRef={chooseRef}>
             {selector}
           </Section>
@@ -477,8 +481,8 @@ export default function SponsorConnection() {
               {showQr && (
                 <div className="mt-3 space-y-3">
                   <div className="flex justify-center">
-                    <div className="rounded-3xl bg-white p-4" role="img" aria-label="Sponsor link code">
-                      <QRCodeSVG value={linkUrl} level="M" size={240} marginSize={2} />
+                    <div className="max-w-full rounded-3xl bg-white p-[min(1rem,5vw)]" role="img" aria-label="Sponsor link code">
+                      <QRCodeSVG className="h-auto max-w-full" value={linkUrl} level="M" size={240} marginSize={2} />
                     </div>
                   </div>
                   <p className="text-center text-sm text-muted-foreground">
@@ -512,7 +516,7 @@ export default function SponsorConnection() {
               testId="button-stop-sharing"
             />
             <details className="mt-2 text-xs text-muted-foreground">
-              <summary className="cursor-pointer py-2">Details</summary>
+              <summary className="min-h-11 cursor-pointer py-3">Details</summary>
               <p className="break-all font-mono">Link id: {sponsorLink.id}</p>
             </details>
           </Section>
@@ -528,7 +532,7 @@ export default function SponsorConnection() {
         }}
         title={sendDraft?.creating ? 'Create link and send these answers?' : 'Send these answers?'}
         description={
-          <span className="block space-y-3">
+          <span className="block space-y-3 [overflow-wrap:anywhere]">
             <span className="block">
               {sendDraft?.creating
                 ? 'No link exists yet. If you confirm, this link starts with only these answers:'

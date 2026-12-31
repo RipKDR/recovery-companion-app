@@ -46,7 +46,7 @@ export function JournalEntryCard({ entry, onClick, onDelete, onEdit, onShare, da
   const row = (
     <div
       className={cn(
-        'group relative grid cursor-pointer grid-cols-[2.75rem_minmax(0,1fr)] gap-x-3 rounded-2xl px-3 py-4 transition-colors duration-150',
+        'group relative grid cursor-pointer grid-cols-[min(2.75rem,14vw)_minmax(0,1fr)] gap-x-[min(0.75rem,3.75vw)] rounded-2xl px-3 py-4 transition-colors duration-150',
         bare && '-mx-3',
         'hover:bg-foreground/[0.03] active:bg-foreground/[0.06]',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
@@ -69,17 +69,17 @@ export function JournalEntryCard({ entry, onClick, onDelete, onEdit, onShare, da
       <div aria-hidden="true" className="pt-0.5 text-center">
         {dateColumn !== 'none' && (
           <>
-            <span className="block font-serif text-[1.625rem] font-medium leading-none tracking-[-0.02em] text-foreground [font-optical-sizing:auto]">
+            <span className="block font-serif text-[min(1.625rem,10vw)] font-medium leading-none tracking-[-0.02em] text-foreground [font-optical-sizing:auto]">
               {written.getDate()}
             </span>
-            <span className="mt-1 block text-[0.6875rem] font-medium text-muted-foreground">
+            <span className="mt-1 block text-[min(0.75rem,6vw)] font-medium text-muted-foreground">
               {written.toLocaleDateString('en-AU', dateColumn === 'month' ? { month: 'short' } : { weekday: 'short' })}
             </span>
           </>
         )}
       </div>
 
-      <div className="min-w-0">
+      <div className="min-w-0 [overflow-wrap:anywhere]">
         <div className="flex min-h-5 flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem] text-muted-foreground">
           <time dateTime={entry.date}>{formatEntryTime(entry.date)}</time>
           {hasMood(entry.mood) && (
@@ -93,9 +93,9 @@ export function JournalEntryCard({ entry, onClick, onDelete, onEdit, onShare, da
         </div>
 
         {entry.isTrigger && (
-          <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-foreground/25 px-2.5 py-1 text-[0.75rem] font-semibold text-foreground">
-            <TriangleAlert className="h-3.5 w-3.5" aria-hidden="true" />
-            Trigger{trigger ? `: ${trigger}` : ''}
+          <p className="mt-2 inline-flex items-center gap-1.5 rounded-2xl border border-foreground/25 px-2.5 py-1 text-[0.8125rem] font-semibold leading-snug text-foreground">
+            <TriangleAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="min-w-0">Trigger{trigger ? `: ${trigger}` : ''}</span>
           </p>
         )}
 
@@ -112,7 +112,7 @@ export function JournalEntryCard({ entry, onClick, onDelete, onEdit, onShare, da
         {entry.tags.length > 0 && (
           <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Tags">
             {entry.tags.map((tag) => (
-              <li key={tag} className="rounded-full bg-foreground/[0.06] px-2.5 py-0.5 text-[0.75rem] font-medium text-muted-foreground">
+              <li key={tag} className="max-w-full rounded-2xl bg-foreground/[0.06] px-2.5 py-0.5 text-[0.8125rem] font-medium text-muted-foreground">
                 #{tag}
               </li>
             ))}

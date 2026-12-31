@@ -82,7 +82,7 @@ export function Choice({ pressed, onPress, children, testId, id, shape = 'row' }
       data-testid={testId}
       className={cn(
         'flex items-center text-left font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2',
-        shape === 'row' ? 'min-h-14 w-full justify-between gap-3 rounded-2xl px-4 text-base' : 'min-h-11 rounded-full px-4 text-sm',
+        shape === 'row' ? 'min-h-14 w-full justify-between gap-3 rounded-2xl px-4 text-base' : 'min-h-[clamp(44px,2.75rem,52px)] rounded-full px-[min(1rem,5vw)] py-1 text-sm',
         pressed ? 'bg-foreground text-background' : 'bg-foreground/[0.06] text-foreground hover:bg-foreground/[0.1]',
       )}
     >

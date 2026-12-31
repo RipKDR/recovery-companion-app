@@ -1,8 +1,8 @@
 import { useId, useState } from 'react'
 import { useRecoveryStore } from '@/store'
 import { useToast } from '@/hooks/use-toast'
-import { exportEncrypted } from '@/lib/export'
-import { exportMedia } from '@/lib/media'
+import { exportEncrypted, fullBackup } from '@/lib/export'
+import { enableBackups, type BackupDestination } from '@/lib/device-protection'
 import { allBooks } from '@/store/step-books'
 import { Question } from '@/components/home/check-in-kit'
 import { FIELD } from '@/components/ui/field-styles'
@@ -10,6 +10,7 @@ import { FieldProblem, FormSheet } from '@/components/ui/form-sheet'
 
 interface EncryptedBackupDialogProps {
   open: boolean
+  automatic?: BackupDestination
   step?: number
   /** The book the step is in. Absent means the open one. */
   bookId?: string
@@ -18,7 +19,7 @@ interface EncryptedBackupDialogProps {
 
 const MIN_LENGTH = 8
 
-export function EncryptedBackupDialog({ open, onOpenChange, step, bookId }: EncryptedBackupDialogProps) {
+export function EncryptedBackupDialog({ open, automatic, onOpenChange, step, bookId }: EncryptedBackupDialogProps) {
   const [passphrase, setPassphrase] = useState('')
   const [confirmPassphrase, setConfirmPassphrase] = useState('')
   // Mismatch shows once the second field has been left, not on every keystroke while it's typed.
@@ -63,16 +64,15 @@ export function EncryptedBackupDialog({ open, onOpenChange, step, bookId }: Encr
         const stepAnswers = Object.fromEntries(Object.entries(answers).filter(([, answer]) => answer.stepNumber === step))
         // Named, so a restore puts it back in the book it came from.
         await exportEncrypted({ stepAnswers, openBookId }, passphrase, `step-${step}`)
+      } else if (automatic) {
+        await enableBackups(passphrase, automatic)
       } else {
-        const data = exportData()
-        const media = await exportMedia([
-          ...Object.values(data.voiceNotes).map((note) => note.mediaId),
-          ...Object.values(data.stepBooks).flatMap((book) => book.cover.pictureId ?? []),
-        ])
-        await exportEncrypted({ ...data, media }, passphrase)
+        await exportEncrypted(await fullBackup(exportData()), passphrase)
       }
       setBusy(false)
-      toast({ title: 'Encrypted file prepared', description: 'Check where you saved it and keep your passphrase safe.' })
+      toast(automatic
+        ? { title: 'First backup saved', description: 'Keep your passphrase somewhere safe, separate from this phone.' }
+        : { title: 'Encrypted file prepared', description: 'Check where you saved it and keep your passphrase safe.' })
       close(false)
     } catch {
       setBusy(false)
@@ -85,11 +85,15 @@ export function EncryptedBackupDialog({ open, onOpenChange, step, bookId }: Encr
       open={open}
       onOpenChange={close}
       eyebrow="Your data"
-      title={step !== undefined ? `Back up step ${step}` : 'Encrypted backup'}
-      description={step !== undefined
+      title={automatic ? 'Automatic backups' : step !== undefined ? `Back up step ${step}` : 'Encrypted backup'}
+      description={automatic
+        ? automatic === 'drive'
+          ? 'Save two encrypted copies in your Google Drive, including drafts, recordings and step work. Check your Google account first. Your passphrase can’t be reset.'
+          : 'Save two encrypted copies in the folder you picked, including drafts, recordings and step work. A synced folder may upload them. A folder on this phone won’t survive losing it. Your passphrase can’t be reset.'
+        : step !== undefined
         ? 'Only this step’s answers go in the file. To restore them, use Bring data back in Settings. Keep your passphrase safe.'
         : 'Includes journal drafts and step answers, not your sponsor link. Only your passphrase opens this file. It can’t be reset.'}
-      submitLabel={busy ? 'Encrypting…' : 'Save backup'}
+      submitLabel={busy ? 'Encrypting…' : automatic ? 'Turn on and back up' : 'Save backup'}
       onSubmit={() => void createBackup()}
       submitDisabled={busy || tooShort || !confirmPassphrase}
       submitTestId="button-create-backup"
@@ -130,7 +134,7 @@ export function EncryptedBackupDialog({ open, onOpenChange, step, bookId }: Encr
         {showMismatch && <FieldProblem id={mismatchId}>These don't match yet.</FieldProblem>}
       </div>
       {failed && (
-        <FieldProblem id={failedId}>The backup couldn't be saved. Nothing was changed; try again.</FieldProblem>
+        <FieldProblem id={failedId}>{automatic ? 'Couldn’t verify a backup. Close this sheet, check the destination and try again.' : "The backup couldn't be saved. Nothing was changed; try again."}</FieldProblem>
       )}
     </FormSheet>
   )

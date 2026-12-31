@@ -20,6 +20,9 @@ const UNDER_MORE = new Set([
   '/contacts', '/achievements', '/avatar', '/ai-sponsor', '/sponsor-connection', '/settings', '/room', '/plans',
 ])
 
+const DOCK = 'min-w-0 rounded-2xl border border-card-border bg-card p-[4px] shadow-sm max-[381px]:px-[2px] sm:[@media(min-height:501px)]:p-[8px]'
+const EDGE = 'clamp(3px, 10vw - 31px, 12px)'
+
 // The chosen label turns dark only once the mark is under it, and the one left behind turns back at once, so neither is
 // ever dark words on a dark bar.
 const ACTIVE = 'text-primary-foreground motion-safe:transition-colors motion-safe:duration-100 motion-safe:[transition-delay:60ms]'
@@ -45,19 +48,20 @@ export function BottomNav() {
   return (
     <>
       <nav
-        className="fixed inset-x-0 bottom-0 z-40 bg-background pt-1.5"
+        className="nav-dock fixed inset-x-0 bottom-0 z-40 border-t border-border/70 bg-background pt-1.5 text-[clamp(12px,min(0.75rem,3.7vw),16px)] [container-type:inline-size]"
         role="navigation"
         aria-label="Main navigation"
         // Clear of the home indicator, and of the notch when the phone is on its side.
         style={{
           paddingBottom: 'max(min(0.75rem, 1.6vh), env(safe-area-inset-bottom))',
-          paddingLeft: 'max(min(0.75rem, 3vw), env(safe-area-inset-left))',
-          paddingRight: 'max(min(0.75rem, 3vw), env(safe-area-inset-right))',
+          paddingLeft: `max(${EDGE}, env(safe-area-inset-left))`,
+          paddingRight: `max(${EDGE}, env(safe-area-inset-right))`,
         }}
       >
-        <div className="flex items-stretch gap-[clamp(5px,calc(10vw_-_27px),12px)] max-w-2xl mx-auto">
-          <div className="min-w-0 flex-[4] rounded-2xl border border-card-border bg-card shadow-sm">
-            <div className="p-[min(0.25rem,1.2vw)] sm:p-2 [@media(max-height:500px)]:!p-1">
+        {/* In a short, narrow window keep every label and drop only the decorative icons. */}
+        <div className="mx-auto flex max-w-2xl items-stretch gap-[clamp(5px,calc(10vw_-_27px),12px)] [@media(max-height:500px)]:[@container(max-width:620px)]:[&_:is(.nav-icon,svg)]:hidden">
+          {/* Let the four places grow with the label size. The two actions always reserve 44px each plus their gap and edges. */}
+          <div className={`${DOCK} flex-[4_1_19em]`}>
             <div className="relative flex items-center justify-around gap-[2px]">
               {/* Four equal places, three gaps of 2px between them. In px, so larger text does not squeeze a tab under 44px. */}
               <span
@@ -73,7 +77,7 @@ export function BottomNav() {
                   <Link
                     key={path}
                     href={path}
-                    className={`relative flex flex-col items-center justify-center gap-1 px-0.5 py-2.5 flex-1 rounded-xl nav-tab [@media(max-height:500px)]:flex-row [@media(max-height:500px)]:gap-2 [@media(max-height:500px)]:py-1 min-h-[44px] min-w-[44px] ${isActive ? ACTIVE : 'text-muted-foreground hover:text-foreground active-elevate-2'}`}
+                    className={`relative flex flex-col items-center justify-center gap-[4px] py-[9px] flex-1 rounded-xl nav-tab [@media(max-height:500px)]:flex-row [@media(max-height:500px)]:py-[4px] min-h-[44px] min-w-[44px] ${isActive ? ACTIVE : 'text-muted-foreground hover:text-foreground active-elevate-2'}`}
                     data-testid={testId}
                     aria-label={label}
                     aria-current={isActive ? (location === path ? 'page' : 'true') : undefined}
@@ -85,22 +89,19 @@ export function BottomNav() {
                     tabIndex={0}
                   >
                     <span className="nav-icon">
-                      <Icon className="h-5 w-5" strokeWidth={isActive ? 2.5 : 2} aria-hidden="true" />
+                      <Icon className="size-[21px]" strokeWidth={isActive ? 2.4 : 1.85} aria-hidden="true" />
                     </span>
-                    <span className={`text-[clamp(12px,min(0.75rem,3.7vw),16px)] whitespace-nowrap text-center max-[380px]:tracking-tight ${isActive ? 'font-semibold' : 'font-medium'}`}>
+                    <span className={`whitespace-nowrap text-center [@container(max-width:420px)]:tracking-[-0.055em] [@container(min-width:421px)]:tracking-[-0.015em] ${isActive ? 'font-semibold' : 'font-medium'}`}>
                       {label}
                     </span>
                   </Link>
                 )
               })}
             </div>
-            </div>
           </div>
-          <div data-testid="nav-actions" className="min-w-0 flex-[2] rounded-2xl border border-card-border">
-            <div className="flex h-full items-center gap-[2px] p-[min(0.25rem,1.2vw)] sm:p-2 [@media(max-height:500px)]:!p-1">
-              <RideButton key={location} tab />
-              <HumanSupport look="tab" />
-            </div>
+          <div data-testid="nav-actions" className={`${DOCK} flex flex-[2_0_100px] gap-[2px] max-[381px]:basis-[96px]`}>
+            <RideButton key={location} tab />
+            <HumanSupport look="tab" />
           </div>
         </div>
       </nav>

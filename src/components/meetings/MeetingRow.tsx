@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react'
+import { useState } from 'react'
 import { Star } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { hasOpenVenue, kindsOf, localStart, venueClosedNote, zoneNote } from './meeting-utils'
@@ -22,20 +22,16 @@ function DetailLine({ meeting, now, lead }: { meeting: MeetingRecord; now: Date;
     ...kindsOf(meeting).slice(0, 2),
   ].filter((part): part is string => Boolean(part))
   return (
-    <span className="mt-0.5 block text-sm leading-snug text-muted-foreground [overflow-wrap:anywhere]">
-      {parts.map((part, index) => (
-        // Each part stays whole, so a line never starts with a dot or splits "Open meeting".
-        <Fragment key={part}>
-          <span className={cn('inline', (part === closed || part === lead) && 'font-medium text-foreground')}>
-            {part.slice(0, part.lastIndexOf(' ') + 1)}
-            {/* The dot keeps to the last word, so a long part that wraps never leaves it alone on a line. */}
-            <span>
-              {part.slice(part.lastIndexOf(' ') + 1)}
-              {index < parts.length - 1 && ' ·'}
-            </span>
-          </span>{' '}
-        </Fragment>
-      ))}
+    <span className="mt-0.5 block overflow-x-clip text-sm leading-snug text-muted-foreground [overflow-wrap:anywhere]">
+      {/* Each phrase owns its separator. At a line start only the separator falls outside the text column. */}
+      <span className="-ml-[0.875em] block">
+        {parts.map((part, index) => (
+          <span key={`${index}:${part}`} className={cn('inline-block max-w-full pl-[0.875em] align-top', (part === closed || part === lead) && 'font-medium text-foreground')}>
+            {index > 0 && <span className="-ml-[0.875em] inline-block w-[0.875em] whitespace-pre">{' · '}</span>}
+            {part}
+          </span>
+        ))}
+      </span>
     </span>
   )
 }
@@ -56,7 +52,7 @@ export function MeetingRow({ meeting, start, starred, onOpen, onStar, lead }: Me
   // The star answers the tap that filled it. One that was already filled stays put.
   const [popped, setPopped] = useState(false)
   return (
-    <li data-flip={meeting.id} className="-mx-[min(0.75rem,3.75vw)] flex items-center gap-2 rounded-2xl px-[min(0.75rem,3.75vw)]">
+    <li data-flip={meeting.id} className="meeting-row relative -mx-[min(0.75rem,3.75vw)] flex items-center gap-2 rounded-2xl px-[min(0.75rem,3.75vw)]">
       <button
         type="button"
         onClick={() => onOpen(meeting, start)}
@@ -65,7 +61,7 @@ export function MeetingRow({ meeting, start, starred, onOpen, onStar, lead }: Me
       >
         <StartTime time={localStart(meeting, start).time} />
         <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-          <span className="line-clamp-2 text-[0.9375rem] font-semibold leading-snug text-foreground group-hover:underline group-hover:underline-offset-4">
+          <span className="line-clamp-2 text-[0.9375rem] font-semibold leading-snug text-foreground group-hover:underline group-hover:underline-offset-4 [@container(max-width:11rem)]:line-clamp-none">
             {meeting.name || 'Meeting'}
           </span>
           <DetailLine meeting={meeting} now={start} lead={lead} />

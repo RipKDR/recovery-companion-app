@@ -12,7 +12,9 @@ import {
   type SponsorStep,
 } from '@/components/sponsor-view/shared'
 import { STEP_SHORT_TITLES, isStepData } from '@/components/steps/types'
+import { PAGE_TITLE } from '@/components/ui/page-title'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { API_BASE } from '@/lib/api-base'
 import { loadAllSteps } from '@/lib/content-loader'
 import { decryptData, downloadBlob, encryptData } from '@/lib/export'
 import { open } from '@/lib/sponsor-link/crypto'
@@ -60,7 +62,7 @@ const REFETCH_GAP_MS = 60_000
 const NO_ANSWERS: ReadonlyMap<string, SnapshotAnswer> = new Map()
 
 const TAB_TRIGGER =
-  'min-h-11 rounded-full px-4 text-[0.9375rem] font-semibold text-muted-foreground transition-colors duration-200 data-[state=active]:bg-foreground data-[state=active]:text-background data-[state=active]:shadow-none'
+  'min-h-11 min-w-0 whitespace-normal rounded-full px-[min(1rem,3vw)] text-[0.9375rem] font-semibold text-muted-foreground transition-colors duration-200 data-[state=active]:bg-foreground data-[state=active]:text-background data-[state=active]:shadow-none'
 
 function when(iso: string): string {
   return format(new Date(iso), 'd MMM, h:mm a')
@@ -99,12 +101,12 @@ function Notice({
 }
 
 /** Every state but the step work itself: what happened, what to do, and the sponsor's notes when they matter. */
-function Message({ title, body, children }: { title: string; body?: string; children?: ReactNode }) {
+function Message({ title, body, children }: { title: string; body: string; children?: ReactNode }) {
   return (
     <section className="space-y-6" data-testid="sponsor-message">
       <div className="space-y-3">
-        <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.02em] text-foreground">{title}</h1>
-        {body && <p className="text-base leading-relaxed text-muted-foreground">{body}</p>}
+        <h1 className={PAGE_TITLE}>{title}</h1>
+        <p className="max-w-prose text-pretty text-base leading-relaxed text-muted-foreground">{body}</p>
       </div>
       {children}
     </section>
@@ -157,7 +159,9 @@ export default function SponsorView() {
     }
     try {
       if (superseded()) return
-      const res = await fetch(`/api/sponsor-link?id=${encodeURIComponent(link.id)}`, { cache: 'no-store' })
+      const res = await fetch(`${API_BASE}/api/sponsor-link?id=${encodeURIComponent(link.id)}`, {
+        cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer',
+      })
       if (superseded()) return
       if (res.status === 404) {
         // Revoked or replaced. Drop the dead key and its copy. Notes stay.
@@ -437,9 +441,7 @@ export default function SponsorView() {
       case 'loading':
         return (
           <div role="status" className="space-y-3" data-testid="sponsor-loading">
-            <p className="text-[1.75rem] font-semibold leading-tight tracking-[-0.02em] text-foreground">
-              Opening the step work
-            </p>
+            <p className={PAGE_TITLE}>Opening the step work</p>
             <p className="text-base text-muted-foreground">Unlocking it on this phone.</p>
           </div>
         )
@@ -474,8 +476,19 @@ export default function SponsorView() {
         return (
           <Message
             title="No step work linked yet"
-            body="Ask your sponsee to send you their link, or to show you their code so you can scan it with your camera."
+            body="Ask your sponsee for their link or code."
           >
+            <dl className="divide-y divide-border border-y border-border text-pretty">
+              <div className="py-4">
+                <dt className="font-semibold">By message</dt>
+                <dd className="mt-1 text-muted-foreground">Open the full link they send you in your phone’s browser.</dd>
+              </div>
+              <div className="py-4">
+                <dt className="font-semibold">In person</dt>
+                <dd className="mt-1 text-muted-foreground">Scan the code on their screen with your phone’s camera.</dd>
+              </div>
+            </dl>
+            <p className="text-pretty text-[0.9375rem]">Keep the link private. Anyone with it can read the answers they share.</p>
             {view.hasNotes ? <SavedNotes>{notesPanel}</SavedNotes> : olderNotes}
           </Message>
         )
@@ -483,15 +496,18 @@ export default function SponsorView() {
         return (
           <Message
             title="That link is incomplete"
-            body="Ask your sponsee to send it again, or scan their code with your camera. Typing the address by hand rarely works."
-          />
+            body="Typing the address by hand rarely works."
+          >
+            <p className="border-t border-border pt-4 text-pretty font-medium">Ask your sponsee to send it again, or scan their code with your camera.</p>
+          </Message>
         )
       case 'revoked':
         return (
           <Message
             title="This link has stopped working"
-            body="Your sponsee has stopped sharing or made a new link. Ask them to send the new one, or show you the new code. Your notes are still here: back them up, then restore them under the new link."
+            body="Your sponsee has stopped sharing or made a new link. Ask them to send the new one, or show you the new code."
           >
+            <Notice>Your notes are still here: back them up, then restore them under the new link.</Notice>
             <SavedNotes>{notesPanel}</SavedNotes>
           </Message>
         )
@@ -531,10 +547,7 @@ export default function SponsorView() {
       case 'ready':
         return (
           <div className="space-y-6">
-            <h1
-              className="text-[1.75rem] font-semibold leading-tight tracking-[-0.02em] text-foreground"
-              data-testid="text-sponsor-title"
-            >
+            <h1 className={PAGE_TITLE} data-testid="text-sponsor-title">
               {view.snapshot.memberName ? `${view.snapshot.memberName}'s step work` : 'Step work'}
             </h1>
             {view.stale && <Notice testId="text-sponsor-stale">{staleText(view.stale, view.snapshot)}</Notice>}
@@ -590,7 +603,7 @@ export default function SponsorView() {
 
   return (
     <main
-      className="mx-auto w-full max-w-xl space-y-6 px-6 pb-[calc(3rem+env(safe-area-inset-bottom))] pt-[calc(1.25rem+env(safe-area-inset-top))]"
+      className="mx-auto w-full max-w-xl space-y-5 px-[min(1.5rem,6vw)] pb-[calc(3rem+env(safe-area-inset-bottom))] pt-[calc(2rem+env(safe-area-inset-top))] [overflow-wrap:anywhere]"
       data-testid="sponsor-view"
     >
       <p className={LABEL}>Sponsor view</p>
