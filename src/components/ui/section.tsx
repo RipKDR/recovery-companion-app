@@ -27,12 +27,12 @@ export function Section({ id, label, meta, children, className, testId, card = f
     return (
       <section aria-labelledby={id} className={className} data-testid={testId}>
         <div className="over-scene mb-2.5 flex flex-wrap items-baseline justify-between gap-x-4 px-1">
-          <h2 id={id} className="text-[0.8125rem] font-semibold text-muted-foreground">
+          <h2 id={id} tabIndex={-1} className="scroll-mt-5 text-sm font-semibold tracking-[-0.01em] text-foreground">
             {label}
           </h2>
           {meta !== undefined && <div className="text-[0.8125rem] text-muted-foreground">{meta}</div>}
         </div>
-        <div className="plate px-4 py-1 [&>*+*]:border-t [&>*+*]:border-border/60">{children}</div>
+        <div className="plate px-[min(1rem,5vw)] py-1 [&>*+*]:border-t [&>*+*]:border-border/60">{children}</div>
       </section>
     )
   }
@@ -65,7 +65,7 @@ export function RowGlyph({ children, strong = false }: { children: ReactNode; st
       <span
         className={cn(
           'flex size-[min(2.5rem,12.5vw)] items-center justify-center rounded-full',
-          strong ? 'bg-foreground text-background' : 'bg-foreground/[0.06] text-foreground',
+          strong ? 'bg-foreground text-background' : 'bg-primary/[0.09] text-primary',
         )}
       >
         {children}
@@ -82,21 +82,22 @@ interface RowContentProps {
   trailing?: ReactNode
 }
 
+/** Its gaps, padding and chevron stop growing at a share of the screen, so large text keeps room for whole words. */
 const ROW =
-  'group -mx-[min(0.75rem,3.75vw)] flex min-h-14 w-[calc(100%+min(1.5rem,7.5vw))] items-center gap-3.5 rounded-2xl px-[min(0.75rem,3.75vw)] py-2.5 text-left transition-colors duration-150 hover:bg-foreground/[0.04] active:bg-foreground/[0.07] focus-visible:outline-2 focus-visible:outline-offset-[-2px]'
+  'row-action group -mx-[min(0.75rem,3.75vw)] flex min-h-14 w-[calc(100%+min(1.5rem,7.5vw))] items-center gap-[min(0.875rem,4.4vw)] rounded-2xl px-[min(0.75rem,3.75vw)] py-2.5 text-left transition-colors duration-150 hover:bg-primary/[0.05] active:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-[-2px]'
 
 function RowContent({ leading, title, detail, trailing }: RowContentProps) {
   return (
     <>
       {leading !== undefined && <span className="flex shrink-0 items-center justify-center">{leading}</span>}
       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-        <span className="block text-[0.9375rem] font-semibold leading-snug text-foreground">{title}</span>
+        <span className="block text-[0.9375rem] font-semibold leading-snug tracking-[-0.01em] text-foreground">{title}</span>
         {detail !== undefined && <span className="mt-0.5 block text-pretty text-sm leading-snug text-muted-foreground">{detail}</span>}
       </span>
       {trailing ?? (
         <ChevronRight
           aria-hidden="true"
-          className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5"
+          className="size-[min(1rem,5vw)] shrink-0 text-muted-foreground transition-transform duration-150 motion-safe:group-hover:translate-x-0.5 group-focus-visible:text-foreground"
         />
       )}
     </>

@@ -177,27 +177,26 @@ export function dayLabel(date: Date, now: Date = new Date()): string {
 /**
  * The question a member asks someone who would know, and the text that asks it. Names the day so that it reads the same
  * later: "tonight" only for an evening today, and a full date for anything further off or just after midnight. In
- * discreet mode the text says where, never the group's name.
+ * discreet mode only timing and the online distinction belong in the draft, never a name or place.
  */
 export function askIfOn(
   meeting: MeetingRecord,
   { now = new Date(), start, from = '', discreet = false }: { now?: Date; start?: Date; from?: string; discreet?: boolean } = {},
 ): { title: string; text: string } {
-  const { location, format } = meeting
-  const room = hasOpenVenue(meeting)
-  const venue = !room ? '' : (typeof location === 'string' ? location : location?.name.trim() || location?.address || '').trim()
-  const name = meeting.name.trim() || 'the meeting'
-  const kind = room || format === 'in-person' ? 'one' : 'online one'
+  const kind = hasOpenVenue(meeting) || meeting.format === 'in-person' ? 'one' : 'online one'
   const say = (time: string, when: string) => {
-    const what = discreet ? `the ${time || 'one'} ${venue ? `at ${venue}` : time ? kind : ''}`.trim() : name
-    return `Hi${from ? `, it’s ${from}` : ''}. Do you know if ${what} is ${when}?`
+    if (discreet) return `Hi. Do you know if ${time ? `the ${time} ${kind}` : 'it'} is ${when}?`
+    return `Hi${from ? `, it’s ${from}` : ''}. Do you know if ${meeting.name.trim() || 'the meeting'} is ${when}?`
   }
   const at = start ?? nextWeeklyStart(meeting.dayOfWeek, meeting.time, now, meeting.timeZone)
   // An old record without a real day and time: ask without making one up.
   if (!at) return { title: 'Is it still on?', text: say('', 'still on') }
 
   const zone = zoneNote(meeting, at)
-  const time = `${formatTime(localStart(meeting, at).time)}${zone.endsWith(' time') ? ` (${zone})` : ''}`
+  // Never copy a free-form time or the zone's city into a discreet draft.
+  const time = discreet
+    ? formatTime(`${twoDigits(at.getHours())}:${twoDigits(at.getMinutes())}`) + (zone.endsWith(' time') ? ' (my time)' : '')
+    : formatTime(localStart(meeting, at).time) + (zone.endsWith(' time') ? ` (${zone})` : '')
   if (at < now) return { title: 'Is it on now?', text: say(time, 'on right now') }
   const label = dayLabel(at, now)
   const hour = at.getHours()

@@ -32,7 +32,7 @@ const isWritten = (words: Words) => PARTS.some((part) => words[part].trim())
 
 const noon = (day: string) => new Date(`${day}T12:00`)
 
-const Optional = () => <span className="ml-1.5 text-sm font-normal text-muted-foreground">optional</span>
+const Optional = () => <span className="inline-block text-sm font-normal text-muted-foreground">optional</span>
 
 /**
  * One day's words. They save as they are typed, and at once when a field or the page is left or the phone is put
@@ -87,14 +87,14 @@ function DayWords({ day, onType }: { day: string; onType: (written: boolean) => 
           value={words.share}
           onChange={(event) => write({ share: event.target.value })}
           rows={5}
+          placeholder="Start with one thought…"
           className={`${RULED_PAGE} min-h-40`}
           data-testid="input-daily-share"
         />
       </div>
       <div className="space-y-2.5">
         <Question htmlFor={reflectionId}>
-          A short reflection
-          <Optional />
+          A short reflection{' '}<Optional />
         </Question>
         <textarea
           id={reflectionId}
@@ -107,14 +107,13 @@ function DayWords({ day, onType }: { day: string; onType: (written: boolean) => 
       </div>
       <div className="space-y-2.5">
         <Question htmlFor={titleId}>
-          Reading title
-          <Optional />
+          Reading title{' '}<Optional />
         </Question>
         <input
           id={titleId}
           value={words.readingTitle}
           onChange={(event) => write({ readingTitle: event.target.value })}
-          placeholder="If you read something today"
+          placeholder="Title"
           autoComplete="off"
           className={FIELD}
           data-testid="input-daily-title"
@@ -189,7 +188,7 @@ export default function TodayReflection() {
   const listed = showAll ? others : others.slice(0, DAYS_SHOWN)
 
   return (
-    <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-4">
+    <div className="mx-auto max-w-2xl px-[min(1.5rem,6vw)] pb-[calc(7rem+env(safe-area-inset-bottom))] pt-4">
       <Link
         href="/journal"
         className="over-scene -ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-[0.9375rem] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -199,16 +198,16 @@ export default function TodayReflection() {
         Journal
       </Link>
 
-      <header className="mb-8 mt-4">
+      <header className="mb-6 mt-3">
         <h1 ref={heading} tabIndex={-1} className="focus:outline-none" data-testid="daily-heading">
           <span className="block text-[0.9375rem] font-semibold text-muted-foreground">
             {day === today ? 'Today’s reflection' : 'Reflection for'}
           </span>{' '}
-          <span className="mt-2 block font-serif text-[min(2.5rem,12vw)] font-medium leading-[1.05] tracking-[-0.025em] text-foreground [font-optical-sizing:auto] [text-wrap:balance]">
+          <span className="mt-2 block font-serif text-[min(2.25rem,10.5vw)] font-medium leading-[1.05] tracking-[-0.025em] text-foreground [font-optical-sizing:auto] [text-wrap:balance]">
             {formatLongDay(noon(day))}
           </span>
         </h1>
-        <p className="mt-3 text-base leading-relaxed text-muted-foreground">A page of your own. It stays on this phone.</p>
+        <p className="mt-3 text-base leading-relaxed text-muted-foreground">Your words save on this phone as you write.</p>
         <p className="sr-only" role="status">
           {day === today ? '' : `This page is for ${formatLongDay(noon(day))}.`}
         </p>

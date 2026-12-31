@@ -9,7 +9,7 @@ const HEADING = 'font-serif text-[1.375rem] font-medium leading-tight tracking-[
 export function JournalEmptyState({ variant, onClear }: JournalEmptyStateProps) {
   if (variant === 'no-match') {
     return (
-      <div className="rounded-3xl border border-dashed border-border px-5 py-7 text-center" role="status" data-testid="journal-no-match">
+      <div className="plate px-[min(1.25rem,5vw)] py-6 text-center [overflow-wrap:anywhere]" role="status" data-testid="journal-no-match">
         <p className={HEADING}>Nothing matches</p>
         <p className="mx-auto mt-2 max-w-xs text-[0.9375rem] leading-relaxed text-muted-foreground">
           No entry has those words or tags. Your entries are all still here.
@@ -29,9 +29,9 @@ export function JournalEmptyState({ variant, onClear }: JournalEmptyStateProps) 
   }
 
   return (
-    <div className="px-1 pt-2" role="status" data-testid="journal-empty">
-      <p className={HEADING}>Nothing written yet</p>
-      <p className="mt-2 max-w-sm text-[0.9375rem] leading-relaxed text-muted-foreground">
+    <div className="px-1" role="status" data-testid="journal-empty">
+      <p className="text-[0.9375rem] font-semibold leading-snug text-foreground">Nothing written yet</p>
+      <p className="mt-1 max-w-sm text-pretty text-sm leading-normal text-muted-foreground">
         A few lines is enough: what happened, how it felt, what you did about it. Entries collect here, a month at a
         time.
       </p>

@@ -15,12 +15,23 @@ const questions = Array.from({ length: 12 }, (_, i) => {
   return ids
 })
 
+// Only the offline beta: prevent WebView requests to third-party directories as well as our API.
+// Opt-in Google Drive requests run in the native plugin, outside the web view.
+let isolated = false
+function betaPage(html: string) {
+  if (!isolated) return html
+  const head = '<head>'
+  if (!html.includes(head)) throw new Error('Cannot isolate the beta page')
+  return html.replace(head, `${head}\n    <meta http-equiv="Content-Security-Policy" content="connect-src 'self'">`)
+}
+
 export default defineConfig({
   define: { __STEP_QUESTIONS__: JSON.stringify(questions) },
   plugins: [
     react(),
     {
       name: 'first-contact',
+      configResolved({ env }) { isolated = env.VITE_API_BASE === 'https://beta.invalid' },
       transformIndexHtml: {
         order: 'post',
         handler(html) {
@@ -30,7 +41,7 @@ export default defineConfig({
             if (!/^[0-9 ]+$/.test(line.number)) throw new Error('Invalid public phone number')
             return `<a href="${telHref(line)}">${text(`${name} · ${line.name}`)}<strong>${line.number}</strong>${text(line.detail)}</a>`
           }))
-          return html
+          return betaPage(html)
             .replace('<!--support-lines-->', links.join(''))
             .replace('<!--first-words-->', text(firstWords))
             .replace('<!--next-person-->', text(nextPerson))
@@ -51,7 +62,7 @@ export default defineConfig({
         const source = readFileSync(new URL('./leave.html', import.meta.url), 'utf8')
         const entry = '<script type="module" src="/src/main.tsx"></script>'
         if (!tags || !source.includes(entry)) throw new Error('Could not build the voice link page')
-        writeFileSync(path.join(dir, 'leave.html'), source.replace(entry, '').replace('</head>', `${tags.join('')}</head>`))
+        writeFileSync(path.join(dir, 'leave.html'), betaPage(source).replace(entry, '').replace('</head>', `${tags.join('')}</head>`))
       },
     },
     {

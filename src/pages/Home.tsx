@@ -219,7 +219,7 @@ export default function Home() {
             type="button"
             onClick={() => setArranging(true)}
             aria-label="Arrange Home"
-            className="absolute right-3 top-[calc(0.75rem+env(safe-area-inset-top))] z-10 grid size-11 place-items-center rounded-full bg-card text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+            className="absolute right-3 top-[calc(0.75rem+env(safe-area-inset-top))] z-10 grid size-11 place-items-center rounded-full border border-card-border bg-card text-foreground shadow-sm transition-colors hover:bg-muted active:bg-secondary focus-visible:outline-2 focus-visible:outline-ring"
             data-testid="button-arrange-top"
           >
             <SlidersHorizontal className="size-[1.125rem]" aria-hidden="true" />
@@ -231,7 +231,7 @@ export default function Home() {
             </section>
           ) : (
             <>
-              <h1 className="pr-12 pt-5 font-serif text-[min(2.5rem,11vw)] leading-tight tracking-tight text-primary [text-wrap:balance] [overflow-wrap:anywhere]" data-testid="today-cover">
+              <h1 className="pr-12 pt-5 font-serif text-[min(2.5rem,11vw)] font-medium leading-[1.08] tracking-[-0.025em] text-primary [text-wrap:balance] [overflow-wrap:anywhere]" data-testid="today-cover">
                 {new Intl.DateTimeFormat('en-AU', { weekday: 'long', day: 'numeric', month: 'long', timeZone: timezone }).format(now)}
               </h1>
               {figure && <div className="mt-4">{figure}</div>}
@@ -263,16 +263,16 @@ export default function Home() {
               <section aria-label="Pinned next action" data-testid="pinned-action">
                 {homeAction === 'contacts' ? (
                   pinnedContact ? (
-                    <a href={`tel:${dial(pinnedContact.phone)}`} className="flex min-h-12 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 font-semibold focus-visible:outline-2 focus-visible:outline-ring">
+                    <a href={`tel:${dial(pinnedContact.phone)}`} className="flex min-h-12 items-center justify-center gap-2.5 rounded-full bg-foreground px-5 py-3 text-center font-semibold text-background transition-transform duration-150 active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
                       <Phone size={19} aria-hidden="true" /> Call {callName(pinnedContact, callable)}
                     </a>
                   ) : (
-                    <Link href="/contacts" className="flex min-h-12 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 font-semibold focus-visible:outline-2 focus-visible:outline-ring">
+                    <Link href="/contacts" className="flex min-h-12 items-center justify-center gap-2.5 rounded-full bg-foreground px-5 py-3 text-center font-semibold text-background transition-transform duration-150 active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
                       <Phone size={19} aria-hidden="true" /> {discreet ? 'Add a contact' : 'Add someone you can call'}
                     </Link>
                   )
                 ) : (
-                  <Link href="/meetings?tab=finder" className="flex min-h-12 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 font-semibold focus-visible:outline-2 focus-visible:outline-ring">
+                  <Link href="/meetings?tab=finder" className="flex min-h-12 items-center justify-center gap-2.5 rounded-full bg-foreground px-5 py-3 text-center font-semibold text-background transition-transform duration-150 active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
                     <MapPin size={19} aria-hidden="true" /> {discreet ? 'Open groups' : 'Find a meeting'}
                   </Link>
                 )}

@@ -1,7 +1,7 @@
 // The page behind a private voice link. Its visitor is not the member: it reads no app data, names no one and says
 // nothing about what the app is for.
 import { useCallback, useEffect, useId, useRef, useState, type ComponentType } from 'react'
-import { Check } from 'lucide-react'
+import { AudioLines, Check } from 'lucide-react'
 import { Recorder } from '@/components/voices/Recorder'
 import { PRIMARY, QUIET, microphoneAvailable } from '@/components/voices/shared'
 import { prepareAudioFile, type Prepared } from '@/components/voices/audio'
@@ -40,7 +40,7 @@ const PROBLEMS: Record<Exclude<SendResult, 'sent' | 'gone'>, string> = {
   'too-big': 'That recording is too big to send. Try a shorter one.',
 }
 
-const TITLE = 'font-serif text-[min(2.75rem,13vw)] font-medium leading-[1.02] tracking-[-0.025em] text-foreground [font-optical-sizing:auto] focus:outline-none'
+const TITLE = 'text-balance font-serif text-[min(2.75rem,13vw)] font-medium leading-[1.05] tracking-[-0.025em] text-foreground [font-optical-sizing:auto]'
 
 function FileFallback({ busy, sendLabel, onSend, onReady }: { busy: boolean; sendLabel: string; onSend: (recording: Blob, seconds: number) => void; onReady: (ready: boolean) => void }) {
   const [prepared, setPrepared] = useState<Prepared | null>(null)
@@ -72,7 +72,7 @@ function FileFallback({ busy, sendLabel, onSend, onReady }: { busy: boolean; sen
         }}
         data-testid="input-leave-file"
       />
-      <label htmlFor={id} className={`${ready ? `${QUIET} order-last flex items-center justify-center` : PRIMARY} cursor-pointer peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring`}>
+      <label htmlFor={id} className={`${ready ? `${QUIET} order-last flex items-center justify-center` : PRIMARY} cursor-pointer peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring`}>
         {checking ? 'Checking it…' : ready ? 'Choose another recording' : 'Add a recording from your phone'}
       </label>
       {prepared && !prepared.ok && <p role="alert" className="text-base text-foreground">{prepared.problem}</p>}
@@ -180,20 +180,24 @@ export default function Leave() {
       />
     )}
     {/* Hidden, not gone: the recording is in here. */}
-    <main className={`mx-auto min-h-dvh w-full max-w-md ${dressing ? 'hidden' : 'flex'} flex-col px-6 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-[calc(3.5rem+env(safe-area-inset-top))]`} data-testid="leave-page">
+    <main className={`mx-auto min-h-dvh w-full max-w-md ${dressing ? 'hidden' : 'flex'} flex-col px-[min(1.5rem,6vw)] pb-[calc(min(2.5rem,6dvh)+env(safe-area-inset-bottom))] pt-[calc(min(3.5rem,8dvh)+env(safe-area-inset-top))] [overflow-wrap:anywhere]`} data-testid="leave-page">
       {!link || state === 'gone' ? (
-        <div className="flex flex-1 flex-col justify-center text-center">
+        <div className="flex flex-1 flex-col items-center justify-center text-center">
+          <AudioLines aria-hidden="true" className="mb-6 size-9 text-muted-foreground" strokeWidth={1.5} />
           <h1 ref={heading} tabIndex={-1} className={TITLE}>
             {state === 'gone' ? 'This link is off' : 'This link isn’t complete'}
           </h1>
-          <p className="mt-4 text-lg leading-relaxed text-muted-foreground">Ask the person who sent it for a new one.</p>
+          <p className="mt-3 text-balance text-base text-muted-foreground">
+            {state === 'gone' ? 'Your voice message didn’t send.' : 'You need the full link to leave a voice message.'}
+          </p>
+          <p className="mt-6 max-w-[18rem] border-t border-border pt-5 text-balance text-lg font-medium">Ask the person who sent it for a new one.</p>
         </div>
       ) : state === 'sent' ? (
         <div className="flex flex-1 flex-col items-center justify-center text-center" data-testid="leave-sent">
-          <span aria-hidden="true" className="relative mb-16 flex h-24 w-24 items-center justify-center">
+          <span aria-hidden="true" className="relative mb-16 flex size-[min(6rem,28vw)] items-center justify-center">
             <span className="absolute inset-0 scale-[1.35] rounded-full border border-foreground/15 motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-50 motion-safe:duration-700" />
             <span className="absolute inset-0 scale-[1.75] rounded-full border border-foreground/10 motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-50 motion-safe:duration-1000" />
-            <span className="flex h-24 w-24 items-center justify-center rounded-full bg-foreground text-background motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-90 motion-safe:duration-300">
+            <span className="flex size-full items-center justify-center rounded-full bg-foreground text-background motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-90 motion-safe:duration-300">
               <Check className="h-10 w-10" />
             </span>
           </span>
@@ -217,9 +221,10 @@ export default function Leave() {
       ) : (
         <>
           <h1 ref={heading} tabIndex={-1} className={TITLE}>Leave a voice message</h1>
-          <p className="mt-4 text-lg leading-relaxed text-muted-foreground">
+          <p className="mt-4 text-pretty text-lg leading-relaxed text-foreground">
             Only the person who sent you this link can hear it.
           </p>
+          <p className="mt-2 text-pretty text-base text-muted-foreground">You can listen back before you send.</p>
 
           {inApp && !stay ? (
             <div className="flex flex-1 flex-col justify-end gap-3 pt-8" data-testid="leave-in-app">

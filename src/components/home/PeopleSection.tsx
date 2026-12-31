@@ -53,7 +53,7 @@ export function DailyCall({ contacts, today }: PeopleSectionProps) {
   const [skip, setSkip] = useState(0)
   const [texting, setTexting] = useState<{ name: string; phone: string } | null>(null)
   const person = oneToCall(contacts, today, skip)
-  if (!person) return <Link href="/contacts" className={`${REACH} border border-border bg-card text-foreground`}><Users className="size-4" aria-hidden="true" />Add someone to call</Link>
+  if (!person) return <Link href="/contacts" className={`${REACH} bg-foreground px-4 text-background`}><Users className="size-4 shrink-0" aria-hidden="true" />Add someone to call</Link>
   const name = firstName(person.name)
   const hasOthers = oneToCall(contacts, today, skip + 1)?.id !== person.id
   return (

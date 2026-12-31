@@ -26,7 +26,7 @@ const { createSupportSlice } = await import('../src/store/slices/support.ts')
 const { allBooks, everyStepAnswer, mergeBooks } = await import('../src/store/step-books.ts')
 const { createKeepingSlice } = await import('../src/store/slices/keeping.ts')
 const { migrateState } = await import('../src/store/migrations.ts')
-const { encryptData } = await import('../src/lib/export.ts')
+const { encryptData, fullBackup, prepareBackupKey } = await import('../src/lib/export.ts')
 const { isImportableBackup, readEncryptedBackup, readJSONBackup } = await import('../src/components/settings/backup-files.ts')
 
 // In Node use Blob.text() in place of the browser's FileReader. Crypto, validation,
@@ -61,6 +61,33 @@ assert.deepEqual(destination().getDailyCard(date).checkInDrafts.morning, draft)
 assert.equal(destination().getDailyCard(date).morningCompleted, false)
 assert.ok(Number.isFinite(Date.parse(destination().getDailyCard(date).updatedAtISO)))
 console.log('PASS new-day draft encrypted backup and restore')
+
+// The native writer gets the derived key once, not the passphrase. Its .enc copies use the ordinary reader.
+{
+  const phrase = 'Synthetic only — cupboard and moonlight'
+  const { salt, key } = await prepareBackupKey(phrase)
+  const material = Buffer.from(key, 'base64')
+  assert.equal(material.length, 32)
+  const aes = await crypto.subtle.importKey('raw', material, 'AES-GCM', false, ['encrypt'])
+  const contents = await fullBackup(sourceProfile().exportData(), true)
+  const iv = crypto.getRandomValues(new Uint8Array(12))
+  const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, aes, new TextEncoder().encode(JSON.stringify(contents)))
+  const envelope = JSON.stringify({version: 1, salt, iv: Buffer.from(iv).toString('base64'), data: Buffer.from(ciphertext).toString('base64')})
+  assert.ok(!envelope.includes(phrase) && !envelope.includes(key) && !envelope.includes(draft.morningIntentionCustom))
+  const backup = new File([envelope], 'copy.enc')
+  await assert.rejects(readEncryptedBackup(backup, 'different phrase'), /passphrase/i)
+  const restored = await readEncryptedBackup(backup, phrase)
+  assert.ok(isImportableBackup(restored))
+  for (const occupied of [false, true]) {
+    const member = profile()
+    if (occupied) member().setCheckInDraft('2026-12-23', 'morning', {...draft, morningIntentionCustom: 'Existing draft'})
+    member().importData(restored)
+    member().importData(restored)
+    assert.deepEqual(member().getDailyCard(date).checkInDrafts.morning, draft)
+    if (occupied) assert.equal(member().getDailyCard('2026-12-23').checkInDrafts.morning.morningIntentionCustom, 'Existing draft')
+  }
+  console.log('PASS automatic key compatibility, wrong phrase, empty and occupied restore, repeat import')
+}
 
 // A member who has never starred a meeting still gets an export a phone can import as it stands.
 {

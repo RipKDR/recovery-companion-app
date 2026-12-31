@@ -31,6 +31,9 @@ Only these features send member data over the network, and each one starts with 
 
 | Feature | What leaves the phone |
 | --- | --- |
+| Android app lock (off by default) | Android verifies a strong biometric or the phone credential; the app receives a result, not a biometric or code. The native cover blocks the member view on launch and return, not public help. Not database encryption. |
+| Automatic backups (off by default) | Choose one automatic destination: an Android folder, or Google Drive on a configured Android or iPhone build. Manual encrypted export stays available independently. Android Keystore holds an encryption-only key; iPhone stores a derived key and Google’s refresh token in the device-only Keychain. The app never saves the passphrase. Only a complete saved snapshot is encrypted, rotated between two files when possible and read back before success. Drive uses `drive.file`, short-lived access tokens in memory, and a private Recovery Companion folder. Stopping backups leaves the files in place. Restore with Bring data back and the original passphrase. This is not live sync. |
+| Asking whether a meeting is on | The SMS app receives the chosen number and draft only on request. Discreet drafts include no person, group or location names. Timing or online format may remain. Unsent drafts can persist. |
 | Home: I’m going | Nothing. One meeting ID and start time stay on this phone, outside backups. No RSVP, reminder or attendance record. |
 | Check-ins and trigger notes | Hunger, anger, loneliness and tiredness offer a next step on the phone, linking to an existing screen or local check-in. They send nothing. A saved trigger note offers a person or a meeting directly; it does not open the Writing Helper. |
 | Home group and meeting corrections | A full encrypted backup keeps starred listings and their directory identities, not finder history, search location or API keys. Restoring keeps a local home group and never turns on a reminder. The correction link opens a public website without sending a report or the home group choice. |
@@ -66,7 +69,11 @@ pnpm preview    # serve the production build, including the service worker
 
 `pnpm dev` and `pnpm preview` do not run the functions in `api/`, so sending a sponsor link or using the Writing Helper fails locally. The browser checks mock what they need.
 
-**Native builds call the deployed API** unless `VITE_API_BASE` is set at build time. Point it at a test server before trying the sponsor link or Writing Helper on a device.
+**Networked native builds default to the deployed API** unless `VITE_API_BASE` is set at build time. Use only synthetic records. The isolated `VITE_API_BASE=https://beta.invalid` build restricts WebView connections to its own origin in both HTML entry points. That stops live meeting-list requests (which use their own addresses), Writing Helper, sponsor and voice requests. Native plugins, Google sign-in, user-chosen file providers, browsers and diallers are outside this policy. Android debug builds install separately as `app.recoverycompanion.beta`; Internet permission is app-wide, not restricted to Google Drive by Android.
+
+**Opt-in Google Drive.** Enable the Drive API and `drive.file` consent with test accounts in one Google Cloud project. Register an Android OAuth client for each build’s package name and signing SHA-1. Play services availability alone does not prove authorization is configured. For iPhone, register an iOS OAuth client matching the actual bundle ID (`app.recoverycompanion` here), configure `GoogleOAuthClientID` in `ios/App/App/Info.plist` and verify its reversed-ID callback on the signed build. Until then the manual encrypted file is still available. Sign-in uses `ASWebAuthenticationSession` and PKCE. No client secret belongs in the app. Browsing for a restore is read-only. A missing, shared, ambiguous or different automatic backup folder requires attention rather than silent redirection. Verify on an online test device before relying on Drive; iOS still requires Xcode.
+
+For the offline Android beta run `VITE_API_BASE=https://beta.invalid pnpm build`, `pnpm exec cap sync android`, then `./gradlew :app:testDebugUnitTest :app:assembleDebug` from `android/` (Windows: `gradlew.bat`). The debug APK is not for release. Keep Capacitor logging and WebView debugging off; plugin arguments include private data.
 
 ```sh
 pnpm build

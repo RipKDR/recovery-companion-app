@@ -30,16 +30,19 @@ console.log('PASS local weekly clock crosses midnight and skips the spring gap')
   assert.match(ask(4,'00:15',evening).text,/is still on for Thursday 24 December at 12:15 AM/,'just after midnight is never "tonight" or "tomorrow"')
   assert.match(ask(3,'18:30',evening,{},{start:new Date(2026,11,23,18,30)}).text,/is on right now\?$/)
   assert.match(ask(3,'19:00',evening,{timeZone:'Australia/Perth'}).text,/tonight at 10:00 PM \(7:00 PM Perth time\)\?$/)
-  assert.equal(ask(3,'19:00',evening,{},{discreet:true}).text,'Hi. Do you know if the 7:00 PM at Sample Hall is on tonight?')
+  const privateWords='Hi. Do you know if the 7:00 PM one is on tonight?'
+  assert.equal(ask(3,'19:00',evening,{},{discreet:true,from:'Test'}).text,privateWords)
   assert.equal(ask(3,'19:00',evening,{format:'online'},{discreet:true}).text,'Hi. Do you know if the 7:00 PM online one is on tonight?')
-  assert.equal(ask(5,'10:00',evening,{},{discreet:true}).text,'Hi. Do you know if the 10:00 AM at Sample Hall is still on for Friday 25 December?')
-  assert.equal(ask(3,'19:00',evening,{format:'hybrid',location:{name:'',address:'1 Sample Street'}},{discreet:true}).text,'Hi. Do you know if the 7:00 PM at 1 Sample Street is on tonight?')
-  assert.equal(ask(3,'19:00',evening,{format:'hybrid',location:undefined},{discreet:true}).text,'Hi. Do you know if the 7:00 PM one is on tonight?')
-  assert.equal(ask(3,'19:00',evening,{location:'Sample Hall, Brunswick'},{discreet:true}).text,'Hi. Do you know if the 7:00 PM at Sample Hall, Brunswick is on tonight?')
+  assert.equal(ask(5,'10:00',evening,{},{discreet:true}).text,'Hi. Do you know if the 10:00 AM one is still on for Friday 25 December?')
+  for(const location of [{name:'',address:'1 Sample Street'},undefined,'Sample Hall, Brunswick']){
+    assert.equal(ask(3,'19:00',evening,{format:'hybrid',location},{discreet:true,from:'Test'}).text,privateWords)
+  }
+  assert.equal(ask(3,'19:00',evening,{timeZone:'Australia/Perth'},{discreet:true,from:'Test'}).text,'Hi. Do you know if the 10:00 PM (my time) one is on tonight?')
   assert.deepEqual(ask(9,'19:00',evening),{title:'Is it still on?',text:'Hi. Do you know if Side Door is still on?'},'no real day, so none is made up')
-  assert.equal(ask(3,'7pm',evening,{},{discreet:true}).text,'Hi. Do you know if the one at Sample Hall is still on?')
+  assert.equal(ask(3,'7pm',evening,{},{discreet:true,from:'Test'}).text,'Hi. Do you know if it is still on?')
+  assert.equal(ask(3,'Room 4',evening,{},{start:new Date(2026,11,23,19),discreet:true,from:'Test'}).text,privateWords)
   assert.match(ask(3,'19:00',evening,{name:''}).text,/if the meeting is on tonight/)
-  console.log('PASS the question names the right day, time, zone and place')
+  console.log('PASS ordinary dates and zones; discreet drafts omit names, addresses, venues and zone cities')
 }
 
 const browser=await chromium.launch({channel:process.env.RC_BROWSER||'chrome',args:['--disable-background-networking']})
@@ -370,7 +373,14 @@ async function checkAsk(width,height,colorScheme){
   await open()
   assert.equal(await id('meeting-sheet').getByText(/Text Sam|Robin|Dani/).count(),0,'no name before the tap')
   await id('button-ask-if-on').tap()
-  assert.equal(await id('ask-if-on-text').innerText(),'Hi, it’s Test. Do you know if the 7:00 PM at Sample Hall is on tonight?')
+  const preview='Hi. Do you know if the 7:00 PM one is on tonight?'
+  assert.equal(await id('ask-if-on-text').innerText(),preview)
+  assert.equal(await people.count(),4)
+  for(const link of [...await people.all(),id('ask-if-on-other')]){
+    const href=await link.getAttribute('href')
+    assert.match(href,/^sms:\+?\d*\?body=/)
+    assert.equal(decodeURIComponent(href.split('?body=')[1]),preview)
+  }
   await shot('discreet')
   assert.deepEqual(pageErrors,[])
   await context.setOffline(false);await context.close()

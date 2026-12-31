@@ -5,7 +5,9 @@ const config: CapacitorConfig = {
   appName: 'Recovery Companion',
   webDir: 'dist',
   backgroundColor: '#141618',
-  ios: { contentInset: 'always' },
+  // Both native bridges handle private backup bytes and key material.
+  android: { loggingBehavior: 'none', webContentsDebuggingEnabled: false },
+  ios: { contentInset: 'always', loggingBehavior: 'none', webContentsDebuggingEnabled: false },
   plugins: {
     SplashScreen: { launchShowDuration: 400, backgroundColor: '#141618', showSpinner: false },
     StatusBar: { style: 'DARK', backgroundColor: '#141618', overlaysWebView: false },

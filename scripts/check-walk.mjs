@@ -25,6 +25,9 @@ try {
  const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true, timezoneId: 'Australia/Melbourne', colorScheme: 'dark', serviceWorkers: 'block', reducedMotion: 'reduce' })
  ctx.setDefaultTimeout(8500)
  await ctx.addInitScript(() => {
+  document.addEventListener('click', e => {
+   if (e.target.closest?.('a[href^="tel:"],a[href^="sms:"]')) e.preventDefault()
+  }, true)
   window.__cspViolations = []
   document.addEventListener('securitypolicyviolation', (event) => {
    window.__cspViolations.push(`${event.violatedDirective} ${event.blockedURI}`)
@@ -38,6 +41,7 @@ try {
  const snapshots = [], seen = new Set()
  async function shot(name) {
   await p.waitForTimeout(350)
+  if (!await dialog.count()) assert.equal(await p.getByRole('main').count(), 1, `${name}: one main landmark`)
   const info = await p.evaluate(async () => {
    const dialog = document.querySelector('[role=dialog]') || document.body
    const links = [...dialog.querySelectorAll('a,button,input,select,textarea,[role=switch]')].filter(e => e.getClientRects().length).map(e => {
@@ -76,13 +80,47 @@ try {
  await id('link-guest-setup').click(); await id('input-name').waitFor()
  assert.equal(await p.evaluate(() => window.scrollY), 0, 'a new route starts at the top')
  assert.ok(await p.getByRole('button', { name: 'Talk to someone' }).count() > 0)
+ // Also for someone with no saved profile, before the member layout or its dock exists.
+ await p.setViewportSize({ width: 360, height: 640 })
+ await p.evaluate(() => document.fonts.ready)
+ assert.ok(await id('link-guest-meetings').evaluate(el => {
+  const r = el.getBoundingClientRect()
+  return scrollY === 0 && r.top >= 0 && r.bottom <= innerHeight && [r.top + 3, r.bottom - 3].every(y => el.contains(document.elementFromPoint(r.left + r.width / 2, y)))
+ }), 'the entire guest meeting shortcut is visible before scrolling')
+ await p.setViewportSize({ width: 320, height: 568 })
+ await p.evaluate(() => { document.documentElement.style.fontSize = '200%' })
+ assert.ok(await p.getByText('Recovery Companion', { exact: true }).first().evaluate(el => {
+  const box = el.closest('p')
+  return box.scrollWidth <= box.clientWidth + 1 && document.documentElement.scrollWidth === innerWidth
+ }), 'the setup header reflows at double text')
  await id('input-name').fill('River'); await id('input-clean-date').fill('2026-12-24')
- await id('button-continue-step-1').click(); await id('button-continue-step-2').waitFor(); await shot('03-gratitude')
+ await id('button-continue-step-1').tap(); await id('button-continue-step-2').waitFor()
+ await p.evaluate(() => { document.documentElement.style.fontSize = '' })
+ await p.setViewportSize({ width: 360, height: 740 }); await shot('03-gratitude')
  await id('button-continue-step-2').click(); await id('button-finish-onboarding').waitFor(); await shot('04-finish')
  await id('button-finish-onboarding').click()
  await p.waitForURL(url => url.pathname === '/meetings'); await p.locator('h1').waitFor(); await shot('05-after-setup')
  for (const [name, path] of [['day-one', ''], ['steps', 'steps'], ['journal', 'journal'], ['contacts', 'contacts'], ['more', 'more'], ['worksheets', 'worksheets'], ['resources', 'resources'], ['analytics', 'analytics'], ['achievements', 'achievements'], ['usage-insights', 'usage-insights'], ['ai-sponsor', 'ai-sponsor'], ['sponsor-connection', 'sponsor-connection'], ['settings', 'settings'], ['emergency', 'emergency'], ['sponsor', 'sponsor'], ['meetings', 'meetings?tab=timer']]) {
   await p.goto(base + path); await p.waitForLoadState('networkidle'); await shot(name)
+ }
+ for (const path of ['garden', 'room', 'today-reflection', 'plans', 'coming-back', 'avatar', 'missing-page']) {
+  await p.goto(base + path)
+  await p.waitForLoadState('networkidle')
+  assert.equal(await p.getByRole('main').count(), 1, `${path}: one main landmark`)
+  if (path === 'today-reflection') {
+   await p.setViewportSize({ width: 320, height: 568 })
+   await p.evaluate(() => { document.documentElement.style.fontSize = '200%' })
+   assert.ok(await p.locator('label[for]').evaluateAll(labels => labels.length > 0 && labels.every(el => el.scrollWidth <= el.clientWidth + 1)), 'optional labels can wrap')
+   await id('link-back-journal').focus(); await p.keyboard.press('Tab')
+   const writing = id('input-daily-share')
+   await writing.focus()
+   assert.ok(await writing.evaluate(el => {
+    const style = getComputedStyle(el)
+    return el === document.activeElement && style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 2
+   }), 'the ruled page keeps a visible keyboard focus ring')
+   await p.evaluate(() => { document.documentElement.style.fontSize = '' })
+   await p.setViewportSize({ width: 360, height: 740 })
+  }
  }
  // Sponsor link: the first thing to do is on the first screen, and every disclosure still comes before the choices.
  const sizes = [[320, 680], [360, 740], [390, 844]]
@@ -132,8 +170,17 @@ try {
   await p.keyboard.press('Tab'); assert.ok(await box.evaluate(el => el === document.activeElement), 'next tab stop is the first answer')
  }
  await shot('sponsor-choose-390'); await p.setViewportSize({ width: 360, height: 740 })
- await p.goto(base + 'settings'); await p.getByRole('switch', { name: /discreet/i }).click(); await p.waitForTimeout(350); await p.goto(base); await id('nav-home').waitFor(); await shot('discreet')
+ await p.goto(base + 'settings')
+ await id('settings-jump').press('Enter')
+ await p.getByRole('button', { name: 'Your data', exact: true }).press('Enter')
+ assert.ok(await p.locator('#settings-data').evaluate(el => {
+  const r = el.getBoundingClientRect()
+  return el === document.activeElement && !document.querySelector('details[open]') && r.top >= 0 && el.contains(document.elementFromPoint(r.left + 3, r.top + r.height / 2))
+ }), 'Settings closes its shortcut list and moves focus to the chosen group')
+ await p.getByRole('switch', { name: /discreet/i }).click(); await p.waitForTimeout(350); await p.goto(base); await id('nav-home').waitFor(); await shot('discreet')
  await id('nav-emergency').click(); await dialog.waitFor(); await shot('discreet-talk'); await p.keyboard.press('Escape')
+ await dialog.waitFor({ state: 'hidden' }); await id('nav-more').click(); await id('nav-steps').waitFor()
+ assert.doesNotMatch(await id('nav-steps').innerText(), /\d/, 'discreet Writing tile must not display a step number or count')
  await p.goto(base); await id('nav-home').waitFor(); await p.keyboard.press('Control+k'); await dialog.waitFor(); await shot('command-palette'); await p.keyboard.press('Escape'); await dialog.waitFor({ state: 'hidden' })
  assert.equal(seen.size, snapshots.length)
  assert.deepEqual(errors, []); assert.equal(blocked, 0)

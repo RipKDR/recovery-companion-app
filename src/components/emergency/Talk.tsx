@@ -156,25 +156,25 @@ function AddSomeone({ onSaved }: { onSaved: () => void }) {
   }
 
   return (
-    <form onSubmit={save} noValidate className="space-y-3 rounded-3xl border border-border/80 bg-card p-4" data-testid="talk-add">
+    <form onSubmit={save} noValidate className="plate space-y-3 p-[min(1rem,4vw)]" data-testid="talk-add">
       <div>
         <h2 className="font-serif text-2xl font-medium leading-tight">{discreet ? 'Add a contact' : 'Who would you ring?'}</h2>
         {!discreet && <p className="mt-1 text-muted-foreground">Your sponsor, a friend, someone from your home group. One is enough to start.</p>}
       </div>
-      <div className="grid gap-3 min-[340px]:grid-cols-[2fr_3fr]">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-3">
         <div>
           <label htmlFor={`${id}-name`} className="mb-1 block text-sm font-semibold">Name</label>
-          <input ref={nameRef} id={`${id}-name`} value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" enterKeyHint="next" className={`${FIELD} min-w-0`} aria-invalid={asked && !name.trim()} aria-describedby={problem ? `${id}-problem` : undefined} data-testid="talk-add-name" />
+          <input ref={nameRef} required id={`${id}-name`} value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" enterKeyHint="next" className={`${FIELD} min-w-0`} aria-invalid={asked && !name.trim()} aria-describedby={problem ? `${id}-problem` : undefined} data-testid="talk-add-name" />
         </div>
         <div>
           <label htmlFor={`${id}-phone`} className="mb-1 block text-sm font-semibold">Number</label>
-          <input ref={phoneRef} id={`${id}-phone`} type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="off" enterKeyHint="done" className={`${FIELD} min-w-0`} aria-invalid={asked && !isDialable(phone)} aria-describedby={problem ? `${id}-problem` : undefined} data-testid="talk-add-phone" />
+          <input ref={phoneRef} required id={`${id}-phone`} type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="off" enterKeyHint="done" className={`${FIELD} min-w-0`} aria-invalid={asked && !isDialable(phone)} aria-describedby={problem ? `${id}-problem` : undefined} data-testid="talk-add-phone" />
         </div>
       </div>
       <Choice shape="chip" pressed={sponsor} onPress={() => setSponsor(!sponsor)} testId="talk-add-sponsor">They’re my sponsor</Choice>
-      {problem && <p id={`${id}-problem`} role="alert" className="text-sm">{problem}</p>}
+      {problem && <p id={`${id}-problem`} role="alert" className="text-sm font-medium text-destructive-text">{problem}</p>}
       <button type="submit" className={`${BIG} w-full bg-foreground text-background`} data-testid="talk-add-save">
-        Save
+        Save number
       </button>
     </form>
   )

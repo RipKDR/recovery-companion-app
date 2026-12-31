@@ -84,9 +84,7 @@ const TIMEOUT_MS = 30_000
 type ChatMessage = { role: 'system' | 'user'; content: string }
 
 // Tries each model in order; a 429/5xx/timeout moves on to the next one.
-async function complete(messages: ChatMessage[]): Promise<{ status: number; text: string }> {
-  const key = process.env.OPENCODE_API_KEY
-  if (!key) return { status: 500, text: '' }
+async function complete(key: string, messages: ChatMessage[]): Promise<{ status: number; text: string }> {
   let status = 502
   for (const model of MODELS) {
     try {
@@ -190,6 +188,11 @@ export async function POST(request: Request): Promise<Response> {
   if (!isObj(body) || typeof body.message !== 'string' || !body.message.trim()) return reply(400, 'Message is required.')
   if (body.message.length > MAX_MESSAGE_LENGTH) return reply(400, `Message must be under ${MAX_MESSAGE_LENGTH} characters.`)
 
+  const configurationError = "I'm having trouble with my configuration. Please try again later or reach out to a human sponsor."
+  const key = process.env.OPENCODE_API_KEY?.trim()
+  // A missing provider key must not spend a slot from the shared daily allowance.
+  if (!key) return reply(503, configurationError)
+
   try {
     const budget = await consumeAiBudget(budgetStore, aiBudgetDay(), dailyLimit())
     if (!budget.allowed) {
@@ -200,7 +203,7 @@ export async function POST(request: Request): Promise<Response> {
     return reply(503, "I'm having trouble responding right now. Please try again in a moment, or reach out to your sponsor or a trusted person if you need immediate support.")
   }
 
-  const { status, text } = await complete([
+  const { status, text } = await complete(key, [
     { role: 'system', content: SYSTEM_PROMPT },
     { role: 'user', content: body.message },
   ])
@@ -212,7 +215,7 @@ export async function POST(request: Request): Promise<Response> {
     return reply(504, 'The request took too long to process. Please try again, or reach out to your sponsor if you need immediate support.')
   }
   if (status === 401 || status === 403 || status === 500) {
-    return reply(503, "I'm having trouble with my configuration. Please try again later or reach out to a human sponsor.")
+    return reply(503, configurationError)
   }
   return reply(500, "I'm having trouble responding right now. Please try again in a moment, or reach out to your sponsor or a trusted person if you need immediate support.")
 }

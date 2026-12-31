@@ -20,6 +20,7 @@ import { startSponsorLinkPublisher } from '@/lib/sponsor-link/publisher'
 import { startVoiceCollector } from '@/lib/voice-link/collect'
 import { startMemberStore, useRecoveryStore, useStorageStatus } from '@/store'
 import { useNotificationSync } from '@/components/settings/use-notification-sync'
+import { startAutoBackup } from '@/lib/device-protection'
 
 const CommandPalette = lazy(() => import('@/components/layout/CommandPalette'))
 const Home = lazy(() => import('@/pages/Home'))
@@ -66,8 +67,10 @@ function AppRouter() {
   if (!hydrated || !onboardingComplete) {
     return (
       <>
-        <div className="mx-auto flex min-h-14 max-w-2xl items-center justify-between gap-3 pl-6 pr-3 pt-[env(safe-area-inset-top)]">
-          <p className="min-w-0 truncate text-[0.8125rem] font-semibold text-muted-foreground">{hydrated && 'Recovery Companion'}</p>
+        <div className="mx-auto flex min-h-[max(56px,3rem)] max-w-2xl flex-wrap items-center gap-x-2 gap-y-1 [&>button]:ml-auto pl-[min(1.5rem,6vw)] pr-[min(0.75rem,3vw)] pt-[env(safe-area-inset-top)]">
+          <p className="min-w-0 flex-[1_1_10em] text-[0.8125rem] font-semibold leading-snug text-muted-foreground [overflow-wrap:anywhere]" aria-hidden={!hydrated}>
+            <span className={hydrated ? undefined : 'invisible'}>Recovery Companion</span>
+          </p>
           <HumanSupport />
         </div>
         {unreadable ? (
@@ -85,7 +88,7 @@ function AppRouter() {
           </main>
         ) : hydrated && location === '/meetings' ? (
           <Suspense fallback={<PageLoading />}><GuestMeetings /></Suspense>
-        ) : hydrated ? <Onboarding /> : <Landing />}
+        ) : hydrated ? <main><Onboarding /></main> : <Landing />}
       </>
     )
   }
@@ -96,25 +99,25 @@ function AppRouter() {
         <Suspense fallback={<PageLoading />}>
           <Switch location={location}>
             <Route path="/" component={Home} />
-            <Route path="/garden" component={Garden} />
+            <Route path="/garden"><main><Garden /></main></Route>
             <Route path="/room" component={Room} />
-            <Route path="/steps" component={Steps} />
-            <Route path="/journal" component={Journal} />
-            <Route path="/today-reflection" component={TodayReflection} />
+            <Route path="/steps"><main><Steps /></main></Route>
+            <Route path="/journal"><main><Journal /></main></Route>
+            <Route path="/today-reflection"><main><TodayReflection /></main></Route>
             <Route path="/plans" component={Plans} />
-            <Route path="/more" component={More} />
-            <Route path="/worksheets" component={Worksheets} />
-            <Route path="/meetings" component={Meetings} />
+            <Route path="/more"><main><More /></main></Route>
+            <Route path="/worksheets"><main><Worksheets /></main></Route>
+            <Route path="/meetings"><main><Meetings /></main></Route>
             <Route path="/coming-back" component={ComingBack} />
-            <Route path="/resources" component={Resources} />
-            <Route path="/analytics" component={Analytics} />
-            <Route path="/usage-insights" component={UsageInsights} />
-            <Route path="/contacts" component={Contacts} />
-            <Route path="/achievements" component={Achievements} />
-            <Route path="/avatar" component={Avatar} />
-            <Route path="/ai-sponsor" component={AISponsor} />
-            <Route path="/sponsor-connection" component={SponsorConnection} />
-            <Route path="/settings" component={Settings} />
+            <Route path="/resources"><main><Resources /></main></Route>
+            <Route path="/analytics"><main><Analytics /></main></Route>
+            <Route path="/usage-insights"><main><UsageInsights /></main></Route>
+            <Route path="/contacts"><main><Contacts /></main></Route>
+            <Route path="/achievements"><main><Achievements /></main></Route>
+            <Route path="/avatar"><main><Avatar /></main></Route>
+            <Route path="/ai-sponsor"><main><AISponsor /></main></Route>
+            <Route path="/sponsor-connection"><main><SponsorConnection /></main></Route>
+            <Route path="/settings"><main><Settings /></main></Route>
             <Route path="/onboarding" component={OnboardingGuard} />
             <Route component={NotFound} />
           </Switch>
@@ -172,6 +175,9 @@ function MemberShell() {
 
   // Voices left at a private link come onto the phone when the app is looked at.
   useEffect(() => startVoiceCollector(), [])
+  useEffect(() => {
+    if (onboarded) return startAutoBackup()
+  }, [onboarded])
 
   // Reminders the phone fires: daily ones from Settings and one per meeting that has a reminder set.
   useNotificationSync()

@@ -108,10 +108,12 @@ const CASES = {
     await id('meeting-result-bmlt_904').waitFor()
     assert.equal(await id('filter-starts-soon').getAttribute('aria-pressed'), 'false')
     assert.equal(asked.length, 1, 'one directory request; filtering never sends the location')
+    await page.setViewportSize({ width: 320, height: 568 })
+    await large(page, 'guest meetings with Talk')
     await ctx.close()
   },
   async 'a small phone opens on meetings, not on controls, and a filter that is on is never out of sight'() {
-    for (const [height, width, least] of [[640, 360, 2], [844, 390, 4]]) for (const setup of [true, false]) {
+    for (const [height, width, least] of [[568, 320, 1], [640, 360, 2], [844, 390, 4]]) for (const setup of [true, false]) {
       const { ctx, page, id, look } = await open({ width, height, setup, colorScheme: setup ? 'light' : 'dark' })
       await page.goto(url + 'meetings')
       await page.locator('[data-testid^="meeting-result-"]').first().waitFor()
@@ -374,13 +376,20 @@ const CASES = {
     const { ctx, page, id, state, until, look } = await open()
     await id('nav-garden').click()
     assert.equal(await id('garden-count').innerText(), 'Day 317, 317 leaves.')
+    assert.ok(await id('button-day-after').isDisabled(), 'cannot go past today')
     await id('button-day-before').click()
     assert.equal(await id('garden-count').innerText(), 'Day 316, 316 leaves.')
+    assert.ok(await id('button-day-after').isEnabled())
     await id('garden-message').getByText('Tuesday 22 December 2026').waitFor()
     await id('garden-days').press('Home')
     assert.equal(await id('garden-count').innerText(), 'Day 1. The first leaf.')
+    assert.ok(await id('button-day-before').isDisabled(), 'cannot go before day one')
     await id('garden-days').press('End')
     assert.deepEqual(Object.keys((await state()).garden.seeds).sort(), ['30d', '60d', '6m', '90d', '9m', 'welcome'])
+    await id('garden-seed-shortcut').click()
+    const firstSeed = id('garden-seeds').getByRole('button').first()
+    assert.ok(await firstSeed.evaluate((seed) => document.activeElement === seed), 'shortcut focuses the first seed')
+    assert.equal(await firstSeed.getAttribute('aria-pressed'), 'false', 'looking does not plant or select a seed')
     for (const [seed, plot] of [['30d', 0], ['90d', 3], ['9m', 5]]) {
       await id(`seed-${seed}`).click()
       await id(`plot-${plot}`).click()
@@ -394,8 +403,8 @@ const CASES = {
     const overlaps = await page.evaluate(() => {
       const boxes = (of) => [...document.querySelectorAll(of)].map((el) => ({ at: el.dataset.testid, box: el.getBoundingClientRect() }))
       const plots = boxes('[data-testid^=plot-]')
-      return boxes('[data-testid=garden-scene] [data-testid^=visitor-]').flatMap(({ at, box }) =>
-        plots.filter((plot) => box.left < plot.box.right - 1 && plot.box.left < box.right - 1 && box.top < plot.box.bottom - 1 && plot.box.top < box.bottom - 1).map((plot) => `${at} over ${plot.at}`))
+      return [...plots, ...boxes('[data-testid=garden-scene] [data-testid^=visitor-]')].flatMap(({ at, box }) =>
+        plots.filter((plot) => at !== plot.at && box.left < plot.box.right - 1 && plot.box.left < box.right - 1 && box.top < plot.box.bottom - 1 && plot.box.top < box.bottom - 1).map((plot) => `${at} over ${plot.at}`))
     })
     assert.deepEqual(overlaps, [])
     await look('garden')
@@ -485,7 +494,7 @@ async function large(page, name) {
     document.documentElement.style.fontSize = '200%'
     await new Promise((done) => setTimeout(done, 200))
     const wide = [...document.querySelectorAll('body *')].filter((el) => el.getBoundingClientRect().right > innerWidth + 1 && !el.closest('svg, [aria-label="Meeting filters"], .sr-only')).map((el) => `${el.tagName} ${el.dataset.testid ?? ''} ${el.textContent.slice(0, 30)}`)
-    const by = document.documentElement.scrollWidth - innerWidth
+    const by = document.documentElement.scrollWidth - document.documentElement.clientWidth
     document.documentElement.style.fontSize = ''
     return by > 0 ? { by, wide } : null
   })

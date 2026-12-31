@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { format } from 'date-fns'
-import { Check, Shuffle, Timer, X } from 'lucide-react'
+import { Check, ChevronRight, Shuffle, Timer, X } from 'lucide-react'
 import { Link, useLocation, useSearch } from 'wouter'
 import { appendLoggedMeeting } from '@/components/meetings/meeting-log-store'
 import { createLoggedMeetingId, describeLocation, localStart } from '@/components/meetings/meeting-utils'
@@ -49,7 +49,7 @@ export default function Room() {
 
   return (
     <main className="min-h-dvh [overflow-wrap:anywhere] bg-[#14110f] text-[#efe6d4] [color-scheme:dark]" data-testid="room">
-      <div className="mx-auto flex min-h-dvh max-w-xl flex-col px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-[calc(1rem+env(safe-area-inset-top))]">
+      <div className="mx-auto flex min-h-dvh max-w-xl flex-col px-[min(1.25rem,5vw)] pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-[calc(1rem+env(safe-area-inset-top))]">
         {!live && <Arrive left={room} onClose={() => navigate('/meetings')} onStart={setRoom} />}
         {live && !leaving && <InTheRoom room={live} onChange={setRoom} onClose={() => navigate('/')} onEnd={() => setLeaving(true)} />}
         {live && leaving && (
@@ -119,28 +119,29 @@ function Arrive({ left, onClose, onStart }: ArriveProps) {
   return (
     <>
       <header className="flex items-start justify-between gap-4">
-        <h1 className="font-serif text-[min(2.5rem,10.5vw)] font-medium leading-[1.05] tracking-[-0.025em]">Which one are you at?</h1>
+        <h1 className="font-serif text-[min(2.5rem,10.5vw)] font-medium leading-[1.05] tracking-[-0.025em]">{close.length ? 'Which one are you at?' : 'In a meeting?'}</h1>
         <CloseButton onPress={onClose} />
       </header>
       <p className="mt-3 text-[1rem] leading-snug text-[#c9bdac]">Goes dark and stays quiet. Phone back in your pocket whenever you like.</p>
       {close.length > 0 && (
-        <ul className="mt-5">
+        <ul className="mt-5 divide-y divide-[#efe6d4]/15 rounded-3xl bg-[#2a241f] px-[min(1rem,4vw)] [container-type:inline-size]">
           {close.map(({ meeting }) => (
-            <li key={meeting.id} className="border-t border-[#efe6d4]/10">
-              <button type="button" onClick={() => start(meeting)} className={`flex min-h-16 w-full items-center gap-4 py-3 text-left [&_*]:!text-[#efe6d4] ${FOCUS}`} data-testid={`room-pick-${meeting.id}`}>
+            <li key={meeting.id}>
+              <button type="button" onClick={() => start(meeting)} className={`grid min-h-16 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-[min(0.75rem,3vw)] gap-y-2 rounded-xl py-4 text-left active:bg-white/10 [@container(max-width:15rem)]:grid-cols-[1fr_auto] [&>span:first-child_*]:!text-[#efe6d4] ${FOCUS}`} data-testid={`room-pick-${meeting.id}`}>
                 <StartTime time={localStart(meeting, now).time} />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[1rem] font-semibold">{meeting.name}</span>
-                  <span className="block truncate text-sm">{describeLocation(meeting.location)}</span>
+                <span className="min-w-0 [@container(max-width:15rem)]:col-span-full [@container(max-width:15rem)]:row-start-2">
+                  <span className="block font-semibold leading-snug">{meeting.name}</span>
+                  <span className="mt-1 block text-pretty text-sm leading-snug text-[#c9bdac]">{describeLocation(meeting.location)}</span>
                 </span>
+                <ChevronRight className="size-[min(1.125rem,5vw)] text-[#c9bdac]" aria-hidden="true" />
               </button>
             </li>
           ))}
         </ul>
       )}
-      <div className="mt-auto pt-8">
-        <button type="button" onClick={() => start()} className={cn(BUTTON, LIT, 'w-full')} data-testid="button-room-start">
-          {close.length > 0 ? 'Somewhere else' : 'I’m in a meeting'}
+      <div className="mt-4">
+        <button type="button" onClick={() => start()} className={cn(BUTTON, close.length ? 'border border-[#c9bdac]/60' : LIT, 'w-full')} data-testid="button-room-start">
+          {close.length > 0 ? 'I’m at a different meeting' : 'I’m in a meeting'}
         </button>
       </div>
     </>

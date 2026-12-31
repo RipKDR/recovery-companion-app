@@ -136,6 +136,7 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
   const locate = useRef<AbortController | null>(null)
   const { starred, toggleStar } = useStar()
   const fieldId = useId()
+  const searchInput = useRef<HTMLInputElement>(null)
   const placeId = useId()
   const filtersId = useId()
 
@@ -252,6 +253,7 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
   const here = placeFromZone(zone)
   const wider = listsOf(here) && !unlisted ? here : null
   const townWord = home ? 'Suburb' : 'Town'
+  const searchHint = `${townWord}, postcode or name`
   const partial = ready && missing && !waiting && !words
   // For a button that goes with its own tap: focus moves to the line that says what is showing instead.
   const toSentence = () => sentence.current?.focus({ preventScroll: true })
@@ -264,13 +266,13 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
 
   return (
     <Section id="meetings-find" label="Find a meeting" className="scroll-mt-6 border-t-0 pt-0 over-scene [&>div:first-child]:sr-only" testId="meetings-find">
-      <p ref={sentence} tabIndex={-1} className="font-serif text-[min(1.5rem,6.8vw)] font-medium leading-[1.15] tracking-[-0.015em] text-foreground outline-none [font-optical-sizing:auto] [text-wrap:balance]" data-testid="meetings-sentence">
+      <p ref={sentence} tabIndex={-1} className="font-serif text-[length:min(1.5rem,6.8vw_+_max(0px,1rem_-_16px))] font-medium leading-[1.15] tracking-[-0.015em] text-foreground outline-none [font-optical-sizing:auto] [overflow-wrap:anywhere] [text-wrap:balance]" data-testid="meetings-sentence">
         {loading ? (online ? 'Getting what’s on online.' : 'Getting tonight’s meetings.') : failed ? 'The meeting list didn’t load.' : soon ? `${found.length === 0 ? 'Nothing' : count(found.length)} in the next two hours.` : words ? `${count(all.length)} ${all.length === 1 ? 'meeting' : 'meetings'} for “${words}”.` : daySentence(day, label, now, kinds.length > 0)}
       </p>
 
-      <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Where">
+      <div className="mt-2 flex flex-wrap gap-[8px]" role="group" aria-label="Where">
         <Choice shape="chip" pressed={near && !online} onPress={() => void nearMe()} testId="button-use-location">
-          <Navigation className="mr-1.5 size-4" aria-hidden="true" />
+          <Navigation className="mr-1.5 size-[min(1rem,5vw)] shrink-0" aria-hidden="true" />
           {locating ? 'Finding you' : 'Near me'}
         </Choice>
         <PlaceSelect id={placeId} place={place} chosen={!near && !online} zone={zone} onChoose={choosePlace} />
@@ -281,28 +283,30 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
       {unlisted && !words && <p className="mt-3 text-[0.9375rem] leading-snug text-muted-foreground" data-testid="finder-online-only"><OnlineOnly place={place} /></p>}
       {locationNote && <p className="mt-2 text-sm text-foreground" role="alert" data-testid="finder-error">{locationNote}</p>}
 
-      <div className="mt-2.5 flex gap-2">
-        <div className="relative min-w-0 flex-1">
+      <div className="search-row mt-2 gap-x-2">
+        <span className="search-hint text-sm font-medium text-foreground" aria-hidden="true">{searchHint}</span>
+        <div className="relative min-w-0">
           <label htmlFor={fieldId} className="sr-only">{townWord}, postcode or meeting name, anywhere on the list</label>
-          <Search className="pointer-events-none absolute left-4 top-1/2 size-[1.125rem] -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <Search className="search-icon pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <input
+            ref={searchInput}
             id={fieldId}
             type="search"
             enterKeyHint="search"
             autoComplete="off"
             maxLength={80}
             value={query}
-            placeholder={`${townWord}, postcode or name`}
+            placeholder={searchHint}
             onChange={(event) => change(() => setQuery(event.target.value))}
-            className={cn(FIELD, 'pl-10 [&::-webkit-search-cancel-button]:hidden', words ? 'pr-12' : 'pr-2')}
+            className={cn(FIELD, '[&::-webkit-search-cancel-button]:hidden')}
             data-testid="input-meeting-search"
           />
           {query && (
             <button
               type="button"
-              onClick={() => change(() => setQuery(''))}
+              onClick={() => { change(() => setQuery('')); searchInput.current?.focus() }}
               aria-label="Clear"
-              className="absolute right-0.5 top-0.5 grid size-11 place-items-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+              className="search-clear grid place-items-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
               data-testid="button-clear-search"
             >
               <X className="size-4" aria-hidden="true" />
@@ -317,7 +321,7 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
           aria-expanded={choosing}
           aria-controls={filtersId}
           className={cn(
-            'flex size-12 shrink-0 items-center justify-center gap-1 rounded-2xl text-sm font-semibold transition-[background-color,color,transform] duration-150 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+            'flex h-12 min-w-[48px] items-center justify-center gap-1 rounded-2xl px-2 text-sm font-semibold transition-[background-color,transform] duration-150 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
             choosing || filtersOn > 0 ? 'bg-foreground text-background' : 'bg-foreground/[0.06] text-foreground hover:bg-foreground/[0.1]',
           )}
           data-testid="button-filters"
@@ -331,7 +335,7 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
       <div id={filtersId} className={cn(
           'flex gap-2',
           choosing
-            ? '-mx-6 -mb-1 mt-1 overflow-x-auto py-1 pl-6 pr-14 [mask-image:linear-gradient(to_right,black_calc(100%-3.5rem),transparent)] [scrollbar-width:none] [&>button]:shrink-0'
+            ? '-mx-6 -mb-1 mt-1 overflow-x-auto py-1 pl-6 pr-14 max-[360px]:-mx-4 max-[360px]:pl-4 [mask-image:linear-gradient(to_right,black_calc(100%-3.5rem),transparent)] [scrollbar-width:none] [&>button]:shrink-0'
             : filtersOn > 0 && 'mt-2 flex-wrap',
         )} role="group" aria-label="Meeting filters" data-testid="finder-filters">
         {(choosing || soon) && (
@@ -353,7 +357,8 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
       </div>
 
       {!words && (
-        <div className="mt-2 grid grid-cols-7 gap-1 rounded-2xl bg-foreground/[0.06] max-[379px]:gap-0 max-[359px]:-mx-[min(1.25rem,6vw)]" role="group" aria-label="Day" data-testid="meeting-days">
+        // Its margins take back what large text adds to the page's own, so a day is never under 44px wide from 320 up.
+        <div className="mx-[min(0px,50%_-_154px)] mt-2 grid grid-cols-7 rounded-2xl bg-foreground/[0.06]" role="group" aria-label="Day" data-testid="meeting-days">
           {days.map((date, index) => {
             const chosen = !soon && index === dayIndex
             return (
@@ -361,17 +366,19 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
                 key={date.getTime()}
                 type="button"
                 aria-pressed={chosen}
+                aria-current={index === 0 ? 'date' : undefined}
                 onClick={() => { haptics.light(); change(() => { setSoon(false); setDayIndex(index) }) }}
                 className={cn(
-                  'flex min-h-12 min-w-0 flex-col items-center justify-center rounded-2xl transition-[background-color,transform] duration-150 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring',
-                  chosen ? 'bg-foreground text-background' : 'text-foreground',
+                  'relative flex min-h-[clamp(48px,3rem,56px)] min-w-0 flex-col items-center justify-center rounded-2xl transition-[background-color,transform] duration-150 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring',
+                  chosen ? 'bg-primary text-primary-foreground' : 'text-foreground hover:bg-foreground/[0.06]',
                   ready && skipped && dayFrom(later[0].start, 0).getTime() === date.getTime() && 'ring-1 ring-inset ring-foreground/60',
                 )}
                 data-testid={`meeting-day-${index}`}
               >
-                <span className={cn('text-[min(0.75rem,3.4vw)] font-medium', !chosen && 'text-muted-foreground')}>{DAY_NAMES[date.getDay()].slice(0, 3)}</span>
-                <span className="mt-0.5 font-serif text-[min(1.25rem,5.4vw)] font-medium leading-none">{date.getDate()}</span>
-                {index === 0 && <span className="sr-only">, today</span>}
+                <span className={cn('text-[clamp(12px,3.4vw,14px)] font-semibold', !chosen && 'text-muted-foreground')}>{DAY_NAMES[date.getDay()].slice(0, 3)}</span>
+                <span className="mt-0.5 font-serif text-[clamp(18px,5.4vw,22px)] font-medium leading-none">{date.getDate()}</span>
+                <span className="sr-only"> {date.toLocaleDateString('en-AU', { month: 'long' })}{index === 0 ? ', today' : ''}</span>
+                {index === 0 && !chosen && <span aria-hidden="true" className="absolute bottom-0.5 h-0.5 w-3 rounded-full bg-primary" />}
               </button>
             )
           })}
@@ -436,7 +443,7 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
         >
           {groups.map((group) => (
             <div key={group.label} data-flip={group.label}>
-              <h3 className="pb-0.5 pt-1 text-[0.9375rem] font-semibold text-foreground">{group.label}</h3>
+              <h3 className="pb-1 pt-0.5 text-[0.9375rem] font-semibold tracking-[-0.01em] text-foreground">{group.label}</h3>
               <ul className="plate rows">
                 {group.sittings.map((sitting) => (
                   <MeetingRow
@@ -461,7 +468,7 @@ export function MeetingBrowser({ onOpen, guest = false }: MeetingBrowserProps) {
               )}
             </div>
           )}
-          {checkedNote && <p className="text-[0.8125rem] leading-snug text-muted-foreground" data-testid="meeting-cache-age">{checkedNote}</p>}
+          {checkedNote && <p className="px-1 pt-0.5 text-[0.8125rem] leading-snug text-muted-foreground [text-wrap:pretty]" data-testid="meeting-cache-age">{checkedNote}</p>}
         </FlipList>
       )}
 

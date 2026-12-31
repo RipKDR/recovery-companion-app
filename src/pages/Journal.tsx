@@ -5,6 +5,7 @@ import { finishJournalEntry, saveOrRevert, useRecoveryStore } from '@/store'
 import type { JournalEntry } from '@/store/types'
 import { haptics } from '@/lib/haptics'
 import { Lure } from '@/components/garden/Lure'
+import { PAGE_TITLE } from '@/components/ui/page-title'
 import { RowButton, RowGlyph, RowGroup, RowLink } from '@/components/ui/section'
 import { FlipList } from '@/components/ui/flip-list'
 import { UndoBar } from '@/components/ui/undo-bar'
@@ -49,6 +50,8 @@ interface EntryGroup {
 
 export default function Journal() {
   const [search, setSearch] = useState('')
+  const searchInput = useRef<HTMLInputElement>(null)
+  const searchHint = 'Search words and tags'
   const [, navigate] = useLocation()
   const query = new URLSearchParams(useSearch())
   const requested = query.get('write') === 'new'
@@ -186,6 +189,7 @@ export default function Journal() {
   const clearAll = () => {
     setSearch('')
     clearFilters()
+    searchInput.current?.focus()
   }
 
   const startEditing = (id: string) => {
@@ -218,13 +222,13 @@ export default function Journal() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8">
-      <header className="mb-6 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-        <h1 className="font-serif text-[min(2.5rem,12vw)] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]">
+    <div className="mx-auto max-w-2xl px-[min(1.5rem,6vw)] pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8">
+      <header className="mb-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+        <h1 className={PAGE_TITLE}>
           Journal
         </h1>
         {entries.length > 0 && (
-          <p className="pb-1 text-[0.8125rem] text-muted-foreground" data-testid="journal-count">
+          <p className="pb-1 text-sm font-medium tabular-nums text-muted-foreground" data-testid="journal-count">
             {plural(entries.length, 'entry', 'entries')}
           </p>
         )}
@@ -245,8 +249,7 @@ export default function Journal() {
         }}
       />
 
-      <Lure by="journal" className="mt-4" />
-      <RowGroup className="mt-4" label="Other pages">
+      <RowGroup className="mt-5" label="Other pages">
         <li>
           <RowLink
             href="/today-reflection"
@@ -256,7 +259,7 @@ export default function Journal() {
               </RowGlyph>
             }
             title="Today’s reflection"
-            detail="A quiet page beside the day’s reading"
+            detail="Make a note about today’s reading"
             testId="link-today-reflection"
           />
         </li>
@@ -273,42 +276,47 @@ export default function Journal() {
               </RowGlyph>
             }
             title="Write what spoke to you"
-            detail={hasWords(reflectionDraft) ? 'Carry on with what you started' : 'Something from a meeting, worth keeping'}
+            detail={hasWords(reflectionDraft) ? 'Carry on with what you started' : 'Keep a thought from a meeting'}
             testId="button-new-reflection"
           />
         </li>
       </RowGroup>
+      <Lure by="journal" className="mt-3" />
 
       {entries.length > 0 && <WeekStrip entries={entries} today={today} />}
 
       {(entries.length > 0 || Object.keys(reflections).length > 0) && (
         <div className="over-scene mt-8 space-y-3">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-            <input
-              type="search"
-              placeholder="Search words and tags"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="h-12 w-full rounded-full bg-foreground/[0.05] pl-11 pr-4 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-search-cancel-button]:hidden"
-              aria-label="Search entries"
-              data-testid="input-search"
-            />
-            {search && (
-              <button
-                type="button"
-                onClick={() => setSearch('')}
-                className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                aria-label="Clear search"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            )}
+          <div className="search-row">
+            <span className="search-hint text-sm font-medium text-foreground" aria-hidden="true">{searchHint}</span>
+            <div className="relative min-w-0">
+              <Search className="search-icon pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+              <input
+                ref={searchInput}
+                type="search"
+                placeholder={searchHint}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="h-[max(48px,2.5rem)] w-full rounded-2xl bg-foreground/[0.06] text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-search-cancel-button]:hidden"
+                aria-label="Search entries"
+                data-testid="input-search"
+              />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => { setSearch(''); searchInput.current?.focus() }}
+                  className="search-clear grid place-items-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                  aria-label="Clear search"
+                >
+                  <X className="size-4" aria-hidden="true" />
+                </button>
+              )}
+            </div>
           </div>
 
           {entries.length > 0 && (
             <div
-              className="-mx-6 flex gap-2 overflow-x-auto px-6 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              className="-mx-[min(1.5rem,7.5vw)] flex gap-2 overflow-x-auto px-[min(1.5rem,7.5vw)] pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
               role="group"
               aria-label="Sort and filter"
             >
@@ -378,7 +386,7 @@ export default function Journal() {
 
       {/* A saved entry lands in its place and a deleted one's gap closes. Typing a search only cuts. */}
       <FlipList
-        className="mt-9 space-y-10"
+        className="mt-8 space-y-9"
         aria-label="Journal entries"
         role="region"
         signature={groups.map((group) => `${group.key}:${group.entries.map((entry) => entry.id).join()}`).join('|')}

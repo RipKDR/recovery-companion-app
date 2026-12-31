@@ -1,7 +1,7 @@
 import { Skeleton } from '@/components/ui/skeleton'
 
 /**
- * Suspense fallback while a lazy page chunk loads: the shape of a page, label, title and a few rows, with no card.
+ * Suspense fallback while a lazy page chunk loads: match the heading and grouped rows of a loaded page.
  * It fades in late, so a quick load shows nothing at all.
  */
 export function PageLoading() {
@@ -14,13 +14,10 @@ export function PageLoading() {
       <span className="sr-only">Loading</span>
       {/* One status for the page; each skeleton would otherwise announce itself. */}
       <div aria-hidden="true">
-        <Skeleton variant="text" className="h-3 w-24" />
-        <Skeleton variant="text" className="mt-4 h-8 w-56" />
-        <Skeleton variant="text" className="mt-3 h-4 w-full" />
-        <Skeleton variant="text" className="mt-2 h-4 w-3/4" />
-        <div className="mt-10 space-y-5 border-t border-border/80 pt-5">
+        <Skeleton variant="text" className="h-9 w-1/2" />
+        <div className="plate mt-6 divide-y divide-border px-4">
           {[0, 1, 2].map((row) => (
-            <div key={row} className="flex items-center gap-3.5">
+            <div key={row} className="flex items-center gap-3.5 py-3">
               <Skeleton variant="circular" className="h-10 w-10 shrink-0" />
               <div className="flex-1 space-y-2">
                 <Skeleton variant="text" className="h-4 w-1/2" />

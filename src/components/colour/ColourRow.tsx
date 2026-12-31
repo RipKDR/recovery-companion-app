@@ -14,8 +14,9 @@ export function ColourRow() {
   const [open, setOpen] = useState<boolean | null>(null)
   if (discreet) return null
   return (
-    // One element to the card around it, so its divider is straight like its neighbours'.
-    <div>
+    // One element to the card around it, so its divider is straight like its neighbours'. "rows" puts the mark above the
+    // words at very large text; the card already has the padding.
+    <div className="rows p-0">
       <RowButton
         onClick={() => setOpen(true)}
         leading={
