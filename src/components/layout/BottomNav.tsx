@@ -59,7 +59,7 @@ export function BottomNav() {
         }}
       >
         {/* In a short, narrow window keep every label and drop only the decorative icons. */}
-        <div className="mx-auto flex max-w-2xl items-stretch gap-[clamp(5px,calc(10vw_-_27px),12px)] [@media(max-height:500px)]:[@container(max-width:540px)]:[&_:is(.nav-icon,svg)]:hidden">
+        <div className="mx-auto flex max-w-2xl items-stretch gap-[clamp(5px,calc(10vw_-_27px),12px)] [@media(max-height:500px)]:[@container(max-width:620px)]:[&_:is(.nav-icon,svg)]:hidden">
           {/* Let the four places grow with the label size. The two actions always reserve 44px each plus their gap and edges. */}
           <div className={`${DOCK} flex-[4_1_19em]`}>
             <div className="relative flex items-center justify-around gap-[2px]">
@@ -91,7 +91,7 @@ export function BottomNav() {
                     <span className="nav-icon">
                       <Icon className="size-[21px]" strokeWidth={isActive ? 2.4 : 1.85} aria-hidden="true" />
                     </span>
-                    <span className={`whitespace-nowrap text-center [@container(max-width:365px)]:tracking-[-0.04em] [@container(min-width:366px)]:tracking-[-0.015em] ${isActive ? 'font-semibold' : 'font-medium'}`}>
+                    <span className={`whitespace-nowrap text-center [@container(max-width:420px)]:tracking-[-0.055em] [@container(min-width:421px)]:tracking-[-0.015em] ${isActive ? 'font-semibold' : 'font-medium'}`}>
                       {label}
                     </span>
                   </Link>
