@@ -2,44 +2,124 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Recovery Companion: Privacy Policy</title>
 <style>
-  body { font: 16px/1.6 system-ui, sans-serif; max-width: 42rem; margin: 2rem auto; padding: 0 1rem; color: #e5e7eb; background: #0A0E1B; }
-  h1, h2 { color: #fff; line-height: 1.25; }
-  a { color: #34d399; }
+  :root {
+    color-scheme: dark;
+    --background: hsl(210 9% 9%);
+    --foreground: hsl(216 15% 94%);
+    --muted-foreground: hsl(214 9% 64%);
+    --border: hsl(216 10% 19%);
+    --ring: hsl(216 15% 75%);
+    --gutter: min(1.5rem, 6vw);
+  }
+  @media (prefers-color-scheme: light), print {
+    :root {
+      color-scheme: light;
+      --background: hsl(60 6% 96%);
+      --foreground: hsl(210 9% 9%);
+      --muted-foreground: hsl(214 7% 37%);
+      --border: hsl(60 5% 87%);
+      --ring: hsl(210 9% 20%);
+    }
+  }
+  body {
+    margin: 0 auto;
+    max-width: 66ch;
+    padding: calc(2rem + env(safe-area-inset-top)) max(var(--gutter), env(safe-area-inset-right))
+             calc(3rem + env(safe-area-inset-bottom)) max(var(--gutter), env(safe-area-inset-left));
+    font: 1rem/1.65 "Geist Variable", Geist, system-ui, sans-serif;
+    color: var(--foreground);
+    background: var(--background);
+    overflow-wrap: anywhere;
+  }
+  h1, h2, h3 { margin: 0; line-height: 1.2; text-wrap: balance; }
+  h1, h2 { font-family: "Newsreader Variable", Newsreader, Georgia, serif; font-weight: 500; letter-spacing: -.025em; }
+  h1 { font-size: min(2.75rem, 12vw); line-height: 1.08; }
+  h1 + p { color: var(--muted-foreground); font-size: .9375rem; }
+  h2 { margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--border); font-size: 1.75rem; }
+  h3 { margin-top: 1.75rem; font-size: 1.125rem; }
+  p, ul { margin: .875rem 0 0; }
+  ul { padding-left: 1.25em; }
+  li + li { margin-top: .75rem; }
+  nav { margin-top: 2rem; }
+  nav h2 { margin-bottom: .5rem; font: inherit; font-weight: 600; letter-spacing: normal; }
+  nav div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr)); gap: .25rem min(1rem, 4vw); }
+  a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    color: inherit;
+    text-decoration-color: var(--muted-foreground);
+    text-underline-offset: .25em;
+  }
+  a:hover, a:active { text-decoration-thickness: 2px; text-decoration-color: currentColor; }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+  [id] { scroll-margin-top: calc(1rem + env(safe-area-inset-top)); }
+  main > a { margin-top: 2rem; width: fit-content; }
+  @media print { nav, main > a { display: none; } }
 </style>
 </head>
 <body>
 <main>
 <h1>Recovery Companion: Privacy Policy</h1>
-<p>Last updated: 28 December 2026</p>
+<p>Last updated: 31 December 2026</p>
 
 <h2>Summary</h2>
 <p>Recovery Companion has no accounts, advertising or third-party tracking. Optional usage counts stay on this device. Your recovery data stays on your device unless you choose to use a feature that needs the internet. The app also downloads a public meeting list by itself, which sends nothing you have entered. Both are explained below.</p>
 
-<h2>Data stored on your device</h2>
+<nav aria-labelledby="topics">
+  <h2 id="topics" tabindex="-1">Jump to a topic</h2>
+  <div>
+    <a href="#device">On this device</a>
+    <a href="#backups">Lock &amp; backups</a>
+    <a href="#sponsor">Sponsor link</a>
+    <a href="#voices">Voice messages</a>
+    <a href="#writing">Writing Helper</a>
+    <a href="#meetings">Meeting finder</a>
+    <a href="#links">Links &amp; calls</a>
+    <a href="#reports">Problem reports</a>
+    <a href="#notifications">Notifications</a>
+    <a href="#contact">Contact</a>
+  </div>
+</nav>
+
+<h2 id="device" tabindex="-1">Data stored on your device</h2>
 <p>Plans for hard days stay on this device and are included in your backups. They appear on Home the day before and on the day, unless discreet mode is on. Removing a plan does not erase copies in earlier backup files.</p>
 <p>Writing a step answer again keeps your earlier answers. Full backups include all rounds, question wording and any sponsor first name and date you recorded for a step. A single-step export includes the answers and their questions and rounds. The first name and date stay out of step exports and sponsor links. When a restore keeps a conflicting answer in a separate “Restored answers” book, that book stays out of sponsor links too.</p>
 <p>A sponsor’s private notes and their backups can include the question wording they received with an answer. That wording stays with the note even if you leave the answer out of a later send.</p>
 <p>Piece by piece keeps the board and finished pictures on this device, outside backups. Deleting all app data removes them.</p>
 <p>Ride it out uses tilt readings only while you play. It never saves or sends them. Your place and optional ratings stay on this device, outside backups. Leave the board and choose Delete all Ride ratings to remove them. Deleting all app data clears your place too.</p>
 <p>You can leave mood and craving ratings blank. New journal entries and midday check-ins don’t fill them in for you. This does not change ratings in older entries.</p>
-<p>Your profile, clean date, step work, journal entries, meeting reflections, daily pages, check-ins, keytag notes, earlier keytags and the previous start date for corrections, voices people have left you, garden, the lines you catch in a meeting, avatar, Talk card, contacts and settings are stored only on your device, in the app's local storage. We cannot see this data. Deleting an app or clearing browser storage can remove it. Discreet mode limits what appears on Home and Talk; it does not lock the app or encrypt your device. You can export a backup file from Settings; that file is saved where you choose.</p>
+<p>Your profile, clean date, step work, journal entries, meeting reflections, daily pages, check-ins, keytag notes, earlier keytags and the previous start date for corrections, voices people have left you, garden, the lines you catch in a meeting, avatar, Talk card, contacts and settings are stored on your device, in the app's local storage. We cannot see that local record. Deleting an app or clearing browser storage can remove it.</p>
+<p>Discreet mode limits what appears on Home and Talk; it does not lock the app or encrypt your device. You can export a backup file from Settings; that file is saved where you choose.</p>
+<h3 id="backups" tabindex="-1">App lock on Android and optional encrypted backups</h3>
+<p>Both are off until you choose them in Settings. App lock covers the screen when you leave and asks Android to verify you when you return. Anyone who can pass that phone’s security check can open the app. We never receive your fingerprint, face or device code. Public help numbers stay available without unlocking. This lock does not encrypt the app’s local records or hide notifications.</p>
+<p>Automatic backups run after changes are saved while the app is open. They include drafts, recordings and step work. Android lets you choose a folder, which might be synced by its provider. Your phone holds a derived key in Android Keystore or the device-only iPhone Keychain. The app does not save your passphrase. Keep it separately: there is no reset. Use Bring data back to open an encrypted file, or Encrypted backup to save a separate copy.</p>
+<p>When available, you can choose your own Google Drive as the automatic destination instead of a folder on your phone. On iPhone this is the only automatic option. You choose whether to sign in. The app requests access to files it creates or you open with it, not your whole Drive. Backup contents are encrypted before upload. Google can see your account, the “Recovery Companion” folder name, filenames, sizes and times. The app does not send Drive backups to our servers. The access token stays in memory. On iPhone a refresh token can be kept in the device-only Keychain.</p>
+<p>Turning off automatic backups stops future copies but does not revoke Google permissions or remove files. You can remove them in Google Drive and revoke access in your Google account. To restore, choose Bring data back, then Choose from Google Drive.</p>
+<p>The app rotates between two copies when possible and reads each file back before reporting success. Extra copies may remain after errors or a new setup. The folder provider can see file sizes and times and may sync encrypted files elsewhere. A folder only on your phone cannot protect against losing it. Turning backups off or deleting member data stops future copies but does not delete files already in the folder. Remove those separately if you choose.</p>
 <p>Meeting reflections and daily pages are never added to the Writing Helper or a sponsor link. They are included in a backup file you make. In discreet mode their words stay hidden in Journal and on the daily page until you tap Show.</p>
 <p>Midday check-ins are optional unless you turn on a reminder. Choosing hungry, angry, lonely or tired only changes the next step shown on this phone. Saving a journal entry marked as a trigger offers a person or a meeting; nothing is sent automatically and it does not open the Writing Helper.</p>
 
-<h2>Sponsor link (optional)</h2>
-<p>If you create a sponsor link, you choose which step answers to include. Before every send, the app shows you the exact answers and sends only after you confirm. New links do not upload in the background, retry on their own or send when you reconnect. Older links created before this change keep sending new answers automatically until you stop sharing; the app labels them as older links with automatic updates. When answers are sent, the app locks a copy of them on your phone and stores that locked copy on our host (Vercel). The key that unlocks it is in the link: the QR code, or the link you copy or send. That key is never sent to our server, so we cannot read your answers. If you send the link through another app, such as a messaging or email app, that app receives the link and can store it. Anyone who has the link can read the answers you sent. An answer includes the wording of the question it was written against, and when you answered a question more than once, the round it belongs to. Your sponsor’s notes stay in their browser unless they export them. Stop sharing requires a connection and server confirmation. It can’t remove copies someone has already seen, saved or opened offline. Stop sharing before deleting local data; an offline reset cannot guarantee remote deletion.</p>
-<h2>Voices on your keytags (optional)</h2>
+<h2 id="sponsor" tabindex="-1">Sponsor link (optional)</h2>
+<p>If you create a sponsor link, you choose which step answers to include. Before every send, the app shows you the exact answers and sends only after you confirm. New links do not upload in the background, retry on their own or send when you reconnect. Older links created before this change keep sending new answers automatically until you stop sharing; the app labels them as older links with automatic updates.</p>
+<p>When answers are sent, the app locks a copy of them on your phone and stores that locked copy on our host (Vercel). The key that unlocks it is in the link: the QR code, or the link you copy or send. That key is never sent to our server, so we cannot read your answers.</p>
+<p>If you send the link through another app, such as a messaging or email app, that app receives the link and can store it. Anyone who has the link can read the answers you sent. An answer includes the wording of the question it was written against, and when you answered a question more than once, the round it belongs to. Your sponsor’s notes stay in their browser unless they export them.</p>
+<p>Stop sharing requires a connection and server confirmation. It can’t remove copies someone has already seen, saved or opened offline. Stop sharing before deleting local data; an offline reset cannot guarantee remote deletion.</p>
+<h2 id="voices" tabindex="-1">Voices on your keytags (optional)</h2>
 <p>You can ask people to leave you voice messages. Recordings are kept on your device and are included in an encrypted backup you make. Nothing plays until you tap.</p>
 <p>Share your days makes a picture of how long you have been clean, on this device. Your name and this app are not on it. It goes nowhere until you pick someone or an app in your phone’s own share menu, or save it.</p>
-<p>A voice recorded on your own phone, or added from a file someone sent you, is not sent anywhere.</p>
-<p>If you make a private link for someone, your device creates the keys and our host (Vercel) holds a mailbox for that link. Whoever opens the link can record a message, which is locked in their browser and stored until your app collects it. The key that unlocks it is in the link and is never sent to our server, so we cannot listen to it. Our server can see that a mailbox exists, how many messages are waiting, roughly how big they are, when they arrived, and the internet addresses of the people connecting. It stores no names. Anyone who has the link can leave a message with it until you turn it off, but cannot hear anything left.</p>
+<p>When you add a voice to your own keytags using <strong>Record it here</strong> or <strong>Add a recording they sent you</strong>, the app does not send that recording anywhere.</p>
+<p>When you send a recording through a private link, whether you record it there or choose a file, you can include an avatar. Tap <strong>That’s me, send it</strong> to share the avatar shown on screen with the person who created the link. Your browser encrypts its appearance settings, such as skin tone, hair and clothing, together with your recording. Tap <strong>Skip and send</strong> to send the recording without the avatar.</p>
+<p>If you make a private link for someone, your device creates the keys and our host (Vercel) holds a mailbox for that link. Whoever opens the link can record a message, which is locked in their browser and stored until your app collects it. The key that unlocks it is in the link and is never sent to our server, so we cannot listen to it.</p>
+<p>Our server can see that a mailbox exists, how many messages are waiting, roughly how big they are, when they arrived, and the internet addresses of the people connecting. It stores no names. Anyone who has the link can leave a message with it until you turn it off, but cannot hear anything left.</p>
 <p>The server copy is not deleted on the pass that first saves a message. On a later pass, the app reads the saved note back from this device and checks that its recording is there before deleting the server copy. A small recovery index on this device lets the app put a note back if another open tab overwrites it with older data. Removing a voice removes its recovery entry and stops it being collected again. Deleting all your data removes the whole index.</p>
-<p>Messages not collected within 30 days are deleted within a day or so while the voice link service is in use by anyone, even if that mailbox is never opened again. Turning a link off or removing that contact closes the mailbox when the server can be reached. Deleting all your data tries to close voice mailboxes for up to two seconds, then removes local data regardless. If closure cannot be confirmed, the app tells you that a link may keep accepting recordings nobody can open. Those recordings age out as described above. If you send the link through another app, that app receives the link and can store it.</p>
+<p>Messages not collected within 30 days are deleted within a day or so while the voice link service is in use by anyone, even if that mailbox is never opened again.</p>
+<p>Turning a link off or removing that contact closes the mailbox when the server can be reached. Deleting all your data tries to close voice mailboxes for up to two seconds, then removes local data regardless. If closure cannot be confirmed, the app tells you that a link may keep accepting recordings nobody can open. Those recordings age out as described above. If you send the link through another app, that app receives the link and can store it.</p>
 <p>The page the link opens asks for the microphone only when the person taps record, reads none of your data and does not show your name.</p>
-<h2>Writing Helper (optional)</h2>
+<h2 id="writing" tabindex="-1">Writing Helper (optional)</h2>
 <p>The Writing Helper only works after you agree to the in-app notice. It is software, not a person, sponsor or counsellor, and it can be wrong. It is not for emergencies: call your local emergency services.</p>
 <p>What is sent:</p>
 <ul>
@@ -50,21 +130,24 @@
 <p>The text goes to our server, which forwards it to an AI model provider (OpenCode Zen) to generate a reply. We do not store your messages on our server. Our server code does not log message content; it records model names and error codes. The provider handles what you send under its own terms. Do not include names, addresses or other identifying details. Your chat history, summaries and patterns are saved on your device.</p>
 <p>Our server sees your IP address, as any website does, and holds it in memory for a short time to limit requests. Our code does not save it; our host (Vercel) may keep its own connection records. To enforce a shared daily request limit, our server also stores a counter of requests used that day (a number only, with no message content or personal identifier).</p>
 
-<h2>Meeting finder</h2>
+<h2 id="meetings" tabindex="-1">Meeting finder</h2>
 <p>“I’m going” on Home is just for you. It keeps one meeting ID and start time on this device, not in backups. It never tells anyone, sets an alert or records attendance. The mark only appears for that start. Tap again to undo it or choose another meeting to replace it.</p>
 <p>A full encrypted backup keeps your starred meetings, including their venues, which list they came from and your home group choice. It leaves out other search results, where you searched from and the list’s API key. Restoring an older file also leaves those details behind. Your home group on this device takes priority. Restoring doesn’t turn on reminders or tell the group.</p>
 <p>“Has this meeting moved?” opens a public website. The app sends no report or home group choice. The site can see your internet address and anything you choose to submit there.</p>
-<p>The app gets NA’s public meeting lists by itself, at most twice a day, and keeps a copy on your device. In Australia the list comes from www.na.org.au. In other countries it comes from cdn.aws.bmlt.app, where the BMLT aggregator publishes a daily copy of regional NA lists; the app downloads the files for the region you chose, or the region your phone’s clock or Near me points to. When you tap Online, or where no regional list can be read, it gets Virtual NA’s list from bmlt.virtual-na.org. These requests contain nothing about you, but like any website, each server can see your internet address, and cdn.aws.bmlt.app can see which region’s file was downloaded. Searching a list, picking a place or a day, and Near me all happen on your device. Your location is not sent anywhere. Neither NA nor the BMLT project runs or endorses this app.</p>
-<p>If you set your own meeting list address (BMLT) in Settings, searches go to that server instead. Nothing is sent to it until you search. When you press Search, the words you typed go to that server. If you tap Near me, the app asks for your location and sends that server your location, rounded to about a kilometre, and a distance. If you tap Online, it asks only for online meetings. If you added a key, it is sent with each search. Filters, and typing before you press Search, stay on your phone. Results are saved on your phone, with that rounded location and distances measured from it. If you change to another server, saved results are removed, except meetings you starred or set a reminder for. The server is run by the fellowship, not by us, and sees your internet address, as any website does.</p>
+<p>The app gets NA’s public meeting lists by itself, at most twice a day, and keeps a copy on your device. In Australia the list comes from www.na.org.au. In other countries it comes from cdn.aws.bmlt.app, where the BMLT aggregator publishes a daily copy of regional NA lists; the app downloads the files for the region you chose, or the region your phone’s clock or Near me points to. When you tap Online, or where no regional list can be read, it gets Virtual NA’s list from bmlt.virtual-na.org.</p>
+<p>These requests contain nothing about you, but like any website, each server can see your internet address, and cdn.aws.bmlt.app can see which region’s file was downloaded. Searching a list, picking a place or a day, and Near me all happen on your device. Your location is not sent anywhere. Neither NA nor the BMLT project runs or endorses this app.</p>
+<p>If you set your own meeting list address (BMLT) in Settings, searches go to that server instead. Nothing is sent to it until you search. When you press Search, the words you typed go to that server. If you tap Near me, the app asks for your location and sends that server your location, rounded to about a kilometre, and a distance. If you tap Online, it asks only for online meetings. If you added a key, it is sent with each search.</p>
+<p>Filters, and typing before you press Search, stay on your phone. Results are saved on your phone, with that rounded location and distances measured from it. If you change to another server, saved results are removed, except meetings you starred or set a reminder for. The server is run by the fellowship, not by us, and sees your internet address, as any website does.</p>
 
-<h2>Links and phone numbers</h2>
+<h2 id="links" tabindex="-1">Links and phone numbers</h2>
+<p>Asking if a meeting is on opens a draft, not a sent message. In discreet mode the draft leaves out your name, the meeting name and the location. It can still mention a day, time or online meeting. The recipient’s number is visible to your messaging app. Outside discreet mode the draft can include identifying details. Check the preview before opening Messages.</p>
 <p>Your Talk card can put a chosen number and words at the top of Talk. These words are for reading aloud; the app does not put them into messages. If you use Swap numbers, the code on your screen holds the first name and number you typed. Anyone who scans it gets both. It says nothing about recovery, and we never receive it.</p>
 <p>Tapping a number or message opens your phone’s dialler or messaging app. Calls, texts and drafts may be visible in history. Links may open a browser or maps app. Those apps and sites have their own privacy policies. Home and the daily page have links to the day’s readings on na.org. Nothing is loaded from those pages unless you tap a link, and nothing you wrote is sent.</p>
 
-<h2>Reporting a problem (optional)</h2>
+<h2 id="reports" tabindex="-1">Reporting a problem (optional)</h2>
 <p>Settings can show a report with the app version and general error labels since the page opened. The labels are kept in memory, not saved, and disappear on reload. The report includes no error messages, names, links or writing. We receive nothing automatically. You can copy the preview or open it in your email app and choose the recipient. Your clipboard or email app may keep a copy, including an unsent draft.</p>
 
-<h2>Notifications</h2>
+<h2 id="notifications" tabindex="-1">Notifications</h2>
 <p>Reminders are scheduled on your device. No notification data is sent to us. Your phone may show the name of the app even with discreet reminders.</p>
 
 <h2>Children</h2>
@@ -73,8 +156,9 @@
 <h2>Changes</h2>
 <p>If this policy changes, the new version will be posted on this page with a new date.</p>
 
-<h2>Contact</h2>
+<h2 id="contact" tabindex="-1">Contact</h2>
 <p>Questions about privacy: use the developer contact email on the app's store listing.</p>
+<a href="#topics">Back to topics</a>
 </main>
 </body>
 </html>

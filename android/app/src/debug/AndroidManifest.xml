@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <!-- Private test build: bundled pages work offline. Internet is kept only for the opt-in Google Drive backup. -->
+    <application android:label="Companion Beta" tools:replace="android:label">
+        <activity android:name="app.recoverycompanion.MainActivity" android:label="Companion Beta" tools:replace="android:label" />
+    </application>
+</manifest>

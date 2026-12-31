@@ -71,7 +71,9 @@ async function load(store: ListStore, key: string, list: string, force: boolean)
     if (isSaved(saved) && saved.meetings.length > 0 && (saved.list ?? 'au') === list) show({ status: 'ready', meetings: saved.meetings, checkedAt: saved.checkedAt })
   }
   const { checkedAt, meetings } = store.getState()
-  if (store.getState().list !== list || (!force && checkedAt && Date.now() - checkedAt < REFRESH_AFTER_MS)) return
+  // A saved time in the future (clock set back, zone change) must not pin a stale list forever.
+  const age = checkedAt === null ? null : Date.now() - checkedAt
+  if (store.getState().list !== list || (!force && age !== null && age >= 0 && age < REFRESH_AFTER_MS)) return
   if (!navigator.onLine) {
     show({ status: meetings.length > 0 ? 'ready' : 'failed' })
     return

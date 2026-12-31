@@ -25,7 +25,7 @@ export default function Puzzle({ close }: { close: () => void }) {
   const [game, setGame] = useState(initial ?? start())
   const [unsaved, warn] = useState(!initial)
   const [hidden, setHidden] = useState(document.hidden)
-  const talking = useContext(SupportDialog).active
+  const { active: talking, close: closeTalk } = useContext(SupportDialog)
   const remaining = useRef(20 * 60 * 1000)
   const [rest, offerRest] = useState(false)
   const [undo, setUndo] = useState<Game>()
@@ -71,7 +71,7 @@ export default function Puzzle({ close }: { close: () => void }) {
 
   function back() {
     if (talking) {
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      closeTalk()
       return true
     }
     if (!gallery) return close()

@@ -17,7 +17,7 @@ export function StepSignoffSheet({ open, onOpenChange, stepNumber, signoff, onSa
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
       <DrawerContent className="max-h-[88dvh] rounded-t-[1.75rem] border-border/80 bg-background" data-testid="step-signoff-sheet">
-        <div className="px-6 pt-2">
+        <div className="min-h-0 overflow-y-auto overscroll-contain px-[min(1.5rem,7.5vw)] pt-2 [overflow-wrap:anywhere]" data-vaul-no-drag="">
           <DrawerClose className="float-right min-h-11 px-2 text-sm font-semibold">Close</DrawerClose>
           <p className="pt-3 text-[0.8125rem] font-semibold text-muted-foreground">Step {stepNumber}</p>
           <DrawerTitle className="mt-1 font-serif text-[1.75rem] font-medium leading-[1.15] tracking-[-0.02em] [font-optical-sizing:auto] text-foreground">
@@ -26,8 +26,8 @@ export function StepSignoffSheet({ open, onOpenChange, stepNumber, signoff, onSa
           <DrawerDescription className="mt-1 text-base leading-relaxed text-muted-foreground">
             Mark this step finished after you go through it together. These details stay out of sponsor links.
           </DrawerDescription>
+          <SignoffForm signoff={signoff} onSave={onSave} onRemove={onRemove} onOpenChange={onOpenChange} />
         </div>
-        <SignoffForm signoff={signoff} onSave={onSave} onRemove={onRemove} onOpenChange={onOpenChange} />
       </DrawerContent>
     </Drawer>
   )
@@ -41,7 +41,7 @@ function SignoffForm({ signoff, onSave, onRemove, onOpenChange }: Omit<StepSigno
 
   return (
     <form
-      className="mt-4 space-y-4 overflow-y-auto px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
+      className="mt-4 space-y-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
       onSubmit={(event) => {
         event.preventDefault()
         if (!valid) return
@@ -69,7 +69,7 @@ function SignoffForm({ signoff, onSave, onRemove, onOpenChange }: Omit<StepSigno
           value={dateISO}
           onChange={(event) => setDateISO(event.target.value)}
           max="9999-12-31"
-          className="mt-1 flex min-h-12 w-full rounded-2xl border-0 bg-foreground/[0.06] px-4 text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring"
+          className="mt-1 flex min-h-12 w-full rounded-2xl border-0 bg-foreground/[0.06] px-[min(1rem,5vw)] text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring"
           data-testid="signoff-date"
         />
       </label>

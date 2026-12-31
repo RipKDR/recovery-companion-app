@@ -13,6 +13,7 @@ import { KeepsakePicture, Patch, Person } from '@/components/avatar/Person'
 import { useFriends } from '@/components/avatar/useFriends'
 import { keytagLabel } from '@/components/home/keytags'
 import { SwitchRow } from '@/components/settings/SettingRow'
+import { PAGE_TITLE } from '@/components/ui/page-title'
 import { Section } from '@/components/ui/section'
 import { useRecordings, useVoicePlayer, voiceToPlay } from '@/components/voices/useVoices'
 import { haptics } from '@/lib/haptics'
@@ -109,14 +110,14 @@ export default function Avatar() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8">
+    <div className="mx-auto max-w-2xl px-[min(1.5rem,6vw)] pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8">
       <header>
-        <h1 className="font-serif text-[min(2.5rem,12vw)] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]">Avatar</h1>
+        <h1 className={PAGE_TITLE}>Avatar</h1>
         <p className="mt-3 text-base text-muted-foreground">Make it look like you. It stays on this phone.</p>
       </header>
 
       {/* Stays in view while the member tries things on, where there is height for it. */}
-      <div data-sticky-figure className="z-10 -mx-6 mb-5 mt-5 [@media(min-height:600px)]:sticky [@media(min-height:600px)]:top-0">
+      <div data-sticky-figure className="z-10 -mx-[min(1.5rem,6vw)] mb-5 mt-5 [@media(min-height:600px)]:sticky [@media(min-height:600px)]:top-0">
         <div className="person-wall h-[clamp(176px,36dvh,340px)] overflow-hidden rounded-b-3xl shadow-[0_8px_24px_rgba(0,0,0,.18)]" onClick={tapFigure}>
           <Person
             look={avatar}
@@ -159,12 +160,14 @@ export default function Avatar() {
         </section>
       )}
 
-      <LookPicker look={avatar} onChange={change} label="Change your avatar" onCloseUp={setCloseUp} />
+      <div className="over-scene">
+        <LookPicker look={avatar} onChange={change} label="Change your avatar" onCloseUp={setCloseUp} />
+      </div>
       <div className="mt-6 min-h-5">{saved && <WritingStatus />}</div>
 
       <Section id="avatar-drawer" label="In the drawer" className="mt-8" testId="avatar-drawer">
         {found.length > 0 && (
-          <ul>
+          <ul className="plate rows px-0">
             {found.map(({ id, label, from, view }) => {
               const on = avatar.wearing.includes(id)
               const covered = id === 'beanie' && on && isWrapped(avatar)
@@ -174,11 +177,11 @@ export default function Avatar() {
                     type="button"
                     aria-pressed={on}
                     onClick={() => toggle(id, label)}
-                    className="-mx-3 flex min-h-20 w-[calc(100%+1.5rem)] items-center gap-4 rounded-2xl px-3 py-2.5 text-left transition-colors duration-150 hover:bg-foreground/[0.04] active:bg-foreground/[0.07] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+                    className="keepsake-row flex min-h-20 w-full items-center gap-[min(0.75rem,3.75vw)] rounded-2xl px-[min(0.75rem,3.75vw)] py-3 text-left [overflow-wrap:anywhere] transition-colors duration-150 hover:bg-foreground/[0.04] active:bg-foreground/[0.07] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
                     data-testid={`keepsake-${id}`}
                   >
-                    <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-foreground/[0.07]" aria-hidden="true">
-                      <KeepsakePicture id={id} view={view} className="size-11" />
+                    <span className="grid size-[min(3.5rem,17.5vw)] shrink-0 place-items-center rounded-2xl bg-foreground/[0.07]" aria-hidden="true">
+                      <KeepsakePicture id={id} view={view} className="size-[min(2.75rem,14vw)]" />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block font-serif text-[1.1875rem] font-medium leading-snug text-foreground [font-optical-sizing:auto]">{label}</span>
@@ -187,7 +190,7 @@ export default function Avatar() {
                         {!discreet && visitedBefore && (keepsakes[id]?.seenAtISO ?? openedAt) >= openedAt && '. New here.'}
                       </span>
                     </span>
-                    <span className={`flex shrink-0 items-center gap-1.5 text-sm font-semibold text-foreground ${on ? '' : 'look-solid rounded-full px-3.5 py-2'}`}>
+                    <span className={`flex max-w-full shrink-0 items-center gap-1.5 text-sm font-semibold leading-snug ${on ? 'text-primary' : 'look-solid rounded-full px-[min(0.875rem,3vw)] py-2 text-foreground'}`}>
                       {on && <Check className="size-4" strokeWidth={3} aria-hidden="true" />}
                       {on ? 'On you' : 'Put on'}
                     </span>
@@ -216,14 +219,16 @@ export default function Avatar() {
       )}
 
       <Section id="avatar-home" label="On Home" className="mt-9">
-        <SwitchRow
-          id="avatar-on-home"
-          label="Show it on Home"
-          description={discreet ? 'Hidden while discreet mode is on' : 'Small, beside your days. Never in discreet mode.'}
-          checked={onHome}
-          onCheckedChange={(avatarOnHome) => updateSettings({ avatarOnHome })}
-          testId="switch-avatar-home"
-        />
+        <div className="plate px-4">
+          <SwitchRow
+            id="avatar-on-home"
+            label="Show it on Home"
+            description={discreet ? 'Hidden while discreet mode is on' : 'Small, beside your days. Never in discreet mode.'}
+            checked={onHome}
+            onCheckedChange={(avatarOnHome) => updateSettings({ avatarOnHome })}
+            testId="switch-avatar-home"
+          />
+        </div>
       </Section>
 
       {friend && <FriendSheet key={friend.key} friend={friend} rim={rimFor(Math.max(0, openFriend))} open={sheetOpen} onOpenChange={showSheet} player={player} recordings={recordings} tags={tags} moves={!reduce} />}

@@ -41,11 +41,11 @@ export function ContactCard({ contact, look, className, onEdit, onText }: Contac
   const detail = [relationshipLabel(contact.relationshipType), contact.notes].filter(Boolean).join(' · ')
 
   return (
-    <div className={cn('-mx-3 flex items-center gap-2 rounded-2xl px-3', className)} data-testid={`contact-${contact.id}`}>
+    <div className={cn('-mx-3 flex flex-wrap items-center justify-end gap-x-2 rounded-2xl px-3', className)} data-testid={`contact-${contact.id}`}>
       <button
         type="button"
         onClick={() => onEdit(contact)}
-        className="group flex min-h-16 min-w-0 flex-1 items-center gap-3.5 rounded-2xl py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2"
+        className="group flex min-h-16 min-w-0 flex-1 basis-32 items-center gap-3.5 rounded-2xl py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2"
         aria-label={`${contact.name}, ${relationshipLabel(contact.relationshipType)}. Edit details`}
         data-testid={`button-edit-contact-${contact.id}`}
       >

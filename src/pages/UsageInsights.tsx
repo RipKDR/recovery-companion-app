@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { format, parseISO } from 'date-fns'
 import { Download, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { DailyCountChart, type DailyCount } from '@/components/analytics/charts'
+import { PAGE_TITLE } from '@/components/ui/page-title'
 import { RowButton, RowGlyph, RowLink, Section } from '@/components/ui/section'
 import { UndoBar } from '@/components/ui/undo-bar'
 import {
@@ -15,8 +16,7 @@ import { useRecoveryStore } from '@/store'
 import type { AnalyticsEvent } from '@/store/types'
 
 const DAYS_SHOWN = 28
-const HEADING = 'font-serif text-[min(2.5rem,12vw)] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]'
-const PAGE = 'mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8'
+const PAGE = 'mx-auto max-w-2xl px-[min(1.5rem,6vw)] pb-[calc(7rem+env(safe-area-inset-bottom))] pt-[calc(2rem+env(safe-area-inset-top))] [overflow-wrap:anywhere]'
 
 /** Deletes the counts made up to `cutoffISO`, the moment Delete was pressed; anything counted since stays. */
 function deleteCountsUpTo(cutoffISO: string) {
@@ -68,38 +68,33 @@ export default function UsageInsights() {
   const busiest = activities[0]?.count ?? 0
   const retention = analyticsSettings.retentionDays
 
-  const header = <h1 className={HEADING}>Usage insights</h1>
+  const header = <h1 className={PAGE_TITLE}>Usage insights</h1>
 
   if (!analyticsSettings.enabled && total === 0) {
     return (
       <div className={PAGE}>
         {header}
-        <p className="mt-4 text-[1.1875rem] font-semibold leading-snug tracking-[-0.015em]" data-testid="text-usage-headline">
+        <p className="mt-6 text-[1.0625rem] font-semibold tracking-[-0.01em]" data-testid="text-usage-headline">
           Counting is off
         </p>
-        <p className="mt-2 text-base text-muted-foreground">
-          Turn it on to see which parts of the app you use most. The counts stay on this phone and are never sent anywhere.
+        <p className="mt-1 text-pretty text-base text-muted-foreground">
+          See which parts of the app you use most. The counts stay on this phone and are never sent anywhere.
         </p>
-        <Section id="usage-off" label="Settings" className="mt-8">
+        <div id="usage-off" className="plate rows mt-5">
           <RowLink
             href="/settings?section=usage"
-            leading={
-              <RowGlyph>
-                <SlidersHorizontal className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" />
-              </RowGlyph>
-            }
+            leading={<RowGlyph><SlidersHorizontal className="size-[1.125rem]" aria-hidden="true" /></RowGlyph>}
             title="Turn on counting"
             detail="In Settings, under Usage insights"
             testId="link-enable-analytics"
           />
-        </Section>
+        </div>
       </div>
     )
   }
 
   const settingsSummary = [
     analyticsSettings.enabled ? 'Counting on' : 'Counting off',
-    `kept ${retention} days`,
     analyticsSettings.collectUsageData ? 'screens and features' : null,
     analyticsSettings.collectPerformanceData ? 'speed' : null,
   ]
@@ -109,28 +104,40 @@ export default function UsageInsights() {
   return (
     <div className={PAGE}>
       {header}
-      <p className="mt-4 text-[1.1875rem] font-semibold leading-snug tracking-[-0.015em]" data-testid="text-usage-headline">
+      <p className="mt-6 text-[1.0625rem] font-semibold tracking-[-0.01em]" data-testid="text-usage-headline">
         {total === 0 ? 'Nothing counted yet' : `${plural(total, 'thing', 'things')} counted`}
       </p>
-      <p className="mt-2 text-base text-muted-foreground" data-testid="text-usage-promise">
+      <p className="mt-1 text-pretty text-base text-muted-foreground" data-testid="text-usage-promise">
         {analyticsSettings.enabled
           ? `Kept on this phone for ${retention} days, then deleted. Nothing is sent anywhere.`
           : 'Counting is off, so nothing new is added. What was counted before is still here until you delete it.'}
       </p>
 
-      <div className="mt-8 space-y-7">
+      <div className="mt-5 space-y-6">
+        <div className="plate rows">
+          <RowLink
+            href="/settings?section=usage"
+            leading={<RowGlyph><SlidersHorizontal className="size-[1.125rem]" aria-hidden="true" /></RowGlyph>}
+            title="What gets counted"
+            detail={settingsSummary}
+            testId="link-analytics-settings"
+          />
+        </div>
         {total > 0 && (
-          <DailyCountChart data={days} caption={`Everything counted on each of the last ${DAYS_SHOWN} days.`} />
+          <DailyCountChart
+            data={days}
+            caption={`${plural(days.reduce((sum, day) => sum + day.count, 0), 'event', 'events')} in the last ${DAYS_SHOWN} days.`}
+          />
         )}
 
         {activities.length > 0 && (
-          <Section id="usage-activities" label="What you used" meta={plural(activities.length, 'kind', 'kinds')}>
-            <ul className="mt-2 space-y-3.5" data-testid="list-usage-activities">
+          <Section id="usage-activities" label="What you used" meta="All saved days">
+            <ul className="plate space-y-3.5 p-4" data-testid="list-usage-activities">
               {activities.map((activity) => (
                 <li key={activity.label} data-testid={`activity-${activity.type}`}>
-                  <div className="flex items-baseline justify-between gap-4">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                     <span className="min-w-0 text-[0.9375rem] font-semibold leading-snug text-foreground">{activity.label}</span>
-                    <span className="shrink-0 text-[0.9375rem] font-semibold tabular-nums text-foreground">{activity.count}</span>
+                    <span className="text-[0.9375rem] font-semibold tabular-nums text-foreground">{activity.count}</span>
                   </div>
                   <span className="mt-1.5 block h-1.5 overflow-hidden rounded-r-[3px] bg-foreground/[0.06]" aria-hidden="true">
                     <span
@@ -145,7 +152,7 @@ export default function UsageInsights() {
         )}
 
         <Section id="usage-data" label="Your counts">
-          <ul>
+          <ul className="plate rows">
             <li>
               <RowButton
                 onClick={() => {
@@ -160,7 +167,7 @@ export default function UsageInsights() {
                   </RowGlyph>
                 }
                 title="Save the counts as a file"
-                detail="Every count, to keep or to check"
+                detail="JSON file with all counts, totals and counting settings"
                 trailing={<span />}
                 testId="button-export-analytics"
               />
@@ -179,19 +186,6 @@ export default function UsageInsights() {
                 detail="From this phone, now. Your journal and check-ins are not touched."
                 trailing={<span />}
                 testId="button-delete-analytics"
-              />
-            </li>
-            <li>
-              <RowLink
-                href="/settings?section=usage"
-                leading={
-                  <RowGlyph>
-                    <SlidersHorizontal className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" />
-                  </RowGlyph>
-                }
-                title="What gets counted"
-                detail={settingsSummary}
-                testId="link-analytics-settings"
               />
             </li>
           </ul>

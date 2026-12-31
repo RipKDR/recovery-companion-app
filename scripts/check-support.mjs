@@ -13,7 +13,7 @@ const australia = ['1300652820', '1800250015']
 
 function inspect() {
   const dialog = document.querySelector('[role=dialog]')
-  const bar = [...document.querySelectorAll('nav a, [data-testid=nav-emergency]')]
+  const bar = [...document.querySelectorAll('nav a, [data-testid=nav-ride], [data-testid=nav-emergency]')]
   const controls = [...dialog.querySelectorAll('a,button,input'), ...bar]
   const pen = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true })
   // Paints the element's own layers from the page up, so a see-through fill counts as what it looks like.
@@ -264,6 +264,16 @@ async function check(width, light) {
     await p.goto(url)
     await id('input-name').waitFor()
     console.log(width, 'cold ms', Math.round(await p.evaluate(() => performance.now())))
+    // The required controls should be reachable without discovering a scroll under the sticky footer.
+    await p.evaluate(() => document.fonts.ready)
+    for (const key of ['input-name', 'input-clean-date', 'button-clean-date-today']) {
+      const field = id(key)
+      assert.ok(await field.evaluate((el) => {
+        const rect = el.getBoundingClientRect()
+        const footer = document.querySelector('[data-testid="text-onboarding-needs"]').parentElement
+        return scrollY === 0 && rect.bottom <= footer.getBoundingClientRect().top && el.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))
+      }), `${key} visible before scrolling`)
+    }
     await p.evaluate(() => document.addEventListener('input', (e) => requestAnimationFrame(() => requestAnimationFrame(() => { window.lag = performance.now() - e.timeStamp })), { once: true }))
     await id('input-name').fill('Test')
     await id('input-clean-date').fill('2024-01-01')
@@ -302,6 +312,14 @@ async function check(width, light) {
     await p.locator('h1').first().waitFor({ timeout: 2500 }).catch(() => {})
     await shot('home')
     assert.equal(await talk.count(), 1)
+    const dock = await id('nav-actions').evaluate((actions) => {
+      const fill = (el) => getComputedStyle(el).backgroundColor
+      return {
+        matching: fill(actions) === fill(actions.previousElementSibling),
+        distinct: fill(actions.querySelector('[data-testid=nav-emergency]')) !== fill(actions.querySelector('[data-testid=nav-ride]')),
+      }
+    })
+    assert.deepEqual(dock, { matching: true, distinct: true }, 'matching docks, Talk distinct from Ride')
     await panel('member', 'Australia')
     await theme(false)
     for (const key of ['nav-meetings', 'nav-garden', 'nav-more']) {

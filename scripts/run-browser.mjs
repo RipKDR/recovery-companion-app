@@ -9,7 +9,7 @@ const root = resolve(import.meta.dirname, '..')
 // Give immediate consent feedback, then start long suites early so the last worker isn't left running finder alone.
 export const defaults = [
   'sponsor-revocation', 'voices', 'finder', 'reflections', 'resilience', 'avatar', 'personal',
-  'pocket', 'sponsor-privacy', 'walk', 'first-contact', 'together', 'talk-load',
+  'pocket', 'sponsor-privacy', 'walk', 'native-backup', 'first-contact', 'together', 'talk-load',
   'meetings', 'drafts', 'support', 'world', 'sponsor-separation', 'guide-privacy',
   'books', 'colours', 'motion', 'nested', 'old-records', 'visitor-isolation', 'unlocks', 'ride', 'puzzle', 'coming-back', 'plans', 'rounds', 'share-days',
 ]

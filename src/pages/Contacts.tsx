@@ -4,6 +4,7 @@ import { canReach, inOrder } from '@/lib/people'
 import { stopVoiceLinksFor } from '@/lib/voice-link/collect'
 import { useRecoveryStore } from '@/store'
 import { Lure } from '@/components/garden/Lure'
+import { PAGE_TITLE } from '@/components/ui/page-title'
 import { RowButton, RowGlyph, Section } from '@/components/ui/section'
 import { useFriends } from '@/components/avatar/useFriends'
 import { ContactCard, FeaturedContactCard } from '@/components/contacts/ContactCard'
@@ -102,11 +103,11 @@ export default function Contacts() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl px-6 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-8">
+    <div className="mx-auto max-w-2xl px-[min(1.5rem,6vw)] pb-[calc(min(7rem,35dvh)+env(safe-area-inset-bottom))] pt-8">
       <header className="mb-5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h1 className="font-serif text-[min(2.5rem,14vw)] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]">Contacts</h1>
+        <h1 className={PAGE_TITLE}>Contacts</h1>
         {contacts.length > 0 && (
-          <p className="text-[0.8125rem] text-muted-foreground">
+          <p className="text-sm font-medium tabular-nums text-muted-foreground">
             {contacts.length} {contacts.length === 1 ? 'person' : 'people'}
           </p>
         )}
@@ -119,7 +120,7 @@ export default function Contacts() {
       )}
 
       {/* The empty list's own test id wraps the same row, so both ids keep working. */}
-      <div ref={addRowRef} data-testid={contacts.length === 0 ? 'button-add-first-contact' : undefined}>
+      <div ref={addRowRef} className="plate rows" data-testid={contacts.length === 0 ? 'button-add-first-contact' : undefined}>
         <RowButton
           onClick={() => openForm()}
           testId="button-add-contact"
@@ -129,12 +130,12 @@ export default function Contacts() {
             </RowGlyph>
           }
           title={contacts.length === 0 ? 'Add your first contact' : 'Add someone'}
-          detail={contacts.length === 0 ? 'Your sponsor, people from your home group, friends in the fellowship' : undefined}
+          detail={contacts.length === 0 ? 'Add someone you can call from Talk' : undefined}
         />
       </div>
-      <Lure by="people" className="my-4" />
+      <Lure by="people" className="mt-3" />
       {!discreet && (
-        <>
+        <div className="plate rows mt-4">
           <RowButton
             onClick={() => setArrangingTalk(true)}
             testId="button-talk-card"
@@ -142,7 +143,6 @@ export default function Contacts() {
             title="My Talk card"
             detail="Choose who comes first and what to say"
           />
-          <TalkCard contacts={fellowshipContacts} open={arrangingTalk} onOpenChange={setArrangingTalk} />
           <RowButton
             onClick={() => setSwapping(true)}
             testId="button-swap-numbers"
@@ -152,10 +152,11 @@ export default function Contacts() {
               </RowGlyph>
             }
             title="Swap numbers"
-            detail="Show a code they can scan with their camera"
+            detail="Show a code for the other person to scan"
           />
-        </>
+        </div>
       )}
+      {!discreet && <TalkCard contacts={fellowshipContacts} open={arrangingTalk} onOpenChange={setArrangingTalk} />}
 
       <p className="mt-1 min-h-5 text-sm text-muted-foreground" role="status" data-testid="text-contacts-status">
         {status}
@@ -163,7 +164,7 @@ export default function Contacts() {
 
       {others.length > 0 && (
         <Section id="contacts-everyone" label="Everyone else" meta={others.length} className="mt-5">
-          <ul>
+          <ul className="plate rows">
             {others.map((contact) => (
               <li key={contact.id}>
                 <ContactCard contact={contact} look={lookOfContact(contact.id)} onEdit={openForm} onText={setTexting} />

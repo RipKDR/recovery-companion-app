@@ -1,6 +1,9 @@
 import { Capacitor } from '@capacitor/core'
 import { Directory, Filesystem } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
+import { exportMedia } from './media'
+import type { RecoveryStore } from '../store/state'
+
 interface EncryptedPayload {
   version: 1
   salt: string
@@ -8,7 +11,7 @@ interface EncryptedPayload {
   data: string
 }
 
-async function deriveKey(passphrase: string, salt: Uint8Array<ArrayBuffer>): Promise<CryptoKey> {
+async function deriveKey(passphrase: string, salt: Uint8Array<ArrayBuffer>, forKeyStore = false): Promise<CryptoKey> {
   const encoder = new TextEncoder()
   const baseKey = await crypto.subtle.importKey('raw', encoder.encode(passphrase), { name: 'PBKDF2' }, false, [
     'deriveKey',
@@ -17,7 +20,7 @@ async function deriveKey(passphrase: string, salt: Uint8Array<ArrayBuffer>): Pro
     { name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' },
     baseKey,
     { name: 'AES-GCM', length: 256 },
-    false,
+    forKeyStore,
     ['encrypt', 'decrypt'],
   )
 }
@@ -62,6 +65,29 @@ async function shareFileNatively(blob: Blob, filename: string) {
 
 function todayStamp(): string {
   return new Date().toISOString().split('T')[0]
+}
+
+/** Manual and automatic full copies must carry the same recordings and book covers. */
+export async function fullBackup(data: RecoveryStore, requireMedia = false) {
+  const ids = [
+    ...Object.values(data.voiceNotes).map((note) => note.mediaId),
+    ...Object.values(data.stepBooks).flatMap((book) => book.cover.pictureId ?? []),
+  ]
+  const media = await exportMedia(ids)
+  if (requireMedia && ids.some((id) => !Object.hasOwn(media, id))) throw new Error('Missing backup media')
+  return { ...data, media }
+}
+
+/** Only setup crosses the native bridge with key material. Android imports it for encryption only. */
+export async function prepareBackupKey(passphrase: string) {
+  const salt = crypto.getRandomValues(new Uint8Array(16))
+  const key = await deriveKey(passphrase, salt, true)
+  const bytes = new Uint8Array(await crypto.subtle.exportKey('raw', key))
+  try {
+    return { salt: bytesToBase64(salt), key: bytesToBase64(bytes) }
+  } finally {
+    bytes.fill(0)
+  }
 }
 
 /** AES-GCM with a PBKDF2 key (100k iterations); returns a JSON envelope string. */

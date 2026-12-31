@@ -30,7 +30,7 @@ export function GardenCard({ clean, days, hour, now }: { clean: Date; days: numb
   return (
     <Link
       href="/garden"
-      className="group block overflow-hidden rounded-[1.25rem] transition-transform duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      className="group block overflow-hidden rounded-3xl transition-transform duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       data-testid="home-garden"
     >
       <span className="relative block overflow-hidden">

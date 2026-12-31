@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { meetingLine, naAustralia, telHref } from '@/components/emergency/support-lines'
 import { ArrowUpRight, BookOpen, Briefcase, DoorOpen, FileText, HeartHandshake, Map as MapIcon, MessageSquare, Phone, Presentation, Users } from 'lucide-react'
+import { PAGE_TITLE } from '@/components/ui/page-title'
 import { RowAnchor, RowGlyph, RowLink, Section } from '@/components/ui/section'
 import { useRecoveryStore } from '@/store'
 import { NA_AUSTRALIA_MEETINGS } from '@/components/meetings/meeting-utils'
@@ -83,7 +84,7 @@ const LEAVES = <ArrowUpRight aria-hidden="true" className="h-4 w-4 shrink-0 text
 
 function LinkList({ links }: { links: ResourceLink[] }) {
   return (
-    <ul>
+    <ul className="plate rows">
       {links.map((link) => (
         <li key={link.testId}>
           <RowAnchor
@@ -104,35 +105,33 @@ function LinkList({ links }: { links: ResourceLink[] }) {
 export default function Resources() {
   const discreet = useRecoveryStore((s) => s.settings.discreetMode)
   return (
-    <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8">
+    <div className="mx-auto max-w-2xl px-[min(1.5rem,6vw)] pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8">
       <header className="mb-5">
-        <h1
-          className="font-serif text-[min(2.5rem,12vw)] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]"
-          data-testid="text-resources-title"
-        >
+        <h1 className={PAGE_TITLE} data-testid="text-resources-title">
           Resources
         </h1>
-        <p className="mt-4 text-[1.1875rem] font-semibold leading-snug tracking-[-0.015em] text-foreground">Help from the fellowship</p>
-        <p className="mt-1 text-base text-muted-foreground">Phone lines, meetings and reading from NA Australia.</p>
+        <p className="mt-2 max-w-prose text-pretty text-base leading-relaxed text-muted-foreground">Phone lines, meetings and reading from NA Australia.</p>
       </header>
 
       <div className="space-y-7">
         <Section id="resources-coming-back" label={discreet ? 'After a break' : 'If you’ve used'} testId="resources-coming-back">
-          <RowLink
-            href="/coming-back"
-            testId="link-coming-back"
-            leading={
-              <RowGlyph>
-                <DoorOpen className={GLYPH} strokeWidth={1.75} aria-hidden="true" />
-              </RowGlyph>
-            }
-            title="Coming back"
-            detail={discreet ? 'Someone to ring, and a group today' : 'Someone to ring, a meeting today, and staying safe'}
-          />
+          <div className="plate rows">
+            <RowLink
+              href="/coming-back"
+              testId="link-coming-back"
+              leading={
+                <RowGlyph>
+                  <DoorOpen className={GLYPH} strokeWidth={1.75} aria-hidden="true" />
+                </RowGlyph>
+              }
+              title="Coming back"
+              detail={discreet ? 'Someone to ring, and a group today' : 'Someone to ring, a meeting today, and staying safe'}
+            />
+          </div>
         </Section>
 
         <Section id="resources-call" label="Call or text" testId="resources-call">
-          <ul>
+          <ul className="plate rows">
             <li>
               <RowAnchor
                 href={telHref(naAustralia)}
@@ -151,7 +150,7 @@ export default function Resources() {
                     </span>
                   </>
                 }
-                trailing={LEAVES}
+                trailing={<span className="text-sm font-semibold text-primary">Call</span>}
               />
             </li>
             <li>
@@ -172,7 +171,7 @@ export default function Resources() {
                     </span>
                   </>
                 }
-                trailing={LEAVES}
+                trailing={<span className="text-sm font-semibold text-primary">Call</span>}
               />
             </li>
             <li>

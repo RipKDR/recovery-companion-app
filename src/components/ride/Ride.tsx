@@ -27,7 +27,7 @@ export default function Ride({ permission, close }: { permission: Promise<boolea
   const [deleteFailed, setDeleteFailed] = useState(false)
   const [reachOut, setReachOut] = useState(false)
   const [finished, setFinished] = useState(false)
-  const talking = useContext(SupportDialog).active
+  const { active: talking, close: closeTalk } = useContext(SupportDialog)
   const [marble, setMarble] = useState<HTMLDivElement | null>(null)
   const gate = useRef<SVGGElement>(null)
   const pit = useRef<SVGGElement>(null)
@@ -37,7 +37,8 @@ export default function Ride({ permission, close }: { permission: Promise<boolea
   const active = stage === 'play' && !unwell && !hidden && !talking
 
   function back() {
-    if (talking) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    // Re-sending Escape while Talk mounts can re-enter this same handler.
+    if (talking) closeTalk()
     else if (unwell) setUnwell(false)
     else if (stage === 'end') return close()
     else if (stage === 'last') setStage('end')

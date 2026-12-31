@@ -279,10 +279,10 @@ function AISponsorScreen() {
   const iconClass = 'h-[1.125rem] w-[1.125rem]'
 
   return (
-    <div className="mx-auto flex h-[100dvh] max-w-2xl flex-col">
-      <header className="flex shrink-0 items-start justify-between gap-4 px-6 pb-3 pt-8">
+    <div className="mx-auto flex h-dvh max-w-2xl flex-col [overflow-wrap:anywhere]">
+      <header className="flex shrink-0 items-start justify-between gap-3 px-[min(1.5rem,6vw)] pb-3 pt-[min(2rem,5dvh)]">
         <div className="min-w-0">
-          <h1 className="font-serif text-[1.75rem] font-medium leading-none tracking-[-0.02em] text-foreground [font-optical-sizing:auto]">Writing Helper</h1>
+          <h1 className="font-serif text-[min(2rem,9vw)] font-medium leading-[1.05] tracking-[-0.02em] text-foreground [font-optical-sizing:auto]">Writing Helper</h1>
           <p className="mt-2 text-[0.875rem] leading-snug text-muted-foreground" data-testid="text-ai-not-a-person">
             Not a person, and not your sponsor.
           </p>
@@ -303,7 +303,7 @@ function AISponsorScreen() {
         ref={logRef}
         role="log"
         aria-label="Conversation"
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pt-3 [mask-image:linear-gradient(to_bottom,transparent,black_1.25rem)]"
+        className="min-h-[min(16rem,50dvh)] flex-1 overflow-y-auto border-t border-border px-[min(1.5rem,6vw)] pt-4 [&_p.font-serif]:text-balance"
         data-testid="list-ai-messages"
       >
         {messages.length === 0 && !busy ? (
@@ -334,10 +334,10 @@ function AISponsorScreen() {
         {failure && (
           <div
             role="alert"
-            className="mb-6 flex items-center justify-between gap-3 rounded-2xl bg-foreground/[0.05] py-2 pl-4 pr-2"
+            className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card p-3"
             data-testid="ai-send-failed"
           >
-            <p className="text-sm leading-snug text-foreground">
+            <p className="flex-1 basis-40 text-pretty text-sm leading-snug text-foreground">
               {failure.offline
                 ? 'You are offline. Nothing was sent. Your message is saved.'
                 : failure.replaceId
@@ -359,10 +359,10 @@ function AISponsorScreen() {
       {/* Bottom padding keeps the box clear of the fixed bottom nav. */}
       <form
         onSubmit={handleSubmit}
-        className="shrink-0 px-4 pb-[calc(5.75rem+env(safe-area-inset-bottom))] pt-2"
+        className="shrink-0 px-[min(1rem,5vw)] pb-[calc(min(6.5rem,116px)+env(safe-area-inset-bottom))] pt-2"
         data-testid="form-ai-message"
       >
-        <div className="flex items-end gap-2 rounded-[1.625rem] bg-foreground/[0.06] p-1.5 pl-4 transition-shadow duration-150 focus-within:ring-2 focus-within:ring-ring">
+        <div className="flex items-end gap-2 rounded-[1.625rem] border border-input bg-card p-1.5 pl-[min(1rem,5vw)] transition-shadow duration-150 focus-within:ring-2 focus-within:ring-ring">
           <label htmlFor="ai-message" className="sr-only">
             Message
           </label>
@@ -375,7 +375,7 @@ function AISponsorScreen() {
             placeholder="Write what's on your mind"
             rows={1}
             enterKeyHint="send"
-            className="max-h-40 min-h-11 flex-1 resize-none bg-transparent py-2.5 text-[0.9375rem] leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none"
+            className="max-h-40 min-h-11 min-w-0 flex-1 resize-none bg-transparent py-2.5 text-base leading-normal text-foreground placeholder:text-muted-foreground focus:outline-none"
             data-testid="input-ai-message"
           />
           <button
@@ -391,7 +391,7 @@ function AISponsorScreen() {
             <ArrowUp aria-hidden="true" className="h-5 w-5" strokeWidth={2.25} />
           </button>
         </div>
-        <p className="mt-2 px-2 text-xs leading-snug text-muted-foreground" data-testid="text-ai-emergency">
+        <p className="mt-2 px-2 text-pretty text-[0.8125rem] leading-snug text-foreground" data-testid="text-ai-emergency">
           Only the message you send goes out. Not for emergencies. Call local emergency services.
         </p>
       </form>

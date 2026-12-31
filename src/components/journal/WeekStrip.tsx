@@ -74,17 +74,17 @@ export function WeekStrip({ entries, today }: WeekStripProps) {
   if (average !== null) parts.push(`mood ${average.toFixed(1)} of 10`)
 
   return (
-    <section aria-labelledby={headingId} className="mt-8">
-      <div className="flex items-baseline justify-between gap-4">
-        <h2 id={headingId} className="text-[0.9375rem] font-semibold tracking-[-0.005em] text-foreground">
+    <section aria-labelledby={headingId} className="over-scene mt-8">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">
+        <h2 id={headingId} className="text-[1.0625rem] font-semibold tracking-[-0.01em] text-foreground">
           Last seven days
         </h2>
-        <p className="text-right text-[0.8125rem] text-muted-foreground" data-testid="journal-summary">
+        <p className="text-[0.8125rem] text-muted-foreground" data-testid="journal-summary">
           {parts.join(', ')}
         </p>
       </div>
 
-      <ol ref={strip} className="mt-3 grid grid-cols-7 gap-1.5" data-testid="journal-week">
+      <ol ref={strip} className="mt-3 grid grid-cols-7 gap-[min(0.375rem,1.5vw)]" data-testid="journal-week">
         {days.map((day, index) => {
           const label =
             day.count === 0

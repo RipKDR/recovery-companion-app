@@ -708,6 +708,7 @@ const CASES = {
     await comeBack(home.page)
     await until(async () => (await voices(home.page)).length === 1, 'collected in tab A')
     const [original] = await voices(home.page)
+    assert.equal(original.look, undefined, 'Skip and send leaves out the avatar')
     assert.equal(await mediaCount(home.page), 1)
     assert.equal(box.notes.size, 1, 'not deleted on the saving pass')
 
@@ -734,12 +735,16 @@ const CASES = {
 
     await friend.id('button-leave-another').tap()
     await record(friend.id, 900)
+    mail.failPut = true
     await send(friend, { skip: true })
+    await friend.id('look-problem').waitFor()
+    await friend.page.getByRole('button', { name: /^Try again/ }).tap()
     await friend.id('leave-sent').waitFor()
     await home.page.reload()
     await home.id('keyring').waitFor()
     await until(async () => (await voices(home.page)).length === 2, 'a second voice arrived')
     const added = (await voices(home.page)).find((note) => note.id !== original.id)
+    assert.equal(added.look, undefined, 'retrying Skip and send must not attach an avatar')
     await home.id('button-keytags').tap()
     await home.id(`options-${added.id}`).tap()
     await home.id(`remove-${added.id}`).tap()

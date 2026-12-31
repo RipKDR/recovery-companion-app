@@ -15,7 +15,7 @@ export function FactList({ facts, testId }: FactListProps) {
     // Safari stops calling an unmarked list a list, so say so.
     <ul
       role="list"
-      className="divide-y divide-border/60 rounded-3xl border border-border/80 bg-card px-4 py-1"
+      className="plate divide-y divide-border px-[min(1rem,4vw)] py-1 [overflow-wrap:anywhere]"
       data-testid={testId}
     >
       {facts.map(({ lead, rest }) => (

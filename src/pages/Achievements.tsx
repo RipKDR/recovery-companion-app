@@ -3,10 +3,11 @@ import { format, isValid } from 'date-fns'
 import { Footprints, LifeBuoy, NotebookPen, Sparkles, Sunrise, Users, type LucideIcon } from 'lucide-react'
 import { useRecoveryStore } from '@/store'
 import type { UnlockedAchievement } from '@/store/types'
-import { Section } from '@/components/ui/section'
+import { PAGE_TITLE } from '@/components/ui/page-title'
+import { RowButton, RowGroup, Section } from '@/components/ui/section'
 import { MilestoneDialog } from '@/components/MilestoneDialog'
 import { useAchievementUnlocks } from '@/hooks/use-achievement-unlocks'
-import { AheadAchievementRow, DoneAchievementTile } from '@/components/achievements/AchievementRow'
+import { AheadAchievementRow } from '@/components/achievements/AchievementRow'
 import {
   achievementText,
   getAchievementProgress,
@@ -51,8 +52,6 @@ function unlockedTime(unlocked: UnlockedAchievement | undefined): number {
   const time = typeof iso === 'string' ? new Date(iso).getTime() : Number.NaN
   return Number.isNaN(time) ? 0 : time
 }
-
-const HEADING = 'font-serif text-[min(2.5rem,12vw)] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]'
 
 /** Milestones are a record, not a score. */
 export default function Achievements() {
@@ -142,18 +141,18 @@ export default function Achievements() {
     : null
 
   return (
-    <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8">
-      <h1 className={HEADING}>Achievements</h1>
+    <div className="mx-auto max-w-2xl px-[min(1.5rem,6vw)] pb-[calc(7rem+env(safe-area-inset-bottom))] pt-[calc(2rem+env(safe-area-inset-top))] [overflow-wrap:anywhere]">
+      <h1 className={PAGE_TITLE}>Achievements</h1>
 
       {loadState === 'loading' && (
         <p className="mt-3 text-base text-muted-foreground" aria-busy="true" data-testid="achievements-loading">
-          Loading…
+          Loading milestones…
         </p>
       )}
 
       {loadState === 'failed' && (
-        <div className="mt-3" data-testid="achievements-failed">
-          <p className="font-serif text-[1.875rem] font-medium leading-[1.1] tracking-[-0.02em] [font-optical-sizing:auto]">The list didn't load</p>
+        <div className="mt-6" role="alert" data-testid="achievements-failed">
+          <p className="text-[1.0625rem] font-semibold">The list didn't load</p>
           <p className="mt-2 text-base text-muted-foreground">
             What you've done is still saved on this phone. Try again in a moment.
           </p>
@@ -173,20 +172,34 @@ export default function Achievements() {
 
       {loadState === 'ready' && (
         <>
-          <p className="mt-3 text-base text-muted-foreground">Your milestones, with the dates you reached them.</p>
-          <div className="mt-9 space-y-8">
+          <p className="mt-2 text-pretty text-base text-muted-foreground">
+            {kept.length ? 'Open a milestone to see what it marks.' : 'As you reach each milestone, its date will appear here.'}
+          </p>
+          <div className="mt-6 space-y-6">
             {kept.length > 0 && (
-              <Section id="achievements-kept" label="Kept" testId="section-kept">
-                <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,9rem),1fr))] gap-3">
+              <Section id="achievements-kept" label="Kept" meta={kept.length > 1 ? 'Newest first' : undefined} testId="section-kept">
+                <RowGroup>
                   {kept.map(({ achievement, unlocked, category }) => {
                     const label = doneLabel(unlocked)
                     return (
                       <li key={achievement.id}>
-                        <DoneAchievementTile achievement={achievement} icon={category.icon} doneLabel={label} onOpen={() => open({ achievement, category, doneLabel: label })} />
+                        <RowButton
+                          testId={`achievement-${achievement.id}`}
+                          data-state="done"
+                          aria-haspopup="dialog"
+                          onClick={() => open({ achievement, category, doneLabel: label })}
+                          leading={
+                            <span className="mr-[min(0.5rem,2.5vw)] grid size-[min(2.5rem,12.5vw)] place-items-center rounded-full bg-primary text-primary-foreground">
+                              <category.icon className="size-[min(1.25rem,6vw)]" strokeWidth={1.75} aria-hidden="true" />
+                            </span>
+                          }
+                          title={achievementText(achievement, 'title')}
+                          detail={label}
+                        />
                       </li>
                     )
                   })}
-                </ul>
+                </RowGroup>
               </Section>
             )}
             {sections.filter((section) => section.ahead.length).map(({ category, ahead }) => (
@@ -195,6 +208,7 @@ export default function Achievements() {
                 key={category.id}
                 id={`achievements-${category.id}`}
                 label={category.label}
+                meta={category.id === 'sobriety' ? 'Counted in days' : undefined}
                 testId={`section-${category.id}`}
               >
                 <ul className="[&>li+li]:border-t [&>li+li]:border-border/60">

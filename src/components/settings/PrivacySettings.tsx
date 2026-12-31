@@ -6,6 +6,7 @@ import { ConfirmSheet } from '@/components/ui/confirm-sheet'
 import { RowButton, RowGlyph, Section } from '@/components/ui/section'
 import { toast } from '@/hooks/use-toast'
 import { closeMailboxesBeforeWipe } from '@/lib/voice-link/client'
+import { stopBackups } from '@/lib/device-protection'
 import { EncryptedBackupDialog } from './EncryptedBackupDialog'
 import { ImportDataDialog } from './ImportDataDialog'
 import { SwitchRow } from './SettingRow'
@@ -22,7 +23,7 @@ export function DiscreetSection() {
       <SwitchRow
         id="discreet-mode"
         label="Discreet mode"
-        description="Hides your personal Home, Talk card and share code. Saved numbers in Talk need a tap to show. This isn’t a lock: other screens still open."
+        description="When on, your personal Home, Talk card and share code are hidden. Tap to see saved numbers in Talk. Other screens stay unlocked."
         checked={discreetMode}
         onCheckedChange={(checked) => updateSettings({ discreetMode: checked })}
         testId="switch-discreet-mode"
@@ -33,7 +34,6 @@ export function DiscreetSection() {
 
 /** Taking the member's data out, bringing it back, and wiping it. */
 export function DataSection() {
-  const cloudSync = useRecoveryStore((s) => s.settings.cloudSync)
   const sharing = useRecoveryStore((s) => Boolean(s.sponsorLink))
   const voiceSharing = useRecoveryStore((s) => Object.keys(s.voiceLinks).length > 0)
   const clearAllData = useRecoveryStore((s) => s.clearAllData)
@@ -64,18 +64,9 @@ export function DataSection() {
           </RowGlyph>
         }
         title="Bring data back"
-        detail="From an export or a backup"
+        detail="From a saved file. Changes don’t sync between devices."
         testId="button-import"
       />
-      <SwitchRow
-        id="cloud-sync"
-        label="Sync across devices"
-        description="Not available yet"
-        checked={cloudSync}
-        disabled
-        testId="switch-cloud-sync"
-      />
-
       {/* New in the rebuild: the original Settings had no way to reset data. */}
       <RowButton
         onClick={() => setIsResetOpen(true)}
@@ -106,6 +97,13 @@ export function DataSection() {
           if (wiping) return
           setWiping(true)
           void (async () => {
+            try {
+              await stopBackups()
+            } catch {
+              setWiping(false)
+              toast({ title: 'Couldn’t stop automatic backups', description: 'Nothing was deleted. Try again from Settings.', variant: 'destructive' })
+              return
+            }
             const closed = await closeMailboxesBeforeWipe(Object.values(useRecoveryStore.getState().voiceLinks))
             // The app starts again at Getting started once the data is gone; that screen is the confirmation.
             wipedRef.current = true

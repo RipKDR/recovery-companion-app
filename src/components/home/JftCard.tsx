@@ -10,7 +10,7 @@ export const JFT_URL = 'https://jft.na.org/'
 export const SPAD_URL = 'https://spad.na.org/'
 
 const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1c1a]'
-const BUTTON = `mt-4 flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#1d1c1a] px-5 text-[0.9375rem] font-semibold text-[#f7f4ec] transition-transform duration-150 active:scale-[0.98] ${FOCUS}`
+const BUTTON = `mt-4 flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#1d1c1a] px-[min(1.25rem,4vw)] py-2 text-balance text-center text-[0.9375rem] leading-snug font-semibold text-[#f7f4ec] transition-transform duration-150 active:scale-[0.98] ${FOCUS}`
 const QUIET = `inline-flex min-h-11 items-center underline decoration-[#1d1c1a]/30 underline-offset-4 ${FOCUS}`
 
 /**
@@ -28,21 +28,21 @@ export function JftCard({ today }: { today: string }) {
   return (
     <section
       aria-labelledby="jft-heading"
-      className="overflow-hidden rounded-[1.25rem] bg-[#f7f4ec] text-[#1d1c1a] shadow-[0_18px_40px_-24px_rgb(0_0_0/0.7)]"
+      className="overflow-hidden rounded-3xl [overflow-wrap:anywhere] bg-[#f7f4ec] text-[#1d1c1a] shadow-[0_18px_40px_-24px_rgb(0_0_0/0.7)]"
       data-testid="home-jft"
     >
-      <div className="flex flex-wrap items-center justify-between gap-x-3 bg-[#b92f26] px-5 py-2 text-[0.9375rem] font-semibold text-[#fff7f2]">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 bg-[#b92f26] px-[min(1.25rem,5vw)] py-2 text-[0.9375rem] font-semibold text-[#fff7f2]">
         <p>{date.toLocaleDateString('en-AU', { weekday: 'long' })}</p>
         <p>{date.toLocaleDateString('en-AU', { month: 'long' })}</p>
       </div>
       {/* The torn edge of yesterday's page. */}
       <div className="h-1.5 bg-[radial-gradient(circle_at_50%_0,#b92f26_0_3px,transparent_3.5px)] bg-[length:12px_6px]" aria-hidden="true" />
-      <div className="px-5 pb-3 pt-3">
-        <div className="flex items-start gap-4">
-          <p className="font-serif text-[min(5.25rem,23vw)] font-medium leading-[0.8] tracking-[-0.05em] [font-optical-sizing:auto]" aria-hidden="true">{day}</p>
+      <div className="px-[min(1.25rem,5vw)] pb-3 pt-3 [container:reading/inline-size]">
+        <div className="reading-copy flex items-start gap-[min(1rem,4vw)]">
+          <p className="shrink-0 font-serif text-[min(5.25rem,23vw)] font-medium leading-[0.85] tracking-[-0.04em] [font-optical-sizing:auto]" aria-hidden="true">{day}</p>
           <div className="min-w-0 flex-1 pt-0.5">
-            <h2 id="jft-heading" className="font-serif text-[min(1.375rem,6vw)] font-medium leading-tight tracking-[-0.015em]">Just for Today</h2>
-            <p className="mt-1.5 text-[1rem] leading-snug text-[#45423c]" data-testid="home-line">{lineFor(today)}</p>
+            <h2 id="jft-heading" className="font-serif text-[min(1.375rem,9vw)] font-medium leading-tight tracking-[-0.015em]">Just for Today</h2>
+            <p className="mt-1.5 text-pretty text-[1rem] leading-snug text-[#45423c]" data-testid="home-line">{lineFor(today)}</p>
           </div>
         </div>
         {reading ? (
@@ -57,13 +57,13 @@ export function JftCard({ today }: { today: string }) {
             data-testid="link-jft"
           >
             {opened ? 'Read today’s JFT again' : 'Read today’s JFT'}
-            <ExternalLink className="size-4" aria-hidden="true" />
+            <ExternalLink className="size-[min(1rem,5vw)] shrink-0" aria-hidden="true" />
             <span className="sr-only">, opens jft.na.org</span>
           </a>
         )}
-        <div className="mt-1 flex items-center justify-between gap-4 text-sm font-semibold">
+        <div className="reading-links mt-1 flex items-center justify-between gap-[min(1rem,4vw)] text-sm font-semibold">
           <Link href="/today-reflection" className={`${QUIET} min-w-0`} data-testid="link-jft-write">
-            <span className="truncate">{landed ? `You wrote “${landed}”` : opened ? 'What landed? Write it down' : 'Write your own line'}</span>
+            <span className={landed ? 'line-clamp-2' : undefined}>{landed ? `You wrote “${landed}”` : opened ? 'What landed? Write it down' : 'Write your own line'}</span>
           </Link>
           <a href={SPAD_URL} target="_blank" rel="noopener noreferrer" className={`${QUIET} min-w-11 shrink-0 justify-end`} data-testid="link-spad">
             SPAD

@@ -3,6 +3,7 @@ import { format } from 'date-fns'
 import { ClipboardList, FileText } from 'lucide-react'
 import { useRecoveryStore } from '@/store'
 import { Question } from '@/components/home/check-in-kit'
+import { PAGE_TITLE } from '@/components/ui/page-title'
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
 import { FieldProblem, FormSheet } from '@/components/ui/form-sheet'
 import { RowButton, RowGlyph, Section } from '@/components/ui/section'
@@ -118,26 +119,22 @@ export default function Worksheets() {
 
   return (
     <>
-      <div className="mx-auto max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8">
-        <header className="mb-6">
-          <h1
-            className="font-serif text-[min(2.5rem,12vw)] font-medium leading-none tracking-[-0.025em] text-foreground [font-optical-sizing:auto]"
-            data-testid="text-worksheets-title"
-          >
+      <div className="mx-auto max-w-2xl px-[min(1.5rem,6vw)] pb-[calc(7rem+env(safe-area-inset-bottom))] pt-[calc(2rem+env(safe-area-inset-top))] [overflow-wrap:anywhere]">
+        <header>
+          <h1 className={PAGE_TITLE} data-testid="text-worksheets-title">
             Worksheets
           </h1>
-          <p className="mt-4 text-[1.1875rem] font-semibold leading-snug tracking-[-0.015em] text-foreground">Work it through</p>
-          <p className="mt-1 text-base text-muted-foreground">Short exercises for a hard moment, or a quiet one.</p>
+          <p className="mt-2 text-pretty text-base text-muted-foreground">Short exercises for a hard moment, or a quiet one.</p>
         </header>
 
-        <p className="-mt-4 mb-2 min-h-5 text-sm text-muted-foreground" role="status" data-testid="text-worksheets-status">
+        <p className="mt-3 text-sm font-medium text-primary empty:mt-0" role="status" data-testid="text-worksheets-status">
           {status}
         </p>
 
-        <div className="space-y-7">
+        <div className="mt-6 space-y-6">
           <Section id="worksheets-list" label="Start one" testId="worksheets-list">
             {worksheets === null ? (
-              <ul aria-busy="true" aria-label="Loading worksheets">
+              <ul className="plate rows" aria-busy="true" aria-label="Loading worksheets">
                 {[0, 1].map((index) => (
                   <li key={index} className="flex min-h-14 items-center gap-3.5 py-2.5">
                     <span className="h-10 w-10 shrink-0 animate-pulse rounded-full bg-foreground/[0.06]" />
@@ -149,7 +146,7 @@ export default function Worksheets() {
                 ))}
               </ul>
             ) : (
-              <ul>
+              <ul className="plate rows">
                 {worksheets.map((worksheet) => {
                   const template = worksheet.template
                   if (!template) {
@@ -176,19 +173,20 @@ export default function Worksheets() {
                     <li key={worksheet.id} data-testid={`worksheet-${worksheet.id}`}>
                       <RowButton
                         onClick={() => openWorksheet(template)}
+                        aria-haspopup="dialog"
                         leading={
-                          <RowGlyph>
+                          <RowGlyph strong={draft}>
                             <FileText className={GLYPH} strokeWidth={1.75} aria-hidden="true" />
                           </RowGlyph>
                         }
                         title={template.title}
-                        detail={draft ? 'Started. Pick up where you left off' : template.description}
-                        trailing={
-                          count > 0 ? (
-                            <span className="shrink-0 font-mono text-xs tracking-[0.06em] text-muted-foreground">
-                              {count} saved
+                        detail={
+                          <>
+                            {draft ? 'Started. Pick up where you left off' : template.description}
+                            <span className="mt-1.5 block text-[0.8125rem] font-medium">
+                              {template.fields.length} {template.fields.length === 1 ? 'question' : 'questions'}{count > 0 && ` · ${count} saved`}
                             </span>
-                          ) : undefined
+                          </>
                         }
                         testId={`button-start-${worksheet.id}`}
                       />
@@ -204,20 +202,21 @@ export default function Worksheets() {
           {saved.length > 0 && (
             <div data-flip="saved">
             <Section id="worksheets-saved" label="Your responses" meta={saved.length} testId="worksheets-saved">
-              <ul>
+              <ul className="plate rows">
                 {saved.map((response) => {
                   const template = templates.get(response.templateId)
                   return (
                     <li key={response.id} data-flip={response.id}>
                       <RowButton
                         onClick={() => openResponse(response)}
+                        aria-haspopup="dialog"
                         leading={
                           <RowGlyph>
                             <ClipboardList className={GLYPH} strokeWidth={1.75} aria-hidden="true" />
                           </RowGlyph>
                         }
                         title={template?.title ?? 'Worksheet'}
-                        detail={format(new Date(response.createdAtISO), "EEE d MMM, h:mm aaa")}
+                        detail={format(new Date(response.createdAtISO), 'd MMM yyyy, h:mm aaa')}
                         testId={`response-${response.id}`}
                       />
                     </li>
@@ -248,7 +247,7 @@ export default function Worksheets() {
           const helpId = `${field.id}-help`
           const showProblem = attempted && missing.includes(field)
           return (
-            <div key={field.id} className="space-y-2.5">
+            <div key={field.id} className="min-w-0 space-y-2.5 [overflow-wrap:anywhere]">
               {field.type === 'select' ? (
                 <Question id={labelId}>
                   {field.label}
@@ -265,7 +264,10 @@ export default function Worksheets() {
                   {field.help}
                 </p>
               )}
-              <div id={field.type === 'select' ? field.id : undefined}>
+              <div
+                id={field.type === 'select' ? field.id : undefined}
+                className="[&_button]:max-w-full [&_button]:py-2 [&_button[aria-pressed=true]]:bg-primary [&_button[aria-pressed=true]]:font-semibold [&_button[aria-pressed=true]]:text-primary-foreground [&_button:focus-visible]:ring-offset-2 [&_button:focus-visible]:ring-offset-background"
+              >
                 <WorksheetFieldInput
                   field={field}
                   labelId={labelId}
@@ -283,15 +285,15 @@ export default function Worksheets() {
 
       <Drawer open={readingOpen} onOpenChange={setReadingOpen}>
         <DrawerContent className="max-h-[94dvh] rounded-t-[1.75rem] border-border/80 bg-background">
-          <div className="overflow-y-auto px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5" data-testid="response-sheet">
+          <div className="min-h-0 overflow-y-auto overscroll-contain px-[min(1.5rem,6vw)] pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5 [overflow-wrap:anywhere]" data-testid="response-sheet">
             <p className="text-[0.8125rem] font-semibold text-muted-foreground">
-              {reading ? format(new Date(reading.createdAtISO), 'EEEE d MMMM, h:mm aaa') : ''}
+              {reading ? format(new Date(reading.createdAtISO), 'EEEE d MMMM yyyy, h:mm aaa') : ''}
             </p>
-            <DrawerTitle className="mt-1 font-serif text-[1.875rem] font-medium leading-[1.1] tracking-[-0.02em] [font-optical-sizing:auto] text-foreground">
+            <DrawerTitle className="mt-1 text-balance font-serif text-[min(1.875rem,10vw)] font-medium leading-[1.1] tracking-[-0.02em] [font-optical-sizing:auto] text-foreground">
               {readingTemplate?.title ?? 'Worksheet'}
             </DrawerTitle>
             <DrawerDescription className="sr-only">Your saved answers</DrawerDescription>
-            <dl className="mt-6 space-y-5">
+            <dl className="mt-5 divide-y divide-border/70">
               {reading &&
                 (readingTemplate
                   ? readingTemplate.fields.map((field) => ({ id: field.id, label: field.label }))
@@ -299,9 +301,9 @@ export default function Worksheets() {
                 ).map(({ id, label }) => {
                   const text = answerText(reading.responses[id])
                   return (
-                    <div key={id}>
+                    <div key={id} className="py-3">
                       <dt className="text-sm font-semibold text-muted-foreground">{label}</dt>
-                      <dd className={text ? 'mt-1 whitespace-pre-wrap text-base text-foreground' : 'mt-1 text-base text-muted-foreground'}>
+                      <dd className={text ? 'mt-1 whitespace-pre-wrap font-serif text-xl leading-snug text-foreground [font-optical-sizing:auto]' : 'mt-1 text-base text-muted-foreground'}>
                         {text || 'Left blank'}
                       </dd>
                     </div>

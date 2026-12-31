@@ -53,6 +53,7 @@ export function StepSelector({ steps, onSelect, currentStep }: StepSelectorProps
       testId="step-selector"
     >
       <Lure by="steps" className="my-3" />
+      <div className="plate rows">
       {steps.map((step) => {
         const current = step.number === currentStep && !step.completed
         const partial = !step.completed && step.answered > 0 && step.total > 0
@@ -77,6 +78,7 @@ export function StepSelector({ steps, onSelect, currentStep }: StepSelectorProps
           />
         )
       })}
+      </div>
     </Section>
   )
 }

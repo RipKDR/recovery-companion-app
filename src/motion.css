@@ -13,6 +13,10 @@
   transition-delay: 0ms !important;
 }
 
+/* A nonzero reduced-motion duration otherwise animates every inherited font size for a frame on resize.
+   Keep layout instant. Explicit colour, mark and icon transitions still win over :where(). */
+:where(.nav-dock, .nav-dock *) { transition-property: none; }
+
 /* The bar's mark, and the icon that answers a press before anything has loaded. */
 .nav-icon { transition: transform 160ms cubic-bezier(.23, 1, .32, 1); }
 .nav-tab:active .nav-icon { transform: scale(.82); transition-duration: 40ms; }

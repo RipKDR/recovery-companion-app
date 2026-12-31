@@ -23,7 +23,7 @@ const showWhole = (panel: HTMLDivElement | null) => {
 /** Ask someone who would know. The words are shown first, each name opens them as a text, and the member presses send. */
 export function AskIfOn({ meeting, start, now }: { meeting: MeetingRecord; start?: Date; now: Date }) {
   const contacts = useRecoveryStore((s) => s.fellowshipContacts)
-  const myName = useRecoveryStore((s) => s.profile?.name)
+  const myName = useRecoveryStore((s) => s.settings.discreetMode ? undefined : s.profile?.name)
   const { discreetMode: discreet, talkContactId } = useRecoveryStore((s) => s.settings)
   const [open, setOpen] = useState(false)
   const id = useId()
