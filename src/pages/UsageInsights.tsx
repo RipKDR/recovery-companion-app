@@ -40,7 +40,6 @@ function plural(count: number, one: string, many: string) {
 export default function UsageInsights() {
   const analyticsEvents = useRecoveryStore((s) => s.analyticsEvents)
   const analyticsSettings = useRecoveryStore((s) => s.settings.analytics)
-  const streaks = useRecoveryStore((s) => s.streaks)
   const profile = useRecoveryStore((s) => s.profile)
   const journalEntries = useRecoveryStore((s) => s.journalEntries)
   const dailyCards = useRecoveryStore((s) => s.dailyCards)
@@ -156,7 +155,7 @@ export default function UsageInsights() {
             <li>
               <RowButton
                 onClick={() => {
-                  const metrics = calculateMetrics({ analyticsEvents: events, streaks, profile, journalEntries, dailyCards, meetings })
+                  const metrics = calculateMetrics({ analyticsEvents: events, profile, journalEntries, dailyCards, meetings })
                   downloadAnalyticsExport(metrics, events, analyticsSettings)
                 }}
                 disabled={total === 0}

@@ -1,7 +1,7 @@
 import { format, subDays } from 'date-fns'
 import { downloadBlob } from '@/lib/export'
 import { getCleanDays } from '@/lib/time'
-import type { AnalyticsEvent, AnalyticsSettings, DailyCard, JournalEntry, Meeting, Profile, Streaks } from '@/store/types'
+import type { AnalyticsEvent, AnalyticsSettings, DailyCard, JournalEntry, Meeting, Profile } from '@/store/types'
 
 /**
  * Plain names for the event types the app records, as the member did them. Types from older versions keep a name so
@@ -76,7 +76,6 @@ export function listActivities(events: Record<string, AnalyticsEvent>): Activity
 
 export interface MetricsInput {
   analyticsEvents: Record<string, AnalyticsEvent>
-  streaks: Streaks
   profile: Profile | undefined
   journalEntries: Record<string, JournalEntry>
   dailyCards: Record<string, DailyCard>
@@ -87,7 +86,6 @@ export interface MetricsInput {
 export interface UsageMetrics {
   totalEvents: number
   eventsByType: Record<string, number>
-  activeStreaks: number
   totalJournalEntries: number
   totalMeetings: number
   totalGoals: number
@@ -101,9 +99,6 @@ export function calculateMetrics(input: MetricsInput): UsageMetrics {
     eventsByType[event.type] = (eventsByType[event.type] ?? 0) + 1
   }
 
-  const { journaling, dailyCards, meetings, stepWork } = input.streaks
-  const activeStreaks = [journaling, dailyCards, meetings, stepWork].filter((streak) => streak.current > 0).length
-
   const sobrietyDays = getCleanDays(input.profile?.cleanDate) ?? 0
 
   const activityDates = [
@@ -115,7 +110,6 @@ export function calculateMetrics(input: MetricsInput): UsageMetrics {
   return {
     totalEvents: Object.keys(input.analyticsEvents).length,
     eventsByType,
-    activeStreaks,
     totalJournalEntries: Object.keys(input.journalEntries).length,
     totalMeetings: input.meetings.length,
     // The store has no goals collection; the original counted `state.goals || {}`, which is always empty.

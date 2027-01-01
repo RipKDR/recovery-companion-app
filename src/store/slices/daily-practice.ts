@@ -1,14 +1,9 @@
-import { recordStreakActivity } from '@/lib/streaks'
 import { earnedKeytags } from '@/components/home/keytags'
 import { getCleanDays, parseCleanDate, sanitizeCleanDateISO } from '@/lib/time'
 import { longIdSuffix } from '../state'
 import { stepAnswerKey } from '../step-answer-key'
 import type { Slice } from '../slice-types'
 import type { CelebratedMilestone, DailyCard, Garden, Profile } from '../types'
-
-function allPartsComplete(card: DailyCard | undefined): boolean {
-  return Boolean(card?.morningCompleted && card?.middayCompleted && card?.eveningCompleted)
-}
 
 function emptyDailyCard(date: string): Omit<DailyCard, 'updatedAtISO'> {
   return { id: date, date, morningCompleted: false, eveningCompleted: false, middayCompleted: false }
@@ -123,11 +118,9 @@ export const createDailyPracticeSlice: Slice<
   completeOnboarding: () => set({ onboardingComplete: true }),
 
   saveStepAnswer: (answer) => {
-    const nowISO = new Date().toISOString()
     set((state) => ({
       lastStepQuestion: { ...state.lastStepQuestion, [answer.stepNumber]: answer.questionId },
       stepAnswers: { ...state.stepAnswers, [stepAnswerKey(answer.stepNumber, answer.questionId, answer.round ?? 1)]: answer },
-      streaks: { ...state.streaks, stepWork: recordStreakActivity(state.streaks.stepWork, nowISO) },
     }))
   },
 
@@ -142,15 +135,7 @@ export const createDailyPracticeSlice: Slice<
       const card: DailyCard = existing
         ? { ...existing, ...updates, updatedAtISO: nowISO }
         : { ...emptyDailyCard(date), ...updates, updatedAtISO: nowISO }
-      const newlyCompleted =
-        (updates.morningCompleted && !existing?.morningCompleted) ||
-        (updates.eveningCompleted && !existing?.eveningCompleted)
-      return {
-        dailyCards: { ...state.dailyCards, [date]: card },
-        streaks: newlyCompleted
-          ? { ...state.streaks, dailyCards: recordStreakActivity(state.streaks.dailyCards, nowISO) }
-          : state.streaks,
-      }
+      return { dailyCards: { ...state.dailyCards, [date]: card } }
     })
   },
 
@@ -166,13 +151,7 @@ export const createDailyPracticeSlice: Slice<
         updatedAtISO: nowISO,
       }
       const card: DailyCard = existing ? { ...existing, ...morning, checkInDrafts: draftsWithout(existing, 'morning') } : { ...emptyDailyCard(date), ...morning }
-      const rhythmCompleted = allPartsComplete(card) && !allPartsComplete(existing)
-      return {
-        dailyCards: { ...state.dailyCards, [date]: card },
-        streaks: rhythmCompleted
-          ? { ...state.streaks, recoveryRhythm: recordStreakActivity(state.streaks.recoveryRhythm, nowISO) }
-          : state.streaks,
-      }
+      return { dailyCards: { ...state.dailyCards, [date]: card } }
     })
     get().trackAnalyticsEvent('morning_intention_set', { intention, hasCustom: !!custom, hasReminder: !!reminder })
   },
@@ -187,13 +166,7 @@ export const createDailyPracticeSlice: Slice<
         updatedAtISO: nowISO,
       }
       const card: DailyCard = existing ? { ...existing, ...midday, checkInDrafts: draftsWithout(existing, 'midday') } : { ...emptyDailyCard(date), ...midday }
-      const rhythmCompleted = allPartsComplete(card) && !allPartsComplete(existing)
-      return {
-        dailyCards: { ...state.dailyCards, [date]: card },
-        streaks: rhythmCompleted
-          ? { ...state.streaks, recoveryRhythm: recordStreakActivity(state.streaks.recoveryRhythm, nowISO) }
-          : state.streaks,
-      }
+      return { dailyCards: { ...state.dailyCards, [date]: card } }
     })
     get().trackAnalyticsEvent('midday_pulse_check_completed')
   },
@@ -211,13 +184,7 @@ export const createDailyPracticeSlice: Slice<
         updatedAtISO: nowISO,
       }
       const card: DailyCard = existing ? { ...existing, ...evening, checkInDrafts: draftsWithout(existing, 'evening') } : { ...emptyDailyCard(date), ...evening }
-      const rhythmCompleted = allPartsComplete(card) && !allPartsComplete(existing)
-      return {
-        dailyCards: { ...state.dailyCards, [date]: card },
-        streaks: rhythmCompleted
-          ? { ...state.streaks, recoveryRhythm: recordStreakActivity(state.streaks.recoveryRhythm, nowISO) }
-          : state.streaks,
-      }
+      return { dailyCards: { ...state.dailyCards, [date]: card } }
     })
     get().trackAnalyticsEvent('evening_inventory_completed', {
       stayedClean,
@@ -231,7 +198,6 @@ export const createDailyPracticeSlice: Slice<
     const nowISO = new Date().toISOString()
     set((state) => ({
       journalEntries: { ...state.journalEntries, [id]: { ...entry, id, updatedAtISO: nowISO } },
-      streaks: { ...state.streaks, journaling: recordStreakActivity(state.streaks.journaling, nowISO) },
     }))
   },
 

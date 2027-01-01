@@ -44,8 +44,6 @@ import type {
   SponsorLink,
   StepAnswer,
   StepSignoff,
-  Streak,
-  StreakType,
   Streaks,
   SuggestionContext,
   ToolContext,
@@ -245,13 +243,6 @@ export interface RecoveryActions {
   exportData: () => RecoveryStore
   importData: (data: Partial<RecoveryData>) => void
   clearAllData: () => void
-  // Streaks
-  updateStreakForJournal: () => void
-  updateStreakForDailyCard: () => void
-  updateStreakForMeeting: () => void
-  updateStreakForStepWork: () => void
-  checkAllStreaks: () => void
-  getStreak: (type: StreakType) => Streak
   // Milestones, achievements, challenges
   celebrateMilestone: (milestone: CelebratedMilestone) => void
   getCelebratedMilestones: () => Record<string, CelebratedMilestone>
