@@ -33,7 +33,7 @@ public class GoogleDriveTest {
             @Override protected URLConnection openConnection(URL url) {
                 String file = "https://www.googleapis.com/drive/v3/files/copy?";
                 boolean download = url.toString().equals(file + "alt=media");
-                if (!download && !url.toString().equals(file + "fields=sha256Checksum")) {
+                if (!download && !url.toString().equals(file + "fields=sha256Checksum,trashed")) {
                     throw new IllegalStateException("Unexpected request " + url);
                 }
                 requests.add(download ? "download" : "checksum");
@@ -60,14 +60,22 @@ public class GoogleDriveTest {
         return drive.matches("copy", RECORDED);
     }
 
+    private static String details(String checksum, boolean trashed) {
+        return "{\n \"sha256Checksum\": \"" + checksum + "\",\n \"trashed\": " + trashed + "\n}";
+    }
+
     @Test public void aCopyIsOnlyDownloadedWhenDriveCannotVouchForIt() throws IOException {
-        assertTrue(matches("{\"sha256Checksum\": \"" + HEX + "\"}", "abc"));
+        assertTrue(matches(details(HEX, false), "abc"));
         assertEquals(Arrays.asList("checksum"), requests);
 
-        assertTrue(matches("{}", "abc"));
+        // No checksum, or a copy in the trash: the file itself decides, as it always did.
+        assertTrue(matches("{\"trashed\": false}", "abc"));
         assertEquals(Arrays.asList("checksum", "download"), requests);
 
-        assertFalse(matches("{\"sha256Checksum\": \"" + HEX.replace('b', 'c') + "\"}", "damaged"));
+        assertTrue(matches(details(HEX, true), "abc"));
+        assertEquals(Arrays.asList("checksum", "download"), requests);
+
+        assertFalse(matches(details(HEX.replace('b', 'c'), false), "damaged"));
         assertEquals(Arrays.asList("checksum", "download"), requests);
 
         assertFalse(matches(null, null));

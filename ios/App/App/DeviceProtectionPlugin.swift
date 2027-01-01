@@ -578,12 +578,13 @@ final class DriveClient {
         _ = try await upload(id: id, metadata: Data(), payload: payload)
     }
 
-    // Drive keeps a SHA-256 of what it stores. True only when that is ours, so checking costs no download.
+    // Drive keeps a SHA-256 of what it stores. True only for our bytes outside the trash: no download needed.
     func holds(_ id: String, sha256 expected: String) async throws -> Bool {
-        let file = url("\(DriveClient.filesURL)/\(id)", [URLQueryItem(name: "fields", value: "sha256Checksum")])
+        let file = url("\(DriveClient.filesURL)/\(id)", [URLQueryItem(name: "fields", value: "sha256Checksum,trashed")])
         let (response, data) = try await send(file, method: "GET")
-        guard response.statusCode == 200, let stored = DriveClient.object(data)?["sha256Checksum"] as? String,
-              let ours = Data(base64Encoded: expected) else { return false }
+        guard response.statusCode == 200, let details = DriveClient.object(data), details["trashed"] as? Bool == false,
+              let stored = details["sha256Checksum"] as? String, let ours = Data(base64Encoded: expected)
+        else { return false }
         return stored.lowercased() == ours.map { String(format: "%02x", $0) }.joined()
     }
 

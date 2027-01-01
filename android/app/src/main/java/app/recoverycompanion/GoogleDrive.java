@@ -193,13 +193,14 @@ final class GoogleDrive {
 
     void deleteFile(String id) throws IOException { call(FILES + "/" + enc(id), "DELETE", null, null); }
 
-    // Drive keeps a SHA-256 of what it stores. True only when that is ours, so checking costs no download.
+    // Drive keeps a SHA-256 of what it stores. True only for our bytes outside the trash: no download needed.
     private boolean driveVouchesFor(String id, String expected) throws IOException {
         String hex = String.format("%064x", new BigInteger(1, Base64.getDecoder().decode(expected)));
-        HttpURLConnection connection = open(FILES + "/" + enc(id) + "?fields=sha256Checksum", "GET");
+        HttpURLConnection connection = open(FILES + "/" + enc(id) + "?fields=sha256Checksum,trashed", "GET");
         try {
-            return connection.getResponseCode() == 200
-                && read(connection.getInputStream()).toLowerCase(Locale.ROOT).contains('"' + hex + '"');
+            if (connection.getResponseCode() != 200) return false;
+            String details = read(connection.getInputStream()).toLowerCase(Locale.ROOT).replaceAll("\\s", "");
+            return details.contains("\"trashed\":false") && details.contains("\"sha256checksum\":\"" + hex + "\"");
         } finally {
             connection.disconnect();
         }
