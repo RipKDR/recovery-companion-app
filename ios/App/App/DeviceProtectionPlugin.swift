@@ -207,7 +207,10 @@ final class BackupStore {
     }
 
     private func matches(_ id: String, _ expected: String?) async throws -> Bool {
-        guard let expected, let remote = try await drive.digest(id) else { return false }
+        guard let expected else { return false }
+        if try await drive.holds(id, sha256: expected) { return true }
+        // Any other answer: read the file itself, which also handles a missing file and errors.
+        guard let remote = try await drive.digest(id) else { return false }
         return remote == expected
     }
 
@@ -237,7 +240,7 @@ final class BackupStore {
         }
     }
 
-    // Two rotating files. Never overwrite the only good copy; read the new one back before calling it saved.
+    // Two rotating files. Never overwrite the only good copy; check the new one's SHA-256 before calling it saved.
     private func write(kind: String, salt: String, data: String) async throws {
         let expected = defaults.string(forKey: "rc.backup.driveFolder")
         guard !enabled || expected != nil else { throw BackupError.state }
@@ -573,6 +576,16 @@ final class DriveClient {
               file["trashed"] as? Bool == false, file["ownedByMe"] as? Bool == true,
               (file["parents"] as? [String])?.first == folder else { throw DriveError.failed }
         _ = try await upload(id: id, metadata: Data(), payload: payload)
+    }
+
+    // Drive keeps a SHA-256 of what it stores. True only for our bytes outside the trash: no download needed.
+    func holds(_ id: String, sha256 expected: String) async throws -> Bool {
+        let file = url("\(DriveClient.filesURL)/\(id)", [URLQueryItem(name: "fields", value: "sha256Checksum,trashed")])
+        let (response, data) = try await send(file, method: "GET")
+        guard response.statusCode == 200, let details = DriveClient.object(data), details["trashed"] as? Bool == false,
+              let stored = details["sha256Checksum"] as? String, let ours = Data(base64Encoded: expected)
+        else { return false }
+        return stored.lowercased() == ours.map { String(format: "%02x", $0) }.joined()
     }
 
     func digest(_ id: String) async throws -> String? {
