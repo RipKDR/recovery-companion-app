@@ -184,6 +184,7 @@ Decide what a new screen does here before it ships. Cover private content with a
 | 44px targets | avatar, finder, reflections, together, support, first-contact; resilience (Problem report only) |
 | 200% text | avatar, finder, reflections, together, support (Talk), pocket; resilience (Problem report only) |
 | Less motion, from the phone or in Settings | motion |
+| Visible keyboard focus on writing pages | reflections |
 | No sideways overflow | the suites above, plus walk, world, personal, guide-privacy, first-contact |
 | 4.5:1 contrast in Talk and the bar | support |
 | Talk opens during load; rows stay put | talk-load, support; first-contact covers numbers before the app loads |
@@ -206,4 +207,3 @@ Decide what a new screen does here before it ships. Cover private content with a
 ## Open questions
 
 1. **Dead tokens.** `--radius`, `--shadow-*`, `--chart-*` and `--status-*` have no live use. Remove or adopt?
-2. **Shared controls fall short.** `RULED_PAGE` shows focus only as a border change.
