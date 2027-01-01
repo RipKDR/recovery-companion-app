@@ -180,9 +180,10 @@ Decide what a new screen does here before it ships. Cover private content with a
 
 | Rule | Enforced by |
 | --- | --- |
-| axe, WCAG 2.0 to 2.2 A/AA | avatar, finder, reflections, together, walk, world; resilience (report only) |
-| 44px targets | finder, reflections, together, support, first-contact; resilience (report); avatar allows 43px |
-| 200% text | avatar, finder, reflections, together, support (Talk); resilience (report); pocket goes to 150% |
+| axe, WCAG 2.0 to 2.2 A/AA | avatar, finder, reflections, together, walk, world; resilience (Problem report only) |
+| 44px targets | avatar, finder, reflections, together, support, first-contact; resilience (Problem report only) |
+| 200% text | avatar, finder, reflections, together, support (Talk), pocket; resilience (Problem report only) |
+| Less motion, from the phone or in Settings | motion |
 | No sideways overflow | the suites above, plus walk, world, personal, guide-privacy, first-contact |
 | 4.5:1 contrast in Talk and the bar | support |
 | Talk opens during load; rows stay put | talk-load, support; first-contact covers numbers before the app loads |
@@ -191,7 +192,7 @@ Decide what a new screen does here before it ships. Cover private content with a
 | No streak, points or unlock wording | avatar only |
 | Consent, preview and revocation | sponsor-privacy, sponsor-revocation, sponsor-separation, walk; guide-privacy for AI |
 
-**No check covers** high contrast, contrast of each ink, motion timings, the in-app motion switch, or voice beyond the avatar. Check those by hand.
+**No check covers** high contrast, contrast of each ink, motion timings, or voice beyond the avatar. Check those by hand.
 
 ## Do's and Don'ts
 
@@ -204,7 +205,5 @@ Decide what a new screen does here before it ships. Cover private content with a
 
 ## Open questions
 
-1. **In-app reduced motion is partial.** CSS transitions and vaul drawers follow only the system setting.
-2. **Dead tokens.** `--radius`, `--shadow-*`, `--chart-*` and `--status-*` have no live use. Remove or adopt?
-3. **Shared controls fall short.** `RULED_PAGE` shows focus only as a border change.
-4. **Streak logic remains** in `src/lib/streaks.ts` and achievement triggers. `PRODUCT.md` leaves its retirement undecided.
+1. **Dead tokens.** `--radius`, `--shadow-*`, `--chart-*` and `--status-*` have no live use. Remove or adopt?
+2. **Shared controls fall short.** `RULED_PAGE` shows focus only as a border change.
