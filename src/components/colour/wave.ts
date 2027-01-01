@@ -15,15 +15,19 @@ let running: ViewTransition | null = null
 // Where the last touch was, for a chosen colour to spread from. A key press clears it: keys get a plain change. Heard
 // on the window so it is still known for a tap that lands during a wave.
 let finger: Point | null = null
-// A finger already down can't be passed on once a wave starts, so its tap would be lost: no wave then.
-let down = false
+// A finger already down can't be passed on once a wave starts, so its tap would be lost: no wave while any is.
+const down = new Set<number>()
 const touched = (event: PointerEvent) => {
   finger = { x: event.clientX, y: event.clientY }
-  down = event.type === 'pointerdown'
+  if (event.type === 'pointerdown') down.add(event.pointerId)
+  else down.delete(event.pointerId)
 }
 window.addEventListener('pointerdown', touched, true)
 window.addEventListener('pointerup', touched, true)
-window.addEventListener('pointercancel', () => (down = false), true)
+window.addEventListener('pointercancel', (event) => down.delete(event.pointerId), true)
+// Left with a finger down, the app may never hear it lift. Not captured: only the window's own blur counts.
+window.addEventListener('blur', () => down.clear())
+document.addEventListener('visibilitychange', () => document.hidden && down.clear())
 window.addEventListener('keydown', () => (finger = null), true)
 
 export const lastFinger = () => finger
@@ -91,7 +95,7 @@ function passOn(event: PointerEvent) {
 /** Makes `change` (which must update the page before it returns) as a wave from `from`, or a plain cut. */
 export function wave(change: () => void, from: Point, reduce: boolean) {
   const root = document.documentElement
-  if (reduce || document.hidden || down) {
+  if (reduce || document.hidden || down.size) {
     running?.skipTransition()
     change()
     return

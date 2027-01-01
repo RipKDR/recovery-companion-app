@@ -666,6 +666,50 @@ const CASES = {
     await ctx.close()
   },
 
+  async 'no wave starts while any finger is down, and one never seen to lift does not stop later waves'() {
+    const { ctx, page, id } = await open()
+    await firstTag(page)
+    await id('nav-more').tap()
+    const cdp = await ctx.newCDPSession(page)
+    const send = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
+    const talk = await id('nav-emergency').boundingBox()
+    const rest = { x: talk.x + talk.width / 2, y: talk.y + talk.height / 2, id: 1 }
+    const other = { x: 8, y: 200, id: 2 }
+    /** The app comes back on the day of a new keytag. Whether its colour came as a wave. */
+    const waved = async (day) => {
+      await page.clock.setSystemTime(new Date(`${day}T09:00:00+11:00`))
+      const wave = await page.evaluate(() => new Promise((done) => {
+        const root = document.documentElement
+        new MutationObserver((_, watch) => {
+          watch.disconnect()
+          done(root.hasAttribute('data-wave'))
+        }).observe(root, { attributes: true, attributeFilter: ['style'] })
+        document.dispatchEvent(new Event('visibilitychange'))
+      }))
+      await page.waitForFunction(() => !document.documentElement.hasAttribute('data-wave'))
+      return wave
+    }
+    await send('touchStart', rest)
+    await send('touchStart', rest, other)
+    await send('touchEnd', other)
+    const oneStillDown = await waved('2027-02-10')
+    await send('touchCancel')
+    // The app is left with a finger down, and no lift or cancel ever arrives.
+    await send('touchStart', rest)
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+    const afterBlur = await waved('2027-08-10')
+    await send('touchCancel')
+    await send('touchStart', rest)
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })
+      document.dispatchEvent(new Event('visibilitychange'))
+      delete document.hidden
+    })
+    const afterHidden = await waved('2028-02-10')
+    assert.deepEqual({ oneStillDown, afterBlur, afterHidden }, { oneStillDown: false, afterBlur: true, afterHidden: true })
+    await ctx.close()
+  },
+
   async 'with less motion asked for, by the phone or in Settings, nothing moves anywhere'() {
     for (const by of ['the phone', 'Settings']) {
       const { ctx, page, id, settle } = await open({ reducedMotion: by === 'the phone' ? 'reduce' : 'no-preference' })
