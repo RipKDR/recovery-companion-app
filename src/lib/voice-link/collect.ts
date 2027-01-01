@@ -165,7 +165,8 @@ async function collectLink(link: VoiceLink) {
   for (const name of (await listNotes(link)) ?? []) {
     if (!live()) return
     if (isRemoved(name)) {
-      if (await deleteNote(link, name)) forgetKept(name)
+      // Forgetting rewrites the index, so a wipe during the delete must leave it gone.
+      if ((await deleteNote(link, name)) && live()) forgetKept(name)
       continue
     }
 
@@ -239,6 +240,10 @@ async function collectLink(link: VoiceLink) {
       return
     }
     if (!(await saveVoice(note))) {
+      if (!live()) {
+        await deleteMedia(mediaId)
+        return
+      }
       if (previous) keepForRecovery(previous)
       else forgetKept(name)
       await deleteMedia(mediaId)
