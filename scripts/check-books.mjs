@@ -2,7 +2,7 @@
 // Invented data only. The preview is local; the sponsor transport is answered here and every other origin is blocked.
 // RC_MOTION=no-preference runs every case with animations on.
 import assert from 'node:assert/strict'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { preview } from 'vite'
@@ -17,7 +17,11 @@ const axePath = require.resolve('axe-core/axe.min.js')
 const out = process.env.RC_SCREENSHOTS
 if (out) mkdirSync(out, { recursive: true })
 const MOTION = process.env.RC_MOTION || 'reduce'
-const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
+// The production security headers, so a picture or request they would block is blocked here too.
+const headers = Object.fromEntries(
+  JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8')).headers.flatMap((entry) => entry.headers.map((header) => [header.key.toLowerCase(), header.value])),
+)
+const server = await preview({ preview: { host: '127.0.0.1', port: 0, headers } })
 const url = server.resolvedUrls.local[0]
 const browser = await chromium.launch({ channel: process.env.RC_BROWSER || 'chrome' })
 const problems = []
@@ -53,6 +57,7 @@ async function open({ width = 390, height = 844, colorScheme = 'dark', motion = 
   page.on('pageerror', (error) => problems.push(error.message))
   page.on('console', (entry) => {
     if (entry.text().includes('RC-private-')) problems.push('member words in the console')
+    if (entry.text().includes('Content Security Policy')) problems.push(entry.text().slice(0, 200))
     if (entry.type() === 'error' && /Warning|React|Maximum update/.test(entry.text())) problems.push(entry.text().slice(0, 200))
   })
   const id = (key) => page.getByTestId(key)

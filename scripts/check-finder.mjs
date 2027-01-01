@@ -874,7 +874,7 @@ try{
         const report=await c.page.evaluate(async()=>{
           const audit=await window.axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}})
           const low=[...document.querySelectorAll('[data-testid=meetings-find] :is(a,button,input),[data-testid=meeting-sheet] :is(a,button,input)')]
-            .filter(el=>el.getClientRects().length).map(el=>[el.dataset.testid,Math.round(el.getBoundingClientRect().height*10)/10]).filter(([,tall])=>tall<44)
+            .filter(el=>el.getClientRects().length).map(el=>{const box=el.getBoundingClientRect();return [el.dataset.testid,Math.round(box.width*10)/10,Math.round(box.height*10)/10]}).filter(([,wide,tall])=>wide<44||tall<44)
           return {overflow:document.documentElement.scrollWidth-innerWidth,low,axe:audit.violations.map(({id,nodes})=>[id,nodes.map(n=>n.html.slice(0,160))])}
         })
         assert.deepEqual(report,{overflow:0,low:[],axe:[]},`${theme} ${width} ${name}`)
