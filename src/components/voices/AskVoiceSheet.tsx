@@ -9,8 +9,9 @@ import { deleteMedia, putMedia } from '@/lib/media'
 import { inOrder } from '@/lib/people'
 import { isDialable, smsHref } from '@/lib/phone'
 import { formatDuration } from '@/lib/voice'
-import { createVoiceLink, voiceLinkUrl } from '@/lib/voice-link/client'
+import { closeMailbox, createVoiceLink, voiceLinkUrl } from '@/lib/voice-link/client'
 import { newestTagId, stopVoiceLink } from '@/lib/voice-link/collect'
+import { wipeCount } from '@/lib/wipe'
 import { saveOrRevert, useRecoveryStore, waitForSave, type VoiceLink, type VoiceNote } from '@/store'
 import { prepareAudioFile, type Prepared } from './audio'
 import { Recorder } from './Recorder'
@@ -67,8 +68,14 @@ const making = new Map<string, Promise<VoiceLink | null>>()
 function makeLink(who: Who): Promise<VoiceLink | null> {
   const key = who.contactId || `name:${who.name.toLowerCase()}`
   const pending = making.get(key) ?? (async () => {
+    const before = wipeCount()
     const made = await createVoiceLink(who.contactId, who.name)
     if (!made) return null
+    // Member data was deleted while this was out. Keep nothing of it, and close the mailbox it opened.
+    if (wipeCount() !== before) {
+      void closeMailbox(made)
+      return null
+    }
     useRecoveryStore.getState().setVoiceLink(made)
     // Without the keys kept, nothing left at this link could ever be collected.
     if (await waitForSave()) return made

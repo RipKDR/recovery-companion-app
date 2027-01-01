@@ -1,6 +1,7 @@
 import { deleteSponsorSnapshot } from '@/lib/sponsor-link/client'
 import { BASELINE } from '@/lib/unlocks'
 import { closeMailbox } from '@/lib/voice-link/client'
+import { markWiped } from '@/lib/wipe'
 import { createStreak, isStreakBroken, recordStreakActivity, resetStreak } from '@/lib/streaks'
 import { clearMedia } from '@/lib/media'
 import { NA_LIST_KEY, ONLINE_LIST_KEY, storageManager } from '@/lib/storage'
@@ -375,6 +376,8 @@ export const createAccountSlice: Slice<
     })),
 
   clearAllData: () => {
+    // First, so requests still out from before the wipe see it and keep nothing they bring back.
+    markWiped()
     const link = get().sponsorLink
     const voiceLinks = Object.values(get().voiceLinks)
     // Zustand merges by default: explicitly clear optional fields that older snapshots may carry.

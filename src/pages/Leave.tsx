@@ -48,6 +48,8 @@ function FileFallback({ busy, sendLabel, onSend, onReady }: { busy: boolean; sen
   // With a file in hand there is one thing to do, so the notice about the microphone steps aside.
   useEffect(() => onReady(ready), [ready, onReady])
   const [checking, setChecking] = useState(false)
+  // Each choice gets a number, so a slow check of an earlier file can never land after a later one.
+  const choice = useRef(0)
   const id = useId()
   return (
     <div className="mt-6 flex flex-col gap-3">
@@ -60,12 +62,17 @@ function FileFallback({ busy, sendLabel, onSend, onReady }: { busy: boolean; sen
           const file = event.target.files?.[0]
           event.target.value = ''
           if (!file) return
+          // A new file replaces the one before straight away, so the old recording can't be sent while this one is checked.
+          const mine = ++choice.current
+          setPrepared(null)
           if (file.size > MAX_AUDIO_BYTES) {
+            setChecking(false)
             setPrepared({ ok: false, problem: PROBLEMS['too-big'] })
             return
           }
           setChecking(true)
           void prepareAudioFile(file).then((result) => {
+            if (mine !== choice.current) return
             setPrepared(result)
             setChecking(false)
           })
@@ -80,7 +87,7 @@ function FileFallback({ busy, sendLabel, onSend, onReady }: { busy: boolean; sen
         <>
           <p role="status" className="sr-only">Ready, {formatDuration(prepared.seconds)} long.</p>
           <TakePlayer blob={prepared.blob} seconds={prepared.seconds} />
-          <button type="button" disabled={busy} onClick={() => onSend(prepared.blob, prepared.seconds)} className={PRIMARY} data-testid="button-send-file">
+          <button type="button" disabled={busy || checking} onClick={() => onSend(prepared.blob, prepared.seconds)} className={PRIMARY} data-testid="button-send-file">
             {sendLabel}
           </button>
         </>
