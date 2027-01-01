@@ -683,3 +683,16 @@ console.log('PASS reflections, daily notes, figure and keepsakes: save, edit, mi
   assert.equal(isImportableBackup(bad), false)
   console.log('PASS rounds, wording and sponsor signoff survive backup and restore; a bad round is refused')
 }
+
+// Sponsor and friend numbers are what a member most needs on a new phone.
+{
+  const keeper = profile()
+  keeper().addContact({ name: 'Synthetic Sponsor', phone: '0400 000 000', relationshipType: 'sponsor' })
+  const fresh = profile()
+  fresh().importData(await encryptedRoundTrip(keeper().exportData()))
+  assert.deepEqual(
+    Object.values(fresh().fellowshipContacts).map((c) => [c.name, c.phone, c.relationshipType]),
+    [['Synthetic Sponsor', '0400 000 000', 'sponsor']],
+  )
+  console.log('PASS fellowship contacts survive an encrypted backup and restore')
+}
