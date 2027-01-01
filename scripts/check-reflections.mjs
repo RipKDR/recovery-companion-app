@@ -383,6 +383,84 @@ const CASES = {
     await app.ctx.close()
   },
 
+  'every writing page shows keyboard focus, in either theme and any ink': async () => {
+    // [where, what opens it, the ruled fields there]
+    const PAGES = [
+      ['journal', 'button-new-entry', ['input-content']],
+      ['journal', 'button-new-reflection', ['input-reflection-spoke', 'input-reflection-share']],
+      ['today-reflection', null, ['input-daily-share', 'input-daily-reflection']],
+    ]
+    /** How the field is drawn now, and what of its outline a scrolling or clipping parent would cut off. */
+    const drawn = (field) => field.evaluate((el) => {
+      const paint = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+      const rgba = (colour) => {
+        paint.clearRect(0, 0, 1, 1)
+        paint.fillStyle = colour
+        paint.fillRect(0, 0, 1, 1)
+        return [...paint.getImageData(0, 0, 1, 1).data]
+      }
+      const light = (colour) => rgba(colour).slice(0, 3)
+        .map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4))
+        .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0)
+      const style = getComputedStyle(el)
+      let parent = el.parentElement
+      while (parent && rgba(getComputedStyle(parent).backgroundColor)[3] < 255) parent = parent.parentElement
+      const [one, two] = [light(style.outlineColor), light(getComputedStyle(parent ?? document.body).backgroundColor)]
+      const box = el.getBoundingClientRect()
+      const reach = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset)
+      const cut = []
+      for (let up = el.parentElement; up && up !== document.body; up = up.parentElement) {
+        const { overflowX, overflowY } = getComputedStyle(up)
+        const edge = up.getBoundingClientRect()
+        if (overflowX !== 'visible' && (box.left - reach < edge.left || box.right + reach > edge.right)) cut.push(`sides: ${up.className}`)
+        if (overflowY !== 'visible' && (box.top - reach < edge.top || box.bottom + reach > edge.bottom)) cut.push(`ends: ${up.className}`)
+      }
+      return {
+        outline: style.outlineStyle === 'none' ? 0 : parseFloat(style.outlineWidth),
+        colour: style.outlineColor,
+        solid: rgba(style.outlineColor)[3] === 255,
+        contrast: (Math.max(one, two) + 0.05) / (Math.min(one, two) + 0.05),
+        shadow: style.boxShadow,
+        size: [el.offsetWidth, el.offsetHeight, el.offsetLeft, el.offsetTop],
+        cut,
+      }
+    })
+    for (const colorScheme of ['dark', 'light']) {
+      const app = await open({ colorScheme })
+      const { page, id, seed, visit } = app
+      for (const ink of ['keytag', 'graphite', 'jade', 'berry', 'ocean', 'custom']) {
+        await seed(`record.state.settings.ink = '${ink}'; record.state.settings.inkColour = '#7a1fd0'`)
+        for (const [path, opener, fields] of PAGES) {
+          await visit(path, opener ?? fields[0])
+          if (opener) await id(opener).click()
+          await id(fields.at(-1)).waitFor()
+          await page.waitForTimeout(400) // the sheet comes up
+          assert.equal(await page.evaluate(() => document.documentElement.dataset.ink), ink)
+          for (const key of fields) {
+            const what = `${key}, ${colorScheme}, ${ink} ink`
+            const field = id(key)
+            await field.evaluate((el) => { el.scrollIntoView({ block: 'center' }); el.blur() })
+            await page.waitForTimeout(100)
+            const rest = await drawn(field)
+            // Reached by the keyboard: out by one stop and back.
+            await field.focus()
+            await page.keyboard.press('Shift+Tab')
+            await page.keyboard.press('Tab')
+            assert.equal(await focused(page), key, `${what}: Tab reaches it`)
+            await page.waitForTimeout(100)
+            const active = await drawn(field)
+            assert.equal(rest.outline, 0, `${what}: no outline until it has focus`)
+            assert.ok(active.outline >= 2 && active.solid, `${what}: a solid outline of 2px or more, got ${active.outline}px ${active.colour} (shadow ${active.shadow})`)
+            assert.ok(active.contrast >= 3, `${what}: outline stands 3:1 from the page, got ${active.contrast.toFixed(2)}`)
+            assert.deepEqual(active.size, rest.size, `${what}: nothing moves`)
+            assert.deepEqual(active.cut, [], `${what}: the outline is not cut off`)
+          }
+        }
+      }
+      await app.ctx.close()
+    }
+  },
+
   'focus follows what was shown or deleted': async () => {
     const app = await open({ at: '2026-12-25T19:00:00+11:00' })
     const { page, id, stored, seed, visit } = app
