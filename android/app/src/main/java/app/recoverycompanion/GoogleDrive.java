@@ -1,20 +1,22 @@
 package app.recoverycompanion;
 
 import android.content.Context;
-import android.util.Base64;
 import com.google.android.gms.common.ConnectionResult;
 import com.google.android.gms.common.GoogleApiAvailability;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.math.BigInteger;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.BooleanSupplier;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -191,7 +193,21 @@ final class GoogleDrive {
 
     void deleteFile(String id) throws IOException { call(FILES + "/" + enc(id), "DELETE", null, null); }
 
+    // Drive keeps a SHA-256 of what it stores. True only when that is ours, so checking costs no download.
+    private boolean driveVouchesFor(String id, String expected) throws IOException {
+        String hex = String.format("%064x", new BigInteger(1, Base64.getDecoder().decode(expected)));
+        HttpURLConnection connection = open(FILES + "/" + enc(id) + "?fields=sha256Checksum", "GET");
+        try {
+            return connection.getResponseCode() == 200
+                && read(connection.getInputStream()).toLowerCase(Locale.ROOT).contains('"' + hex + '"');
+        } finally {
+            connection.disconnect();
+        }
+    }
+
     boolean matches(String id, String expected) throws IOException {
+        if (driveVouchesFor(id, expected)) return true;
+        // Any other answer: read the file itself, which also handles a missing file and errors.
         HttpURLConnection connection = open(FILES + "/" + enc(id) + "?alt=media", "GET");
         try {
             int code = connection.getResponseCode();
@@ -204,7 +220,7 @@ final class GoogleDrive {
                 int count;
                 while ((count = stream.read(chunk)) != -1) digest.update(chunk, 0, count);
             }
-            return expected.equals(Base64.encodeToString(digest.digest(), Base64.NO_WRAP));
+            return expected.equals(Base64.getEncoder().encodeToString(digest.digest()));
         } finally {
             connection.disconnect();
         }
