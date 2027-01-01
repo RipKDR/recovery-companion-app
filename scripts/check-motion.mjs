@@ -620,6 +620,52 @@ const CASES = {
     await ctx.close()
   },
 
+  // A fresh tap during the wave is in check-colours. This one was down before it: the picture of the page would eat it.
+  async 'a finger already on Talk, Call or Text when the colour changes still lands'() {
+    const { ctx, page, id } = await open()
+    await firstTag(page)
+    // Noted, never dialled.
+    await page.evaluate(() => {
+      window.called = []
+      document.addEventListener('click', (event) => {
+        const href = event.target.closest('a[href^="tel:"],a[href^="sms:"]')?.getAttribute('href')
+        if (!href) return
+        event.preventDefault()
+        window.called.push(href)
+      }, true)
+    })
+    await id('nav-more').tap()
+    /** Finger down, the app comes back on the day of a new keytag, its colour changes, finger up. */
+    const heldThrough = async (control, day) => {
+      const box = await control.boundingBox()
+      await page.clock.setSystemTime(new Date(`${day}T09:00:00+11:00`))
+      const finger = await touch(page)
+      await finger.down({ x: box.x + box.width / 2, y: box.y + box.height / 2 })
+      await page.evaluate(() => new Promise((done) => {
+        new MutationObserver((_, watch) => {
+          watch.disconnect()
+          done()
+        }).observe(document.documentElement, { attributes: true, attributeFilter: ['style'] })
+        document.dispatchEvent(new Event('visibilitychange'))
+      }))
+      await finger.up()
+      await page.waitForFunction(() => !document.documentElement.hasAttribute('data-wave'))
+      // A lost tap never arrives, so there is nothing to wait for but time.
+      await page.waitForTimeout(300)
+    }
+    await heldThrough(id('nav-emergency'), '2027-02-10')
+    const opened = await page.locator('#support-dialog').count()
+    if (!opened) await id('nav-emergency').tap()
+    await id('talk-add-name').fill('Sam')
+    await id('talk-add-phone').fill('0400 000 000')
+    await id('talk-add-save').tap()
+    await heldThrough(page.locator('#support-dialog a[href^="tel:0400"]'), '2027-08-10')
+    await heldThrough(page.locator('#support-dialog a[href^="sms:0400"]').first(), '2028-02-10')
+    const called = await page.evaluate(() => window.called.map((href) => href.slice(0, 14)))
+    assert.deepEqual({ opened, called }, { opened: 1, called: ['tel:0400000000', 'sms:0400000000'] })
+    await ctx.close()
+  },
+
   async 'with less motion asked for, by the phone or in Settings, nothing moves anywhere'() {
     for (const by of ['the phone', 'Settings']) {
       const { ctx, page, id, settle } = await open({ reducedMotion: by === 'the phone' ? 'reduce' : 'no-preference' })
