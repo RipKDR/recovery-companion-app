@@ -365,6 +365,14 @@ try {
     assert.equal(await page.evaluate(() => window.homes.size), 1, 'Home is built once')
     assert.ok(await id('evening-inventory-card').isVisible())
     console.log('PASS a reminder tapped on another screen opens its check-in, and each page is built once')
+
+    // A screen reader's double tap sends the keyring a click and no key.
+    await page.goto(url)
+    await id('keyring').waitFor()
+    await page.evaluate(() => { window.buzzes = 0; navigator.vibrate = () => ++window.buzzes > 0 })
+    await id('keyring').evaluate((ring) => ring.click())
+    await page.waitForFunction(() => window.buzzes > 0)
+    console.log('PASS a click on the keyring itself jingles it')
     await moving.ctx.close()
   }
 

@@ -920,6 +920,8 @@ export function Keyring({
       tabIndex={0}
       aria-label={`${summary} Press Enter or Space to jingle it.`}
       onKeyDown={onKeyDown}
+      // A screen reader's double tap clicks the button itself and sends no key. A finger lands on the canvas.
+      onClick={(event) => event.target === event.currentTarget && jingleRef.current()}
       className={className}
       data-testid="keyring"
     >
