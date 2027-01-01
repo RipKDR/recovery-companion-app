@@ -206,9 +206,9 @@ final class BackupStore {
         Data(SHA256.hash(data: data)).base64EncodedString()
     }
 
-    private func matches(_ id: String, _ expected: String?) async throws -> Bool {
+    private func matches(_ id: String, _ expected: String?, _ folder: String) async throws -> Bool {
         guard let expected else { return false }
-        if let answer = try await drive.holds(id, sha256: expected) { return answer }
+        if let answer = try await drive.holds(id, sha256: expected, folder: folder) { return answer }
         // Any other answer: read the file itself, which also handles a missing file and errors.
         guard let remote = try await drive.digest(id) else { return false }
         return remote == expected
@@ -249,7 +249,7 @@ final class BackupStore {
         let previous = defaults.string(forKey: "rc.backup.previous")
         let checksum = defaults.string(forKey: "rc.backup.checksum")
         var good = false
-        if let current { good = try await matches(current, checksum) }
+        if let current { good = try await matches(current, checksum, folder) }
         let plain = Data(data.utf8)
         let snapshot = Data(SHA256.hash(data: plain))
         if good && !failed && snapshot == lastSnapshot { return }
@@ -260,7 +260,7 @@ final class BackupStore {
         let check = digest(envelope)
         let olderChecksum = defaults.string(forKey: "rc.backup.olderChecksum")
         var olderGood = false
-        if let previous, previous != current { olderGood = try await matches(previous, olderChecksum) }
+        if let previous, previous != current { olderGood = try await matches(previous, olderChecksum, folder) }
         let reuse = good && olderGood
         var target: String
         var created = false
@@ -273,7 +273,7 @@ final class BackupStore {
         if target == current || (!reuse && target == previous) { throw BackupError.state }
         do {
             if reuse { try await drive.updateFile(target, folder: folder, payload: envelope) }
-            guard try await matches(target, check) else { throw BackupError.verify }
+            guard try await matches(target, check, folder) else { throw BackupError.verify }
         } catch {
             if created { try? await drive.deleteFile(target) }
             throw error
@@ -569,23 +569,28 @@ final class DriveClient {
         return try await upload(id: nil, metadata: meta, payload: payload)
     }
 
+    // Only a private copy of the member's own, still in the backup folder, is ever written over or counted.
+    private static func usable(_ file: [String: Any], in folder: String) -> Bool {
+        guard file["shared"] as? Bool == false, file["trashed"] as? Bool == false, file["ownedByMe"] as? Bool == true,
+              (file["parents"] as? [String])?.first == folder else { return false }
+        return true
+    }
+
     func updateFile(_ id: String, folder: String, payload: Data) async throws {
         let info = url("\(DriveClient.filesURL)/\(id)", [URLQueryItem(name: "fields", value: "parents,shared,trashed,ownedByMe")])
         let (response, bytes) = try await send(info, method: "GET")
-        guard response.statusCode == 200, let file = DriveClient.object(bytes), file["shared"] as? Bool == false,
-              file["trashed"] as? Bool == false, file["ownedByMe"] as? Bool == true,
-              (file["parents"] as? [String])?.first == folder else { throw DriveError.failed }
+        guard response.statusCode == 200, let file = DriveClient.object(bytes),
+              DriveClient.usable(file, in: folder) else { throw DriveError.failed }
         _ = try await upload(id: id, metadata: Data(), payload: payload)
     }
 
-    // Drive keeps a SHA-256 of what it stores: true for our bytes, no download needed. False for a trashed copy,
-    // which Drive still serves but updateFile refuses. Nil when only reading the file can tell.
-    func holds(_ id: String, sha256 expected: String) async throws -> Bool? {
-        let file = url("\(DriveClient.filesURL)/\(id)", [URLQueryItem(name: "fields", value: "sha256Checksum,trashed")])
+    // Drive keeps a SHA-256 of what it stores: true for our bytes, no download needed. False for a copy updateFile
+    // would refuse, although Drive may still serve it. Nil when only reading the file can tell.
+    func holds(_ id: String, sha256 expected: String, folder: String) async throws -> Bool? {
+        let file = url("\(DriveClient.filesURL)/\(id)", [URLQueryItem(name: "fields", value: "sha256Checksum,trashed,shared,ownedByMe,parents")])
         let (response, data) = try await send(file, method: "GET")
-        guard response.statusCode == 200, let details = DriveClient.object(data),
-              let trashed = details["trashed"] as? Bool else { return nil }
-        if trashed { return false }
+        guard response.statusCode == 200, let details = DriveClient.object(data) else { return nil }
+        guard DriveClient.usable(details, in: folder) else { return false }
         guard let stored = details["sha256Checksum"] as? String, let ours = Data(base64Encoded: expected),
               stored.lowercased() == ours.map({ String(format: "%02x", $0) }).joined() else { return nil }
         return true

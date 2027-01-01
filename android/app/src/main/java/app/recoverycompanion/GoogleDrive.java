@@ -193,24 +193,27 @@ final class GoogleDrive {
 
     void deleteFile(String id) throws IOException { call(FILES + "/" + enc(id), "DELETE", null, null); }
 
-    // Drive's checksum and trash state, lower case without spaces; empty when it does not answer.
+    // Drive's checksum and what updateFile checks, without spaces; null when it does not answer.
     private String details(String id) throws IOException {
-        HttpURLConnection connection = open(FILES + "/" + enc(id) + "?fields=sha256Checksum,trashed", "GET");
+        HttpURLConnection connection = open(FILES + "/" + enc(id) + "?fields=sha256Checksum,trashed,shared,ownedByMe,parents", "GET");
         try {
-            if (connection.getResponseCode() != 200) return "";
-            return read(connection.getInputStream()).toLowerCase(Locale.ROOT).replaceAll("\\s", "");
+            if (connection.getResponseCode() != 200) return null;
+            return read(connection.getInputStream()).replaceAll("\\s", "");
         } finally {
             connection.disconnect();
         }
     }
 
-    boolean matches(String id, String expected) throws IOException {
+    boolean matches(String id, String expected, String folder) throws IOException {
         String details = details(id);
-        // Drive still serves a trashed copy, but updateFile refuses it and Drive will purge it: not there.
-        if (details.contains("\"trashed\":true")) return false;
-        // Drive keeps a SHA-256 of what it stores, so our bytes need no download.
-        String hex = String.format("%064x", new BigInteger(1, Base64.getDecoder().decode(expected)));
-        if (details.contains("\"trashed\":false") && details.contains("\"sha256checksum\":\"" + hex + "\"")) return true;
+        if (details != null) {
+            // A copy updateFile would refuse is not there, although Drive may still serve its bytes.
+            if (!details.contains("\"trashed\":false") || !details.contains("\"shared\":false")
+                || !details.contains("\"ownedByMe\":true") || !details.contains("\"parents\":[\"" + folder + "\"")) return false;
+            // Drive keeps a SHA-256 of what it stores, so our bytes need no download.
+            String hex = String.format("%064x", new BigInteger(1, Base64.getDecoder().decode(expected)));
+            if (details.toLowerCase(Locale.ROOT).contains("\"sha256checksum\":\"" + hex + "\"")) return true;
+        }
         // Any other answer: read the file itself, which also handles a missing file and errors.
         HttpURLConnection connection = open(FILES + "/" + enc(id) + "?alt=media", "GET");
         try {

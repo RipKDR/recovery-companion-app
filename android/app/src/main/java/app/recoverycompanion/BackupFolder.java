@@ -128,7 +128,7 @@ final class BackupFolder {
         String current = prefs.getString("current", null);
         String previous = prefs.getString("previous", null);
         String checksum = prefs.getString("checksum", null);
-        boolean good = current != null && matches(kind, current, checksum);
+        boolean good = current != null && matches(kind, current, checksum, folder);
         byte[] plaintext = data.getBytes(StandardCharsets.UTF_8);
         byte[] snapshot;
         byte[] envelope;
@@ -143,7 +143,7 @@ final class BackupFolder {
         requireAccess();
         // Reuse an older file only if both files still match. Other documents are never touched.
         String olderChecksum = prefs.getString("olderChecksum", null);
-        boolean olderGood = previous != null && !previous.equals(current) && matches(kind, previous, olderChecksum);
+        boolean olderGood = previous != null && !previous.equals(current) && matches(kind, previous, olderChecksum, folder);
         boolean reuse = good && olderGood;
         requireAccess();
         String name = "copy-" + UUID.randomUUID() + ".enc";
@@ -167,7 +167,7 @@ final class BackupFolder {
                 if (onDrive) drive.updateFile(target, folder, envelope, unlocked);
                 else putLocal(Uri.parse(target), envelope);
             }
-            if (!matches(kind, target, digest)) throw new IOException("File verification failed");
+            if (!matches(kind, target, digest, folder)) throw new IOException("File verification failed");
         } catch (Exception error) {
             // Clean up only a new, unverified file from this attempt. Never delete either known slot.
             if (!reuse) {
@@ -194,9 +194,9 @@ final class BackupFolder {
         }
     }
 
-    private boolean matches(String kind, String id, String expected) throws Exception {
+    private boolean matches(String kind, String id, String expected, String folder) throws Exception {
         if (expected == null) return false;
-        if (DRIVE.equals(kind)) return drive.matches(id, expected);
+        if (DRIVE.equals(kind)) return drive.matches(id, expected, folder);
         return matchesLocal(Uri.parse(id), expected);
     }
 
