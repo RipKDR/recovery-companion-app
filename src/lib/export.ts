@@ -64,7 +64,7 @@ async function shareFileNatively(blob: Blob, filename: string) {
 }
 
 function todayStamp(): string {
-  return new Date().toISOString().split('T')[0]
+  return new Date().toLocaleDateString('en-CA') // YYYY-MM-DD on this phone; toISOString() would give the UTC day.
 }
 
 /** Manual and automatic full copies must carry the same recordings and book covers. */

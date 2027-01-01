@@ -358,7 +358,7 @@ export default function SponsorView() {
     if (session !== sessionRef.current) return undefined
     await downloadBlob(
       new Blob([encrypted], { type: 'application/octet-stream' }),
-      `sponsor-notes-${nowISO.slice(0, 10)}.enc`,
+      `sponsor-notes-${new Date(nowISO).toLocaleDateString('en-CA')}.enc`,
     )
     return session === sessionRef.current ? nowISO : undefined
   }
