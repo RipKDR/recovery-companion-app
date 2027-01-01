@@ -65,7 +65,6 @@ export default function Achievements() {
   const stepAnswers = useRecoveryStore((s) => s.stepAnswers)
   const stepBooks = useRecoveryStore((s) => s.stepBooks)
   const journalEntries = useRecoveryStore((s) => s.journalEntries)
-  const streaks = useRecoveryStore((s) => s.streaks)
   const dailyCards = useRecoveryStore((s) => s.dailyCards)
   const meetings = useRecoveryStore((s) => s.meetings)
   const fellowshipContacts = useRecoveryStore((s) => s.fellowshipContacts)
@@ -93,7 +92,6 @@ export default function Achievements() {
       stepAnswers,
       stepBooks,
       journalEntries,
-      streaks,
       dailyCards,
       meetings,
       fellowshipContacts,
@@ -118,7 +116,7 @@ export default function Achievements() {
         return { category, done, ahead }
       })
       .filter((section) => section.done.length || section.ahead.length)
-  }, [achievements, profile, stepAnswers, stepBooks, journalEntries, streaks, dailyCards, meetings, fellowshipContacts, unlockedAchievements])
+  }, [achievements, profile, stepAnswers, stepBooks, journalEntries, dailyCards, meetings, fellowshipContacts, unlockedAchievements])
 
   // Newest first, whatever they were for.
   const kept = sections

@@ -1,15 +1,14 @@
 import { deleteSponsorSnapshot } from '@/lib/sponsor-link/client'
 import { BASELINE } from '@/lib/unlocks'
 import { closeMailbox } from '@/lib/voice-link/client'
-import { createStreak, isStreakBroken, recordStreakActivity, resetStreak } from '@/lib/streaks'
 import { clearMedia } from '@/lib/media'
 import { NA_LIST_KEY, ONLINE_LIST_KEY, storageManager } from '@/lib/storage'
 import { sanitizeCleanDateISO } from '@/lib/time'
-import { initialRecoveryData, longIdSuffix } from '../state'
+import { createDefaultCopilotSettings, initialRecoveryData, longIdSuffix } from '../state'
 import { mergeBooks } from '../step-books'
 import { backupMeetings, restoreMeetings } from '../meeting-backup'
 import type { Slice } from '../slice-types'
-import type { DailyCard, DailyNote, FoundKeepsake, Garden, HardDayPlan, RecoveryPoints, Reflection, ReflectionDraft, RoomSession, StreakType, Streaks } from '../types'
+import type { AISponsorChat, AISponsorMessage, DailyCard, DailyNote, FoundKeepsake, Garden, HardDayPlan, RecoveryPoints, Reflection, ReflectionDraft, RoomSession } from '../types'
 
 // A restored edit keeps both versions, but importing the same file twice adds nothing.
 function mergePlans(plans: HardDayPlan[]) {
@@ -19,6 +18,30 @@ function mergePlans(plans: HardDayPlan[]) {
     if (!unique.has(key)) unique.set(key, plan)
   }
   return [...unique.values()]
+}
+
+/** A backup file is untrusted, and the chat screen sorts and prints these. */
+function isChatMessage(value: unknown): value is AISponsorMessage {
+  const message = value as Partial<AISponsorMessage> | null
+  return (
+    typeof message?.id === 'string' &&
+    (message.role === 'user' || message.role === 'assistant') &&
+    typeof message.content === 'string' &&
+    typeof message.timestamp === 'string'
+  )
+}
+
+/** The chat comes back. What may be sent stays this phone's choice, except that a saved opt-out is kept. */
+function restoreChat(current: AISponsorChat, saved?: AISponsorChat): AISponsorChat {
+  const messages = Object.fromEntries(Object.values(saved?.messages ?? {}).filter(isChatMessage).map((message) => [message.id, message]))
+  const optOuts = Object.entries(saved?.settings ?? {}).filter(([key, value]) => key.startsWith('include') && value === false)
+  return {
+    ...current,
+    messages: { ...messages, ...current?.messages },
+    settings: { ...createDefaultCopilotSettings(), ...current?.settings, ...Object.fromEntries(optOuts) },
+    weeklyDigest: current?.weeklyDigest ?? saved?.weeklyDigest,
+    detectedPatterns: current?.detectedPatterns ?? saved?.detectedPatterns,
+  }
 }
 
 interface Timestamped {
@@ -185,14 +208,6 @@ function mergeRecoveryPoints(local: RecoveryPoints, incoming: RecoveryPoints | u
   }
 }
 
-const STREAK_TYPES: StreakType[] = ['journaling', 'dailyCards', 'meetings', 'stepWork', 'recoveryRhythm']
-
-function streakUpdater(type: StreakType) {
-  return (state: { streaks: Streaks }) => ({
-    streaks: { ...state.streaks, [type]: recordStreakActivity(state.streaks[type], new Date().toISOString()) },
-  })
-}
-
 export const createAccountSlice: Slice<
   | 'updateEmergencyAction'
   | 'saveHardDayPlan'
@@ -212,12 +227,6 @@ export const createAccountSlice: Slice<
   | 'exportData'
   | 'importData'
   | 'clearAllData'
-  | 'updateStreakForJournal'
-  | 'updateStreakForDailyCard'
-  | 'updateStreakForMeeting'
-  | 'updateStreakForStepWork'
-  | 'checkAllStreaks'
-  | 'getStreak'
   | 'celebrateMilestone'
   | 'getCelebratedMilestones'
   | 'unlockAchievement'
@@ -323,6 +332,7 @@ export const createAccountSlice: Slice<
         : data.profile ? { ...data.profile, cleanDate: sanitizeCleanDateISO(data.profile.cleanDate) } : undefined,
       ...restoreMeetings(state, data),
       ...mergeBooks(state, data),
+      aiSponsorChat: restoreChat(state.aiSponsorChat, data.aiSponsorChat),
       voiceNotes: mergeByUpdatedAt(state.voiceNotes, data.voiceNotes ?? {}),
       journalDrafts: { ...data.journalDrafts, ...state.journalDrafts },
       reflections: mergeReflections(state.reflections, data.reflections ?? {}),
@@ -394,30 +404,6 @@ export const createAccountSlice: Slice<
       // Recovery metadata and removal tombstones leave with everything else.
     }
   },
-
-  updateStreakForJournal: () => set(streakUpdater('journaling')),
-  updateStreakForDailyCard: () => set(streakUpdater('dailyCards')),
-  updateStreakForMeeting: () => set(streakUpdater('meetings')),
-  updateStreakForStepWork: () => set(streakUpdater('stepWork')),
-
-  checkAllStreaks: () =>
-    set((state) => {
-      const streaks: Streaks = { ...state.streaks }
-      let changed = false
-      if (!streaks.recoveryRhythm) {
-        streaks.recoveryRhythm = createStreak('recoveryRhythm')
-        changed = true
-      }
-      STREAK_TYPES.forEach((type) => {
-        if (isStreakBroken(streaks[type])) {
-          streaks[type] = resetStreak(streaks[type])
-          changed = true
-        }
-      })
-      return changed ? { streaks } : state
-    }),
-
-  getStreak: (type) => get().streaks[type],
 
   celebrateMilestone: (milestone) =>
     set((state) => ({ celebratedMilestones: { ...state.celebratedMilestones, [milestone.id]: milestone } })),

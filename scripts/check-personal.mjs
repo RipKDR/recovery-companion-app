@@ -365,6 +365,25 @@ try {
     assert.equal(await page.evaluate(() => window.homes.size), 1, 'Home is built once')
     assert.ok(await id('evening-inventory-card').isVisible())
     console.log('PASS a reminder tapped on another screen opens its check-in, and each page is built once')
+
+    // A screen reader's double tap sends the keyring a click and no key.
+    await page.goto(url)
+    await id('keyring').waitFor()
+    await page.evaluate(() => { window.buzzes = 0; navigator.vibrate = () => ++window.buzzes > 0 })
+    await id('keyring').evaluate((ring) => ring.click())
+    await page.waitForFunction(() => window.buzzes > 0) // also loads the haptics code
+    // Count only what a click sets off at once. Tags that knock together buzz later, on animation frames.
+    const buzzesFrom = (selector) =>
+      page.evaluate(async (target) => {
+        window.buzzes = 0
+        document.querySelector(target).click()
+        for (let turn = 0; turn < 50; turn++) await null
+        return window.buzzes
+      }, selector)
+    assert.equal(await buzzesFrom('[data-testid=keyring]'), 1, 'a click on the keyring jingles it')
+    // A finger tap lands on the canvas, which jingles from its pointer handlers; the click that follows must not.
+    assert.equal(await buzzesFrom('[data-testid=keyring] canvas'), 0, 'a click bubbling up from a finger tap does nothing')
+    console.log('PASS a click on the keyring itself jingles it once, and a finger tap is not jingled twice')
     await moving.ctx.close()
   }
 

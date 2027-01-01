@@ -47,7 +47,6 @@ export default function Home() {
   const setMiddayPulseCheck = useRecoveryStore((state) => state.setMiddayPulseCheck)
   const setEveningInventory = useRecoveryStore((state) => state.setEveningInventory)
   const { steps, current } = useStepProgress()
-  const checkAllStreaks = useRecoveryStore((state) => state.checkAllStreaks)
   const trackAnalyticsEvent = useRecoveryStore((state) => state.trackAnalyticsEvent)
   const detectRiskSignals = useRecoveryStore((state) => state.detectRiskSignals)
   const dismissRiskSignal = useRecoveryStore((state) => state.dismissRiskSignal)
@@ -100,9 +99,8 @@ export default function Home() {
   }, [detectRiskSignals, dailyCard?.updatedAtISO])
 
   useEffect(() => {
-    checkAllStreaks()
     trackAnalyticsEvent('app_opened')
-  }, [checkAllStreaks, trackAnalyticsEvent])
+  }, [trackAnalyticsEvent])
 
   // Achievements and points still record for the Achievements page in More; Home doesn't announce them.
   useAchievementUnlocks()

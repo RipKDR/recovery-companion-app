@@ -97,12 +97,13 @@ function AISponsorScreen() {
   const journalEntries = useRecoveryStore((s) => s.journalEntries)
   const stepAnswers = useRecoveryStore((s) => s.stepAnswers)
   const dailyCards = useRecoveryStore((s) => s.dailyCards)
+  const timeZone = useRecoveryStore((s) => s.profile?.timezone)
 
   // The store's addAISponsorMessage can leave `settings` partial; fall back to defaults so the page keeps working.
   const settings = useMemo<CopilotSettings>(() => ({ ...createDefaultCopilotSettings(), ...storedSettings }), [storedSettings])
   const contextWindow = useMemo(
-    () => buildContextWindow(settings, { stepAnswers, journalEntries, dailyCards }),
-    [settings, stepAnswers, journalEntries, dailyCards],
+    () => buildContextWindow(settings, { stepAnswers, journalEntries, dailyCards, timeZone }),
+    [settings, stepAnswers, journalEntries, dailyCards, timeZone],
   )
   const digest = isWeeklyDigest(storedDigest) ? storedDigest : undefined
   const patternCount = toDetectedPatterns(storedPatterns)?.length ?? 0

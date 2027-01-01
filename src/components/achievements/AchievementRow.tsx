@@ -4,33 +4,6 @@ import { achievementText, type Achievement } from '@/lib/achievements'
 /** Criteria that are simply met or not; a "0 of 1" or "3 of 4" count would mean nothing. */
 const ALL_OR_NOTHING: ReadonlySet<string> = new Set(['step_completed', 'has_sponsor'])
 
-interface DoneRowProps {
-  achievement: Achievement
-  icon: LucideIcon
-  /** "Done 12 November 2026", or just "Done" when the date was not kept. */
-  doneLabel: string
-  onOpen: () => void
-}
-
-/** Something the member has done, kept like a keepsake: a medal in full colour, the day, and a sheet with the rest. */
-export function DoneAchievementTile({ achievement, icon: Icon, doneLabel, onOpen }: DoneRowProps) {
-  return (
-    <button
-      type="button"
-      onClick={onOpen}
-      data-testid={`achievement-${achievement.id}`}
-      data-state="done"
-      className="flex h-full w-full flex-col items-center gap-2 rounded-2xl border border-border bg-card px-3 py-4 text-center transition-transform duration-150 [overflow-wrap:anywhere] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-    >
-      <span className="grid size-16 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary to-primary/70 text-primary-foreground shadow-[inset_0_2px_0_rgba(255,255,255,.35),inset_0_-3px_0_rgba(0,0,0,.2),0_6px_14px_-8px_rgba(0,0,0,.6)] ring-4 ring-primary/20">
-        <Icon className="size-7" strokeWidth={1.75} aria-hidden="true" />
-      </span>
-      <span className="text-[0.9375rem] font-semibold leading-snug text-foreground">{achievementText(achievement, 'title')}</span>
-      <span className="text-xs text-muted-foreground">{doneLabel}</span>
-    </button>
-  )
-}
-
 interface AheadRowProps {
   achievement: Achievement
   icon: LucideIcon
