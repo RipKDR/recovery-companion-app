@@ -620,6 +620,96 @@ const CASES = {
     await ctx.close()
   },
 
+  // A fresh tap during the wave is in check-colours. This one was down before it: the picture of the page would eat it.
+  async 'a finger already on Talk, Call or Text when the colour changes still lands'() {
+    const { ctx, page, id } = await open()
+    await firstTag(page)
+    // Noted, never dialled.
+    await page.evaluate(() => {
+      window.called = []
+      document.addEventListener('click', (event) => {
+        const href = event.target.closest('a[href^="tel:"],a[href^="sms:"]')?.getAttribute('href')
+        if (!href) return
+        event.preventDefault()
+        window.called.push(href)
+      }, true)
+    })
+    await id('nav-more').tap()
+    /** Finger down, the app comes back on the day of a new keytag, its colour changes, finger up. */
+    const heldThrough = async (control, day) => {
+      const box = await control.boundingBox()
+      await page.clock.setSystemTime(new Date(`${day}T09:00:00+11:00`))
+      const finger = await touch(page)
+      await finger.down({ x: box.x + box.width / 2, y: box.y + box.height / 2 })
+      await page.evaluate(() => new Promise((done) => {
+        new MutationObserver((_, watch) => {
+          watch.disconnect()
+          done()
+        }).observe(document.documentElement, { attributes: true, attributeFilter: ['style'] })
+        document.dispatchEvent(new Event('visibilitychange'))
+      }))
+      await finger.up()
+      await page.waitForFunction(() => !document.documentElement.hasAttribute('data-wave'))
+      // A lost tap never arrives, so there is nothing to wait for but time.
+      await page.waitForTimeout(300)
+    }
+    await heldThrough(id('nav-emergency'), '2027-02-10')
+    const opened = await page.locator('#support-dialog').count()
+    if (!opened) await id('nav-emergency').tap()
+    await id('talk-add-name').fill('Sam')
+    await id('talk-add-phone').fill('0400 000 000')
+    await id('talk-add-save').tap()
+    await heldThrough(page.locator('#support-dialog a[href^="tel:0400"]'), '2027-08-10')
+    await heldThrough(page.locator('#support-dialog a[href^="sms:0400"]').first(), '2028-02-10')
+    const called = await page.evaluate(() => window.called.map((href) => href.slice(0, 14)))
+    assert.deepEqual({ opened, called }, { opened: 1, called: ['tel:0400000000', 'sms:0400000000'] })
+    await ctx.close()
+  },
+
+  async 'no wave starts while any finger is down, and one never seen to lift does not stop later waves'() {
+    const { ctx, page, id } = await open()
+    await firstTag(page)
+    await id('nav-more').tap()
+    const cdp = await ctx.newCDPSession(page)
+    const send = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
+    const talk = await id('nav-emergency').boundingBox()
+    const rest = { x: talk.x + talk.width / 2, y: talk.y + talk.height / 2, id: 1 }
+    const other = { x: 8, y: 200, id: 2 }
+    /** The app comes back on the day of a new keytag. Whether its colour came as a wave. */
+    const waved = async (day) => {
+      await page.clock.setSystemTime(new Date(`${day}T09:00:00+11:00`))
+      const wave = await page.evaluate(() => new Promise((done) => {
+        const root = document.documentElement
+        new MutationObserver((_, watch) => {
+          watch.disconnect()
+          done(root.hasAttribute('data-wave'))
+        }).observe(root, { attributes: true, attributeFilter: ['style'] })
+        document.dispatchEvent(new Event('visibilitychange'))
+      }))
+      await page.waitForFunction(() => !document.documentElement.hasAttribute('data-wave'))
+      return wave
+    }
+    await send('touchStart', rest)
+    await send('touchStart', rest, other)
+    await send('touchEnd', other)
+    const oneStillDown = await waved('2027-02-10')
+    await send('touchCancel')
+    // The app is left with a finger down, and no lift or cancel ever arrives.
+    await send('touchStart', rest)
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+    const afterBlur = await waved('2027-08-10')
+    await send('touchCancel')
+    await send('touchStart', rest)
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })
+      document.dispatchEvent(new Event('visibilitychange'))
+      delete document.hidden
+    })
+    const afterHidden = await waved('2028-02-10')
+    assert.deepEqual({ oneStillDown, afterBlur, afterHidden }, { oneStillDown: false, afterBlur: true, afterHidden: true })
+    await ctx.close()
+  },
+
   async 'with less motion asked for, by the phone or in Settings, nothing moves anywhere'() {
     for (const by of ['the phone', 'Settings']) {
       const { ctx, page, id, settle } = await open({ reducedMotion: by === 'the phone' ? 'reduce' : 'no-preference' })
