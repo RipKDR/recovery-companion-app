@@ -9,7 +9,7 @@ import {
 } from '../../src/lib/ai-budget.ts'
 
 // AI Sponsor chat endpoint (Vercel function). Port of the original Express route
-// (docs/reference/original-server-routes.ts) from Gemini to OpenCode Zen free models
+// from Gemini to OpenCode Zen free models
 // (OpenAI-compatible chat completions). Env: OPENCODE_API_KEY, optional AI_MODELS (comma list, tried in order),
 // optional AI_DAILY_REQUEST_LIMIT (shared daily request cap, default 500; 0 disables Writing Helper).
 // Only the message the member saw is forwarded. Never reassemble private history for older app versions.
