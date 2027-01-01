@@ -1,4 +1,3 @@
-import { recordStreakActivity } from '@/lib/streaks'
 import type { Slice } from '../slice-types'
 import { longIdSuffix } from '../state'
 import { stepAnswerKey } from '../step-answer-key'
@@ -65,7 +64,6 @@ export const createBooksAndVoicesSlice: Slice<
             lastStepQuestion: { ...book.lastStepQuestion, [answer.stepNumber]: answer.questionId },
           },
         },
-        streaks: { ...state.streaks, stepWork: recordStreakActivity(state.streaks.stepWork, new Date().toISOString()) },
       }
     })
   },

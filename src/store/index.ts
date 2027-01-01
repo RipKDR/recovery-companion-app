@@ -1,5 +1,4 @@
 import { create } from 'zustand'
-import { recordStreakActivity } from '@/lib/streaks'
 import type { NewJournalEntry } from './types'
 import { persist, type PersistStorage } from 'zustand/middleware'
 import { storageManager } from '@/lib/storage'
@@ -168,9 +167,6 @@ export async function finishJournalEntry(entry: NewJournalEntry, editingId?: str
     return {
       journalEntries: { ...state.journalEntries, [id]: saved },
       journalDrafts,
-      streaks: editingId ? state.streaks : {
-        ...state.streaks, journaling: recordStreakActivity(state.streaks.journaling, updatedAtISO),
-      },
     }
   }
   if (!(await write({ state: { ...before, ...apply(before) }, version: STORE_VERSION }))) return false

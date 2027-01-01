@@ -11,7 +11,7 @@
 - A few more things live outside the store and outside backups: the two games, the light or dark choice, Writing Helper consent, NA's downloaded meeting lists and voice-link recovery.
 
 ## UI (`@/components/ui/*`)
-accordion, alert, alert-dialog, badge, button (`buttonVariants`; every click vibrates), card, checkbox, collapsible, command (cmdk), dialog, drawer (vaul), dropdown-menu, input, label, progress, radio-group, scroll-area, select, separator, sheet, skeleton (`variant`), slider, switch, tabs, textarea, toast, toaster, tooltip. Made for this app: close-on-back, confirm-sheet, field-styles, flip-list, form-sheet, outcome-question, section (the grouped rows on More and Settings), undo-bar.
+accordion, button (`buttonVariants`; every click vibrates), command (cmdk), dialog, drawer (vaul), dropdown-menu, select, sheet, skeleton (`variant`), slider, switch, tabs, toast, toaster, tooltip. Made for this app: close-on-back, confirm-sheet, fact-list, field-styles, flip-list, form-sheet, page-title, section (the grouped rows on More and Settings), undo-bar. Text inputs are native elements styled with `field-styles`.
 - Toasts: `useToast()` / `toast()` from `@/hooks/use-toast` (at most 1 toast at a time).
 - Shared component: `@/components/MilestoneDialog`.
 
@@ -32,7 +32,7 @@ accordion, alert, alert-dialog, badge, button (`buttonVariants`; every click vib
 2. Read the store with a selector per field or action: `useRecoveryStore((s) => s.addJournalEntry)`. Never call `setState` from pages.
    Never return a fresh array or object from a selector (`(s) => s.getJournalEntries()` loops forever in zustand 5).
    Select the getter and call it in render, derive from raw fields with `useMemo`, or use `useShallow`.
-3. Match the nearest existing screen and `design.md`. `docs/reference/` describes the old app and is history. Keep `data-testid`s: the browser suites use them.
+3. Match the nearest existing screen and `design.md`. The old app's captured bundles and screenshots were removed from the tree; find them in git history before `f59f66b` if ever needed. Keep `data-testid`s: the browser suites use them.
 4. Use the ui primitives and `@/lib` helpers listed above rather than re-implementing them. Icons come from `lucide-react`; 1.x aliases such as `CircleAlert` and `BookMarked` exist.
 5. Types: you may add optional fields to `store/types.ts`. Don't rename fields or change the persisted shape.
 6. No `any`, no `as` casts, `import type` for types. Before handing back, run `pnpm check:fast` and the browser suites the change affects.

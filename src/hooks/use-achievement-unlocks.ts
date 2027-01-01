@@ -14,7 +14,6 @@ export function useAchievementUnlocks() {
   const dailyCards = useRecoveryStore((state) => state.dailyCards)
   const meetings = useRecoveryStore((state) => state.meetings)
   const fellowshipContacts = useRecoveryStore((state) => state.fellowshipContacts)
-  const streaks = useRecoveryStore((state) => state.streaks)
   const unlockAchievement = useRecoveryStore((state) => state.unlockAchievement)
   const trackAnalyticsEvent = useRecoveryStore((state) => state.trackAnalyticsEvent)
 
@@ -47,7 +46,6 @@ export function useAchievementUnlocks() {
     dailyCards,
     meetings,
     fellowshipContacts,
-    streaks,
     unlockAchievement,
     trackAnalyticsEvent,
   ])

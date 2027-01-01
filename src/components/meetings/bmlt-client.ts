@@ -370,16 +370,3 @@ export function isCacheValid(cache: MeetingSearchCache | undefined): cache is Me
   // Offline results outlive their expiry. The screen shows the saved time, never calls them fresh.
   return Array.isArray(cache.meetings) && Number.isFinite(Date.parse(cache.expiresAtISO ?? '')) && Number.isFinite(Date.parse(cache.cachedAtISO ?? ''))
 }
-
-/** Cached meetings if the cache is fresh, within ~5 km of the location and within 10 km of the radius. */
-export function getCachedMeetingsFor(
-  cache: MeetingSearchCache | undefined,
-  location: Coordinates,
-  radiusKm: number,
-  maxDriftKm = 5,
-): MeetingSearchCache['meetings'] | null {
-  if (!isCacheValid(cache) || !cache.location) return null
-  const driftKm = Math.abs(Math.sqrt((cache.location.lat - location.lat) ** 2 + (cache.location.lng - location.lng) ** 2) * 111)
-  if (driftKm > maxDriftKm || Math.abs((cache.radiusKm ?? NaN) - radiusKm) > 10) return null
-  return cache.meetings
-}

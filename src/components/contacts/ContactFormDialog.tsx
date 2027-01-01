@@ -108,7 +108,7 @@ export function ContactFormDialog({
                 type="button"
                 onClick={onAskVoice}
                 disabled={!form.name.trim() || invalidPhone}
-                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground/[0.07] px-5 py-3 text-center text-base font-semibold text-foreground hover:bg-foreground/[0.11] disabled:opacity-50focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground/[0.07] px-5 py-3 text-center text-base font-semibold text-foreground hover:bg-foreground/[0.11] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 data-testid="button-contact-voice"
               >
                 <Mic className="h-4 w-4 shrink-0" aria-hidden="true" />

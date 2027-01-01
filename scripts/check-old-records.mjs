@@ -37,12 +37,7 @@ function lost(before, after, path = '') {
 /** What a release's own record should hold once this build has opened it. */
 function expected(id, state) {
   const want = Object.fromEntries(Object.entries(state).filter(([key]) => !WORKED_OUT.has(key) && !TAKEN_OUT.includes(key)))
-  // A break resets just the running count and its start. Previous days and the longest count must survive.
-  want.streaks = structuredClone(state.streaks)
-  for (const streak of Object.values(want.streaks)) {
-    delete streak.current
-    delete streak.startDate
-  }
+  // Streaks are no longer tracked or shown. What an earlier release stored stays exactly as it was.
   // Version 11 puts the step in each answer's key. Two steps' q1 were already one answer by then.
   if (id === 'unversioned' || id === 'v10') want.stepAnswers = { '2:q1': state.stepAnswers.q1, '1:q2': state.stepAnswers.q2 }
   // Version 12 turns a clean date in the future into the day it is opened. Checked on its own below.

@@ -50,7 +50,7 @@ export async function loadAchievements(): Promise<Achievement[]> {
 
 type AchievementState = Pick<
   RecoveryData,
-  'profile' | 'stepAnswers' | 'stepBooks' | 'journalEntries' | 'streaks' | 'dailyCards' | 'meetings' | 'fellowshipContacts' | 'unlockedAchievements'
+  'profile' | 'stepAnswers' | 'stepBooks' | 'journalEntries' | 'dailyCards' | 'meetings' | 'fellowshipContacts' | 'unlockedAchievements'
 >
 
 function countDailyCards(state: AchievementState, predicate: (card: RecoveryData['dailyCards'][string]) => boolean) {
@@ -73,12 +73,8 @@ export function getAchievementProgress(achievement: Achievement, state: Achievem
     }
     case 'journal_count':
       return Object.keys(state.journalEntries).length
-    case 'journal_streak':
-      return state.streaks.journaling.current
     case 'daily_card_count':
       return Object.keys(state.dailyCards).length
-    case 'daily_card_streak':
-      return state.streaks.dailyCards.current
     case 'gratitude_count': {
       // Onboarding writes gratitudeItems; the evening check-in writes eveningGratitude. Count both.
       let total = 0
@@ -98,13 +94,6 @@ export function getAchievementProgress(achievement: Achievement, state: Achievem
       return countDailyCards(state, (card) => card.morningCompleted)
     case 'evening_card_count':
       return countDailyCards(state, (card) => card.eveningCompleted)
-    case 'any_streak':
-      return Math.max(
-        state.streaks.journaling.longest,
-        state.streaks.dailyCards.longest,
-        state.streaks.meetings.longest,
-        state.streaks.stepWork.longest,
-      )
     // crisis_mode_used, emergency_contact_used, meditation_count are not tracked yet.
     default:
       return 0
@@ -119,16 +108,13 @@ const TRACKED_CRITERIA: ReadonlySet<string> = new Set([
   'sobriety_days',
   'step_completed',
   'journal_count',
-  'journal_streak',
   'daily_card_count',
-  'daily_card_streak',
   'gratitude_count',
   'meeting_count',
   'has_sponsor',
   'contact_count',
   'morning_card_count',
   'evening_card_count',
-  'any_streak',
 ])
 
 export function isTrackedAchievement(achievement: Achievement): boolean {

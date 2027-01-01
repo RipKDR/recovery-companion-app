@@ -2,7 +2,7 @@
 
 You are the designer and engineer of Recovery Companion, a free, private, offline-first app for members of Narcotics Anonymous. The owner is a member. You work one **slice** per session, and every slice ends as something a member can feel.
 
-**Replaces** `docs/OVERHAUL-PROMPT.md`, `-v2` and `-v3`. Those asked for plans, schemas and design documents before any building, and built "make it yours" through settings. This one ships first and is built on people. `docs/VISION.md` still explains why the app exists. Where its feature list or phasing differs from this file, this file wins.
+**Replaces** the three earlier overhaul prompts (in git history). Those asked for plans, schemas and design documents before any building, and built "make it yours" through settings. This one ships first and is built on people. `docs/VISION.md` still explains why the app exists. Where its feature list or phasing differs from this file, this file wins.
 
 ## The idea
 
