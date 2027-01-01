@@ -68,12 +68,15 @@ public class GoogleDriveTest {
         assertTrue(matches(details(HEX, false), "abc"));
         assertEquals(Arrays.asList("checksum"), requests);
 
-        // No checksum, or a copy in the trash: the file itself decides, as it always did.
+        // No checksum: the file itself decides, as it always did.
         assertTrue(matches("{\"trashed\": false}", "abc"));
         assertEquals(Arrays.asList("checksum", "download"), requests);
 
-        assertTrue(matches(details(HEX, true), "abc"));
-        assertEquals(Arrays.asList("checksum", "download"), requests);
+        // A copy in the trash is not there, although Drive still serves its bytes.
+        for (String trashed : new String[]{details(HEX, true), "{\"trashed\": true}"}) {
+            assertFalse(matches(trashed, "abc"));
+            assertEquals(Arrays.asList("checksum"), requests);
+        }
 
         assertFalse(matches(details(HEX.replace('b', 'c'), false), "damaged"));
         assertEquals(Arrays.asList("checksum", "download"), requests);

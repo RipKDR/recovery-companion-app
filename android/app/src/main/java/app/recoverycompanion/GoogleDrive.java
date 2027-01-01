@@ -193,21 +193,24 @@ final class GoogleDrive {
 
     void deleteFile(String id) throws IOException { call(FILES + "/" + enc(id), "DELETE", null, null); }
 
-    // Drive keeps a SHA-256 of what it stores. True only for our bytes outside the trash: no download needed.
-    private boolean driveVouchesFor(String id, String expected) throws IOException {
-        String hex = String.format("%064x", new BigInteger(1, Base64.getDecoder().decode(expected)));
+    // Drive's checksum and trash state, lower case without spaces; empty when it does not answer.
+    private String details(String id) throws IOException {
         HttpURLConnection connection = open(FILES + "/" + enc(id) + "?fields=sha256Checksum,trashed", "GET");
         try {
-            if (connection.getResponseCode() != 200) return false;
-            String details = read(connection.getInputStream()).toLowerCase(Locale.ROOT).replaceAll("\\s", "");
-            return details.contains("\"trashed\":false") && details.contains("\"sha256checksum\":\"" + hex + "\"");
+            if (connection.getResponseCode() != 200) return "";
+            return read(connection.getInputStream()).toLowerCase(Locale.ROOT).replaceAll("\\s", "");
         } finally {
             connection.disconnect();
         }
     }
 
     boolean matches(String id, String expected) throws IOException {
-        if (driveVouchesFor(id, expected)) return true;
+        String details = details(id);
+        // Drive still serves a trashed copy, but updateFile refuses it and Drive will purge it: not there.
+        if (details.contains("\"trashed\":true")) return false;
+        // Drive keeps a SHA-256 of what it stores, so our bytes need no download.
+        String hex = String.format("%064x", new BigInteger(1, Base64.getDecoder().decode(expected)));
+        if (details.contains("\"trashed\":false") && details.contains("\"sha256checksum\":\"" + hex + "\"")) return true;
         // Any other answer: read the file itself, which also handles a missing file and errors.
         HttpURLConnection connection = open(FILES + "/" + enc(id) + "?alt=media", "GET");
         try {

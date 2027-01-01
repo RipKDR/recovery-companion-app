@@ -208,7 +208,7 @@ final class BackupStore {
 
     private func matches(_ id: String, _ expected: String?) async throws -> Bool {
         guard let expected else { return false }
-        if try await drive.holds(id, sha256: expected) { return true }
+        if let answer = try await drive.holds(id, sha256: expected) { return answer }
         // Any other answer: read the file itself, which also handles a missing file and errors.
         guard let remote = try await drive.digest(id) else { return false }
         return remote == expected
@@ -578,14 +578,17 @@ final class DriveClient {
         _ = try await upload(id: id, metadata: Data(), payload: payload)
     }
 
-    // Drive keeps a SHA-256 of what it stores. True only for our bytes outside the trash: no download needed.
-    func holds(_ id: String, sha256 expected: String) async throws -> Bool {
+    // Drive keeps a SHA-256 of what it stores: true for our bytes, no download needed. False for a trashed copy,
+    // which Drive still serves but updateFile refuses. Nil when only reading the file can tell.
+    func holds(_ id: String, sha256 expected: String) async throws -> Bool? {
         let file = url("\(DriveClient.filesURL)/\(id)", [URLQueryItem(name: "fields", value: "sha256Checksum,trashed")])
         let (response, data) = try await send(file, method: "GET")
-        guard response.statusCode == 200, let details = DriveClient.object(data), details["trashed"] as? Bool == false,
-              let stored = details["sha256Checksum"] as? String, let ours = Data(base64Encoded: expected)
-        else { return false }
-        return stored.lowercased() == ours.map { String(format: "%02x", $0) }.joined()
+        guard response.statusCode == 200, let details = DriveClient.object(data),
+              let trashed = details["trashed"] as? Bool else { return nil }
+        if trashed { return false }
+        guard let stored = details["sha256Checksum"] as? String, let ours = Data(base64Encoded: expected),
+              stored.lowercased() == ours.map({ String(format: "%02x", $0) }).joined() else { return nil }
+        return true
     }
 
     func digest(_ id: String) async throws -> String? {
