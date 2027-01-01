@@ -19,7 +19,12 @@ const problems = []
 
 async function open({ width = 360, height = 640, theme = 'dark', reducedMotion = 'reduce', timezoneId = 'Australia/Melbourne' } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, reducedMotion, timezoneId, locale: 'en-AU', serviceWorkers: 'block' })
-  await ctx.route('**/*', (route) => (route.request().url().startsWith(url) && !route.request().url().startsWith(`${url}api/`) ? route.continue() : route.abort()))
+  await ctx.route('**/*', (route) => {
+    const target = route.request().url()
+    if (target.startsWith(url) && !target.startsWith(`${url}api/`)) return route.continue()
+    problems.push(`tried to reach ${target}`)
+    return route.abort()
+  })
   await serveNaList(ctx)
   await ctx.addInitScript((theme) => {
     localStorage.setItem('theme', theme)

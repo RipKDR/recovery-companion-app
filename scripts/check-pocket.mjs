@@ -14,7 +14,7 @@ const issues = []
 const shots = process.env.RC_SCREENSHOTS
 
 try {
-  for (const [width, height, theme, text] of [[360, 740, 'dark', 100], [390, 844, 'light', 100], [320, 680, 'light', 150]]) {
+  for (const [width, height, theme, text] of [[360, 740, 'dark', 100], [390, 844, 'light', 100], [320, 680, 'light', 200]]) {
     if (process.env.RC_WIDTH && Number(process.env.RC_WIDTH) !== width) continue
     const context = await browser.newContext({ viewport: { width, height }, colorScheme: theme, reducedMotion: 'reduce', timezoneId: 'Australia/Melbourne' })
     context.setDefaultTimeout(8500)
