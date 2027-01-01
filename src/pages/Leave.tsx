@@ -45,9 +45,10 @@ const TITLE = 'text-balance font-serif text-[min(2.75rem,13vw)] font-medium lead
 function FileFallback({ busy, sendLabel, onSend, onReady }: { busy: boolean; sendLabel: string; onSend: (recording: Blob, seconds: number) => void; onReady: (ready: boolean) => void }) {
   const [prepared, setPrepared] = useState<Prepared | null>(null)
   const ready = prepared?.ok === true
-  // With a file in hand there is one thing to do, so the notice about the microphone steps aside.
-  useEffect(() => onReady(ready), [ready, onReady])
   const [checking, setChecking] = useState(false)
+  // With a file in hand there is one thing to do, so the notice about the microphone steps aside. A file still being
+  // checked counts too, so a take recorded earlier can't come back and be sent in place of the file just chosen.
+  useEffect(() => onReady(ready || checking), [ready, checking, onReady])
   // Each choice gets a number, so a slow check of an earlier file can never land after a later one.
   const choice = useRef(0)
   const id = useId()
