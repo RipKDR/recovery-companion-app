@@ -40,7 +40,7 @@ A pipe between members, not a mirror of their data: no account, no ads, no track
 - Privacy rules from `.github/copilot-instructions.md`: no analytics, ads or tracking without explicit opt-in; journal, contacts and sponsor data are highly sensitive; never present AI as medical care or a substitute for meetings, a sponsor or emergency services.
 - Content rule: original wording only (no copied fellowship literature; the step questions do not meet this yet, see Evidence on Hand), first names only, no fellowship logos, never affiliated and always says so.
 - Budget: small, fast on cheap Android, works offline.
-- Undecided: whether the points and streak systems are retired in code; whether the step questions need rewriting (slice 09 in `docs/overhaul/BRIEF.md`); which fellowships beyond NA; languages beyond English.
+- Undecided: whether the points system is retired in code (streak tracking already is); whether the step questions need rewriting (slice 09 in `docs/overhaul/BRIEF.md`); which fellowships beyond NA; languages beyond English.
 
 ## Brand Commitments
 - Name: Recovery Companion.
