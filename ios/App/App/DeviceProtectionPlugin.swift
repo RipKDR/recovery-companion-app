@@ -589,8 +589,8 @@ final class DriveClient {
     func holds(_ id: String, sha256 expected: String, folder: String) async throws -> Bool? {
         let file = url("\(DriveClient.filesURL)/\(id)", [URLQueryItem(name: "fields", value: "sha256Checksum,trashed,shared,ownedByMe,parents")])
         let (response, data) = try await send(file, method: "GET")
-        guard response.statusCode == 200 else { return nil }
-        guard let details = DriveClient.object(data), DriveClient.usable(details, in: folder) else { return false }
+        guard response.statusCode == 200, let details = DriveClient.object(data) else { return nil }
+        guard DriveClient.usable(details, in: folder) else { return false }
         guard let stored = details["sha256Checksum"] as? String, let ours = Data(base64Encoded: expected),
               stored.lowercased() == ours.map({ String(format: "%02x", $0) }).joined() else { return nil }
         return true
