@@ -17,6 +17,7 @@ import { ActionButton, NoteList, Problem, SendPreview } from './parts'
 export function DigestView({ context }: { context: ContextWindow }) {
   const storedDigest = useRecoveryStore((s) => s.aiSponsorChat?.weeklyDigest)
   const setWeeklyDigest = useRecoveryStore((s) => s.setWeeklyDigest)
+  const timeZone = useRecoveryStore((s) => s.profile?.timezone)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   const [preview, setPreview] = useState<string | null>(null)
@@ -28,7 +29,7 @@ export function DigestView({ context }: { context: ContextWindow }) {
     const empty = !formatContext(context).trim()
     setNothing(empty)
     if (empty) return
-    const { start, end } = getCurrentWeekRange()
+    const { start, end } = getCurrentWeekRange(timeZone)
     setPreview(buildDigestPrompt(context, start, end))
   }
 

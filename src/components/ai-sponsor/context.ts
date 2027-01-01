@@ -1,6 +1,11 @@
 // Pure helpers for the AI sponsor: context window, prompts and response parsers.
-// No runtime imports, so this file can be checked directly with `node --experimental-strip-types`.
+// Runtime imports stay relative, so this file can be checked directly with `node --experimental-strip-types`.
+import { getTodayDateKey } from '../../lib/time.ts'
 import type { CopilotSettings, DailyCard, JournalEntry, StepAnswer } from '@/store/types'
+
+/** The day key `offset` days from today on the member's calendar, the way check-ins are keyed. UTC's day runs late. */
+const dayFromToday = (offset: number, timeZone?: string) =>
+  new Date(Date.parse(`${getTodayDateKey(timeZone)}T00:00:00Z`) + offset * 86_400_000).toISOString().slice(0, 10)
 
 export interface ContextWindow {
   recentStepWork?: string[]
@@ -13,6 +18,7 @@ export interface ContextSources {
   stepAnswers: Record<string, StepAnswer>
   journalEntries: Record<string, JournalEntry>
   dailyCards: Record<string, DailyCard>
+  timeZone?: string
 }
 
 export interface WeeklyDigest {
@@ -88,14 +94,11 @@ function recentJournals(journalEntries: Record<string, JournalEntry>, limit = 5)
     })
 }
 
-/** Pulse-check values for the last `days` days, oldest first. Cards are looked up by UTC date, as in the original. */
-function pulseTrend(dailyCards: Record<string, DailyCard>, pick: (card: DailyCard) => number | undefined, days = 7) {
+/** Pulse-check values for the last `days` days, oldest first. */
+function pulseTrend({ dailyCards, timeZone }: ContextSources, pick: (card: DailyCard) => number | undefined, days = 7) {
   const values: number[] = []
-  const now = new Date()
   for (let offset = days - 1; offset >= 0; offset--) {
-    const day = new Date(now)
-    day.setDate(day.getDate() - offset)
-    const card = dailyCards[day.toISOString().split('T')[0]]
+    const card = dailyCards[dayFromToday(-offset, timeZone)]
     const value = card ? pick(card) : undefined
     if (value !== undefined) values.push(value)
   }
@@ -108,8 +111,8 @@ export function buildContextWindow(settings: CopilotSettings, sources: ContextSo
   if (settings.includeJournals) context.recentJournals = recentJournals(sources.journalEntries)
   if (settings.includeDailyCards) {
     // Mood 0 is skipped (truthiness check) while craving 0 counts, as in the original.
-    context.recentMoodTrend = pulseTrend(sources.dailyCards, (card) => card.middayPulseCheck?.mood || undefined)
-    context.recentCravingsTrend = pulseTrend(sources.dailyCards, (card) => card.middayPulseCheck?.craving)
+    context.recentMoodTrend = pulseTrend(sources, (card) => card.middayPulseCheck?.mood || undefined)
+    context.recentCravingsTrend = pulseTrend(sources, (card) => card.middayPulseCheck?.craving)
   }
   return context
 }
@@ -187,16 +190,10 @@ export function buildPatternPrompt(context: ContextWindow): string {
   return prompt
 }
 
-/** Sunday-to-Saturday range of the current week as UTC YYYY-MM-DD strings. */
-export function getCurrentWeekRange(): { start: string; end: string } {
-  const now = new Date()
-  const start = new Date(now)
-  start.setDate(now.getDate() - now.getDay())
-  start.setHours(0, 0, 0, 0)
-  const end = new Date(start)
-  end.setDate(start.getDate() + 6)
-  end.setHours(23, 59, 59, 999)
-  return { start: start.toISOString().split('T')[0], end: end.toISOString().split('T')[0] }
+/** Sunday-to-Saturday range of the member's current week as YYYY-MM-DD strings. */
+export function getCurrentWeekRange(timeZone?: string): { start: string; end: string } {
+  const sunday = -new Date(`${dayFromToday(0, timeZone)}T00:00:00Z`).getUTCDay()
+  return { start: dayFromToday(sunday, timeZone), end: dayFromToday(sunday + 6, timeZone) }
 }
 
 // ---------- response parsers ----------
