@@ -114,6 +114,7 @@ pnpm check:sponsor                              # sponsor link format and encryp
 pnpm check:voice-link                           # voice mailbox crypto, access, limits, stop and sweep
 pnpm check:clean-time                           # clean date and day counting
 pnpm check:ai-budget                            # shared Writing Helper daily budget and CAS retries
+pnpm check:ai-context                           # Writing Helper sends the member's own days
 pnpm check:palette                              # also check:scenes, check:garden, check:ride and check:puzzle
 node scripts/backup-roundtrip-self-check.mjs    # backup and restore
 node scripts/make-old-records.mjs               # rebuild the old releases' records from git; add a release when its saved shape changes
@@ -150,7 +151,7 @@ The browser runner uses two workers on CI and smaller machines. Local machines w
 | `src/components/` | Components by feature; shared pieces in `ui/` |
 | `src/store/` | Zustand store, slices, types and migrations |
 | `src/lib/` | Time, storage, native bridges, sponsor link encryption and publishing |
-| `api/` | Vercel functions: sponsor link storage and Writing Helper |
+| `api/` | Vercel functions: sponsor link storage, voice-link mailboxes and Writing Helper |
 | `public/content/` | Step, worksheet and achievement content |
 | `scripts/` | Checks, browser runner and offline worker source |
 | `android/`, `ios/` | Capacitor projects |

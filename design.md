@@ -170,18 +170,9 @@ Warm, plain, people-first. Short sentences and contractions. No emoji, exclamati
 - Talk waits behind "Show saved numbers" and Journal reflections behind "Show". Contacts loses the Talk card and share code.
 - Notifications say "Reminder" and "Something you set for yourself".
 
-Decide what a new screen does here before it ships. Cover private content with a named "Show" control. The app has no blurred previews and no PIN or biometric lock.
+Decide what a new screen does here before it ships. Cover private content with a named "Show" control. The app has no blurred previews. The Android build offers an opt-in app lock; the web app has none.
 
 **Sending.** Preview first, then an explicit tap. New sponsor links start with nothing ticked and confirm every send. The problem report (working tree) shows its whole text and is never sent by the app. Two exceptions: older sponsor links still send new edits automatically and say so, and meeting lists load by themselves. Use first names in Talk. Keep member writing out of logs, reports and notifications.
-
-## Pending in unmerged branches
-
-Not on master, so do not design against these. The 26 December audit (§9.4) found none ready to merge.
-
-- `feat/books`: step work as books, with a shelf, reader, cover editor and drawing pad.
-- `feat/colours`: a keytag-driven palette and Colour chooser, with a 900ms colour wave on change.
-- `feat/voices`: voice notes on keytags and a `/leave` page.
-- `feat/motion`: mobile fit, system Back and reduced motion. The active-tab fill becomes a sliding mark, which breaks a `feat/colours` check.
 
 ## Verification map
 
@@ -215,5 +206,5 @@ Not on master, so do not design against these. The 26 December audit (§9.4) fou
 
 1. **In-app reduced motion is partial.** CSS transitions and vaul drawers follow only the system setting.
 2. **Dead tokens.** `--radius`, `--shadow-*`, `--chart-*` and `--status-*` have no live use. Remove or adopt?
-3. **Shared controls fall short.** `RULED_PAGE` shows focus only as a border change, and the close button in `ui/sheet` is a bare 16px icon.
+3. **Shared controls fall short.** `RULED_PAGE` shows focus only as a border change.
 4. **Streak logic remains** in `src/lib/streaks.ts` and achievement triggers. `PRODUCT.md` leaves its retirement undecided.

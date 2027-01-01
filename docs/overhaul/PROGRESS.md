@@ -17,7 +17,7 @@ This table says what is live on `master`, checked against the code on 28 Decembe
 | 09 | Our own questions | | |
 | A | Gate: real people | owner | |
 | 10 | Your sponsor answers | | |
-| 11 | A door and a spare key | not started. Encrypted backup is manual, and nothing locks the app | |
+| 11 | A door and a spare key | part live (checked 1 January 2027): the Android build has an opt-in app lock and automatic encrypted backup to a folder or Google Drive. The web app has manual backup only. iPhone code has not been built or tested | [66](https://github.com/RipKDR/recovery-companion-app/pull/66) |
 | 12 | Coming back | part live: a page after a later clean date, after an evening check-in that says they used, or from Resources. Still to do: the ring starts again from the new date, so the old keytags do not stay beside the new one | [41](https://github.com/RipKDR/recovery-companion-app/pull/41) |
 | 13 | People with a memory | part live: Swap numbers shows a code to scan, then asks for theirs by hand. It was there before the slices | |
 | 14 | Your story | | |
