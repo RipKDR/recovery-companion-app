@@ -45,9 +45,12 @@ const TITLE = 'text-balance font-serif text-[min(2.75rem,13vw)] font-medium lead
 function FileFallback({ busy, sendLabel, onSend, onReady }: { busy: boolean; sendLabel: string; onSend: (recording: Blob, seconds: number) => void; onReady: (ready: boolean) => void }) {
   const [prepared, setPrepared] = useState<Prepared | null>(null)
   const ready = prepared?.ok === true
-  // With a file in hand there is one thing to do, so the notice about the microphone steps aside.
-  useEffect(() => onReady(ready), [ready, onReady])
   const [checking, setChecking] = useState(false)
+  // With a file in hand there is one thing to do, so the notice about the microphone steps aside. A file still being
+  // checked counts too, so a take recorded earlier can't come back and be sent in place of the file just chosen.
+  useEffect(() => onReady(ready || checking), [ready, checking, onReady])
+  // Each choice gets a number, so a slow check of an earlier file can never land after a later one.
+  const choice = useRef(0)
   const id = useId()
   return (
     <div className="mt-6 flex flex-col gap-3">
@@ -60,12 +63,17 @@ function FileFallback({ busy, sendLabel, onSend, onReady }: { busy: boolean; sen
           const file = event.target.files?.[0]
           event.target.value = ''
           if (!file) return
+          // A new file replaces the one before straight away, so the old recording can't be sent while this one is checked.
+          const mine = ++choice.current
+          setPrepared(null)
           if (file.size > MAX_AUDIO_BYTES) {
+            setChecking(false)
             setPrepared({ ok: false, problem: PROBLEMS['too-big'] })
             return
           }
           setChecking(true)
           void prepareAudioFile(file).then((result) => {
+            if (mine !== choice.current) return
             setPrepared(result)
             setChecking(false)
           })
@@ -80,7 +88,7 @@ function FileFallback({ busy, sendLabel, onSend, onReady }: { busy: boolean; sen
         <>
           <p role="status" className="sr-only">Ready, {formatDuration(prepared.seconds)} long.</p>
           <TakePlayer blob={prepared.blob} seconds={prepared.seconds} />
-          <button type="button" disabled={busy} onClick={() => onSend(prepared.blob, prepared.seconds)} className={PRIMARY} data-testid="button-send-file">
+          <button type="button" disabled={busy || checking} onClick={() => onSend(prepared.blob, prepared.seconds)} className={PRIMARY} data-testid="button-send-file">
             {sendLabel}
           </button>
         </>

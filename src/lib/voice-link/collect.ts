@@ -5,6 +5,7 @@ import { readLook } from '@/components/avatar/catalogue'
 import { earnedKeytags } from '@/components/home/keytags'
 import { parseCleanDate } from '@/lib/time'
 import { storageManager } from '@/lib/storage'
+import { wipeCount } from '@/lib/wipe'
 import { saveOrRevert, useRecoveryStore } from '@/store'
 import { STORE_NAME } from '@/store/state'
 import type { VoiceLink, VoiceNote } from '@/store/types'
@@ -116,10 +117,13 @@ async function saveVoice(note: VoiceNote): Promise<boolean> {
 
 /** A server delete is not the end of recovery: an old tab can still write its old whole-store snapshot afterwards. */
 async function restoreKeptVoices() {
+  // The index was read before any wait. If member data was deleted since, none of it belongs to whoever is here now.
+  const before = wipeCount()
   for (const note of Object.values(keptVoices())) {
     const name = note.remoteName
     if (!name || isRemoved(name) || !useRecoveryStore.getState().onboardingComplete) continue
     const saved = await savedVoice(name)
+    if (wipeCount() !== before) return
     if (saved) {
       keepForRecovery(saved)
       continue
@@ -155,15 +159,21 @@ function laterPass() {
 async function collectLink(link: VoiceLink) {
   const key = base64UrlToBytes(link.key)
   if (!key) return
+  // Checked after every wait and before every write: a wipe mid-pass must not rebuild the recovery index or the notes.
+  const before = wipeCount()
+  const live = () => wipeCount() === before && current(link)
   for (const name of (await listNotes(link)) ?? []) {
-    if (!current(link)) return
+    if (!live()) return
     if (isRemoved(name)) {
-      if (await deleteNote(link, name)) forgetKept(name)
+      // Forgetting rewrites the index, so a wipe during the delete must leave it gone.
+      if ((await deleteNote(link, name)) && live()) forgetKept(name)
       continue
     }
 
     const saved = await savedVoice(name)
-    if (saved && (await hasRecording(saved))) {
+    const savedHasRecording = saved !== null && (await hasRecording(saved))
+    if (!live()) return
+    if (saved && savedHasRecording) {
       // Never on the pass that first saves. This read-back and the recording must both be real.
       if (keepForRecovery(saved)) await deleteNote(link, name)
       continue
@@ -173,6 +183,7 @@ async function collectLink(link: VoiceLink) {
     const local = Object.values(useRecoveryStore.getState().voiceNotes).find((note) => note.remoteName === name)
     const existing = saved ?? previous ?? local
     if (!saved && existing && (await hasRecording(existing))) {
+      if (!live()) return
       // A stale tab erased the record, not the sound. Put the same record and media id back.
       if (keepForRecovery(existing)) await saveVoice(existing)
       continue
@@ -191,13 +202,18 @@ async function collectLink(link: VoiceLink) {
     }
 
     const mediaId = await putMedia(new Blob([bytesToBuffer(opened.audio)], { type: opened.type }))
-    if (!current(link)) {
+    if (!live()) {
       await deleteMedia(mediaId)
       return
     }
     // Another tab may have finished while this one was fetching. Its copy wins and this new media is not orphaned.
     const latest = await savedVoice(name)
-    if (latest && (await hasRecording(latest))) {
+    const latestHasRecording = latest !== null && (await hasRecording(latest))
+    if (!live()) {
+      await deleteMedia(mediaId)
+      return
+    }
+    if (latest && latestHasRecording) {
       keepForRecovery(latest)
       await deleteMedia(mediaId)
       continue
@@ -224,6 +240,10 @@ async function collectLink(link: VoiceLink) {
       return
     }
     if (!(await saveVoice(note))) {
+      if (!live()) {
+        await deleteMedia(mediaId)
+        return
+      }
       if (previous) keepForRecovery(previous)
       else forgetKept(name)
       await deleteMedia(mediaId)
