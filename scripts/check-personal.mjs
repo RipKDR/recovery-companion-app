@@ -371,8 +371,19 @@ try {
     await id('keyring').waitFor()
     await page.evaluate(() => { window.buzzes = 0; navigator.vibrate = () => ++window.buzzes > 0 })
     await id('keyring').evaluate((ring) => ring.click())
-    await page.waitForFunction(() => window.buzzes > 0)
-    console.log('PASS a click on the keyring itself jingles it')
+    await page.waitForFunction(() => window.buzzes > 0) // also loads the haptics code
+    // Count only what a click sets off at once. Tags that knock together buzz later, on animation frames.
+    const buzzesFrom = (selector) =>
+      page.evaluate(async (target) => {
+        window.buzzes = 0
+        document.querySelector(target).click()
+        for (let turn = 0; turn < 50; turn++) await null
+        return window.buzzes
+      }, selector)
+    assert.equal(await buzzesFrom('[data-testid=keyring]'), 1, 'a click on the keyring jingles it')
+    // A finger tap lands on the canvas, which jingles from its pointer handlers; the click that follows must not.
+    assert.equal(await buzzesFrom('[data-testid=keyring] canvas'), 0, 'a click bubbling up from a finger tap does nothing')
+    console.log('PASS a click on the keyring itself jingles it once, and a finger tap is not jingled twice')
     await moving.ctx.close()
   }
 
